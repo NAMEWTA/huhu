@@ -4,7 +4,7 @@ import { defineCapabilityDescriptor, type CapabilityContext } from "@huhu/kernel
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { fingerprint } from "./dispatch-store.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 
 export type CommittedResult = { receiptId: string; messageId: string; body: string };
 

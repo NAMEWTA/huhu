@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
+import { switchBrowserDraftScope as activateDrafts } from "../../../packages/workbench/src/state/browser-drafts.js";
 import { URL as FileURL } from "node:url";
 import type { EngineEndpoint, ExitParticipant } from "@huhu/workbench";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
@@ -38,6 +39,7 @@ const fixture = vi.hoisted(() => ({
   deletions: [] as unknown[],
   deletionPreview: undefined as unknown,
   picker: undefined as undefined | (() => Promise<string | null>),
+  copyText: undefined as undefined | ((text: string) => Promise<void>),
   targets: {} as Record<string, unknown>,
   refetch: vi.fn(),
   width: 1280,
@@ -86,7 +88,7 @@ vi.mock("@huhu/workbench", async () => ({
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js")).writeAutomationPlanLink,
   createPlanIntentId: () => "plan-intent",
-  host: () => (fixture.picker ? { pickOpenPath: fixture.picker } : undefined),
+  host: () => (fixture.picker ? { pickOpenPath: fixture.picker, copyText: fixture.copyText } : undefined),
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
   requestOpenPath: fixture.openPath,
@@ -231,9 +233,11 @@ beforeEach(() => {
   fixture.deletions = [];
   fixture.deletionPreview = undefined;
   fixture.picker = undefined;
+  fixture.copyText = undefined;
   fixture.targets = {};
   fixture.flush.mockReset().mockResolvedValue(undefined);
-  fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "desktop", token: "test" } };
+  fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "browser", sessionId: "t2", generation: "one", draftScopeId: "default" } };
+  activateDrafts(fixture.engine.endpoint);
   fixture.engine.readOperation.mockReset();
   fixture.engine.call.mockReset();
   fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);
@@ -244,6 +248,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  activateDrafts(null);
   host.remove();
   removeFakeAnimate();
   vi.useRealTimers();
@@ -1594,7 +1599,9 @@ test.each(["success", "error"] as const)("日历日期切换后，迟到的 %s �
   } else {
     expect(quick.value).toBe(created.title);
     expect(host.textContent).toContain("回执丢失");
+    fixture.engine.readOperation.mockRejectedValueOnce(new MockCapabilityError("NOT_FOUND", "未受理"));
     await click(get("task-quick-send"));
+    expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent" });
     expect(fixture.engine.call.mock.calls[1]).toEqual(fixture.engine.call.mock.calls[0]);
   }
   expect(fixture.engine.call).toHaveBeenNthCalledWith(1, "tasks.create", { title: created.title, folderId: null, due: first }, { write: true, intentKey: "intent" });
@@ -1722,7 +1729,9 @@ test("原操作结果未知时重试只核对，确认成功后保留在途新�
     .mockRejectedValueOnce(new Error("响应丢失"))
     .mockResolvedValueOnce({ ...first, title: "第一次", version: "v2" })
     .mockResolvedValueOnce({ ...first, title: "第二次", version: "v3" });
-  fixture.engine.readOperation.mockResolvedValueOnce({ state: "unknown", operationId: "x" }).mockResolvedValueOnce({ state: "completed", operationId: "x" });
+  fixture.engine.readOperation
+    .mockResolvedValueOnce({ capability: "tasks.update", state: "unknown", operationId: "x" })
+    .mockResolvedValueOnce({ capability: "tasks.update", state: "completed", operationId: "x", result: { ok: true, data: { id: first.id } } });
   render();
   await click(get("task-open"));
   const title = get<HTMLInputElement>("detail-title");
@@ -1862,7 +1871,16 @@ test("缺失分类的标题差量沿用原版本，冲突核对后只重交本�
   expect(get("task-detail-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!.value).toBe("我的草稿");
   expect(host.textContent).toContain("外部修改");
   expect(button("采用新版")).toBeDefined();
-  await click(button("保留我的修改"));
+  const table = get("task-detail-editor").querySelector('table[aria-label="字段冲突对比"]')!;
+  expect(table.textContent).toContain("我的草稿");
+  expect(table.textContent).not.toContain('"我的草稿"');
+  expect(table.textContent).toContain("外部修改");
+  expect(table.textContent).not.toContain("任务内容");
+  await click(button("取消离开"));
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(original.id);
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await click(button("继续核对版本"));
+  await click(button("基于最新版本重提"));
   expect(get("task-body").querySelector("textarea")?.value).toBe("新正文");
   expect(fixture.engine.call.mock.calls[2]?.[1]).toEqual({ id: original.id, expectedVersion: "new", baseEditHash: "new-hash", patch: { title: "我的草稿" } });
   expect(get("task-detail").dataset["detailTaskId"]).toBe(original.id);
@@ -2164,6 +2182,7 @@ test("未修改详细表单时，重新打开使用当前快速草稿", async ()
 test("Plus 双击保留原始标题和直属分类，创建失败后按同一意图重试", async () => {
   const target = folderFixture("work", { name: "工作", path: ["工作"] });
   organizeFolders([target]);
+  fixture.engine.readOperation.mockRejectedValueOnce(new MockCapabilityError("NOT_FOUND", "未受理"));
   fixture.engine.call.mockRejectedValueOnce(new Error("连接中断")).mockResolvedValueOnce(makeTask("new", { folderId: target.id }));
   render();
   await openFolder(target.id);
@@ -2199,6 +2218,7 @@ test("Plus 双击保留原始标题和直属分类，创建失败后按同一意
   await click(get("task-save"));
   expect(fixture.engine.call).toHaveBeenCalledTimes(2);
   expect(fixture.engine.call.mock.calls[0]).toEqual(fixture.engine.call.mock.calls[1]);
+  expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent" });
   expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", expect.objectContaining({ title: "待写的任务", folderId: target.id }), { write: true, intentKey: "intent" });
   expect(quick.value).toBe("");
 });
@@ -2403,7 +2423,7 @@ test("浏览器 T2 失效先冻结，异 Key/Vault 隔离，同 Key 显式核对
   expect(get("task-body").querySelector("textarea")?.value).toBe("外部正文");
   await click(button("核对草稿与原操作"));
   expect(host.textContent).toContain("版本已变化");
-  expect(host.textContent).toContain("我的改动");
+  expect(host.querySelector('table[aria-label="字段冲突对比"]')?.textContent).toContain("本地修改");
   await click(button("恢复到编辑器"));
   expect(get("task-body").querySelector("textarea")?.value).toBe("最后一个字");
   expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.read"]);
@@ -2419,7 +2439,9 @@ test("浏览器恢复核对原意图，结果未知保持冻结，完成回执�
   const storage = browserDraftStorage(endpoint, "tasks/T2")!;
   storage.write(JSON.stringify({ taskId: task.id, expectedVersion: task.version, patch: { body: "原意图" }, inFlight: { capability: "tasks.update", intentKey: "original", operationId: "receipt", patch: { body: "原意图" } } }));
   fixture.tasks = [task];
-  fixture.engine.readOperation.mockResolvedValueOnce({ operationId: "receipt", state: "unknown" }).mockResolvedValueOnce({ operationId: "receipt", state: "completed" });
+  fixture.engine.readOperation
+    .mockResolvedValueOnce({ capability: "tasks.update", operationId: "receipt", state: "unknown" })
+    .mockResolvedValueOnce({ capability: "tasks.update", operationId: "receipt", state: "completed", result: { ok: true, data: { id: task.id } } });
   fixture.engine.call.mockResolvedValueOnce(task);
   render();
   act(() => requestOpenTask(task.id));
@@ -2431,4 +2453,145 @@ test("浏览器恢复核对原意图，结果未知保持冻结，完成回执�
   expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.read"]);
   expect(storage.read()).toBeNull();
   switchBrowserDraftScope(null);
+});
+
+test("新任务失焦、关窗与重开只保留草稿，切换身份不可见，原身份明确保存才创建", async () => {
+  const original = fixture.engine.endpoint!;
+  const reconnect = (scope: string) => {
+    act(() => root.render(null));
+    const next: EngineEndpoint = { ...original, host: { kind: "browser", generation: "next", sessionId: "login-" + scope, draftScopeId: scope } };
+    activateDrafts(next);
+    fixture.engine.endpoint = next;
+    render();
+  };
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "离线整理材料");
+  await blurDetail(editorTitle());
+  await click(button("取消", get("task-editor")));
+  await settle();
+  reconnect("other");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("");
+  reconnect("default");
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("离线整理材料");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  fixture.engine.call.mockResolvedValueOnce(makeTask("saved", { title: "离线整理材料" }));
+  await click(get("task-save"));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "离线整理材料" }), { write: true, intentKey: "intent" });
+});
+
+test("并发修改冲突可通过宿主复制完整本地字段，拒绝和成功均有反馈，取消离开保留编辑", async () => {
+  const writeText = vi.fn(async (_text: string) => undefined).mockRejectedValueOnce(new Error("denied"));
+  const first = makeTask("rescue", { body: "完整正文\n第二行", tags: ["本地标签"], due: "2026-12-31" });
+  fixture.tasks = [first];
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "冲突")).mockResolvedValueOnce({ ...first, title: "另一端", version: "v2" });
+  fixture.picker = vi.fn();
+  fixture.copyText = writeText;
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), "本地标题");
+  await blurDetail(get("detail-title"));
+  const editor = get("task-detail-editor");
+  const table = editor.querySelector("table")!;
+  expect(table.querySelector("textarea")).toBeNull();
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect([...table.querySelectorAll("td")].map((node) => node.textContent)).toEqual(["本地标题", "另一端"]);
+  await click(button("复制本地修改"));
+  expect(editor.textContent).toContain("复制失败");
+  await click(button("复制本地修改"));
+  expect(editor.textContent).toContain("已复制");
+  const copied = writeText.mock.calls[1]![0];
+  for (const part of ["本地标题", "完整正文\n第二行", "本地标签", "2026-12-31"]) expect(copied).toContain(part);
+  await click(button("取消离开"));
+  expect(get<HTMLInputElement>("detail-title").value).toBe("本地标题");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+});
+
+test("断线未决更新在原身份重开后先查原意图，再比对最新版本并沿用未受理的原键", async () => {
+  const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const original = fixture.engine.endpoint!;
+  const task = makeTask("offline", { title: "初始内容", editHash: "a" });
+  fixture.tasks = [task];
+  fixture.engine.call.mockRejectedValueOnce(new Error("网络断开"));
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), "离线标题");
+  await blurDetail(get("detail-title"));
+  const stored = browserDraftStorage(original, "tasks/offline")!;
+  expect(JSON.parse(stored.read()!)).toMatchObject({ inFlight: { intentKey: "intent", capability: "tasks.update" }, patch: { title: "离线标题" } });
+  act(() => root.render(null));
+  const switchTo = (scope: string) => {
+    const endpoint: EngineEndpoint = { ...original, host: { kind: "browser", generation: "again", sessionId: "login-" + scope, draftScopeId: scope } };
+    activateDrafts(endpoint);
+    fixture.engine.endpoint = endpoint;
+    render();
+    act(() => requestOpenTask(task.id));
+    return browserDraftStorage(endpoint, "tasks/offline")!;
+  };
+  expect(switchTo("other").read()).toBeNull();
+  expect(host.textContent).not.toContain("核对草稿与原操作");
+  expect(get<HTMLInputElement>("detail-title").value).toBe("初始内容");
+  act(() => root.render(null));
+  const recovered = switchTo("default");
+  fixture.engine.readOperation.mockRejectedValueOnce(new Error("仍未连接")).mockRejectedValueOnce(new MockCapabilityError("NOT_FOUND", "未受理"));
+  await click(button("核对草稿与原操作"));
+  expect(recovered.read()).toContain("离线标题");
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  const latest = { ...task, title: "远端标题", version: "v2", editHash: "b" };
+  fixture.engine.call.mockResolvedValueOnce(latest).mockResolvedValueOnce({ ...latest, title: "离线标题", version: "v3" });
+  await click(button("核对草稿与原操作"));
+  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({ capability: "tasks.update", intentKey: "intent" });
+  expect(fixture.engine.readOperation.mock.invocationCallOrder[1]).toBeLessThan(fixture.engine.call.mock.invocationCallOrder[1]!);
+  expect(fixture.engine.call.mock.calls[1]).toEqual(["tasks.read", { id: task.id }]);
+  const table = host.querySelector('table[aria-label="字段冲突对比"]')!;
+  expect(table.textContent).toContain("离线标题");
+  expect(table.textContent).toContain("远端标题");
+  await click(button("基于最新版本重提"));
+  expect(fixture.engine.call.mock.calls[2]).toEqual(["tasks.update", { id: task.id, expectedVersion: "v2", baseEditHash: "b", patch: { title: "离线标题" } }, { write: true, intentKey: "intent" }]);
+  expect(recovered.read()).toBeNull();
+});
+
+test("已有任务编辑中撤权，失焦拒写并保留可复制的修改", async () => {
+  const task = makeTask("revoked");
+  fixture.tasks = [task];
+  render();
+  await click(get("task-open"));
+  const field = get<HTMLInputElement>("detail-title");
+  typeInput(field, "撤权前尚未保存的输入");
+  fixture.readOnly = true;
+  render();
+  await blurDetail(field);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  expect(get("task-detail-editor").textContent).toContain("复制本地修改");
+  expect(field.value).toBe("撤权前尚未保存的输入");
+});
+
+test("失联回执完成后保留发送期间撤回的字段，以最新版本显示差异", async () => {
+  const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const task = makeTask("revert", { title: "起始标题" });
+  const latest = { ...task, title: "已提交标题", version: "v2" };
+  const result = deferred<typeof task>();
+  fixture.tasks = [task];
+  fixture.engine.call.mockReturnValueOnce(result.promise);
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), latest.title);
+  await blurDetail();
+  typeInput(get<HTMLInputElement>("detail-title"), task.title);
+  await act(async () => result.reject(new Error("响应丢失")));
+  const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks/revert")!;
+  expect(JSON.parse(storage.read()!)).toMatchObject({ patch: {}, draft: { title: task.title }, inFlight: { patch: { title: latest.title } } });
+  act(() => root.render(null));
+  fixture.tasks = [latest];
+  fixture.engine.readOperation.mockResolvedValueOnce({ capability: "tasks.update", operationId: "op", state: "completed", result: { ok: true, data: { id: task.id } } });
+  fixture.engine.call.mockResolvedValueOnce(latest);
+  render();
+  act(() => requestOpenTask(task.id));
+  await click(button("核对草稿与原操作"));
+  const table = host.querySelector('table[aria-label="字段冲突对比"]')!;
+  expect([...table.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual([task.title, latest.title]);
+  expect(storage.read()).not.toBeNull();
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.update", "tasks.read"]);
 });

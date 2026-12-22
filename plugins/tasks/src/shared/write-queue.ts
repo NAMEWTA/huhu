@@ -1,4 +1,4 @@
-/** 串行执行同一身份下的读取、校验和提交。不同任务可以同时写入。 */
+/** 同一资源的读取、校验和提交串行执行，不同资源互不阻塞。 */
 export class WriteQueue {
   private readonly tails = new Map<string, Promise<unknown>>();
 

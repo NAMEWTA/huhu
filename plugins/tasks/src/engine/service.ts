@@ -47,7 +47,7 @@ import { compareTaskOrder } from "../shared/folders.js";
 import { compareNextTasks, reachableDependents } from "../shared/task-board.js";
 import { TaskFolders, type TaskFolderSnapshot } from "./folders.js";
 import { TaskDependencies, type DependencyEdit, type DependencySnapshot } from "./task-dependencies.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 import { TaskBatch, taskStamp as iso } from "./task-batch.js";
 import { TaskRecovery, TASK_ORDER_RECOVERY_PROBLEM, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 import { retiredTemplatePath, TaskDeletion } from "./task-deletion.js";

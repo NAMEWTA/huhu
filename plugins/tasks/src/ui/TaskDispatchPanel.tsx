@@ -294,7 +294,7 @@ export function TaskDispatchPanel({
           核对原重试
         </Button>
       ) : null}
-      <p role="status">{note}</p>
+      {note ? <p role="status">{note}</p> : null}
       {error || readError ? (
         <p role="alert" className="hu-field-error">
           {error || readError?.message}
@@ -452,7 +452,7 @@ export function TaskRunDetails({
         ))}
       {session && task.status === "open" && run?.state === "running" && !task.readOnly ? <RunSupplement task={task} row={row} refresh={refresh} /> : null}
       <div data-testid={run?.finishedAt ? "managed-run-result" : undefined}>
-        <div role="status">{deliveryNotice ? <p>{deliveryNotice}</p> : null}</div>
+        {deliveryNotice ? <p role="status">{deliveryNotice}</p> : null}
         {run?.finishedAt ? messages.map((message) => <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} />) : null}
         {result?.kind === "result" && result.receiptId ? <TaskRunDeliveries key={result.receiptId} task={task} receiptId={result.receiptId} onNavigate={onNavigate} /> : null}
       </div>
@@ -571,7 +571,7 @@ function TaskRunWaiting({ session, taskId, runId }: { session: NonNullable<TaskD
   const current = sessions.data?.find(({ id }) => id === session.id);
   const waiting = current?.waiting;
   const needsInput = current?.state === "running" && waiting?.active && waiting.taskRun?.taskId === taskId && waiting.taskRun.runId === runId;
-  return <div role="status">{needsInput ? "原会话需要你操作。" : ""}</div>;
+  return needsInput ? <div role="status">原会话需要你操作。</div> : null;
 }
 
 function StopRun({ task, row, canStop, refresh }: { task: TaskDto; row: TaskDispatchView; canStop: boolean; refresh(): Promise<void> }) {

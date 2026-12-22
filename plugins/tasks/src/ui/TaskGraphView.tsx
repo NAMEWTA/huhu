@@ -21,8 +21,6 @@ import "./task-graph.css";
 /** 首屏最多缩小到这个倍数以显示全部，标题仍可读。 */
 const MIN_START_ZOOM = 0.8;
 const MIN_ZOOM = 0.35;
-const FALLBACK_WIDTH = 360;
-
 function frameGraph(width: number, height: number, graph: Size, minZoom: number): Viewport {
   const zoom = Math.max(minZoom, Math.min(1, width / graph.width, height / graph.height));
   return { x: 0, y: 0, zoom };
@@ -109,12 +107,22 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
     const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
     return { ids, sorted, perLayer: across ? 1 : widest(ids, sorted) };
   }, [scene, across]);
-  const nodeWidth = across ? 150 : Math.min(116, nodeSize(false, topology.perLayer, wrap.current?.clientWidth || FALLBACK_WIDTH).width);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = wrap.current;
+    if (!element || !active || !surfaceActive) return;
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [active, surfaceActive, scene.tasks.length]);
+  const nodeWidth = !width ? 0 : across ? 150 : Math.min(116, nodeSize(false, topology.perLayer, width).width);
   const shape = useMemo(() => JSON.stringify([topology.ids, topology.sorted, { width: nodeWidth, height: 64 }, across]), [topology, nodeWidth, across]);
   useEffect(() => {
     const controller = new AbortController();
     const [list, links, size, wide] = JSON.parse(shape) as [string[], DependencyEdge[], Size, boolean];
-    if (list.length === 0) return;
+    if (!size.width || list.length === 0) return;
     setLayoutError("");
     void layout(list, links, size, wide, controller.signal).then(
       (next) => {
@@ -136,7 +144,7 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
     placedAcross.current = across;
     pan.current = null;
     void flow.setViewport(frameGraph(element.clientWidth, element.clientHeight, laid, MIN_START_ZOOM), { duration: 0 });
-  }, [active, surfaceActive, across, laid, flow]);
+  }, [active, surfaceActive, across, laid, flow, width]);
 
   // 详情挤窄画布后，连线需要看到前置和后续。图或画布尺寸变化时重新取景，点选前置不会重置平移。
   useLayoutEffect(() => {

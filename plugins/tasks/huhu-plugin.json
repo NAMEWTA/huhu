@@ -35,6 +35,8 @@
       "tasks.deletions.list",
       "tasks.deletions.resume",
       "tasks.read",
+      "tasks.drafts.read",
+      "tasks.drafts.write",
       "tasks.create",
       "tasks.agent.create",
       "tasks.update",

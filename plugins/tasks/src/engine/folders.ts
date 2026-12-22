@@ -4,7 +4,7 @@ import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { isFolderIcon } from "../shared/folder-look.js";
 import { compareTaskOrder } from "../shared/folders.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 
 export const TASK_FOLDERS_PATH = ".huhu/tasks/folder-tree.json";
 const Store = z.strictObject({ schema: z.literal(1), nextColorSlot: z.int().nonnegative(), folders: z.array(TaskFolderSchema) });

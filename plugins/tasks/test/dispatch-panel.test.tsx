@@ -157,6 +157,7 @@ test("派发卡显示等待资格、禁用派发按钮和一份可读原因", as
   expect(button("派发给 Agent")?.disabled).toBe(true);
   expect([...card.querySelectorAll("li")].map(({ textContent }) => textContent)).toEqual(["等待前置「核对首页文案」", "没有选择工作目录（Space）"]);
   expect(card.textContent).not.toContain("task-private-id");
+  expect([...container.querySelectorAll('[role="status"]')].filter((node) => !node.textContent?.trim())).toEqual([]);
   await act(() => button("派发给 Agent")!.click());
   expect(fixture.call).not.toHaveBeenCalled();
 });

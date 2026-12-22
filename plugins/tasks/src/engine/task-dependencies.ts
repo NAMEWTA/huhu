@@ -4,7 +4,7 @@ import { idFromFilename, parseTaskBody, versionOf, type Entity, type SemanticRep
 import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
 import { computeTaskBoard } from "../shared/task-board.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 
 const graphWrites = new WriteQueue();
