@@ -6,7 +6,7 @@ import { VaultFiles } from "../../../packages/vault/src/write.js";
 import { deriveKek, keyCheck, newDataKey, newKdf, open, seal } from "../src/engine/crypto.js";
 import { SafeStore, wrappingContext } from "../src/engine/store.js";
 
-/** Generate the retired on-disk shape for compatibility regressions in a test-owned Vault. */
+/** Test-only bytes for rejection and preservation checks. Never used to load an old Safe. */
 export async function writeLegacyItem(root: string, input: { masterPassword: string; value: string; type: "password" | "ssh-key" | "token" | "env"; allowedModules: string[] }) {
   const vault = realpathSync.native(root);
   const relative = path.relative(realpathSync.native(tmpdir()), vault);

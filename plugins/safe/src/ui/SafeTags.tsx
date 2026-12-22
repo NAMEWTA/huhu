@@ -1,4 +1,4 @@
-import { type DialogPresentation, Select, Button, Dialog, IconButton } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, ConfirmDialog, Dialog, IconButton } from "@huhu/ui";
 import { CapabilityError, useDraftDismissal, useEngine, type ModuleProps } from "@huhu/workbench";
 import { Pencil, Trash2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -94,7 +94,7 @@ export function TagManager({
 
   useLayoutEffect(() => {
     if (view.kind === "list") root.current?.querySelector<HTMLElement>("h3")?.focus();
-    else root.current?.querySelector<HTMLElement>(view.kind === "delete" ? "button" : "input")?.focus();
+    else root.current?.querySelector<HTMLInputElement>("input")?.focus();
   }, [view.kind]);
 
   function open(next: ManagerView) {
@@ -158,10 +158,31 @@ export function TagManager({
     }
   }
 
+  if (view.kind === "delete") {
+    return (
+      <ConfirmDialog
+        {...(presentation ?? { open: true })}
+        title="删除标签"
+        testId="safe-tag-dialog"
+        error={error}
+        loading={pending}
+        danger={!conflict}
+        cancelLabel="取消删除"
+        confirmLabel={conflict ? "重读标签" : "确认删除标签"}
+        onCancel={close}
+        onConfirm={() => void submit(conflict)}
+      >
+        <p>
+          删除「{view.tag.name}」后，将解除 {counts.get(view.tag.tagId) ?? 0} 个条目的标签关联。条目和账号会保留。
+        </p>
+      </ConfirmDialog>
+    );
+  }
+
   return (
     <Dialog
       {...(presentation ?? { open: true })}
-      title={view.kind === "list" ? "标签管理" : view.kind === "delete" ? "删除标签" : view.kind === "update" ? "编辑标签" : "新建标签"}
+      title={view.kind === "list" ? "标签管理" : view.kind === "update" ? "编辑标签" : "新建标签"}
       testId="safe-tag-dialog"
       formWidth="narrow"
       onClose={close}
@@ -171,25 +192,17 @@ export function TagManager({
           <Button onClick={close}>完成</Button>
         ) : (
           <>
-            {view.kind !== "delete" ? (
-              <Button disabled={pending} onClick={close}>
-                返回标签管理
-              </Button>
-            ) : null}
+            <Button disabled={pending} onClick={close}>
+              返回标签管理
+            </Button>
             {conflict ? (
               <Button disabled={pending} onClick={() => void submit(true)}>
                 重读标签
               </Button>
             ) : null}
-            {view.kind === "delete" ? (
-              <Button variant="danger" loading={pending} disabled={conflict} onClick={() => void submit()}>
-                确认删除标签
-              </Button>
-            ) : (
-              <Button type="submit" form={formId} variant="primary" loading={pending} disabled={conflict}>
-                保存标签
-              </Button>
-            )}
+            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={conflict}>
+              保存标签
+            </Button>
           </>
         )
       }
@@ -218,15 +231,6 @@ export function TagManager({
             )}
             <Button variant="primary" onClick={() => open({ kind: "create" })}>
               新建标签
-            </Button>
-          </>
-        ) : view.kind === "delete" ? (
-          <>
-            <p>
-              删除「{view.tag.name}」后，将解除 {counts.get(view.tag.tagId) ?? 0} 个条目的标签关联。条目和账号会保留。
-            </p>
-            <Button disabled={pending} onClick={close}>
-              取消删除
             </Button>
           </>
         ) : (

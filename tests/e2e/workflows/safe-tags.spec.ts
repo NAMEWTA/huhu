@@ -95,7 +95,7 @@ test("保险箱操作同排，行内编辑独立于选中项，账号字段顺�
     await expect(editor.getByLabel("账号（必填）")).toBeFocused();
     await editor.screenshot({ path: test.info().outputPath("add.png"), animations: "disabled" });
     const fields = ["账号（必填）", "密码", "手机号", "邮箱", "备注"].map((name) => editor.getByLabel(name, { exact: true }));
-    for (const field of fields.slice(1)) {
+    for (const field of [fields[1]!, editor.getByRole("button", { name: "显示密码" }), editor.getByRole("button", { name: "生成随机密码" }), ...fields.slice(2)]) {
       await page.keyboard.press("Tab");
       await expect(field).toBeFocused();
     }
@@ -295,8 +295,8 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
     await expect(row("合成条目甲")).toContainText(extra);
     const call = await desktopCall(page);
     const session = await call<{ instanceId: string; generation: number }>("safe.status");
-    const index = await call<{ entries: Array<{ entryId: string }> }>("safe.entries.list", { session });
-    const details = await Promise.all(index.entries.map(({ entryId }) => call<{ tagIds: string[]; accounts: unknown[] }>("safe.entries.get", { session, entryId })));
+    const { entries: details } = await call<{ entries: Array<{ tagIds: string[]; accounts: unknown[] }> }>("safe.entries.summaryList", { session });
+    expect(JSON.stringify(details).includes(secretWord)).toBe(false);
     expect(details.map((entry) => entry.tagIds.length).sort()).toEqual([0, 1]);
     expect(details.map((entry) => entry.accounts.length)).toEqual([1, 1]);
 
@@ -314,7 +314,8 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
   }
 });
 
-test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁定拦截迟到复制", async () => {
+test("保险箱复制所选账号，连续复制不误清，剪贴板拒绝有反馈且锁定拦截迟到复制", async () => {
+  test.setTimeout(90_000);
   const { app, page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const value = "synthetic-third-clipboard-value";
   const sentinel = `huhu-e2e-clipboard-${crypto.randomUUID()}`;
@@ -351,7 +352,7 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
           else clipboard.clear();
         };
       },
-      [value, sentinel],
+      [value, "synthetic-second-clipboard-value", sentinel],
     );
     await copy.click();
     await expect(page.getByText("已复制密码。", { exact: true })).toBeVisible();
@@ -365,6 +366,16 @@ test("保险箱只复制所选第三个账号，剪贴板拒绝有反馈且锁�
     await paste.press(process.platform === "darwin" ? "Meta+V" : "Control+V");
     await expect(paste).toHaveValue(value);
     await paste.evaluate((input) => input.remove());
+    const countdown = page.getByTestId("safe-clipboard-countdown");
+    await expect(countdown).toBeVisible();
+    await expect(countdown).toHaveText(/将在 (?:1\d|20) 秒后/, { timeout: 15_000 });
+    await page.getByTestId("safe-account-row").filter({ hasText: "第二账号" }).click();
+    await copy.click();
+    await expect(countdown).toHaveText(/将在 (?:2\d|30) 秒后/);
+    // The first 30-second deadline has now passed, while the second copy still has time left.
+    await expect(countdown).toHaveText(/将在 [4-8] 秒后/, { timeout: 28_000 });
+    expect(await app.evaluate(async ({ clipboard }) => (await clipboard.readText()) === "synthetic-second-clipboard-value")).toBe(true);
+    await page.getByTestId("safe-account-row").filter({ hasText: "第三账号" }).click();
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;
       clipboard.writeText = (...args) => {
@@ -518,7 +529,7 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     let fetched: boolean | undefined;
     const release = Promise.withResolvers<void>();
     await page.route("**/api/v1/call", async (route) => {
-      if (route.request().postDataJSON()?.capability !== "safe.tags.list") return route.continue();
+      if (route.request().postDataJSON()?.capability !== "safe.entries.summaryList") return route.continue();
       const response = await route.fetch();
       try {
         fetched = (await response.json()).ok === true;
@@ -686,7 +697,7 @@ test("J14 初设、错误解锁与访问记录只使用隔离的演示库", asyn
     await unlockInput.press("Enter");
     await expect(unlockInput).toHaveAccessibleDescription("主密码不正确", { timeout: 15_000 });
     await expect(unlockInput).toBeFocused();
-    await expect(unlockInput).toHaveValue("");
+    await expect(unlockInput).toHaveValue(master + "-wrong");
     await unlockInput.fill(master);
     await unlockInput.press("Enter");
     await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
@@ -697,6 +708,54 @@ test("J14 初设、错误解锁与访问记录只使用隔离的演示库", asyn
     await expect(audit.locator("time").first()).toBeVisible();
     expect((await audit.textContent())?.includes(master)).toBe(false);
     await expect(page.getByTestId("safe-unlocked")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("保险箱改密校验与回读，在工作台使用全局命令锁定", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const next = "Synthetic-passphrase-94";
+    await page.getByTestId("safe-open-settings").click();
+    const settings = page.getByTestId("safe-settings");
+    const current = settings.getByLabel("当前主密码", { exact: true });
+    const first = settings.getByLabel("新主密码", { exact: true });
+    const confirm = settings.getByLabel("确认新主密码", { exact: true });
+    const submit = settings.getByRole("button", { name: "修改主密码" });
+    await current.fill(master);
+    await first.fill("lowercaseonly");
+    await confirm.fill("lowercaseonly");
+    await expect(first).toHaveAccessibleDescription(/强度不足/);
+    await expect(submit).toBeDisabled();
+    await first.fill(next);
+    await expect(confirm).toHaveAccessibleDescription("两次输入的新主密码不一致");
+    await expect(submit).toBeDisabled();
+    await confirm.fill(next);
+    await submit.click();
+    await expect(settings.getByText("主密码已修改")).toBeVisible({ timeout: 15_000 });
+    for (const field of [current, first, confirm]) await expect(field).toHaveValue("");
+    const tabs = page.getByTestId("workbench-tabs");
+    await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
+    await expect(settings).toHaveCount(0);
+    expect(await call("safe.status")).toMatchObject({ locked: false });
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByTestId("command-palette");
+    await palette.getByRole("combobox").fill("立即锁定保险箱");
+    await palette.getByRole("option").filter({ hasText: "立即锁定保险箱" }).click();
+    await expect.poll(() => call("safe.status")).toMatchObject({ locked: true });
+    await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+    const unlockInput = page.getByTestId("safe-locked").getByLabel("主密码", { exact: true });
+    await unlockInput.fill(master);
+    await unlockInput.press("Enter");
+    await expect(unlockInput).toHaveAccessibleDescription("主密码不正确", { timeout: 15_000 });
+    await expect(unlockInput).toHaveValue(master);
+    await unlockInput.fill(next);
+    await unlockInput.press("Enter");
+    await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
   } finally {
     await close();
   }
@@ -785,7 +844,12 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
     await expect(detail).toContainText("已核对");
     await checkValue(fixture(1));
     await edit.click();
-    await replacement.fill(fixture(3));
+    await editor.getByRole("button", { name: "生成随机密码" }).click();
+    expect(await replacement.evaluate((input: HTMLInputElement) => /^[a-zA-Z0-9_-]{24}$/.test(input.value))).toBe(true);
+    await editor.getByRole("button", { name: "显示密码", exact: true }).click();
+    await expect(replacement).toHaveAttribute("type", "text");
+    await editor.getByRole("button", { name: "隐藏密码", exact: true }).click();
+    await expect(replacement).toHaveAttribute("type", "password");
     await clear.check();
     await expect(replacement).toBeDisabled();
     await clear.uncheck();

@@ -1,12 +1,30 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { DialogPresence, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, PageHead, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import {
+  DialogPresence,
+  controlMotion,
+  copyDeferredText,
+  copyText,
+  readClipboardText,
+  Badge,
+  Button,
+  CopyFeedbackButton,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  IconButton,
+  MasterDetailPane,
+  PageHead,
+  SearchBox,
+  SwipeActionRow,
+  type MasterDetailLayout,
+} from "@huhu/ui";
 import { InitialAvatar, useInitialTransition } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient, type ModuleProps } from "@huhu/workbench";
 import { Eye, EyeOff, KeyRound, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
-import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
+import type { EntryDetail, EntrySummaryList, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
 import { TagBadge, TagManager } from "./SafeTags.js";
 
@@ -38,27 +56,11 @@ function sessionEnded(error: unknown): boolean {
 }
 
 async function readCatalog(engine: EngineClient, session: SafeSession, signal: AbortSignal): Promise<Catalog> {
-  // The index exposes IDs and revisions only. Fetch details for the unlocked list
-  // and keep them in this workspace's memory for search and account switching.
   for (let attempt = 0; attempt < 3; attempt++) {
     signal.throwIfAborted();
-    const [index, directory] = await Promise.all([engine.call<z.output<typeof EntryIndex>>("safe.entries.list", { session }, { signal }), engine.call<z.output<typeof TagList>>("safe.tags.list", { session }, { signal })]);
-    if (directory.revision !== index.revision) continue;
-    const entries: PersonalEntry[] = [];
-    // Leave room for the workbench's other calls to the same engine.
-    try {
-      for (let start = 0; start < index.entries.length; start += 8) {
-        signal.throwIfAborted();
-        const batch = index.entries.slice(start, start + 8);
-        entries.push(...(await Promise.all(batch.map(({ entryId }) => engine.call<PersonalEntry>("safe.entries.get", { session, entryId }, { signal })))));
-      }
-    } catch (error) {
-      if (error instanceof CapabilityError && error.code === "NOT_FOUND") continue;
-      throw error;
-    }
-    if (entries.every((entry, indexPosition) => entry.revision === index.entries[indexPosition]?.revision)) {
-      return { revision: index.revision, entries: entries.reverse(), tags: directory.tags };
-    }
+    const [summary, directory] = await Promise.all([engine.call<z.output<typeof EntrySummaryList>>("safe.entries.summaryList", { session }, { signal }), engine.call<z.output<typeof TagList>>("safe.tags.list", { session }, { signal })]);
+    signal.throwIfAborted();
+    if (directory.revision === summary.revision) return { revision: summary.revision, entries: summary.entries.toReversed(), tags: directory.tags };
   }
   throw new Error("Safe changed while reading");
 }
@@ -106,7 +108,6 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const [outerLayout, setOuterLayout] = useState<MasterDetailLayout>("split");
   const [innerLayout, setInnerLayout] = useState<MasterDetailLayout>("split");
-  const keepRemoval = useRef<HTMLButtonElement>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const search = useRef<HTMLDivElement>(null);
   const entryHeading = useRef<HTMLHeadingElement>(null);
@@ -119,6 +120,7 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
 
   /** 锁库或会话结束：同一次提交里丢掉目录、选择和所有对话框，离场层与分栏里不会留下明文。 */
   function clearSensitive() {
+    ++catalogEpoch.current;
     lifetime.current?.abort();
     pendingDialogFocus.current = false;
     focusWithin.current = null;
@@ -150,7 +152,7 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
     if (event.vaultId !== engine.vaultId) return;
     if (event.type === "safe.locked") {
       const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
-      if (lock.success && instanceId === lock.data.instanceId && generation <= lock.data.generation) clearSensitive();
+      if (lock.success && instanceId === lock.data.instanceId && generation <= lock.data.generation) endSession();
     }
     if (event.type === "engine.closing") endSession();
     if (event.type === "plugin.stateChanged") {
@@ -179,21 +181,11 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
   }
 
   useLayoutEffect(() => {
+    clearSensitive();
     const controller = new AbortController();
     lifetime.current = controller;
-    pendingDialogFocus.current = false;
-    focusWithin.current = null;
-    setCatalog(null);
-    setQuery("");
-    setTagFilter([]);
-    setManagingTags(false);
-    setSelection(null);
-    setPane("entries");
-    setEditor(null);
-    setRemoval(null);
     setRemoving(false);
     setRemoveError(null);
-    setSaved(false);
     setLoadError(false);
     load(controller.signal);
     return () => {
@@ -658,7 +650,7 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
                   </section>
                 }
                 detail={
-                  <section className="hu-panel-frame hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
+                  <section className="hu-panel-frame safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
                     {entry && account ? (
                       <CurrentDetail>
                         <div className="shell-card-head">
@@ -753,31 +745,17 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
           <DialogPresence afterClose={afterDialogClose}>
             {(presentation) =>
               removal ? (
-                <Dialog
+                <ConfirmDialog
                   key={removal.kind}
                   {...presentation}
                   title={removal.kind === "entry" ? "删除整个条目" : "删除账号"}
                   testId="safe-remove-confirmation"
                   error={removeError}
-                  busy={removing}
-                  initialFocusRef={keepRemoval}
-                  onClose={() => {
-                    if (!removing) setRemoval(null);
-                  }}
-                  actions={
-                    <>
-                      <Button ref={keepRemoval} disabled={removing} onClick={() => setRemoval(null)}>
-                        取消
-                      </Button>
-                      {lastAccount ? (
-                        <Button onClick={() => confirmRemove({ kind: "entry", entry: removal.entry })}>删除整个条目…</Button>
-                      ) : (
-                        <Button variant="danger" loading={removing} onClick={() => void remove()}>
-                          {removal.kind === "entry" ? "确认删除条目" : "确认删除账号"}
-                        </Button>
-                      )}
-                    </>
-                  }
+                  loading={removing}
+                  danger={!lastAccount}
+                  onCancel={() => setRemoval(null)}
+                  confirmLabel={lastAccount ? "删除整个条目…" : removal.kind === "entry" ? "确认删除条目" : "确认删除账号"}
+                  onConfirm={() => (lastAccount ? confirmRemove({ kind: "entry", entry: removal.entry }) : void remove())}
                 >
                   {removal.kind === "entry" ? (
                     <p>
@@ -792,7 +770,7 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
                       从「{removal.entry.name}」移除账号「{removal.account.account}」。
                     </p>
                   )}
-                </Dialog>
+                </ConfirmDialog>
               ) : null
             }
           </DialogPresence>
@@ -826,7 +804,8 @@ function PasswordValue({
 }) {
   const [revealed, setRevealed] = useState<{ value: string; mask: number } | null>(null);
   const password = revealed?.mask === mask ? revealed.value : null;
-  const [pending, setPending] = useState<"reveal" | "copy" | null>(null);
+  const [pending, setPending] = useState<"reveal" | "copy" | "clear" | null>(null);
+  const [canClear, setCanClear] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [clearAt, setClearAt] = useState(0);
   const [clipboardSeconds, setClipboardSeconds] = useState(0);
@@ -867,7 +846,7 @@ function PasswordValue({
     }
   }, [visible, mask]);
 
-  async function act(action: "reveal" | "copy") {
+  async function act(action: "reveal" | "copy" | "clear") {
     if (!visible || active.current) return false;
     if (action === "reveal" && password !== null) {
       setRevealed(null);
@@ -875,7 +854,7 @@ function PasswordValue({
     }
     const sessionSignal = getSessionSignal();
     if (!sessionSignal || sessionSignal.aborted) return false;
-    const desktop = action === "copy" ? host() : undefined;
+    const desktop = host();
     const controller = new AbortController();
     const signal = AbortSignal.any([sessionSignal, controller.signal]);
     active.current = controller;
@@ -893,17 +872,44 @@ function PasswordValue({
         setRevealed({ value, mask });
         return;
       }
-      const result = await copyDeferredText(readPassword, desktop?.copyText ? (value) => desktop.copyText(value, { clearAfterMs: 30_000 }) : undefined);
+      if (action === "clear") {
+        // Reauthorize instead of keeping a plaintext copy for comparison.
+        const value = await readPassword();
+        const current = await readClipboardText();
+        signal.throwIfAborted();
+        if (current.status !== "read") throw new Error("Clipboard unavailable");
+        if (current.text !== value) setFeedback("剪贴板内容已改变，未清空。");
+        else {
+          if ((await copyText("")) !== "copied") throw new Error("Clipboard write failed");
+          signal.throwIfAborted();
+          setFeedback("已清空剪贴板。");
+        }
+        setCanClear(false);
+        return;
+      }
+      const result = await copyDeferredText(
+        readPassword,
+        desktop?.copyText
+          ? async (value) => {
+              signal.throwIfAborted();
+              if (value.length > 100_000) throw new Error("Clipboard limit exceeded");
+              await desktop.copyText(value, { clearAfterMs: 30_000 });
+            }
+          : undefined,
+      );
       if (result !== "copied") throw new DOMException("Clipboard write failed", result === "unavailable" ? "NotSupportedError" : "NotAllowedError");
-      if (desktop?.copyText && !signal.aborted) {
+      signal.throwIfAborted();
+      if (!desktop?.copyText) setCanClear(true);
+      else {
         setClipboardSeconds(30);
         setClearAt(Date.now() + 30_000);
       }
-      return !signal.aborted;
+      return true;
     } catch (cause) {
       if (signal.aborted) return false;
       if (sessionEnded(cause)) onSessionEnded();
       else if (action === "reveal") setFeedback("无法显示当前账号的密码，请重试。");
+      else if (action === "clear") setFeedback("无法清空剪贴板，请检查权限或手动复制其他文本覆盖。");
       else throw cause;
       return false;
     } finally {
@@ -918,16 +924,16 @@ function PasswordValue({
   if (!hasPassword) return <span data-testid="secret-value">未设置</span>;
   return (
     <>
-      <div className="hu-secret-value" data-control-toolbar="">
+      <div className="safe-secret-value" data-control-toolbar="">
         <code data-testid="secret-value">{visible && password !== null ? password || "未设置" : "••••••••"}</code>
-        <Button controlSize="compact" icon={password === null ? Eye : EyeOff} disabled={!visible || pending === "copy"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
+        <Button controlSize="compact" icon={password === null ? Eye : EyeOff} disabled={!visible || pending === "copy" || pending === "clear"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
           {pending === "reveal" ? "正在读取" : password === null ? "显示密码" : "隐藏密码"}
         </Button>
         {visible && (
           <CopyFeedbackButton
             label="复制密码"
             text="复制密码"
-            disabled={pending === "reveal"}
+            disabled={pending === "reveal" || pending === "clear"}
             onCopy={() => act("copy")}
             successMessage="已复制密码。"
             errorMessage={(cause) => {
@@ -938,6 +944,14 @@ function PasswordValue({
           />
         )}
       </div>
+      {visible && !host()?.copyText && (
+        <div className="safe-readable-field">
+          <span>Web 端请手动清空剪贴板。关闭页面或拒绝授权后，无法保证自动清空。</span>
+          <Button controlSize="compact" disabled={!canClear || !!pending} loading={pending === "clear"} onClick={() => void act("clear")}>
+            清空剪贴板
+          </Button>
+        </div>
+      )}
       {visible && clearAt && clipboardSeconds > 0 ? (
         <Badge>
           <span className="safe-time" data-testid="safe-clipboard-countdown">

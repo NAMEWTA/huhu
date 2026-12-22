@@ -25,6 +25,7 @@
       "safe.entries.create",
       "safe.entries.update",
       "safe.entries.list",
+      "safe.entries.summaryList",
       "safe.entries.get",
       "safe.entries.delete",
       "safe.accounts.create",

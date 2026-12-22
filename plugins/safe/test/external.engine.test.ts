@@ -148,7 +148,7 @@ engineTest(
       expect((await discovery(http.token)).some((name) => name.startsWith("safe."))).toBe(false);
       expectCode(await httpCall("safe.accounts.reveal"), "CAPABILITY_NOT_EXPOSED");
       expectCode(await request(e, other.token, "safe.items.reveal", { id: legacy.id }), "CAPABILITY_NOT_FOUND");
-      expect(success(await desktop("safe.unlock", { password: masterPassword }))).toEqual({ ok: true });
+      expectCode(await desktop("safe.unlock", { password: masterPassword }), "INTERNAL");
       expect([legacy.metadataPath, legacy.sealedPath].map((file) => readFileSync(file))).toEqual(originalLegacy);
       await allow("safe.status", true);
 
@@ -315,6 +315,17 @@ engineTest(
 
       const original = Safe.prototype.revealAccount;
       const reveal = (key: string) => outside("safe.accounts.reveal", { ...entry, accountId: made.accountIds[0]! }, key);
+      expectCode(await outside("safe.entries.summaryList", { session }), "CAPABILITY_NOT_EXPOSED");
+      const guarded = vi.spyOn(Safe.prototype, "revealAccount");
+      try {
+        await allow("safe.accounts.reveal", false);
+        expectCode(await reveal(randomUUID()), "CAPABILITY_NOT_EXPOSED");
+        await allow("safe.accounts.reveal", true);
+        expectCode(await outside("safe.accounts.reveal", { ...entry, session: own, accountId: made.accountIds[0]! }), "PERMISSION_DENIED");
+        expect(guarded).not.toHaveBeenCalled();
+      } finally {
+        guarded.mockRestore();
+      }
       async function interruptRead(interrupt: () => Promise<unknown>, expected: string) {
         const ready = signal(),
           release = signal();

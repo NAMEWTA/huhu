@@ -354,7 +354,6 @@ test("编辑写入中断后重开仍只读旧版，保留未发布的密文并�
   const manifest = path.join(current, "manifest.json");
   const original = readFileSync(manifest);
   const files = path.join(current, "entries");
-  const published = readFileSync(path.join(files, `${entryId}-1.bin`));
   const write = engine.vault.files.write.bind(engine.vault.files);
   const mock = vi.spyOn(engine.vault.files, "write").mockImplementation((file, bytes, options) => {
     if (file.endsWith("/manifest.json")) return Promise.reject(new Error("controlled manifest failure"));
@@ -406,7 +405,7 @@ test("编辑写入中断后重开仍只读旧版，保留未发布的密文并�
   expect(prior.accounts[2]?.hasPassword).toBe(true);
   expect(await reopened.client.call("safe.accounts.update", { ...request, session: next })).toEqual({ entryId, accountId: accountIds[2], revision: 3, hasPassword: false });
   expect(readFileSync(orphan).equals(unpublished)).toBe(true);
-  expect(readFileSync(path.join(files, `${entryId}-1.bin`)).equals(published)).toBe(true);
+  expect(existsSync(path.join(files, `${entryId}-1.bin`))).toBe(false);
   expect((await reopened.client.call<Detail>("safe.entries.get", { session: next, entryId })).revision).toBe(3);
 }, 30_000);
 
@@ -437,6 +436,10 @@ test("桌面工作台一次保存三个账号，重开逐项读回且磁盘与�
   expect(await codeOf(reopened.client.call("safe.entries.get", { session: scope, entryId: receipt.entryId }))).toBe("SAFE_LOCKED");
   expect(await reopened.client.call<EntryIndex>("safe.entries.list", { session: next })).toEqual({ revision: 1, entries: [{ entryId: receipt.entryId, revision: 1 }] });
   const detail = await reopened.client.call<{ name: string; url: string; accounts: Array<Record<string, unknown>> }>("safe.entries.get", { session: next, entryId: receipt.entryId });
+  expect(await codeOf(reopened.client.call("safe.entries.summaryList", { session: scope }))).toBe("SAFE_LOCKED");
+  const summary = await reopened.client.call<{ revision: number; entries: Detail[] }>("safe.entries.summaryList", { session: next });
+  expect(summary).toEqual({ revision: 1, entries: [detail] });
+  expect(data.accounts.some(({ password }) => password && JSON.stringify(summary).includes(password))).toBe(false);
   expect(detail.name === data.name && detail.url === data.url).toBe(true);
   expect(detail.accounts.map((account) => account.accountId)).toEqual(receipt.accountIds);
   for (const [i, expected] of data.accounts.entries()) {

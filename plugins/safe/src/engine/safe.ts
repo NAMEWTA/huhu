@@ -4,7 +4,7 @@ import path from "node:path";
 import { HuhuError, errors, type EventPayload, type EventType } from "@huhu/contracts";
 import { checkMatches, deriveKek, keyCheck, newDataKey, newKdf, open, seal, SealError } from "./crypto.js";
 import type { CreateAccount, CreateEntry, CreateTag, DeleteAccount, DeleteEntry, DeleteTag, EditTarget, SafeSession, StoredEntry, Tag, TagFields, UpdateAccount, UpdateEntry, UpdateTag } from "./personal.js";
-import { AUTO_LOCK_MINUTES, SAFE_FORMAT, authenticateManifest, corruptStore, SafeStore, wrappingContext, type CurrentSafe, type EntryPrecondition, type Keyring, type LoadedSafe, type SafeFiles } from "./store.js";
+import { AUTO_LOCK_MINUTES, SAFE_FORMAT, authenticateManifest, corruptStore, SafeStore, wrappingContext, type CurrentSafe, type EntryPrecondition, type Keyring, type SafeFiles } from "./store.js";
 
 export interface SafeAccess {
   check(): void;
@@ -81,7 +81,7 @@ export class Safe {
   }
   private storageState(): ReturnType<SafeStore["load"]> {
     const state = this.store.load();
-    if (state.kind === "ready" && state.manifest?.checksum === this.damagedManifest) {
+    if (state.kind === "ready" && state.manifest.checksum === this.damagedManifest) {
       if (this.session) this.invalidate("corrupt");
       return { kind: "corrupt", file: "manifest.json" };
     }
@@ -228,18 +228,18 @@ export class Safe {
     });
   }
 
-  private requireStore(): LoadedSafe {
+  private requireStore(): CurrentSafe {
     const state = this.storageState();
     if (state.kind === "corrupt") throw corruptStore(state.file);
     if (state.kind === "empty") throw errors.invalidInput("保险箱尚未设置");
     return state;
   }
 
-  private checkManifest(store: LoadedSafe, dk: Buffer): void {
+  private checkManifest(store: CurrentSafe, dk: Buffer): void {
     try {
       authenticateManifest(store, dk);
     } catch (error) {
-      this.damagedManifest = store.manifest?.checksum ?? null;
+      this.damagedManifest = store.manifest.checksum;
       throw error;
     }
   }
@@ -264,7 +264,7 @@ export class Safe {
     return Math.max(0, Math.ceil((this.cooldownUntil - this.d.now()) / 1000));
   }
 
-  private async unwrap(password: string, store: LoadedSafe, guard: () => void, subject?: string): Promise<Buffer> {
+  private async unwrap(password: string, store: CurrentSafe, guard: () => void, subject?: string): Promise<Buffer> {
     const cooldownSeconds = this.cooldownRemaining();
     if (cooldownSeconds) throw new HuhuError("SAFE_BAD_PASSWORD", `尝试过多，请 ${cooldownSeconds} 秒后再试`, { details: { cooldownSeconds } });
     const { ring } = store;
@@ -367,12 +367,11 @@ export class Safe {
     return this.runSession(async (assertCurrent, dk) => {
       access.check();
       const store = this.requireStore();
-      if (!store.manifest) throw errors.invalidInput("个人条目需要当前格式的保险箱");
       const guard = () => {
         access.check();
         assertCurrent();
       };
-      const result = await operation({ ...store, manifest: store.manifest }, dk, guard);
+      const result = await operation(store, dk, guard);
       guard();
       return result;
     }, session);
@@ -519,6 +518,14 @@ export class Safe {
     }));
   }
 
+  summaryList(session: SafeSession, access: SafeAccess) {
+    return this.withPersonalSession(session, access, (store, dk) => {
+      const entries = Object.keys(store.manifest.entries).map((id) => this.entrySummary(store, dk, id));
+      this.store.assertVersion(store);
+      return { revision: store.manifest.revision, entries };
+    });
+  }
+
   listTags(session: SafeSession, access: SafeAccess) {
     return this.withPersonalSession(session, access, (store, dk) => ({ revision: store.manifest.revision, tags: this.store.readTags(store, dk) }));
   }
@@ -580,11 +587,13 @@ export class Safe {
     });
   }
 
+  private entrySummary(store: CurrentSafe, dk: Buffer, entryId: string) {
+    const { accounts, ...entry } = this.store.readEntry(store, dk, entryId);
+    return { ...entry, accounts: accounts.map(({ password, ...fields }) => ({ ...fields, hasPassword: password.length > 0 })) };
+  }
+
   getEntry(session: SafeSession, entryId: string, access: SafeAccess) {
-    return this.withPersonalSession(session, access, (store, dk) => {
-      const { accounts, ...entry } = this.store.readEntry(store, dk, entryId);
-      return { ...entry, accounts: accounts.map(({ password, ...fields }) => ({ ...fields, hasPassword: password.length > 0 })) };
-    });
+    return this.withPersonalSession(session, access, (store, dk) => this.entrySummary(store, dk, entryId));
   }
 
   revealAccount(session: SafeSession, entryId: string, accountId: string, access: SafeAccess) {

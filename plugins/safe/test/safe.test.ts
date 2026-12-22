@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { VaultFiles } from "../../../packages/vault/src/write.js";
 import * as crypto from "../src/engine/crypto.js";
-import { deriveKek, keyCheck, newKdf, open, seal, SealError } from "../src/engine/crypto.js";
+import { deriveKek, newKdf, open, seal, SealError } from "../src/engine/crypto.js";
 import { CreateEntry } from "../src/engine/personal.js";
 import { Safe } from "../src/engine/safe.js";
-import { SafeStore } from "../src/engine/store.js";
+import { SafeStore, safeGitSnapshots, withSafePackageSnapshot } from "../src/engine/store.js";
 import { writeLegacyItem } from "./legacy-fixture.js";
 import { signal } from "./signal.js";
 
@@ -201,22 +201,31 @@ describe("设置与解锁", () => {
     expect(readFileSync(ring)).toEqual(original);
     await safe.unlock(PW);
   });
-  test("仅凭旧格式 keyring 仍能解锁，且不创建当前格式文件或改写 keyring", async () => {
-    const { safe, dir } = setup();
-    const kdf = newKdf(FAST);
-    const kek = await deriveKek(PW, kdf);
-    const dk = Buffer.alloc(32, 9);
-    const wrappedKey = seal(kek, dk, "huhu-safe/dk").toString("base64");
-    const ring = JSON.stringify({ kdf, wrappedKey, keyCheck: keyCheck(dk), createdAt: "2026-11-20T00:00:00.000Z", autoLockMinutes: 5, lockOnLeave: false });
-    kek.fill(0);
-    dk.fill(0);
-    mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, "keyring.json");
-    writeFileSync(file, ring);
-    await safe.unlock(PW);
-    expect(safe.status()).toMatchObject({ locked: false, initialized: true });
-    expect(readFileSync(file, "utf8")).toBe(ring);
-    expect(existsSync(path.join(dir, "current"))).toBe(false);
+  test.each(["仅有旧环", "新旧环混合", "清单损坏"] as const)("%s 拒绝解锁、初始化和导出，磁盘逐字节不变", async (scenario) => {
+    const { safe, root, dir, files } = setup();
+    if (scenario === "仅有旧环") {
+      await writeLegacyItem(root, { masterPassword: PW, value: "retired-test-item", type: "token", allowedModules: ["ssh"] });
+    } else {
+      await safe.setup(PW);
+      await safe.createEntry(personalEntry(safe, "fixture"), local);
+      safe.lock();
+      if (scenario === "新旧环混合") {
+        const old = setup();
+        await writeLegacyItem(old.root, { masterPassword: PW, value: "old", type: "token", allowedModules: [] });
+        writeFileSync(path.join(dir, "keyring.json"), readFileSync(path.join(old.dir, "keyring.json")));
+      } else writeFileSync(path.join(dir, "current", "manifest.json"), "{damaged");
+    }
+    const bytes = () =>
+      readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => [path.join(item.parentPath, item.name), readFileSync(path.join(item.parentPath, item.name))]);
+    const before = bytes();
+    expect(safe.status()).toMatchObject({ initialized: true, locked: true, corrupt: true });
+    for (const call of [() => safe.unlock(PW), () => safe.setup(PW), () => withSafePackageSnapshot(files, async () => undefined)]) {
+      await expect(call()).rejects.toThrow(scenario === "清单损坏" ? /manifest.json.*损坏/ : /旧格式/);
+      expect(bytes()).toEqual(before);
+    }
+    if (scenario === "仅有旧环") expect(existsSync(path.join(dir, "current"))).toBe(false);
   });
   test("密码太短拒绝；设置后可解锁；重复设置拒绝", async () => {
     const { safe } = setup();
@@ -342,6 +351,29 @@ describe("个人条目与旧数据保全", () => {
     expect(contains(root)).toBe(false);
   });
 
+  test("显示密码在解密前和交付前复核权限，读取期间撤权不交付明文", async () => {
+    const { safe } = setup();
+    await safe.setup(PW);
+    const { entryId, accountIds } = await safe.createEntry(personalEntry(safe, "sensitive fixture"), local);
+    const session = currentSession(safe);
+    const read = vi.spyOn(SafeStore.prototype, "readEntry");
+    let allowed = false;
+    const access = {
+      subject: "http",
+      check() {
+        if (!allowed) throw new Error("权限已撤销");
+      },
+    };
+    const reveal = () => safe.revealAccount(session, entryId, accountIds[0]!, access);
+    await expect(reveal()).rejects.toThrow("权限已撤销");
+    expect(read).not.toHaveBeenCalled();
+    allowed = true;
+    const pending = reveal();
+    expect(read).toHaveBeenCalledOnce();
+    allowed = false;
+    await expect(pending).rejects.toThrow("权限已撤销");
+  });
+
   test("主密码轮换只替换包裹，同一账号密文及清单字节保留", async () => {
     const { safe, dir } = setup();
     await safe.setup(PW);
@@ -362,17 +394,105 @@ describe("个人条目与旧数据保全", () => {
     expect(readFileSync(ringFile)).not.toEqual(before[2]);
   });
 
-  test("退役保险箱仍能校验原主密码，启动、锁定、失败的个人条目读取均保全旧文件", async () => {
-    const { safe, dir, root } = setup();
-    const item = await writeLegacyItem(root, { masterPassword: PW, value: "synthetic-retired-marker", type: "token", allowedModules: ["ssh"] });
-    const files = [path.join(dir, "keyring.json"), item.metadataPath, item.sealedPath];
-    const original = files.map((file) => readFileSync(file));
-    await safe.unlock(PW);
-    expect(safe.status()).toMatchObject({ initialized: true, locked: false, corrupt: false });
-    await expect(safe.listEntries(currentSession(safe), local)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  test("发布新清单后回收已替换的条目和标签，保留当前对象、非本库对象和未知文件", async () => {
+    const { safe, dir } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const made = await safe.createEntry(personalEntry(safe, "first"), local);
+    const tag = await safe.createTag({ session, expectedRevision: 1, name: "示例", color: "blue" }, local);
+    const entries = path.join(dir, "current", "entries");
+    const tags = path.join(dir, "current", "tags");
+    const old = path.join(entries, made.entryId + "-1.bin");
+    const unknown = path.join(entries, made.entryId + "-9.bin");
+    writeFileSync(unknown, readFileSync(old));
+    await safe.updateEntry({ session, entryId: made.entryId, expectedRevision: 1, name: "更新" }, local);
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(path.join(tags, "1.bin"))).toBe(true);
+    await safe.updateTag({ session, expectedRevision: 3, tagId: tag.tagId, name: "修改", color: "blue" }, local);
+    expect(readdirSync(tags)).toEqual(["2.bin"]);
+    expect((await safe.getEntry(session, made.entryId, local)).name).toBe("更新");
+    await safe.deleteEntry({ session, entryId: made.entryId, expectedRevision: 2, confirmedAccountCount: 1 }, local);
+    expect(readdirSync(entries)).toEqual([path.basename(unknown)]);
     safe.lock();
-    await expect(safe.setup(PW)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    expect(files.map((file) => readFileSync(file))).toEqual(original);
-    expect(existsSync(path.join(dir, "current"))).toBe(false);
+    await safe.unlock(PW);
+    expect((await safe.listTags(currentSession(safe), local)).tags[0]?.name).toBe("修改");
+  });
+
+  test("导出和发布按同一资料库排队，任何一方在途时都不会回收被引用的对象", async () => {
+    const { safe, root, dir, files } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
+    const old = `.huhu/safe/current/entries/${entryId}-1.bin`;
+    const entered = signal(),
+      release = signal();
+    const snapshot = withSafePackageSnapshot(new VaultFiles(root), async (required) => {
+      entered.resolve();
+      await release.promise;
+      expect(required.get(old)).toBe(
+        createHash("sha256")
+          .update(readFileSync(files.abs(old)))
+          .digest("hex"),
+      );
+    });
+    await entered.promise;
+    const staged = signal(),
+      publish = signal();
+    const write = files.write.bind(files);
+    vi.spyOn(files, "write").mockImplementation(async (file, bytes, options) => {
+      const result = await write(file, bytes, options);
+      if (file.endsWith("/manifest.json")) {
+        staged.resolve();
+        await publish.promise;
+      }
+      return result;
+    });
+    const updating = safe.updateEntry({ session, entryId, expectedRevision: 1, name: "新名称" }, local);
+    await new Promise((resolve) => setImmediate(resolve));
+    const pending = vi.mocked(files.write).mock.calls.length;
+    release.resolve();
+    await snapshot;
+    await Promise.race([staged.promise, updating]);
+    const reading = withSafePackageSnapshot(files, async (required) => [...required.keys()]);
+    try {
+      expect(pending).toBe(0);
+      expect(readdirSync(path.join(dir, "current", "entries"))).toEqual([entryId + "-1.bin"]);
+    } finally {
+      publish.resolve();
+    }
+    await updating;
+    expect(await reading).toContain(`.huhu/safe/current/entries/${entryId}-2.bin`);
+    expect(existsSync(files.abs(old))).toBe(false);
+  });
+
+  test.each(["Git 跟踪", "同步排除", "另有硬链接", "归属不明"] as const)("%s 时保留本地旧密文", async (reason) => {
+    const { safe, root, dir, files } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    await safe.createTag({ session, expectedRevision: 0, name: "首个", color: "blue" }, local);
+    const old = path.join(dir, "current", "tags", "1.bin");
+    const bytes = readFileSync(old);
+    if (reason === "Git 跟踪") {
+      mkdirSync(path.join(root, ".git"));
+      expect(safeGitSnapshots(files).capture().get(".huhu/safe/current/tags/1.bin")).toEqual(bytes);
+    } else if (reason === "同步排除") {
+      mkdirSync(path.join(root, ".huhu", "sync"));
+      writeFileSync(path.join(root, ".huhu", "sync", "config.json"), JSON.stringify({ exclude: [".huhu/safe/**"] }));
+    } else if (reason === "另有硬链接") {
+      linkSync(old, path.join(dir, "保留.bin"));
+    } else {
+      const write = files.write.bind(files);
+      vi.spyOn(files, "write").mockImplementation(async (file, data, options) => {
+        const result = await write(file, data, options);
+        if (file.endsWith("/manifest.json")) {
+          bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1;
+          writeFileSync(old, bytes);
+        }
+        return result;
+      });
+    }
+    await safe.createTag({ session, expectedRevision: 1, name: "第二个", color: "green" }, local);
+    expect(readFileSync(old)).toEqual(bytes);
+    expect((await safe.listTags(session, local)).tags).toHaveLength(2);
   });
 });

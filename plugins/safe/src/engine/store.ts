@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
@@ -38,15 +38,16 @@ const Kdf = z
     salt: z.string().refine((s) => base64(s)?.length === 16),
   })
   .refine(({ N, r }) => N * r <= KDF_PARAMS.N * KDF_PARAMS.r);
-const Ring = z.strictObject({
+const CurrentRing = z.strictObject({
   kdf: Kdf,
   wrappedKey: z.string().refine((s) => sealedSize(s, 32)),
   keyCheck: z.string().refine((s) => base64(s)?.length === 32),
   createdAt: z.iso.datetime(),
   autoLockMinutes: z.number().refine((n) => AUTO_LOCK_MINUTES.some((minutes) => minutes === n)),
   lockOnLeave: z.boolean(),
+  format: z.literal(SAFE_FORMAT),
+  vaultKeyId: z.uuid(),
 });
-const CurrentRing = Ring.extend({ format: z.literal(SAFE_FORMAT), vaultKeyId: z.uuid() });
 const Digest = z.string().regex(/^[0-9a-f]{64}$/);
 const StoredRing = CurrentRing.extend({ checksum: Digest });
 const Manifest = z.strictObject({
@@ -59,33 +60,32 @@ const Manifest = z.strictObject({
 const StoredManifest = Manifest.extend({ authentication: z.string().refine((s) => sealedSize(s, 0)), checksum: Digest });
 
 export type SafeFiles = Pick<HuhuApi["vault"]["files"], "root" | "readOnly" | "abs" | "read" | "write" | "assertWritable">;
-export type Keyring = z.infer<typeof Ring> | z.infer<typeof CurrentRing>;
-export type LoadedSafe = {
+export type Keyring = z.infer<typeof CurrentRing>;
+export type CurrentSafe = {
   ring: Keyring;
   file: string;
   version: string;
-  manifest?: z.infer<typeof StoredManifest>;
+  manifest: z.infer<typeof StoredManifest>;
 };
-export type CurrentSafe = LoadedSafe & { manifest: z.infer<typeof StoredManifest> };
 export type EntryPrecondition = { kind: "create" | "update"; expectedRevision: number };
-type SafeState = { kind: "empty" } | { kind: "corrupt"; file: typeof KEYRING | typeof MANIFEST } | ({ kind: "ready" } & LoadedSafe);
+type SafeState = { kind: "empty" } | { kind: "corrupt"; file: typeof KEYRING | typeof MANIFEST } | ({ kind: "ready" } & CurrentSafe);
 type EntryDraft = Omit<StoredEntry, "revision">;
 type PendingFile = { name: string; destination: string; bytes: Buffer };
 
 export function corruptStore(file: string): HuhuError {
+  if (file === KEYRING) return new HuhuError("INTERNAL", "keyring.json 缺失、损坏或存在旧格式密钥环，无法打开保险箱。请检查原始文件。", { retryable: false });
   return new HuhuError("INTERNAL", `${file} 文件缺失或损坏，保险箱不可用`, { retryable: false });
 }
 
-export function wrappingContext(ring: Keyring | Pick<z.infer<typeof CurrentRing>, "format" | "vaultKeyId">): string {
-  return "format" in ring ? `huhu-safe/v${ring.format}/${ring.vaultKeyId}/dk` : "huhu-safe/dk";
+export function wrappingContext(ring: Pick<Keyring, "format" | "vaultKeyId">): string {
+  return `huhu-safe/v${ring.format}/${ring.vaultKeyId}/dk`;
 }
 
 function manifestContext(manifest: z.infer<typeof Manifest>): string {
   return `huhu-safe/v${manifest.format}/${manifest.vaultKeyId}/manifest:${JSON.stringify(manifest)}`;
 }
 
-export function authenticateManifest(store: LoadedSafe, dk: Buffer): void {
-  if (!store.manifest) return;
+export function authenticateManifest(store: CurrentSafe, dk: Buffer): void {
   const { authentication, checksum: _, ...manifest } = store.manifest;
   try {
     open(dk, Buffer.from(authentication, "base64"), manifestContext(manifest));
@@ -103,7 +103,7 @@ function encode(payload: object): Buffer {
 }
 
 function encodeRing(ring: Keyring): Buffer {
-  return encode("format" in ring ? { ...ring, checksum: checksum(CurrentRing.parse(ring)) } : ring);
+  return encode({ ...ring, checksum: checksum(CurrentRing.parse(ring)) });
 }
 
 function encodeManifest(manifest: z.infer<typeof Manifest>, dk: Buffer): Buffer {
@@ -157,17 +157,18 @@ function currentPaths(dir: string, manifest: CurrentSafe["manifest"]): string[] 
   return [`${dir}/current/${KEYRING}`, `${dir}/current/${MANIFEST}`, ...Object.entries(manifest.entries).map(([id, revision]) => entryPath(dir, id, revision)), ...(manifest.tags === null ? [] : [tagsPath(dir, manifest.tags)])];
 }
 
-const pendingSafeIo = new WeakMap<SafeFiles, Promise<void>>();
+const pendingSafeIo = new Map<string, Promise<void>>();
 
 function withSafeSnapshot<T>(files: SafeFiles, operation: () => Promise<T>): Promise<T> {
-  const committed = (pendingSafeIo.get(files) ?? Promise.resolve()).then(operation);
+  const root = realpathSync.native(files.root);
+  const committed = (pendingSafeIo.get(root) ?? Promise.resolve()).then(operation);
   const tail = committed.then(
     () => undefined,
     () => undefined,
   );
-  pendingSafeIo.set(files, tail);
+  pendingSafeIo.set(root, tail);
   void tail.then(() => {
-    if (pendingSafeIo.get(files) === tail) pendingSafeIo.delete(files);
+    if (pendingSafeIo.get(root) === tail) pendingSafeIo.delete(root);
   });
   return committed;
 }
@@ -223,16 +224,13 @@ export class SafeStore {
       if (!stat) return { kind: "empty" };
       if (!stat.isDirectory()) return { kind: "corrupt", file: KEYRING };
       const current = entryAt(path.join(dir, "current"));
-      const legacyRing = entryAt(path.join(dir, KEYRING));
+      if (entryAt(path.join(dir, KEYRING))) return { kind: "corrupt", file: KEYRING };
       if (entryAt(path.join(dir, MANIFEST))) return { kind: "corrupt", file: MANIFEST };
-      if (!current && !legacyRing) {
-        return readdirSync(dir).length === 0 ? { kind: "empty" } : { kind: "corrupt", file: KEYRING };
-      }
-      if (current && (!current.isDirectory() || legacyRing)) return { kind: "corrupt", file: KEYRING };
-      const base = current ? `${this.relativeDir}/current` : this.relativeDir;
+      if (!current && readdirSync(dir).length === 0) return { kind: "empty" };
+      if (!current?.isDirectory()) return { kind: "corrupt", file: KEYRING };
+      const base = `${this.relativeDir}/current`;
       const file = `${base}/${KEYRING}`;
       const storedRing = this.readJson(file);
-      if (!current) return { kind: "ready", ring: Ring.parse(storedRing.value), version: storedRing.version, file };
       const ring = parseCurrentRing(storedRing.value);
       checkedFile = MANIFEST;
       const manifest = parseManifest(this.readJson(`${base}/${MANIFEST}`).value, ring);
@@ -270,7 +268,7 @@ export class SafeStore {
     );
   }
 
-  async replaceRing(previous: LoadedSafe, ring: Keyring, guard: () => void): Promise<void> {
+  async replaceRing(previous: CurrentSafe, ring: Keyring, guard: () => void): Promise<void> {
     await this.enqueue(() =>
       this.stage(async (dir) => {
         guard();
@@ -339,7 +337,6 @@ export class SafeStore {
     const state = this.load();
     if (state.kind === "corrupt") throw corruptStore(state.file);
     if (state.kind === "empty") return new Map();
-    if (!state.manifest) throw errors.invalidInput(`保险箱是旧格式，无法生成当前格式的${forOperation}资料`);
     const required = new Map<string, T>();
     for (const file of currentPaths(this.relativeDir, state.manifest)) {
       if (!entryAt(this.files.abs(file))?.isFile()) throw corruptStore(`${forOperation}所需的保险箱文件`);
@@ -354,8 +351,8 @@ export class SafeStore {
   private current(): CurrentSafe {
     const store = this.load();
     if (store.kind === "corrupt") throw corruptStore(store.file);
-    if (store.kind !== "ready" || !store.manifest) throw corruptStore(MANIFEST);
-    return { ...store, manifest: store.manifest };
+    if (store.kind !== "ready") throw corruptStore(MANIFEST);
+    return store;
   }
 
   commitEntry(dk: Buffer, draft: EntryDraft, precondition: EntryPrecondition, guard: () => void, newTags: TagFields[] = []): Promise<number> {
@@ -415,6 +412,7 @@ export class SafeStore {
   }
 
   private async publish(store: CurrentSafe, dk: Buffer, drafts: EntryDraft[], tags: Tag[] | undefined, guard: () => void, removeEntryId?: string) {
+    authenticateManifest(store, dk);
     const { authentication: _auth, checksum: _sum, ...previous } = store.manifest;
     const next = { ...previous, revision: previous.revision + 1, entries: { ...previous.entries } };
     if (removeEntryId) delete next.entries[removeEntryId];
@@ -463,8 +461,46 @@ export class SafeStore {
         }
         throw error;
       }
+      // Still under the publication/snapshot lock. Cleanup must never roll back an installed manifest.
+      this.collectReplaced(store, manifest, dk);
     });
     return next;
+  }
+
+  private collectReplaced(previous: CurrentSafe, published: PendingFile, dk: Buffer): void {
+    try {
+      // Git may promise to retain a previous generation locally, even after removing it from its index.
+      // The Safe plugin has no per-object release receipt from sync.
+      if (entryAt(path.join(this.files.root, ".git")) || entryAt(path.join(this.files.root, ".huhu", "sync", "config.json"))) return;
+      const current = this.current();
+      if (current.version !== previous.version || !this.files.read(published.destination)?.bytes.equals(published.bytes)) return;
+      authenticateManifest(current, dk);
+      const before = previous.manifest;
+      const retained = new Set(currentPaths(this.relativeDir, current.manifest).map((file) => file.toLowerCase()));
+      // Only consider paths in the authenticated prior manifest. Never sweep the directory.
+      const collect = (file: string, context: string) => {
+        if (retained.has(file.toLowerCase())) return;
+        const target = this.files.abs(file);
+        for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir)) {
+          if (!entryAt(this.files.abs(dir))?.isDirectory()) return;
+        }
+        const stat = lstatSync(target, { bigint: true });
+        if (!stat.isFile() || stat.nlink !== 1n || !stat.ino) return;
+        const snapshot = this.files.read(file);
+        if (!snapshot) return;
+        // Authentication binds the object to this vault, kind, identifier and revision.
+        open(dk, snapshot.bytes, context).fill(0);
+        const checked = lstatSync(target, { bigint: true });
+        if (checked.dev !== stat.dev || checked.ino !== stat.ino || checked.ctimeNs !== stat.ctimeNs || checked.nlink !== 1n) return;
+        rmSync(target);
+      };
+      for (const [id, revision] of Object.entries(before.entries)) {
+        if (current.manifest.entries[id] !== revision) collect(this.entryFile(id, revision), entryContext(before, id, revision));
+      }
+      if (before.tags !== null && before.tags !== current.manifest.tags) collect(this.tagsFile(before.tags), tagsContext(before, before.tags));
+    } catch {
+      // An unreadable, replaced or busy object stays on disk. The new generation is already committed.
+    }
   }
 
   private nextRevision(previous: number, file: (revision: number) => string): number {
@@ -483,12 +519,12 @@ export class SafeStore {
     return tagsPath(this.relativeDir, revision);
   }
 
-  assertVersion(previous: LoadedSafe): void {
+  assertVersion(previous: CurrentSafe): void {
     const state = this.load();
     if (state.kind === "corrupt") throw corruptStore(state.file);
     if (state.kind !== "ready") throw corruptStore(KEYRING);
     if (state.file !== previous.file || state.version !== previous.version) throw errors.versionConflict(state.version);
-    if (state.manifest?.checksum !== previous.manifest?.checksum) throw errors.versionConflict(String(state.manifest?.revision ?? state.version));
+    if (state.manifest.checksum !== previous.manifest.checksum) throw errors.versionConflict(String(state.manifest.revision));
   }
 
   private async stage(operation: (dir: string) => Promise<void>): Promise<void> {
