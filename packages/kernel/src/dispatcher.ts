@@ -520,7 +520,19 @@ export class Dispatcher {
       if (invocation.recovered && (contract.scope !== "read" || req.intentKey !== undefined)) return this.uncertain();
       if (req.intentKey !== undefined && contract.commandInvocation !== "forward" && contract.idempotency !== "durable") return this.fail(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
       if (NEEDS_IDEMPOTENCY.has(contract.scope) && req.idempotencyKey === undefined && req.intentKey === undefined) return this.fail(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
-      const runtime = await this.d.activateOnDemand?.(plugin);
+      // 激活由多个调用共享。只结束本次等待，未受理的调用不能在激活完成后继续写入。
+      if (signal.aborted) return this.cancelled();
+      let cancel!: () => void;
+      const cancelled = new Promise<undefined>((resolve) => {
+        cancel = () => resolve(undefined);
+      });
+      signal.addEventListener("abort", cancel, { once: true });
+      let runtime: PluginRuntimeState | undefined;
+      try {
+        runtime = await Promise.race([this.d.activateOnDemand?.(plugin), cancelled]);
+      } finally {
+        signal.removeEventListener("abort", cancel);
+      }
       if (signal.aborted) return this.cancelled();
       if (runtime !== "active") return this.fail(errors.pluginDisabled(plugin));
     }

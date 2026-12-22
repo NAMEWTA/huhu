@@ -78,12 +78,10 @@ export async function uploadSshFile(connection: CapabilityConnection, options: {
       throw new HuhuError("INTERNAL", "Engine 返回了无效的分块上限或位置");
     }
 
-    if (upload.offset < size) {
-      for (let offset = 0; offset < size; offset += upload.chunkBytes) {
-        const bytes = await readAt(file, Math.min(upload.chunkBytes, size - offset), offset);
-        const result = await call<Upload>(connection, "ssh.transfers.upload.chunk", { transferId, offset, dataBase64: bytes.toString("base64"), sha256: hash(bytes) });
-        if (result.offset !== Math.max(upload.offset, offset + bytes.length)) throw new HuhuError("INTERNAL", "Engine 返回的上传位置与原文件不一致");
-      }
+    for (let offset = upload.offset; offset < size; offset += upload.chunkBytes) {
+      const bytes = await readAt(file, Math.min(upload.chunkBytes, size - offset), offset);
+      const result = await call<Upload>(connection, "ssh.transfers.upload.chunk", { transferId, offset, dataBase64: bytes.toString("base64"), sha256: hash(bytes) });
+      if (result.offset !== offset + bytes.length) throw new HuhuError("INTERNAL", "Engine 返回的上传位置与原文件不一致");
     }
     await assertSource();
     const receipt = await call<UploadReceipt>(connection, "ssh.transfers.upload.complete", { transferId, size, sha256 });

@@ -63,7 +63,7 @@ test("同端口与双 registry", async ({ browser }) => {
       ).toBe(true);
       const ambiguous = await page.request.get(origin + "/api/v1/capabilities", { headers: { authorization: "Bearer " + token } });
       expect(ambiguous.status()).toBe(400);
-      expect(await ambiguous.json()).toMatchObject({ error: "ambiguous-credentials" });
+      expect(await ambiguous.json()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials" } });
       const nextWeb = await call<AccessKeyCreateResult>(desktop.page, "access.keys.create", { purpose: "web", name: "切换会话" });
       const relogin = await page.request.post(origin + "/api/v1/session", { headers: { origin, authorization: "Bearer " + nextWeb.token } });
       expect(relogin.status()).toBe(204);

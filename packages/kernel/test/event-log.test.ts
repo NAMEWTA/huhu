@@ -1,7 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { CapabilityRegistry } from "../src/capabilities/define.js";
+import { EventBus, createHuhuContext, type VaultServices } from "../src/context.js";
 import { describeEvent, EventLog } from "../src/event-log.js";
 
 const dirs: string[] = [];
@@ -42,4 +44,31 @@ describe("事件日志", () => {
     expect(describeEvent({ type: "entity.changed", payload: { kind: "task", id: "t1", op: "updated" } }, title)).toBeNull(); // 更新太频繁：不记录
     expect(describeEvent({ type: "plugin.stateChanged", payload: { id: "ssh", state: "active" } })?.message).toBe("插件 ssh 已启用");
   });
+});
+
+test("事件总线隔离同步与异步订阅者异常，只上报事件类型和序号", async () => {
+  const bus = new EventBus(() => "private-vault");
+  const { root, facade } = createHuhuContext({ registry: new CapabilityRegistry(), events: bus, vault: { vaultId: "private-vault" } as VaultServices, call: async () => null });
+  const plugin = facade("test", root);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const unsubscribe = plugin.events.subscribe((event) => {
+    event.id = "private id";
+    return Promise.reject(new Error("private async"));
+  });
+  try {
+    const next = vi.fn();
+    bus.subscribe(() => {
+      throw new Error("private error");
+    });
+    bus.subscribe(next);
+    const event = bus.publish("vault.fileChanged", { path: "private-path", change: "modified" });
+    expect(next).toHaveBeenCalledWith(event);
+    await Promise.resolve();
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith("[huhu] event subscriber failed (vault.fileChanged, evt-1)");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private");
+  } finally {
+    unsubscribe();
+    log.mockRestore();
+  }
 });

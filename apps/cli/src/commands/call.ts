@@ -53,11 +53,15 @@ async function request(conn: CapabilityConnection, route: string, init?: Request
 }
 
 async function requestError(res: Response): Promise<CapabilityResult<never>> {
-  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-  const result = CapabilityResultSchema.safeParse(body);
-  if (result.success && !result.data.ok) return result.data;
+  const result = CapabilityResultSchema.safeParse(await res.json().catch(() => null));
   const code = res.status === 401 || res.status === 403 ? "PERMISSION_DENIED" : "INTERNAL";
-  return { ok: false, error: { code, message: typeof body?.error === "string" ? body.error : `HTTP ${res.status}`, retryable: false } };
+  const error = result.success && !result.data.ok ? result.data.error : ({ code, message: `HTTP ${res.status}`, retryable: res.status === 429, details: undefined } as const);
+  const header = res.headers.get("retry-after")?.trim();
+  if (header && res.status === 429 && error.details?.["retryAfterMs"] === undefined) {
+    const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now());
+    if (Number.isFinite(ms)) return { ok: false, error: { ...error, details: { ...error.details, retryAfterMs: ms } } };
+  }
+  return { ok: false, error };
 }
 
 export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string, signal?: AbortSignal): Promise<CapabilityResult<unknown>> {

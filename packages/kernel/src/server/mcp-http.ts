@@ -6,7 +6,7 @@ import { errors, MCP_ENTRY_KINDS, mcpSessionSubject, type Caller, type McpEntryK
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CancelledNotificationSchema, isInitializeRequest, isJSONRPCRequest, type RequestId } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpServer, mcpRouteError, resolveMcpToolName } from "../mcp.js";
-import { discoverCapabilities, unknownTool } from "./capability-http.js";
+import { discoverCapabilities, httpFailure, unknownTool } from "./capability-http.js";
 import type { EngineServerDeps } from "./http-app.js";
 import { MAX_BODY_BYTES } from "./ingress.js";
 import type { RecoveryRecord } from "./mcp-recovery.js";
@@ -235,6 +235,7 @@ export class McpSessions {
   async handle(credential: Credential, req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader("cache-control", "no-store");
     const send = (status: number, message: string, code = -32000) => {
+      if (status === 429) res.setHeader("retry-after", "1");
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify({ jsonrpc: "2.0", error: { code, message }, id: null }));
     };
@@ -325,7 +326,7 @@ export class McpSessions {
               reply.result._meta = { ...reply.result._meta, [recoveryMeta]: proof };
             } catch {
               admitted.close();
-              return Response.json({ error: "MCP 会话恢复状态无法保存" }, { status: 503, headers: { "cache-control": "no-store" } });
+              return Response.json(httpFailure(503, "MCP 会话恢复状态无法保存"), { status: 503, headers: { "cache-control": "no-store" } });
             }
           }
           result.headers.delete("content-length");

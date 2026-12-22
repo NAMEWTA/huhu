@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
 import type { WebSessionPrincipal } from "./web-sessions.js";
 
 type TransferOwner = {
@@ -31,12 +31,15 @@ const defaultTtlMs = 10 * 60_000;
 
 /** One physical Vault owns these single-use authorizations. Modules issue them after domain checks. */
 export class TransferHandles {
+  private readonly active = new Set<string>();
   private readonly pending = new Map<string, Claim>();
 
   constructor(
     private readonly vaultInstance: string,
     private readonly ttlMs = defaultTtlMs,
+    private readonly capacity = 256,
   ) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError("Invalid transfer capacity");
     if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 2 ** 31 - 1) throw new RangeError("Invalid transfer handle lifetime");
   }
 
@@ -51,6 +54,11 @@ export class TransferHandles {
       throw errors.invalidInput("上传大小无效");
     }
 
+    if (this.pending.size + this.active.size >= this.capacity) {
+      const now = Date.now();
+      for (const claim of this.pending.values()) if (claim.signal.aborted || claim.expiresAt <= now) claim.retire();
+      if (this.pending.size + this.active.size >= this.capacity) throw new HuhuError("INTERNAL", "传输句柄已满，请稍后重试", { retryable: true, details: { reason: "transfer-capacity", outcome: "rejected", retryAfterMs: 1000 } });
+    }
     const handle = randomUUID();
     const retire = () => {
       clearTimeout(timer);
@@ -63,12 +71,18 @@ export class TransferHandles {
     return handle;
   }
 
-  claim(handle: string, direction: AuthorizedTransfer["direction"], session: WebSessionPrincipal): Pick<Claim, "transfer" | "signal"> | undefined {
+  claim(handle: string, direction: AuthorizedTransfer["direction"], session: WebSessionPrincipal): Claim | undefined {
     const entry = this.pending.get(handle);
     if (!entry || entry.transfer.direction !== direction || entry.transfer.session !== session) return;
     entry.retire();
     if (entry.signal.aborted || Date.now() >= entry.expiresAt) return;
-    return { transfer: entry.transfer, signal: entry.signal };
+    this.active.add(handle);
+    return {
+      ...entry,
+      retire: () => {
+        this.active.delete(handle);
+      },
+    };
   }
 }
 

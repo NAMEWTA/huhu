@@ -34,18 +34,30 @@ export const resizeFrame = (channel: number, cols: number, rows: number): Buffer
 
 /** 增量解码器：字节流任意切分都能还原帧；长度非法抛错。 */
 export class FrameDecoder {
-  private buf: Buffer = Buffer.alloc(0);
-
+  private readonly header = Buffer.allocUnsafe(HEADER);
+  private used = 0;
+  private payload: Buffer | undefined;
   push(chunk: Buffer): Frame[] {
-    this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
     const frames: Frame[] = [];
-    for (;;) {
-      if (this.buf.length < HEADER) break;
-      const len = this.buf.readUInt32LE(5);
-      if (len > MAX_PAYLOAD) throw new RangeError(`帧长度非法：${len}`);
-      if (this.buf.length < HEADER + len) break;
-      frames.push({ channel: this.buf.readUInt32LE(0), kind: this.buf.readUInt8(4), payload: Buffer.from(this.buf.subarray(HEADER, HEADER + len)) });
-      this.buf = this.buf.subarray(HEADER + len);
+    let offset = 0;
+    while (offset < chunk.length) {
+      if (!this.payload) {
+        const n = chunk.copy(this.header, this.used, offset, offset + HEADER - this.used);
+        offset += n;
+        this.used += n;
+        if (this.used < HEADER) break;
+        const len = this.header.readUInt32LE(5);
+        if (len > MAX_PAYLOAD) throw new RangeError(`帧长度非法：${len}`);
+        this.payload = Buffer.allocUnsafe(len);
+        this.used = 0;
+      }
+      const n = chunk.copy(this.payload, this.used, offset, offset + this.payload.length - this.used);
+      this.used += n;
+      offset += n;
+      if (this.used < this.payload.length) break;
+      frames.push({ channel: this.header.readUInt32LE(0), kind: this.header.readUInt8(4), payload: this.payload });
+      this.payload = undefined;
+      this.used = 0;
     }
     return frames;
   }

@@ -196,7 +196,7 @@ test("旅程 1 · 全新 Vault 双端首屏、后台调度与 CLI 和公开 MCP 
     const endpoint = access.origin + "/mcp";
     const closed = await mcpRequest(endpoint, key.token, initializeMcp);
     expect(closed.status).toBe(404);
-    expect(await closed.json()).toEqual({ error: "MCP 服务未启用" });
+    expect(await closed.json()).toMatchObject({ ok: false, error: { code: "NOT_FOUND", message: "MCP 服务未启用" } });
     await info.attach("cold-start.json", { contentType: "application/json", body: JSON.stringify({ initial, browser, schedules: before, cli, mcpStatus: closed.status, generation: listener.generation }) });
 
     const set = async (id: string, enabled: boolean) => {

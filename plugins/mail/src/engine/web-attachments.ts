@@ -94,7 +94,7 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
     }),
   );
 
-  return async (caller: string, handle: string, body: ReadableStream<Uint8Array>, contentLength: number | undefined, signal: AbortSignal) => {
+  return async (caller: string, handle: string, body: ReadableStream<Uint8Array>, contentLength: number | undefined, signal: AbortSignal, beginCommit: () => void) => {
     const slot = slots.get(handle);
     if (!slot || slot.session.caller !== caller || slot.session.signal.aborted || slot.claimed || slot.controller.signal.aborted) throw errors.notFound("上传句柄不可用。");
     slot.claimed = true;
@@ -109,13 +109,20 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
           size,
           async *read(readSignal) {
             const reader = body.getReader();
+            let received = 0;
             const stop = () => void reader.cancel().catch(() => undefined);
             readSignal.addEventListener("abort", stop, { once: true });
             try {
               for (;;) {
                 readSignal.throwIfAborted();
                 const { done, value } = await reader.read();
-                if (done) return;
+                readSignal.throwIfAborted();
+                if (done) {
+                  // Only a complete, size-checked source can enter commitAttachment.
+                  if (received === size) beginCommit();
+                  return;
+                }
+                received += value.byteLength;
                 yield value;
               }
             } finally {

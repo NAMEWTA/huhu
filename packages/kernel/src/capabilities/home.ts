@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   DashboardBoardSchema,
@@ -24,7 +24,7 @@ import type { Vault } from "@huhu/vault";
 import type { FocusView, HabitsView } from "@huhu/contracts";
 import { z } from "zod";
 import type { CapabilityRegistry } from "./define.js";
-import { durableExternal, registerKernelCapability } from "./system.js";
+import { durableExternal, registerKernelCapability, writeStateJson } from "./system.js";
 import { defineDashboardRecovery, defineDashboardUpdate, readDashboard } from "./home-dashboard.js";
 
 export interface HomeDeps {
@@ -92,18 +92,7 @@ export class HomeStore {
     }
   }
   private write(name: string, v: unknown): void {
-    mkdirSync(this.d.dir, { recursive: true });
-    // 现有文件无法解析：覆盖前留一份副本
-    if (existsSync(this.file(name))) {
-      try {
-        JSON.parse(readFileSync(this.file(name), "utf8"));
-      } catch {
-        copyFileSync(this.file(name), `${this.file(name)}.corrupt-${this.d.now().getTime()}`);
-      }
-    }
-    const tmp = `${this.file(name)}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(v, null, 2), { flush: true });
-    renameSync(tmp, this.file(name));
+    writeStateJson(this.file(name), v, () => this.d.now().getTime());
   }
   private today(): string {
     return new Intl.DateTimeFormat("en-CA", { timeZone: this.d.zone() }).format(this.d.now());

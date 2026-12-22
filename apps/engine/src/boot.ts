@@ -108,6 +108,7 @@ import { startLocalControl } from "./local-control.js";
 export type EndpointDescriptor = EngineEndpointRecord;
 
 export interface BootOptions {
+  signal?: AbortSignal;
   vaultPath: string;
   create?: boolean;
   readOnly?: boolean;
@@ -158,7 +159,51 @@ export function readLiveEndpoint(vault: Pick<Vault, "runtimeDir" | "root">): End
   return local.state === "running" ? local.endpoint : null;
 }
 
+type Cleanup = () => void | Promise<void>;
+
 export async function boot(opts: BootOptions): Promise<RunningEngine> {
+  const releases: Cleanup[] = [];
+  const stops: (() => void)[] = [];
+  let closed: Promise<void> | undefined;
+  const shutdown = () =>
+    (closed ??= (async () => {
+      const failures: unknown[] = [];
+      // Fence new work before unwinding each acquired resource, even on partial boot.
+      for (const stop of stops) {
+        try {
+          stop();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      for (const release of releases.reverse()) {
+        try {
+          await release();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length) throw new AggregateError(failures, "Engine 资源释放失败");
+    })());
+  try {
+    opts.signal?.throwIfAborted();
+    return await startEngine(
+      opts,
+      (fn) => releases.push(fn),
+      (fn) => stops.push(fn),
+      shutdown,
+    );
+  } catch (error) {
+    try {
+      await shutdown();
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], "Engine 启动回滚失败", { cause: error });
+    }
+    throw error;
+  }
+}
+
+async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onStop: (fn: () => void) => void, shutdown: () => Promise<void>): Promise<RunningEngine> {
   const registry = new CapabilityRegistry();
   registry.declareDescriptors("notes", notes.notesCapabilityDescriptors);
   registry.declareDescriptors("ledger", ledger.ledgerCapabilityDescriptors);
@@ -173,6 +218,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   registry.declareDescriptors("mcp", mcpSourceDescriptors);
 
   const vault = await Vault.open(opts.vaultPath, { ...(opts.create !== undefined ? { create: opts.create } : {}), ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}) });
+  defer(() => vault.close());
+  opts.signal?.throwIfAborted();
   const credentialRoot = opts.moduleCredentialRoot ?? opts.desktopUserData;
   const moduleCredentialHost = credentialRoot ? createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection) : undefined;
   const runtime = vault.runtimeDir;
@@ -193,24 +240,21 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const mcpVaultInstance = rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id;
   const tokens = new TokenTable();
   const taskMcp = new TaskMcpCredentials();
-  let server: RunningServer | undefined;
+  defer(() => taskMcp.close());
+  let server: RunningServer;
   const gatewayTokens = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
-  let mcpListener: LocalMcpListener;
-  let dispatchBudget: DeviceDispatchBudget | undefined;
-  try {
-    mcpListener = new LocalMcpListener(vault, gatewayTokens);
-    if (!vault.readOnly && process.getuid) dispatchBudget = loadDeviceDispatchBudget(vault.root);
-  } catch (error) {
-    await vault.close();
-    throw error;
-  }
-
+  const mcpListener = new LocalMcpListener(vault, gatewayTokens);
+  const dispatchBudget: DeviceDispatchBudget | undefined = !vault.readOnly && process.getuid ? loadDeviceDispatchBudget(vault.root) : undefined;
   const index = new VaultIndex(vault.root);
+  defer(() => index.close());
+  onStop(() => index.cancel());
   registerVaultCapabilities(registry, vault, index);
   const events = new EventBus(() => vault.id);
-  events.subscribe((event) => {
-    if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && ["task", "task-run"].includes(event.payload.kind ?? ""))) taskMcp.recheck();
-  });
+  defer(
+    events.subscribe((event) => {
+      if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && ["task", "task-run"].includes(event.payload.kind ?? ""))) taskMcp.recheck();
+    }),
+  );
   const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
   const repo = new SemanticRepository(vault.files, operations);
   repo.onWritten = (paths) => index.refreshPaths(paths);
@@ -230,8 +274,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   );
   let skillProblems: string[] = [];
   let synchronizing: Promise<void> | undefined;
-  const syncSkills = () =>
-    (synchronizing ??= syncBundledSkills(vault.files, operations)
+  const syncSkills = (signal?: AbortSignal) =>
+    (synchronizing ??= syncBundledSkills(vault.files, operations, signal)
       .then((problems) => {
         skillProblems = problems;
       })
@@ -241,9 +285,23 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   // 仅持有写锁的 Engine 能回滚未完成事务和同步技能。
   if (!vault.readOnly) {
     operations.recover();
-    await syncSkills();
+    await syncSkills(opts.signal);
   }
-  void index.build();
+  const watcher = new VaultWatcher({
+    root: vault.root,
+    receipts: vault.files.receipts,
+    onChanges: (changes) => {
+      index.applyChanges(changes);
+      for (const c of changes) events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+    },
+    onDirChanges: (paths) => {
+      for (const p of paths) events.publish("vault.dirChanged", { path: p });
+    },
+    onDegraded: () => undefined,
+  });
+  defer(() => watcher.close({ flush: true }));
+  await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);
+  opts.signal?.throwIfAborted();
   const dispatcherRef: { current?: Dispatcher } = {};
   const {
     root: cordisRoot,
@@ -332,6 +390,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     admission: (id): PluginAdmission | null => external.admission(id),
     contentDigest: (id): string | undefined => external.contentDigest(id),
   });
+  defer(() => plugins.disposeAll());
   plugins.onRegister = (m, pendingInstall) => {
     if (m.origin === "external") external.declare(m, pendingInstall);
     else registry.declare(m.id, m.contributes.capabilities, pendingInstall);
@@ -347,9 +406,17 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const gatewayAudit = new GatewayAudit(path.join(runtime, "gateway-audit.ndjson"));
   const exposure = new ExposureStore(vault.files);
   let sshGrantTimer: NodeJS.Timeout | undefined;
+  const attachmentLifetime = new AbortController();
+  onStop(() => {
+    closing = true;
+    clearTimeout(sshGrantTimer);
+    attachmentLifetime.abort();
+  });
+  onStop(() => planRuntime?.stop());
   const publishToolAccess = () => events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
   function scheduleSshGrantExpiry() {
     clearTimeout(sshGrantTimer);
+    if (closing) return;
     const policy = exposure.snapshot();
     const now = Date.now();
     const next = (policy.state === "ready" ? (policy.resources?.["ssh.management"] ?? []) : []).reduce((earliest, { expiresOn }) => {
@@ -752,6 +819,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     pluginOrigin: (id) => plugins.originOf(id),
   });
   dispatcherRef.current = real;
+  onStop(() => real.beginClose());
+  onStop(() => {
+    events.publish("engine.closing", {});
+  });
   const mcpOptions = {
     mcpHttp: { enabled: () => mcpListener.enabled() && plugins.isEnabled("mcp") },
     externalMcpTools: () => (plugins.isEnabled("mcp") ? getService<ExternalMcpTools>(MCP_SOURCES_SERVICE) : undefined),
@@ -781,35 +852,40 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     localMcpStatus: () => mcpListener.status(),
     pluginEnabled: (id) => plugins.isEnabled(id),
   });
+  defer(() => publicAccess.close());
+  opts.signal?.throwIfAborted();
   await plugins.reconcile({ origin: "builtin" });
+  opts.signal?.throwIfAborted();
   let lastSync = "";
-  events.subscribe((e) => {
-    if (e.type === "engine.closing") closing = true;
-    if (closing && e.type === "plugin.stateChanged") return; // 关闭时的批量停用不是用户操作，不进事件日志
-    if (e.type === "sync.statusChanged") {
-      const st = String((e.payload as { status?: string }).status ?? "");
-      if (st === lastSync) return; // 同步状态频繁重复上报：只记录变化
-      lastSync = st;
-    }
-    const titleOf = (kind: string, id: string): string | null => {
-      if (kind === "archive") return id.replace(/\/+$/, "").split("/").at(-1) ?? null; // 档案按路径标识，标题就是文件夹名
-      try {
-        const d = repo.read(kind as never, id).data as Record<string, unknown>;
-        const t = d["title"] ?? d["name"];
-        return typeof t === "string" ? t : null;
-      } catch {
-        return null; // 已删除或不是语义文件
+  defer(
+    events.subscribe((e) => {
+      if (e.type === "engine.closing") closing = true;
+      if (closing && e.type === "plugin.stateChanged") return; // 关闭时的批量停用不是用户操作，不进事件日志
+      if (e.type === "sync.statusChanged") {
+        const st = String((e.payload as { status?: string }).status ?? "");
+        if (st === lastSync) return; // 同步状态频繁重复上报：只记录变化
+        lastSync = st;
       }
-    };
-    const r = describeEvent(e, titleOf);
-    if (r) {
-      try {
-        eventLog.append(r);
-      } catch {
-        // 日志写不进去不能影响业务
+      const titleOf = (kind: string, id: string): string | null => {
+        if (kind === "archive") return id.replace(/\/+$/, "").split("/").at(-1) ?? null; // 档案按路径标识，标题就是文件夹名
+        try {
+          const d = repo.read(kind as never, id).data as Record<string, unknown>;
+          const t = d["title"] ?? d["name"];
+          return typeof t === "string" ? t : null;
+        } catch {
+          return null; // 已删除或不是语义文件
+        }
+      };
+      const r = describeEvent(e, titleOf);
+      if (r) {
+        try {
+          eventLog.append(r);
+        } catch {
+          // 日志写不进去不能影响业务
+        }
       }
-    }
-  });
+    }),
+  );
 
   const rendererToken = tokens.issue("desktop");
   const cliToken = tokens.issue("cli");
@@ -827,46 +903,26 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       mcpResources: resources,
       ...(port !== undefined ? { port } : {}),
     });
+    defer(() => server.close());
     mcpListener.bound(server.port);
   } catch (error) {
-    closing = true;
-    planRuntime?.stop();
-    await server?.close().catch(() => undefined);
-    await plugins.disposeAll().catch(() => undefined);
-    await publicAccess.close().catch(() => undefined);
-    await vault.close();
     if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
       throw Object.assign(new Error(`Engine 无法使用本机端口 ${port}，该端口已被占用`, { cause: error }), { code: "EADDRINUSE" });
     }
     throw error;
   }
 
-  const watcher = new VaultWatcher({
-    root: vault.root,
-    receipts: vault.files.receipts,
-    onChanges: (changes) => {
-      index.applyChanges(changes);
-      for (const c of changes) events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
-    },
-    onDirChanges: (paths) => {
-      for (const p of paths) events.publish("vault.dirChanged", { path: p });
-    },
-    onDegraded: () => undefined,
-  });
-  await watcher.start();
-  // 索引快照与监听器基线之间的写入不会有事件：对账一次，并按文件事件通知界面
-  try {
-    for (const c of index.reconcile()) events.publish("vault.fileChanged", { path: c.path, change: c.change });
-  } catch (err) {
-    // 对账只是补漏；失败不应阻止引擎启动，后续由监听器继续增量更新。
-    process.stderr.write(`[huhu] index reconcile failed: ${err instanceof Error ? err.message : String(err)}\n`);
-  }
-
   // 只读引擎不取写者锁，也不能覆盖或删除写者的端点描述
   mcpRegistries.add(server.mcpRegistry);
+  defer(() => {
+    mcpRegistries.remove(server.mcpRegistry);
+  });
+  opts.signal?.throwIfAborted();
   // 外部扩展可通过私有回环访问 Engine，监听就绪后才执行入口。
   await plugins.reconcile({ origin: "external" });
+  opts.signal?.throwIfAborted();
   await exposure.initialize(registry.knownNames());
+  opts.signal?.throwIfAborted();
   const descriptorPath = endpointPath(vault);
   const lifecycle = !vault.readOnly && process.getuid ? opts.lifecycle : undefined;
   const descriptor: EndpointDescriptor = {
@@ -879,52 +935,19 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     mode: lifecycle?.mode ?? "temporary",
     ...(lifecycle && { instance: randomUUID() }),
   };
-  let closeControl: (() => Promise<void>) | undefined;
-  let published = false;
-  let closed: Promise<void> | undefined;
-  const attachmentLifetime = new AbortController();
-  const shutdown = () =>
-    (closed ??= (async () => {
-      real.beginClose();
-      closing = true;
-      planRuntime?.stop();
-      clearTimeout(sshGrantTimer);
-      attachmentLifetime.abort();
-      events.publish("engine.closing", {});
-      try {
-        await closeControl?.();
-        await synchronizing;
-        await watcher.close({ flush: true });
-        await plugins.disposeAll();
-      } finally {
-        try {
-          mcpRegistries.remove(server.mcpRegistry);
-          await publicAccess.close();
-        } finally {
-          try {
-            await server.close();
-          } finally {
-            try {
-              if (published) rmSync(descriptorPath, { force: true });
-            } finally {
-              await vault.close();
-            }
-          }
-        }
-      }
-    })());
-
   if (!vault.readOnly) {
-    const temp = `${descriptorPath}.${process.pid}.tmp`;
+    const temp = `${descriptorPath}.${randomUUID()}.tmp`;
+    defer(async () => {
+      await synchronizing;
+    });
     try {
-      if (lifecycle) closeControl = await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills, publicAccess);
+      if (lifecycle) defer(await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills, publicAccess));
+      opts.signal?.throwIfAborted();
       await publicAccess.host.start(opts.publicHost?.mode ?? "optional", opts.publicHost?.overrides);
+      opts.signal?.throwIfAborted();
       writeFileSync(temp, JSON.stringify(descriptor), { mode: 0o600 });
       renameSync(temp, descriptorPath);
-      published = true;
-    } catch (error) {
-      await shutdown().catch(() => undefined);
-      throw error;
+      defer(() => rmSync(descriptorPath, { force: true }));
     } finally {
       rmSync(temp, { force: true });
     }

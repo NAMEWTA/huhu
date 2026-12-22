@@ -1,8 +1,35 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, openSync, closeSync, fsyncSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CapabilityResultSchema, HuhuError, type CapabilityResult } from "@huhu/contracts";
 import { z } from "zod";
+
+// Only retry operations with no ambiguous side effect. Never repeat a write,
+// fsync or close: a failed append may already be durable.
+function probeJournal<T>(read: () => T): T {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return read();
+    } catch (error) {
+      if (process.platform !== "win32" || attempt >= 2 || !["EBUSY", "EPERM", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt === 0 ? 3 : 9);
+    }
+  }
+}
+
+export function readJournal(file: string) {
+  return probeJournal(() => readFileSync(file, "utf8"));
+}
+
+export function appendJournal(file: string, line: string) {
+  const fd = probeJournal(() => openSync(file, "a", 0o600));
+  try {
+    appendFileSync(fd, line, "utf8");
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
 
 const WINDOW_MS = 24 * 3600 * 1000;
 const PRUNE_INTERVAL_MS = 60_000;
@@ -45,7 +72,7 @@ export class IdempotencyStore {
     if (!file) return;
     let text: string;
     try {
-      text = readFileSync(file, "utf8");
+      text = readJournal(file);
     } catch (error) {
       this.damaged = (error as NodeJS.ErrnoException).code !== "ENOENT";
       return;
@@ -134,14 +161,14 @@ export class IdempotencyStore {
   private append(row: JournalRow): void {
     this.prune(row.at);
     if (!this.file) return;
-    if (this.damaged) throw new Error("幂等记录需要修复");
+    if (this.damaged) throw new Error("幂等记录需要修复，请检查文件占用后重启并核对原键");
     try {
       mkdirSync(path.dirname(this.file), { recursive: true });
       if (this.needsRewrite || (this.expiredOnDisk && row.at >= this.nextCompaction) || this.rows > this.entries.size * 2 + COMPACT_AFTER_STALE_ROWS) {
         this.compact(this.file);
         this.nextCompaction = row.at + PRUNE_INTERVAL_MS;
       }
-      appendFileSync(this.file, JSON.stringify(row) + "\n", { flush: true, mode: 0o600 });
+      appendJournal(this.file, JSON.stringify(row) + "\n");
       this.rows++;
     } catch (error) {
       // After an ambiguous append, only a restart that loads and verifies the

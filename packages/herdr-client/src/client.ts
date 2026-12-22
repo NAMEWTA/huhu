@@ -320,6 +320,8 @@ export async function attachTerminal(
   const pendingData: Buffer[] = [];
   let pendingClose: { reason: Parameters<Parameters<TerminalStream["onClose"]>[0]>[0] } | null = null;
   let closed = false;
+  let owed = 0;
+  let creditTimer: NodeJS.Timeout | undefined;
   const c = new HerdrClient({ endpoint, timeoutMs: 10_000, onClose: () => finish(null) });
   let r: { channel: number; terminal?: unknown };
   try {
@@ -337,14 +339,29 @@ export async function attachTerminal(
   function finish(reason: Parameters<Parameters<TerminalStream["onClose"]>[0]>[0]) {
     if (closed) return;
     closed = true;
+    clearTimeout(creditTimer);
+    owed = 0;
     if (closeFns.length === 0) pendingClose = { reason };
     for (const f of closeFns) f(reason);
     c.close();
   }
+  const flushCredit = () => {
+    creditTimer = undefined;
+    if (closed || !owed) return;
+    if (o.canSend && !o.canSend()) {
+      creditTimer = setTimeout(flushCredit, 50);
+      return;
+    }
+    while (!closed && owed > 0) {
+      const bytes = Math.min(owed, 0xffffffff);
+      owed -= bytes;
+      c.sendFrame({ channel: r.channel, kind: FrameKind.CREDIT, payload: creditFrame(0, bytes).subarray(9) });
+    }
+  };
   const credit = (n: number) => {
-    // 背压：宿主说发送缓冲已满时延迟回报 CREDIT，让 Herdr 停止推送
-    if (o.canSend && !o.canSend() && !closed) return void setTimeout(() => credit(n), 50);
-    if (!closed) c.sendFrame({ channel: r.channel, kind: FrameKind.CREDIT, payload: creditFrame(0, n).subarray(9) });
+    if (closed) return;
+    owed += n;
+    if (!creditTimer) flushCredit();
   };
   c.onStream(r.channel, (f) => {
     if (f.kind === FrameKind.DATA) {

@@ -15,6 +15,8 @@ export type TaskMcpCredential = TokenPrincipal & { task?: TaskScope & { active()
 export class TaskMcpCredentials {
   private readonly tokens = new TokenTable();
   private readonly scopes = new Map<string, NonNullable<TaskMcpCredential["task"]>>();
+  private timer: NodeJS.Timeout | undefined;
+  private readonly deadlines = new Map<string, number>();
   private readonly stops = new Set<() => void>();
 
   issue(scope: TaskScope): string {
@@ -28,8 +30,12 @@ export class TaskMcpCredentials {
     const close = () => {
       if (closed) return;
       closed = true;
-      clearInterval(timer);
       this.stops.delete(close);
+      this.deadlines.delete(credentialId);
+      if (!this.stops.size) {
+        clearTimeout(this.timer);
+        this.timer = undefined;
+      }
       this.scopes.delete(credentialId);
       this.tokens.removeHash(hash);
       try {
@@ -47,6 +53,7 @@ export class TaskMcpCredentials {
           return false;
         }
         if (scope.live()) {
+          if (!seen) this.deadlines.set(credentialId, deadline);
           seen = true;
           return true;
         }
@@ -56,11 +63,26 @@ export class TaskMcpCredentials {
       }
       return false;
     };
-    const timer = setInterval(active, 1_000);
-    timer.unref();
+    this.deadlines.set(credentialId, startupDeadline);
     this.stops.add(close);
     this.scopes.set(credentialId, { ...scope, active });
+    this.schedule();
     return token;
+  }
+
+  private schedule() {
+    if (this.timer || !this.scopes.size) return;
+    const now = Date.now();
+    let next = now + 1000;
+    for (const deadline of this.deadlines.values()) next = Math.min(next, deadline);
+    this.timer = setTimeout(
+      () => {
+        this.timer = undefined;
+        this.recheck();
+        this.schedule();
+      },
+      Math.max(0, next - now),
+    ).unref();
   }
 
   principal(token: string | undefined): TaskMcpCredential | undefined {

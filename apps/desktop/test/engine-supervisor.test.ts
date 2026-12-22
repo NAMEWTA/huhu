@@ -184,3 +184,24 @@ test("切 Vault 开始停止时关闭旧 Engine 的邮件附件端口", async ()
   expect(engine.mailAttachmentEndpoint(input.vaultId)?.baseUrl).toContain(":2");
   expect(replacement.postMessage).not.toHaveBeenCalled();
 });
+
+test.each(["crashed", "stopped"])("等待就绪时 %s 拒绝所有等待者，下一次启动可用", async (state) => {
+  const child = new Child();
+  fork.mockReturnValueOnce(child);
+  const engine = new EngineSupervisor("fixture-vault", { readOnly: true }, () => undefined, "fixture-engine.js");
+  engine.start();
+  const results = Promise.allSettled([engine.whenReady(), engine.whenReady()]);
+  const stopping = state === "stopped" ? engine.stop() : undefined;
+  if (stopping) await expect(engine.whenReady()).rejects.toThrow();
+  child.emit("exit", 1);
+  await stopping;
+  expect((await results).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  await expect(engine.whenReady()).rejects.toThrow();
+  const next = new Child();
+  fork.mockReturnValueOnce(next);
+  engine.restart();
+  const available = engine.whenReady();
+  next.emit("message", { type: "ready", port: 1234, rendererToken: "token", vaultId: "v" });
+  await expect(available).resolves.toMatchObject({ vaultId: "v" });
+  next.emit("exit", 0);
+});

@@ -286,8 +286,11 @@ test("public HTTP uses the admitted Web caller, Key subject and Tool credentials
   expect(await f.call("vault.readFile", { path: paths.a }, { cookie: b.cookie })).toMatchObject({ body: { ok: false, error: { code: "NOT_FOUND" } } });
   expect(await f.call("fixture.identity", {}, { authorization: `Bearer ${f.tool.token}` })).toMatchObject({ status: 200, body: { ok: true, data: { caller: "http", subject: f.tool.id } } });
   for (const credential of [f.aKey.token, f.cli]) expect(await f.call("fixture.identity", {}, { authorization: `Bearer ${credential}` })).toMatchObject({ status: 401 });
-  expect(await f.call("fixture.identity", {}, { cookie: a.cookie, authorization: `Bearer ${f.tool.token}` })).toMatchObject({ status: 400, body: { error: "ambiguous-credentials" } });
-  expect(await f.call("fixture.identity", {}, { cookie: a.cookie, authorization: "unsupported" })).toMatchObject({ status: 400, body: { error: "ambiguous-credentials" } });
+  expect(await f.call("fixture.identity", {}, { cookie: a.cookie, authorization: `Bearer ${f.tool.token}` })).toMatchObject({
+    status: 400,
+    body: { ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials", retryable: false } },
+  });
+  expect(await f.call("fixture.identity", {}, { cookie: a.cookie, authorization: "unsupported" })).toMatchObject({ status: 400, body: { ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials", retryable: false } } });
 });
 
 test("public WS projects and replays events by session and rechecks knowledge authorization", async () => {

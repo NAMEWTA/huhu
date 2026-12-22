@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   CAPABILITY_AVAILABILITIES,
@@ -484,7 +484,7 @@ export function registerSystemCapabilities(
 }
 
 import { PlanOccurrenceLinkSchema, SettingsSchema, mergeSettings, type Settings } from "@huhu/contracts";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Notification, NotificationStore } from "../notifications.js";
 
@@ -540,6 +540,25 @@ export function readSettingsFile(settingsFile: string): Settings {
 
 export function readSettingsZoneChangedAt(settingsFile: string): string | undefined {
   return readSettingsState(settingsFile).zoneChangedAt;
+}
+
+// 在同一次同步调用中完成版本检查后的落盘，损坏的原件先保留副本。
+export function writeStateJson(file: string, value: unknown, now: () => number = Date.now): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  if (existsSync(file)) {
+    try {
+      JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      copyFileSync(file, `${file}.corrupt-${now()}`);
+    }
+  }
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(value, null, 2), { flag: "wx", flush: true, mode: 0o600 });
+    renameSync(tmp, file);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
 
 /** Register the per-Vault notification and settings tools. */
@@ -642,19 +661,8 @@ export function registerNotificationAndSettings(registry: CapabilityRegistry, st
         }
         const next = mergeSettings(current, i.patch);
         const zoneChanged = current.dateTime.zone !== next.dateTime.zone;
-        mkdirSync(path.dirname(settingsFile), { recursive: true });
-        // 现有文件无法解析：覆盖前先留一份副本，用户的原始设置不会因一次保存而消失
-        if (existsSync(settingsFile)) {
-          try {
-            JSON.parse(readFileSync(settingsFile, "utf8"));
-          } catch {
-            copyFileSync(settingsFile, `${settingsFile}.corrupt-${Date.now()}`);
-          }
-        }
-        const tmpFile = `${settingsFile}.${process.pid}.tmp`; // 先写临时文件再改名：读取方永远看不到写到一半的文件
         const nextBoundary = zoneChanged ? new Date().toISOString() : zoneChangedAt;
-        writeFileSync(tmpFile, JSON.stringify({ ...next, zoneChangedAt: nextBoundary }, null, 2));
-        renameSync(tmpFile, settingsFile);
+        writeStateJson(settingsFile, { ...next, zoneChangedAt: nextBoundary });
         if (!isDeepStrictEqual(current, next)) onSettingsChanged?.(zoneChanged);
         return workbench ? next : publicSettings(next);
       },

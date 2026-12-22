@@ -5,6 +5,7 @@ import { HuhuError } from "@huhu/contracts";
 import { getEventListeners } from "node:events";
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
+import { defineCapabilityDescriptor, bindCapability } from "../src/capabilities/define.js";
 import { CapabilityRegistry, Dispatcher, GatewayAudit, IdempotencyStore, OperationReceipts, defineCapability } from "../src/index.js";
 
 const dirs: string[] = [];
@@ -425,6 +426,61 @@ describe("Dispatcher 管线", () => {
 });
 
 describe("F15 Dispatcher 取消边界", () => {
+  test("共享插件激活未完成便可取消等待，不影响其他调用或事后重放写入", async () => {
+    const { dir } = setup();
+    const registry = new CapabilityRegistry();
+    const descriptor = defineCapabilityDescriptor({
+      name: "test.save",
+      plugin: "test",
+      scope: "write",
+      title: "保存",
+      description: "保存测试记录",
+      risk: "normal",
+      input: z.object({}),
+      output: z.string(),
+      exposable: false,
+      defaultExposed: false,
+    });
+    registry.declareDescriptors("test", [descriptor]);
+    let active = false;
+    let start!: () => void;
+    let calls = 0;
+    const activation = new Promise<"active">((resolve) => {
+      start = () => {
+        active = true;
+        registry.register(
+          bindCapability(descriptor, () => {
+            calls++;
+            return "done";
+          }),
+        );
+        resolve("active");
+      };
+    });
+    const dispatcher = new Dispatcher({
+      registry,
+      audit: new GatewayAudit(path.join(dir, "audit.ndjson")),
+      idempotency: new IdempotencyStore(path.join(dir, "activate.ndjson")),
+      isPluginEnabled: () => active,
+      isAwaitingActivation: () => !active,
+      activateOnDemand: () => activation,
+      toolAccess: () => ({ state: "ready", revision: 0, choices: {} }),
+      pluginOrigin: () => "builtin",
+      grantedPermissions: () => [],
+    });
+    const stop = new AbortController();
+    const first = dispatcher.call("desktop", req(descriptor.name, {}, "first"), stop.signal);
+    const second = dispatcher.call("desktop", req(descriptor.name, {}, "second"));
+    expect(getEventListeners(stop.signal, "abort")).toHaveLength(1);
+    stop.abort();
+    await expect(first).resolves.toMatchObject({ ok: false, error: { details: { outcome: "not-accepted" } } });
+    expect(getEventListeners(stop.signal, "abort")).toHaveLength(0);
+    expect(calls).toBe(0);
+    start();
+    await expect(second).resolves.toEqual({ ok: true, data: "done" });
+    expect(calls).toBe(1);
+  });
+
   test("已取消的工作台、外部和插件调用不会执行或写入回执", async () => {
     const { dir } = setup();
     const operationFile = path.join(dir, "operations.jsonl");

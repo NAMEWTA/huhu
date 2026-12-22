@@ -1,11 +1,19 @@
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { renameSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { unzipSync, zipSync } from "fflate";
-import { createHash } from "node:crypto";
-import { afterEach, describe, expect, test } from "vitest";
+import { createHash, randomBytes } from "node:crypto";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { errors, HuhuError } from "@huhu/contracts";
+import { renameNoReplace } from "../src/rename.js";
 import { exportPackage, importPackage, readBoundedZip } from "../src/index.js";
+import { MAX_ENTRIES, MAX_DIRECTORY_BYTES, MAX_MANIFEST_BYTES } from "../src/package/stream-zip.js";
+
+vi.mock("../src/rename.js", async (original) => {
+  const rename = await original<typeof import("../src/rename.js")>();
+  return { ...rename, renameNoReplace: vi.fn(rename.renameNoReplace) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -40,6 +48,116 @@ function evilZip(files: Record<string, string>, manifestFiles?: { path: string; 
   return p;
 }
 const VJ = JSON.stringify({ kind: "huhu-vault", id: "vault-evil1", name: "e", description: "", formatVersion: 1, createdAt: "" });
+
+// Upgrade the final entry's sizes in a two-file archive, keeping both local
+// offsets unchanged. Use the ZIP64 directory record for the global bounds.
+function zip64Fixture() {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const bytes = readFileSync(archive);
+  const end = bytes.length - 22;
+  const central = bytes.readUInt32LE(end + 16);
+  const last = bytes.lastIndexOf(Buffer.from([80, 75, 1, 2]));
+  const local = bytes.readUInt32LE(last + 42);
+  const insert = local + 30 + bytes.readUInt16LE(local + 26);
+  const extra = Buffer.alloc(20);
+  extra.writeUInt16LE(1);
+  extra.writeUInt16LE(16, 2);
+  extra.writeBigUInt64LE(BigInt(bytes.readUInt32LE(last + 24)), 4);
+  extra.writeBigUInt64LE(BigInt(bytes.readUInt32LE(last + 20)), 12);
+  bytes.writeUInt16LE(45, local + 4);
+  bytes.writeUInt16LE(45, last + 6);
+  bytes.fill(255, local + 18, local + 26);
+  bytes.fill(255, last + 20, last + 28);
+  bytes.writeUInt16LE(extra.length, local + 28);
+  bytes.writeUInt16LE(extra.length, last + 30);
+  const footer = Buffer.alloc(56);
+  footer.writeUInt32LE(0x06064b50);
+  footer.writeBigUInt64LE(44n, 4);
+  footer.writeUInt16LE(45, 12);
+  footer.writeUInt16LE(45, 14);
+  footer.writeBigUInt64LE(2n, 24);
+  footer.writeBigUInt64LE(2n, 32);
+  footer.writeBigUInt64LE(BigInt(end - central + 20), 40);
+  footer.writeBigUInt64LE(BigInt(central + 20), 48);
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07064b50);
+  locator.writeBigUInt64LE(BigInt(end + 40), 8);
+  locator.writeUInt32LE(1, 16);
+  bytes.fill(255, end + 8, end + 20);
+  const zip = Buffer.concat([bytes.subarray(0, insert), extra, bytes.subarray(insert, end), extra, footer, locator, bytes.subarray(end)]);
+  return { zip, archive, localExtra: insert, tail: end + 40, locator: end + 96 };
+}
+
+test("合法单盘 ZIP64 按两套长度恢复", () => {
+  const { zip, archive } = zip64Fixture();
+  writeFileSync(archive, zip);
+  expect(importPackage(archive, path.join(tmp(), "target"))).toMatchObject({ vaultId: "vault-evil1", files: 1 });
+});
+test.each(["size", "packed", "disk", "disks", "length", "gap", "entries", "directory", "manifest"])("导入阶段拒绝 ZIP64 异常或资源越界 %s", (mode) => {
+  const { zip, archive, localExtra, tail, locator } = zip64Fixture();
+  let reason = /zip/;
+  if (mode === "size") zip.writeBigUInt64LE(1n, localExtra + 4);
+  if (mode === "packed") zip.writeBigUInt64LE(1n, localExtra + 12);
+  if (mode === "disk") zip.writeUInt32LE(1, locator + 4);
+  if (mode === "disks") zip.writeUInt32LE(2, locator + 16);
+  if (mode === "length") zip.writeBigUInt64LE(43n, tail + 4);
+  if (mode === "gap") zip.writeBigUInt64LE(45n, tail + 4);
+  if (mode === "entries") {
+    zip.writeBigUInt64LE(BigInt(MAX_ENTRIES + 1), tail + 24);
+    zip.writeBigUInt64LE(BigInt(MAX_ENTRIES + 1), tail + 32);
+    reason = /条目数量/;
+  }
+  if (mode === "directory") {
+    zip.writeBigUInt64LE(BigInt(MAX_DIRECTORY_BYTES + 1), tail + 40);
+    reason = /中央目录/;
+  }
+  if (mode === "manifest") {
+    zip.writeBigUInt64LE(BigInt(MAX_MANIFEST_BYTES + 1), tail - 16);
+    zip.writeBigUInt64LE(BigInt(MAX_MANIFEST_BYTES + 1), localExtra + 4);
+    reason = /清单超过/;
+  }
+  writeFileSync(archive, zip);
+  const parent = tmp();
+  expect(() => importPackage(archive, path.join(parent, "target"))).toThrow(reason);
+  expect(readdirSync(parent)).toEqual([]);
+});
+test.each([false, true])("先筛选源卷文件，再校验可移植名称，入选 %s", async (selected) => {
+  const root = makeVault();
+  const hidden = "unselected-private.md.";
+  writeFileSync(path.toNamespacedPath(path.join(root, hidden)), "private");
+  expect(readdirSync(root)).toContain(hidden);
+  const zip = path.join(tmp(), "selection.zip");
+  const task = exportPackage(root, zip, { includeFile: (name) => selected || name !== hidden });
+  if (selected) {
+    await expect(task).rejects.toThrow(/非法路径/);
+    expect(existsSync(zip)).toBe(false);
+  } else {
+    const output = await task;
+    expect(JSON.stringify(output)).not.toContain(hidden);
+    expect(Object.keys(unzipSync(readFileSync(zip)))).not.toContain(hidden);
+  }
+});
+test("未入选的计算条目不做规范检查也不消耗预算，已选计算条目仍覆盖源文件", async () => {
+  const root = makeVault();
+  const zip = path.join(tmp(), "selection.zip");
+  const computedFiles = new Map<string, Uint8Array>([
+    ["secret:private", Buffer.from("hidden")],
+    ["笔记.md", Buffer.from("selected")],
+  ]);
+  for (let i = 0; i < 130; i++) computedFiles.set("secret" + i + "a".repeat(65000), new Uint8Array());
+  const manifest = await exportPackage(root, zip, { computedFiles, includeFile: (name) => !name.startsWith("secret") });
+  expect(JSON.stringify(manifest)).not.toContain("secret");
+  expect(manifest.files.filter((f) => f.path === "笔记.md")).toHaveLength(1);
+  expect(Buffer.from(unzipSync(readFileSync(zip))["笔记.md"]!).toString()).toBe("selected");
+});
+test("导出同样限制中央目录预算，拒绝后无半成品", async () => {
+  const root = makeVault(),
+    out = tmp();
+  const computedFiles = new Map<string, Uint8Array>();
+  for (let i = 0; i < 130; i++) computedFiles.set(i + "a".repeat(65000), new Uint8Array());
+  await expect(exportPackage(root, path.join(out, "limit.zip"), { computedFiles })).rejects.toThrow(/中央目录/);
+  expect(readdirSync(out)).toEqual([]);
+});
 
 test("bounded ZIP inspection rejects non-canonical paths, case collisions and excess declared data", () => {
   const byte = new Uint8Array([1]);
@@ -252,6 +370,145 @@ describe("数据包", () => {
   });
 });
 
+test("分块解压期间可取消并完全清理暂存目录，随后重试可发布", async () => {
+  const root = makeVault(),
+    out = tmp();
+  const archive = path.join(out, "large.zip"),
+    target = path.join(out, "restored");
+  const payload = randomBytes(3 * 1024 * 1024);
+  writeFileSync(path.join(root, "large.bin"), payload);
+  await exportPackage(root, archive);
+  const stop = new AbortController();
+  const pending = importPackage(archive, target, { signal: stop.signal });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(readdirSync(out).some((p) => p.startsWith(".huhu-import-"))).toBe(true);
+  stop.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(readdirSync(out)).toEqual(["large.zip"]);
+  const done = await importPackage(archive, target, { signal: new AbortController().signal });
+  expect(done.vaultId).toBe("vault-abc123");
+  expect(sha(readFileSync(path.join(target, "large.bin")))).toBe(sha(payload));
+});
+test.skipIf(process.platform !== "win32").each(["success", "abort", "conflict"])("恢复目录独占移动暂时失败，重试前重新核验 %s", async (mode) => {
+  const stop = new AbortController();
+  const out = tmp();
+  const target = path.join(out, "target");
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const move = vi.mocked(renameNoReplace).mockClear();
+  move.mockImplementationOnce(() => {
+    if (mode === "abort") stop.abort();
+    if (mode === "conflict") {
+      mkdirSync(target);
+      writeFileSync(path.join(target, "winner"), "original");
+    }
+    throw new HuhuError("INVALID_INPUT", "暂时拒绝移动", { details: { systemCode: 5 } });
+  });
+  const restore = importPackage(archive, target, { signal: stop.signal });
+  if (mode === "success") {
+    await expect(restore).resolves.toMatchObject({ vaultId: "vault-evil1" });
+    expect(move.mock.calls[0]).toEqual(move.mock.calls[1]);
+    expect(readFileSync(path.join(target, ".huhu/vault.json"), "utf8")).toBe(VJ);
+  } else {
+    await expect(restore).rejects.toMatchObject(mode === "abort" ? { name: "AbortError" } : { code: "NAME_CONFLICT" });
+    expect(move).toHaveBeenCalledTimes(1);
+    if (mode === "conflict") expect(readFileSync(path.join(target, "winner"), "utf8")).toBe("original");
+  }
+  expect(readdirSync(out)).toEqual(mode === "abort" ? [] : ["target"]);
+});
+test.skipIf(process.platform !== "win32").each([1, 17, 50, 87, 183, "EINVAL", "EXDEV", "EEXIST", "INVALID_INPUT"])("独占移动错误 %s 不得重试", async (code) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const failure = typeof code === "number" ? new HuhuError("INVALID_INPUT", "拒绝", { details: { systemCode: code } }) : Object.assign(new Error("拒绝"), { code });
+  const move = vi
+    .mocked(renameNoReplace)
+    .mockClear()
+    .mockImplementationOnce(() => {
+      throw failure;
+    });
+  const out = tmp();
+  await expect(importPackage(archive, path.join(out, "target"), { signal: new AbortController().signal })).rejects.toBe(failure);
+  expect(move).toHaveBeenCalledOnce();
+  expect(readdirSync(out)).toEqual([]);
+});
+test.each(["failure", "abort", "wait", "wait-abort"])("暂存路径已被替换，失败和取消不删除替代目录 %s", async (mode) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const out = tmp();
+  const stop = new AbortController();
+  const victim = (stage: string) => {
+    renameSync(stage, path.join(out, "aside"));
+    mkdirSync(stage);
+    writeFileSync(path.join(stage, "other"), "preserve");
+    if (mode.endsWith("abort")) stop.abort();
+  };
+  const delayed = mode.startsWith("wait") && process.platform === "win32";
+  const move = vi.mocked(renameNoReplace).mockClear();
+  if (delayed)
+    move.mockImplementationOnce((stage) => {
+      queueMicrotask(() => victim(stage));
+      throw Object.assign(new Error("busy"), { code: "EACCES" });
+    });
+  const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const result = importPackage(archive, path.join(out, "target"), {
+      signal: stop.signal,
+      validateStaging(files) {
+        if (delayed) return;
+        victim(files.root);
+        if (!stop.signal.aborted) throw errors.invalidInput("validation failed");
+      },
+    });
+    if (mode.endsWith("abort")) await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    else await expect(result).rejects.toThrow(delayed ? /暂存目录已更换/ : /validation failed/);
+    expect(move).toHaveBeenCalledTimes(delayed ? 1 : 0);
+    expect(existsSync(path.join(out, "target"))).toBe(false);
+    const kept = readdirSync(out).find((item) => item.startsWith(".huhu-import-"))!;
+    expect(readFileSync(path.join(out, kept, "other"), "utf8")).toBe("preserve");
+    expect(diagnostic).toHaveBeenCalledOnce();
+  } finally {
+    diagnostic.mockRestore();
+  }
+});
+test("暂存回调取消绝不发布，原空目录保留", async () => {
+  const stop = new AbortController(),
+    target = tmp();
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  await expect(
+    importPackage(archive, target, {
+      signal: stop.signal,
+      validateStaging() {
+        stop.abort();
+      },
+    }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(readdirSync(target)).toEqual([]);
+});
+test("拒绝与中央目录不一致的流式数据描述符", async () => {
+  const out = tmp();
+  const archive = path.join(out, "descriptor.zip");
+  await exportPackage(makeVault(), archive);
+  const bytes = readFileSync(archive);
+  const descriptor = bytes.indexOf(Buffer.from([80, 75, 7, 8]));
+  expect(descriptor).toBeGreaterThan(0);
+  bytes.writeUInt32LE(0xffffffff, descriptor + 12);
+  writeFileSync(archive, bytes);
+  expect(() => importPackage(archive, path.join(out, "target"))).toThrow(/zip/);
+  expect(readdirSync(out)).toEqual(["descriptor.zip"]);
+});
+test.each(["size", "truncated", "local-name", "duplicate"])("拒绝 ZIP 条目 %s 异常且清理暂存", (mode) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ, "a.md": "1", "b.md": "1" });
+  const bytes = readFileSync(archive);
+  const central = bytes.indexOf(Buffer.from([80, 75, 1, 2]));
+  if (mode === "size") bytes.writeUInt32LE(200 * 1024 * 1024 + 1, central + 24);
+  if (mode === "local-name") bytes[30] = 97;
+  if (mode === "duplicate") {
+    bytes.write("a.md", bytes.indexOf("b.md"));
+    bytes.write("a.md", bytes.lastIndexOf("b.md"));
+  }
+  writeFileSync(archive, mode === "truncated" ? bytes.subarray(0, -3) : bytes);
+  const parent = tmp();
+  expect(() => importPackage(archive, path.join(parent, "target"))).toThrow();
+  expect(readdirSync(parent)).toEqual([]);
+});
 describe("导出的安全与内存", () => {
   test("同一进程同时导出到相同路径，只发表一份完整的数据包", async () => {
     const root = makeVault();

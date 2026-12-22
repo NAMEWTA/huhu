@@ -41,10 +41,11 @@ function lexists(p: string): boolean {
   }
 }
 
-function sha256File(file: string): Promise<string> {
+function sha256File(file: string, signal: AbortSignal): Promise<string> {
+  signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const h = createHash("sha256");
-    createReadStream(file)
+    createReadStream(file, { signal })
       .on("data", (d) => h.update(d))
       .on("error", reject)
       .on("end", () => resolve(h.digest("hex")));
@@ -139,20 +140,22 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
     exporting.add(dest);
     try {
       const m = await (withSnapshot ? withSnapshot(build, c.signal, backup, includeAttachments) : build(c.signal));
-      return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest), files: m.files.length, vaultId: m.vaultId };
+      // The archive has already been published. Cancelling verification must not unlink it.
+      return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest, c.signal), files: m.files.length, vaultId: m.vaultId };
     } finally {
       exporting.delete(dest);
     }
   }
 
-  function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
+  async function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!path.isAbsolute(zipPath) || !path.isAbsolute(targetDir) || zipPath.includes("\0") || targetDir.includes("\0")) throw errors.invalidInput("路径必须是绝对路径");
     if (!existsSync(zipPath) || !statSync(zipPath).isFile()) throw errors.invalidInput("数据包文件不存在");
     const root = realpathSync(vault.root);
     const target = realish(targetDir);
     if (within(root, target) || within(target, root)) throw errors.invalidInput("目标目录不能在当前 Vault 里面，也不能包含它");
-    const r = importPackage(zipPath, targetDir, {
+    const r = await importPackage(zipPath, targetDir, {
+      signal,
       regenerateId: true,
       ...(prepareStaging && { prepareStaging }),
       validateStaging: (...args) => {
@@ -224,7 +227,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
           const archive = lstatSync(zipPath, { throwIfNoEntry: false });
           if (!archive?.isFile() || archive.nlink !== 1) throw errors.notFound("数据包");
           if (lexists(targetDir)) throw errors.invalidInput("恢复目标已存在");
-          if ((await sha256File(zipPath)) !== i.expectedSha256) throw errors.invalidInput("数据包摘要不符");
+          if ((await sha256File(zipPath, c.signal)) !== i.expectedSha256) throw errors.invalidInput("数据包摘要不符");
         } else {
           throw errors.invalidInput("外部导入必须提供已保存的数据包 ID、摘要和恢复 ID");
         }
@@ -369,11 +372,11 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
               session,
               maxBytes: maxUploadBytes,
               expectedSize: bytes,
-              complete(file, signal) {
+              async complete(file, signal) {
                 signal.throwIfAborted();
                 vault.files.assertWritable();
                 if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-                return Promise.resolve(restoreReport.parse(restoreTo(file.path, target, signal)));
+                return restoreReport.parse(await restoreTo(file.path, target, signal));
               },
             }),
           };

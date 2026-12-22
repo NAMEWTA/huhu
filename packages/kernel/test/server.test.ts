@@ -300,7 +300,9 @@ describe("HTTP", () => {
   test("ACC-PL-08 401：无令牌/错误令牌", async () => {
     const { base, tokens } = await boot();
     tokens.issue("desktop");
-    expect((await call(base, null, REQ)).status).toBe(401);
+    const res = await call(base, null, REQ);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", retryable: false } });
     expect((await call(base, "wrong", REQ)).status).toBe(401);
   });
   test("调用成功；身份来自令牌", async () => {
@@ -332,8 +334,15 @@ describe("HTTP", () => {
   test("413：请求体过大；400：非法 JSON", async () => {
     const { base, tokens } = await boot();
     const t = tokens.issue("desktop");
-    expect((await call(base, t, "x".repeat(9 * 1024 * 1024))).status).toBe(413);
-    expect((await call(base, t, "{bad")).status).toBe(400);
+    for (const [body, status] of [
+      ["x".repeat(9 * 1024 * 1024), 413],
+      ["{bad", 400],
+      ["{}", 400],
+    ] as const) {
+      const res = await call(base, t, body);
+      expect(res.status).toBe(status);
+      expect(await res.json()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: expect.any(String), retryable: false, details: { outcome: "rejected" } } });
+    }
   });
   test("413：chunked 请求（无 Content-Length）超限即被拒", async () => {
     const { base, tokens } = await boot();
@@ -515,6 +524,25 @@ describe("WS 事件", () => {
       connection.ws.close();
     }
   });
+  test("断开超过宽限，旧水位即使相同也收到 resync，恢复后正常接收", async () => {
+    const { tokens, events, port } = await boot();
+    const token = tokens.issue("desktop");
+    const first = await openWs(port, token);
+    await expect.poll(() => first.msgs[0]).toMatchObject({ type: "hello" });
+    const { epoch } = first.msgs[0]!;
+    events.publish("entity.changed", { kind: "task", id: "old", op: "created" });
+    await expect.poll(() => first.msgs.at(-1)).toMatchObject({ seq: 1 });
+    const closed = once(first.ws, "close");
+    first.ws.close();
+    await closed;
+    await new Promise((resolve) => setTimeout(resolve, 1150));
+    events.publish("entity.changed", { kind: "task", id: "gap", op: "created" });
+    const next = await openWs(port, token, `?lastSeq=1&epoch=${epoch}`);
+    await expect.poll(() => next.msgs[0]).toMatchObject({ type: "resync" });
+    events.publish("entity.changed", { kind: "task", id: "new", op: "created" });
+    await expect.poll(() => next.msgs.at(-1)).toMatchObject({ type: "entity.changed", payload: { id: "new" } });
+    next.ws.close();
+  });
   test("补发缓冲只保留 1000 条", () => {
     const r = new EventReplay();
     const ev = { id: "e", vaultId: "v", type: "engine.closing", at: "", payload: {} } as const;
@@ -523,5 +551,10 @@ describe("WS 事件", () => {
     const ok = r.since(1100);
     expect(ok.resync).toBe(false);
     expect(!ok.resync && ok.events.length).toBe(100);
+    const all = r.since(200);
+    expect(!all.resync && all.events.map((e) => e.seq)).toEqual(Array.from({ length: 1000 }, (_, i) => 201 + i));
+    r.releaseFrames();
+    expect(r.lastSeq).toBe(1200);
+    expect(r.since(1199)).toEqual({ resync: true });
   });
 });

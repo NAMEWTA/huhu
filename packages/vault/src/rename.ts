@@ -2,7 +2,7 @@ import { lstatSync } from "node:fs";
 import { createRequire } from "node:module";
 import { constants } from "node:os";
 import path from "node:path";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
 
 const require = createRequire(import.meta.url);
 let exclusiveRename: ((from: string, to: string) => number) | undefined;
@@ -47,6 +47,6 @@ export function renameNoReplace(from: string, to: string, label: string): void {
   const conflicts = process.platform === "win32" ? [80, 183] : [errno.EEXIST, errno.ENOTEMPTY];
   if (conflicts.includes(code) || lstatSync(to, { throwIfNoEntry: false })) throw errors.nameConflict(label);
   const unsupported = process.platform === "win32" ? [1, 17, 50, 87] : [errno.EXDEV, errno.EINVAL, errno.ENOTSUP, errno.ENOSYS];
-  if (unsupported.includes(code)) throw errors.invalidInput(`目标所在卷不支持安全的独占移动：${label}（系统错误 ${code}）`);
-  throw errors.invalidInput(`无法独占移动：${label}（系统错误 ${code}）`);
+  const reason = unsupported.includes(code) ? "目标所在卷不支持安全的独占移动" : "无法独占移动";
+  throw new HuhuError("INVALID_INPUT", `${reason}：${label}（系统错误 ${code}）`, { details: { systemCode: code } });
 }

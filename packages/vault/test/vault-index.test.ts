@@ -515,7 +515,7 @@ describe("VaultIndex", () => {
       expect(await p).toBe(true);
       expect(ix.query("稀有词").hits.map((h) => h.path)).toEqual(["早.md"]);
     });
-    test("首次建立索引不可取消（没有旧索引可保留）；完成后 hasContentIndex 为真，之后的重建可取消", async () => {
+    test("首建支持 cancel 和 AbortSignal，重新构建后可关闭", async () => {
       const files: Record<string, string> = {};
       for (let i = 0; i < 400; i++) files[`n/${i}.md`] = `内容 ${i}`;
       const root = vault(files);
@@ -523,12 +523,24 @@ describe("VaultIndex", () => {
       expect(ix.hasContentIndex).toBe(false);
       const first = ix.build();
       ix.cancel();
-      expect(await first).toBe(true);
+      expect(await first).toBe(false);
+      expect(ix.hasContentIndex).toBe(false);
+      const controller = new AbortController();
+      const aborted = ix.build(controller.signal);
+      controller.abort();
+      expect(await aborted).toBe(false);
+      expect(ix.searchIncomplete).toBe(true);
+      expect(await ix.build()).toBe(true);
       expect(ix.query("内容").hits.length).toBeGreaterThan(0);
       expect(ix.hasContentIndex).toBe(true);
       const again = ix.reindex();
       ix.cancel();
       expect(await again).toBe(false);
+      const rebuilding = ix.build();
+      await ix.close();
+      expect(await rebuilding).toBe(false);
+      expect(await ix.build()).toBe(false);
+      await ix.close();
     });
   });
 
