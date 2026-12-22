@@ -181,7 +181,7 @@ const RecordsList = memo(function RecordsList({
   const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
-  const { owner: deletion, pending, reviewPhase } = useRecordDeletion();
+  const { owner: deletion, pending, reviewPhase, review } = useRecordDeletion();
   const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
@@ -296,7 +296,25 @@ const RecordsList = memo(function RecordsList({
     if (preview) setBatch({ input, preview });
   }
 
-  if (!view) return <LedgerLayout title="流水">{accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
+  const reviewBanner = review && (
+    <Banner
+      tone="blue"
+      action={
+        <Button onClick={() => deletion.recheck(review)} disabled={review.phase === "checking"}>
+          {review.phase === "checking" ? "正在核对…" : "重新核对删除结果"}
+        </Button>
+      }
+    >
+      有一笔流水的删除结果尚未确认。{review.reason}
+    </Banner>
+  );
+  if (!view)
+    return (
+      <LedgerLayout title="流水">
+        {reviewBanner}
+        {accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}
+      </LedgerLayout>
+    );
   const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
@@ -512,18 +530,7 @@ const RecordsList = memo(function RecordsList({
       )}
       {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
       {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
-      {reviewPhase && (
-        <Banner
-          tone="blue"
-          action={
-            <Button onClick={deletion.recheck} disabled={reviewPhase !== "review"}>
-              {reviewPhase === "disconnected" ? "等待恢复连接与权限" : reviewPhase === "checking" ? "正在复核…" : "复核删除结果"}
-            </Button>
-          }
-        >
-          有一笔流水的删除结果尚未确认。
-        </Banner>
-      )}
+      {reviewBanner}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>

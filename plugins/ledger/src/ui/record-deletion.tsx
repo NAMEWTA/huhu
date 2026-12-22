@@ -1,15 +1,15 @@
-import type { CapabilityResult, LedgerRecord } from "@huhu/contracts";
+import { EVENT_PAYLOADS, type CapabilityResult, type LedgerRecord } from "@huhu/contracts";
 import { Dialog, dismissWorkbenchFeedback, showWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { CapabilityError, createRequestId, registerExitParticipant, useEngine, useQueryClient, type EngineClient, type ExitRequest } from "@huhu/workbench";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { browserSessionLifetime, CapabilityError, createRequestId, useEngineEvents, type EngineEndpoint, registerExitParticipant, useEngine, useQueryClient, type EngineClient, type ExitRequest } from "@huhu/workbench";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BatchPreview, RecordsPage } from "../shared/entries.js";
-import { canDelete, confirmDeletion, deletionScope, watchDeletionConnection, watchDeletionRecovery } from "./deletion-connection.js";
+import { accessFailure, confirmDeletion, deletionAccess, deletionScope, isAuthorityQuery, verifyDeletionAccess, watchDeletionConnection } from "./deletion-connection.js";
 
 type Target = { vaultId: string; bookId: string; recordId: string; version: string; intentKey: string };
 type Choice = "delete" | "undo" | "cancel";
-type Notice = { target: Target; seconds: number; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
-type Receipt = { state: string; result?: CapabilityResult<unknown> };
+type Notice = { target: Target; seconds: number; reason?: string | undefined; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
+type Receipt = { capability?: string; state: string; result?: CapabilityResult<unknown> };
 
 // A receipt can outlive the client. Keep only operation coordinates by
 // stable subject, never the transport, token or short-lived session ID.
@@ -17,24 +17,55 @@ const unresolved = new Map<string, Target>();
 const owners = new WeakMap<EngineClient, RecordDeletion>();
 const notices = new Map<string, RecordDeletion>();
 let nextNotice = 0;
-let connection: WeakRef<RecordDeletion> | undefined;
-let releaseBlock: (() => void) | undefined;
-const blockUnresolvedExit = (request: ExitRequest) => request.reason === "navigation";
+type Binding = { owner: RecordDeletion; engine: EngineClient; generation: number; scope: string; dispose: () => void };
+let binding: Binding | undefined;
+let activeScope: string | undefined;
+let unregister: (() => void) | undefined;
+
+// One participant follows the current subject across provider gaps. It never
+// captures a client and cannot short-circuit an authorized receipt check.
+function syncExit() {
+  if (binding?.owner.target() || (activeScope && unresolved.has(activeScope))) {
+    unregister ??= registerExitParticipant((request) => {
+      if (request.reason === "navigation") return true;
+      if (binding) return binding.owner.leave(request);
+      return !activeScope || !unresolved.has(activeScope);
+    });
+  } else {
+    unregister?.();
+    unregister = undefined;
+  }
+}
+
+export function notifyLedgerConnection(endpoint: EngineEndpoint | null, status: "connected" | "reconnecting") {
+  if (binding?.engine.endpoint === endpoint) binding.owner.connectionChanged(status === "connected");
+}
 
 export function activeDeletionNotice(id: string) {
   return notices.get(id)?.snapshot();
 }
 
+const delays = [1000, 2000, 4000];
+type Attempt = { controller: AbortController; done: Promise<boolean>; settle(ok: boolean): void };
+
 class RecordDeletion {
   private readonly scope: string;
   private watch: ReturnType<typeof watchDeletionConnection> | undefined;
-  private stopRecovery: (() => void) | undefined;
+  private write: AbortController | undefined;
+  private connected = true;
+  private offline = false;
+  private disabled = false;
+  private denied: string | undefined;
+  private ready = false;
+  private attempt: Attempt | undefined;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private retryIndex = 0;
+  private lastReviewed: Target | undefined;
   private current: Notice | null = null;
   private readonly listeners = new Set<() => void>();
   private deadline = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private noticeId = "";
-  private release?: () => void;
   private committing: Promise<boolean> | undefined;
   private settle: ((ok: boolean) => void) | undefined;
   private decide: ((choice: Choice) => void) | undefined;
@@ -53,10 +84,7 @@ class RecordDeletion {
   snapshot = () => this.current;
   target = () => this.current?.target;
   pending = () => this.target() ?? unresolved.get(this.scope);
-  reviewPhase = () => {
-    if (this.current?.phase === "review" || this.current?.phase === "checking") return this.current.phase;
-    if (!this.current && unresolved.has(this.scope)) return "disconnected";
-  };
+  review = () => (this.current?.phase === "review" || this.current?.phase === "checking" ? this.current : undefined);
 
   blocksDelete(bookId: string, recordId: string) {
     const target = this.target();
@@ -65,69 +93,125 @@ class RecordDeletion {
 
   private publish(value: Notice | null) {
     this.current = value;
+    syncExit();
     for (const listener of this.listeners) listener();
   }
 
-  connect() {
-    const previous = connection?.deref();
-    if (previous !== this) {
-      connection = new WeakRef(this);
-      previous?.detach();
-      releaseBlock?.();
-      releaseBlock = undefined;
+  private active(token = binding) {
+    return token && binding === token && token.owner === this && token.engine === this.engine && token.generation === this.engine.connectionGeneration && token.scope === deletionScope(this.engine);
+  }
+
+  bind() {
+    const previous = binding;
+    const engine = this.engine;
+    const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
+    const token: Binding = { owner: this, engine, generation: engine.connectionGeneration, scope: this.scope, dispose };
+    activeScope = this.scope;
+    binding = token;
+    previous?.dispose();
+    syncExit();
+
+    this.connected = true;
+    this.offline = engine.endpoint.host.kind === "browser" && !navigator.onLine;
+    const online = () => {
+      this.offline = false;
+      this.accessChanged();
+    };
+    const offline = () => {
+      this.offline = true;
+      this.accessChanged();
+    };
+    const unsubscribe = this.queries.getQueryCache().subscribe(({ type, query }) => {
+      if (binding === token && (type === "updated" || type === "removed") && isAuthorityQuery(query.queryKey, engine)) this.accessChanged();
+    });
+    let disposed = false;
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      unsubscribe();
+      lifetime?.removeEventListener("abort", dispose);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
+      if (binding === token) binding = undefined;
+      token.owner.withdraw();
     }
-    if (this.current || this.stopRecovery || !unresolved.has(this.scope)) return;
-    if (!this.restoreReview()) this.recover();
-  }
-
-  private active() {
-    return connection?.deref() === this && this.scope === deletionScope(this.engine);
-  }
-
-  private detach() {
-    this.stopRecovery?.();
-    this.stopRecovery = undefined;
-    if (this.current) this.withdraw();
-  }
-
-  private recover(recovery?: "ended" | "refresh") {
-    if (!this.active() || !unresolved.has(this.scope)) return;
-    // Keep the exit barrier even if the old provider is gone. The callback
-    // must not retain that provider, the old session, or the notification.
-    releaseBlock ??= registerExitParticipant(blockUnresolvedExit);
-    if (recovery !== "ended") this.stopRecovery = watchDeletionRecovery(this.engine, this.queries, () => this.restoreReview(), recovery === "refresh");
-  }
-
-  private restoreReview() {
+    if (lifetime?.aborted) {
+      dispose();
+      return dispose;
+    }
+    lifetime?.addEventListener("abort", dispose);
+    if (lifetime) {
+      window.addEventListener("offline", offline);
+      window.addEventListener("online", online);
+    }
     const target = unresolved.get(this.scope);
-    if (!target || !this.attach(target)) return false;
-    this.stopRecovery?.();
-    this.stopRecovery = undefined;
-    releaseBlock?.();
-    releaseBlock = undefined;
-    this.publish({ target, phase: "review", seconds: 0 });
-    return true;
+    if (target) this.publish({ target, phase: "review", seconds: 0 });
+    this.accessChanged();
+    return dispose;
   }
 
-  private disconnect(reason: string, recovery?: "ended" | "refresh") {
-    const unknown = unresolved.has(this.scope);
-    this.withdraw();
-    if (unknown) this.recover(recovery);
-    showWorkbenchFeedback(unknown ? reason + "，删除结果仍待复核。" : reason + "，已取消删除。", "error");
+  connectionChanged(connected: boolean) {
+    if (!this.active() || this.connected === connected) return;
+    this.connected = connected;
+    if (connected) this.disabled = false;
+    this.accessChanged();
   }
 
-  private attach(target: Target) {
-    if (this.current || !this.active() || target.vaultId !== this.engine.vaultId || !canDelete(this.engine, this.queries)) return false;
-    const id = "ledger-delete-" + ++nextNotice;
-    try {
-      this.watch = watchDeletionConnection(this.engine, this.queries, (reason, recovery) => {
-        if (this.noticeId === id) this.disconnect(reason, recovery);
-      });
-    } catch {
-      showWorkbenchFeedback("无法确认账本连接，请连接后重试。", "error");
-      return false;
+  pluginChanged(active: boolean) {
+    if (!this.active()) return;
+    this.disabled = !active;
+    this.accessChanged();
+  }
+
+  private access(): ReturnType<typeof deletionAccess> {
+    if (!this.connected || this.offline) return { denied: "账本连接已断开" };
+    if (this.disabled) return { denied: "账本插件已停用" };
+    return deletionAccess(this.engine, this.queries);
+  }
+
+  private accessChanged() {
+    const { denied, pending } = this.access();
+    const wasReady = this.ready;
+    this.ready = !denied && !pending;
+    const notice = this.current;
+    if (!notice) return;
+    if (!this.review()) {
+      if (denied) this.interrupt(denied);
+      return;
     }
-    this.release = registerExitParticipant(this.leave);
+    if (denied) {
+      this.cancelCheck();
+      this.publish({ ...notice, phase: "review", reason: denied });
+    } else if (this.ready && (!wasReady || this.lastReviewed !== notice.target)) {
+      this.denied = undefined;
+      void this.check(notice.target, "recover");
+    } else if (pending && !this.attempt && notice.reason !== pending) {
+      this.publish({ ...notice, reason: pending });
+    }
+  }
+
+  private interrupt(reason: string) {
+    const target = this.current?.target;
+    if (!target) return;
+    if (unresolved.get(this.scope) === target) {
+      this.write?.abort();
+      this.write = undefined;
+      this.endWait(false);
+      this.publish({ target, phase: "review", seconds: 0, reason });
+      return;
+    }
+    this.withdraw();
+    showWorkbenchFeedback(reason + "，已取消删除。", "error");
+  }
+
+  // A Web session replaces the whole tree, including the Toaster. Its
+  // subscription is installed in a passive effect, after the exit guard.
+  showReview() {
+    if (this.active() && this.review() && !this.noticeId) this.show();
+  }
+
+  private show() {
+    const id = "ledger-delete-" + ++nextNotice;
     this.noticeId = id;
     notices.set(id, this);
     showWorkbenchFeedback("流水删除", "info", {
@@ -137,7 +221,6 @@ class RecordDeletion {
       closeButton: false,
       description: <DeleteNotice noticeId={id} />,
     });
-    return true;
   }
 
   undoClone({ bookId, id, revision }: LedgerRecord) {
@@ -147,12 +230,21 @@ class RecordDeletion {
   start(bookId: string, recordId: string, version: string, immediate = false) {
     if (!this.active() || this.pending()) return false;
     const vaultId = this.engine.vaultId;
-    if (!canDelete(this.engine, this.queries)) {
+    const { denied, pending } = this.access();
+    if (denied || pending) {
       showWorkbenchFeedback("账本连接或删除权限不可用，请刷新后再试。", "error");
       return false;
     }
     const target = { vaultId, bookId, recordId, version, intentKey: createRequestId() };
-    if (!this.attach(target)) return false;
+    try {
+      this.watch = watchDeletionConnection(this.engine, this.queries, (reason) => {
+        if (this.current?.target === target && this.watch) this.interrupt(reason);
+      });
+    } catch {
+      showWorkbenchFeedback("无法确认账本连接，请连接后重试。", "error");
+      return false;
+    }
+    this.show();
     if (immediate) void this.commit(target);
     else this.resume(target, 5000);
     return true;
@@ -198,99 +290,182 @@ class RecordDeletion {
     notices.delete(id);
     this.watch?.close();
     this.watch = undefined;
-    this.release?.();
-    delete this.release;
+    this.write?.abort();
+    this.write = undefined;
+    this.cancelCheck();
     this.publish(null);
-    dismissWorkbenchFeedback(id);
+    if (id) dismissWorkbenchFeedback(id);
   }
 
-  recheck = () => {
-    if (this.current?.phase === "review") void this.commit(this.current.target, true);
-  };
-
-  private commit(target: Target, review = false) {
+  private commit(target: Target) {
     clearTimeout(this.timer);
-    const notice: Notice = { target, seconds: 0, phase: review ? "checking" : "deleting" };
+    const notice: Notice = { target, seconds: 0, phase: "deleting" };
     const wait = new Promise<boolean>((resolve) => {
       this.settle = resolve;
     });
     this.committing = wait;
     this.publish(notice);
-    void this.run(notice);
+    this.write = new AbortController();
+    void this.run(notice, this.write.signal);
     return wait;
   }
 
-  // Each awaited step must still belong to the same notice. A replacement
-  // client can check an outstanding intent, but must never replay its write.
   private live(notice: Notice) {
     if (this.current !== notice) return false;
     if (!this.active() || !this.watch?.valid()) {
-      this.disconnect("原资料库已切换或账本连接不可用");
+      this.interrupt("原资料库已切换或账本连接不可用");
       return false;
     }
     return true;
   }
 
-  private async run(notice: Notice) {
+  private async run(notice: Notice, signal: AbortSignal) {
     const { target } = notice;
     const { bookId, recordId, version, intentKey } = target;
-    let failure: string | undefined;
     try {
       while (this.current === notice && this.watch?.pending) await this.watch.pending;
       if (!this.live(notice)) return;
-      if (notice.phase === "deleting") {
-        const { book } = await this.engine.call<RecordsPage>("ledger.records.list", { bookId, pageSize: 1 });
-        while (this.current === notice && this.watch?.pending) await this.watch.pending;
-        if (!this.live(notice)) return;
-        const input = { bookId, expectedRevision: book.revision, selection: [{ recordId, recordRevision: version }], action: { kind: "delete" } };
-        const { previewId } = await this.engine.call<BatchPreview>("ledger.records.previewBatch", input);
-        while (this.current === notice && this.watch?.pending) await this.watch.pending;
-        if (!this.live(notice)) return;
-        unresolved.set(this.scope, target);
-        try {
-          await this.engine.call(confirmDeletion, { ...input, previewId }, { write: true, intentKey, idempotencyKey: intentKey });
-        } catch (error) {
-          if (error instanceof CapabilityError && error.details?.["outcome"] !== "unknown") throw error;
-          while (this.current === notice && this.watch?.pending) await this.watch.pending;
-          if (!this.live(notice)) return;
-          return this.verify(notice);
-        }
-      } else return this.verify(notice);
+      const { book } = await this.engine.call<RecordsPage>("ledger.records.list", { bookId, pageSize: 1 }, { signal });
+      while (this.current === notice && this.watch?.pending) await this.watch.pending;
+      if (!this.live(notice)) return;
+      const input = { bookId, expectedRevision: book.revision, selection: [{ recordId, recordRevision: version }], action: { kind: "delete" } };
+      const { previewId } = await this.engine.call<BatchPreview>("ledger.records.previewBatch", input, { signal });
+      while (this.current === notice && this.watch?.pending) await this.watch.pending;
+      if (!this.live(notice)) return;
+
+      // No path after this point can prepare or resubmit the write.
+      this.watch?.close();
+      this.watch = undefined;
+      unresolved.set(this.scope, target);
+      await this.engine.call(confirmDeletion, { ...input, previewId }, { write: true, intentKey, idempotencyKey: intentKey, signal });
+      this.finish(notice);
     } catch (error) {
-      failure = error instanceof CapabilityError && error.code === "VERSION_CONFLICT" ? "流水或账本版本已变化，已拒绝删除并保留最新版本。" : error instanceof Error ? error.message : "无法删除流水，请核对原记录。";
+      if (this.current !== notice || signal.aborted || !this.active()) return;
+      if (unresolved.get(this.scope) === target && (!(error instanceof CapabilityError) || error.details?.["outcome"] === "unknown")) {
+        this.write = undefined;
+        this.endWait(false);
+        this.publish({ target, phase: "review", seconds: 0 });
+        this.accessChanged();
+        return;
+      }
+      this.finish(notice, error instanceof CapabilityError && error.code === "VERSION_CONFLICT" ? "流水或账本版本已变化，已拒绝删除并保留最新版本。" : error instanceof Error ? error.message : "无法删除流水，请核对原记录。");
     }
-    this.finish(notice, failure);
   }
 
-  private async verify(notice: Notice) {
-    const receipt = await this.engine.readOperation<Receipt>({ capability: confirmDeletion, intentKey: notice.target.intentKey }).catch(() => undefined);
-    while (this.current === notice && this.watch?.pending) await this.watch.pending;
-    if (!this.live(notice)) return;
-    if (receipt?.state === "completed") {
-      this.finish(notice);
-      showWorkbenchFeedback("已核实，流水已删除。", "success");
-      return;
+  private cancelCheck() {
+    clearTimeout(this.retry);
+    const attempt = this.attempt;
+    this.attempt = undefined;
+    attempt?.controller.abort();
+    attempt?.settle(false);
+  }
+
+  recheck = (notice: Notice | undefined = this.review()) => {
+    if (notice && this.current === notice && notice.phase === "review") void this.check(notice.target, "manual");
+  };
+
+  private check(target: Target, source: "recover" | "manual" | "retry" | "exit"): Promise<boolean> {
+    const token = binding;
+    if (!token || !this.active(token) || unresolved.get(this.scope) !== target || this.review()?.target !== target) return Promise.resolve(false);
+    if (this.attempt) return this.attempt.done;
+    const access = this.access();
+    const denied = access.denied ?? this.denied;
+    if (denied || (source !== "manual" && access.pending)) {
+      this.publish({ target, phase: "review", seconds: 0, reason: denied ?? access.pending });
+      return Promise.resolve(false);
     }
-    if (receipt?.state === "failed") return this.finish(notice, receipt.result?.ok === false ? receipt.result.error.message : "删除失败，请核对原流水。");
-    this.endWait(false);
-    this.publish({ ...notice, phase: "review" });
+    if (source === "recover" || source === "manual") {
+      clearTimeout(this.retry);
+      this.retryIndex = 0;
+    }
+    this.lastReviewed = target;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let resolve!: (ok: boolean) => void;
+    const done = new Promise<boolean>((settle) => {
+      resolve = settle;
+    });
+    const timeout = setTimeout(() => {
+      controller.abort();
+      complete(undefined, "核对超时");
+    }, 5000);
+    // Attempt identity also fences out clients that ignore cancellation.
+    const attempt: Attempt = {
+      controller,
+      done,
+      settle(ok) {
+        clearTimeout(timeout);
+        resolve(ok);
+      },
+    };
+    this.attempt = attempt;
+    const notice: Notice = { target, phase: "checking", seconds: 0 };
+    this.publish(notice);
+    const current = () => this.attempt === attempt && this.active(token) && this.current === notice && unresolved.get(token.scope) === target;
+    const complete = (receipt?: Receipt, reason?: string) => {
+      if (this.attempt !== attempt) return;
+      if (!current()) {
+        this.cancelCheck();
+        return;
+      }
+      this.attempt = undefined;
+      if (receipt?.state === "completed") {
+        attempt.settle(true);
+        this.finish(notice);
+        showWorkbenchFeedback("已核实，流水已删除。", "success");
+        return;
+      }
+      attempt.settle(false);
+      if (receipt?.state === "failed") {
+        this.finish(notice, receipt.result?.ok === false ? receipt.result.error.message : "删除失败，请核对原流水。");
+        return;
+      }
+      this.publish({ target, phase: "review", seconds: 0, reason });
+      const delay = delays[this.retryIndex];
+      if (source !== "exit" && !this.denied && delay !== undefined) {
+        this.retryIndex++;
+        this.retry = setTimeout(() => {
+          if (this.active(token)) void this.check(target, "retry");
+        }, delay);
+      }
+    };
+    const run = async () => {
+      try {
+        await verifyDeletionAccess(token.engine, signal);
+        if (signal.aborted || !current()) return;
+        const reply = await token.engine.readOperation<Receipt>({ capability: confirmDeletion, intentKey: target.intentKey }, signal);
+        if (signal.aborted || !current()) return;
+        complete(reply?.capability !== undefined && reply.capability !== confirmDeletion ? undefined : reply);
+      } catch (error) {
+        if (signal.aborted || !current()) return;
+        // Stop any remaining permission reads when one of the three fails.
+        controller.abort();
+        this.denied = accessFailure(error);
+        complete(undefined, this.denied ?? "暂时无法核对");
+      }
+    };
+    void run();
+    return done;
   }
 
   private finish(notice: Notice, failure?: string) {
-    if (this.current !== notice) return;
+    if (!this.active() || this.current !== notice) return;
+    if ((notice.phase === "checking" || !this.watch) && unresolved.get(this.scope) !== notice.target) return;
+    this.write = undefined;
     const { vaultId } = notice.target;
     unresolved.delete(this.scope);
+    this.lastReviewed = undefined;
     this.withdraw(failure === undefined);
     if (failure !== undefined) showWorkbenchFeedback(failure, "error");
     void this.queries.invalidateQueries({ predicate: ({ queryKey: [vault, name] }) => vault === vaultId && typeof name === "string" && name.startsWith("ledger.") });
   }
 
-  private leave = async (request: ExitRequest) => {
+  leave = async (request: ExitRequest) => {
     const notice = this.current;
-    if (!notice || request.reason === "navigation") return true;
+    if (!notice || !this.active()) return !unresolved.has(this.scope);
+    if (this.review()) return this.check(notice.target, "exit");
     if (this.committing) return this.committing;
     if (request.signal.aborted) return false;
-    if (notice.phase === "review") return this.commit(notice.target, true);
     if (notice.phase !== "waiting") return false;
     const remaining = this.deadline - performance.now();
     if (remaining <= 0) return this.commit(notice.target);
@@ -327,13 +502,12 @@ function DeleteNotice({ noticeId }: { noticeId: string }) {
   if (!owner || !notice) return null;
   const { target } = notice;
   if (notice.phase === "deleting") return <>正在删除流水…</>;
-  if (notice.phase === "checking") return <>正在复核删除结果…</>;
-  if (notice.phase === "review")
+  if (notice.phase === "review" || notice.phase === "checking")
     return (
       <>
-        <span>删除结果尚未确认。</span>{" "}
-        <Button controlSize="compact" onClick={owner.recheck}>
-          复核删除结果
+        <span>删除结果尚未确认。{notice.reason}</span>{" "}
+        <Button controlSize="compact" disabled={notice.phase === "checking"} onClick={() => owner.recheck(notice)}>
+          {notice.phase === "checking" ? "正在核对…" : "重新核对删除结果"}
         </Button>
       </>
     );
@@ -368,7 +542,7 @@ function DeleteNotice({ noticeId }: { noticeId: string }) {
   );
 }
 
-export function useRecordDeletion() {
+function useDeletionOwner() {
   const engine = useEngine();
   const queries = useQueryClient();
   let owner = owners.get(engine);
@@ -376,9 +550,26 @@ export function useRecordDeletion() {
     owner = new RecordDeletion(engine, queries);
     owners.set(engine, owner);
   }
-  const current = owner;
-  useLayoutEffect(() => current.connect(), [current]);
+  return owner;
+}
+
+export function LedgerDeletionConnection() {
+  const owner = useDeletionOwner();
+  useLayoutEffect(() => owner.bind(), [owner]);
+  useEffect(() => owner.showReview(), [owner]);
+  useEngineEvents((event) => {
+    if (event.type === "engine.closing") owner.connectionChanged(false);
+    if (event.type === "plugin.stateChanged") {
+      const change = EVENT_PAYLOADS["plugin.stateChanged"].safeParse(event.payload);
+      if (change.success && change.data.id === "ledger") owner.pluginChanged(change.data.state === "active");
+    }
+  });
+  return null;
+}
+
+export function useRecordDeletion() {
+  const owner = useDeletionOwner();
   const pending = useSyncExternalStore(owner.subscribe, owner.pending);
-  const reviewPhase = useSyncExternalStore(owner.subscribe, owner.reviewPhase);
-  return { owner, pending, reviewPhase };
+  const review = useSyncExternalStore(owner.subscribe, owner.review);
+  return { owner, pending, review, reviewPhase: review?.phase };
 }

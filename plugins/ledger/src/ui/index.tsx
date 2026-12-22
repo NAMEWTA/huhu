@@ -42,7 +42,6 @@ interface QuickEntry {
 }
 function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
   const engine = useEngine();
-  useRecordDeletion();
   return <LedgerPage key={engine.vaultId} {...props} />;
 }
 
@@ -456,6 +455,8 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     </div>
   );
 }
+
+export { LedgerDeletionConnection, notifyLedgerConnection } from "./record-deletion.js";
 
 export function createLedgerContributions(openRecords: () => void) {
   let requested = false;
