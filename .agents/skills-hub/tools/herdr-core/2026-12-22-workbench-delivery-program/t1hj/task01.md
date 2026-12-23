@@ -1,0 +1,5 @@
+# A14 前置只读顾问 · t1hj
+
+gpt-6.3-astra Standard max。先 git status --short --branch 核验自身、topic.md、manifest.tsv 和根 AGENTS，遵循复用次序、dev-architecture 和前端 zh-modern-web-guidance search/retrieve。只在 D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration 以 a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb 和 A14 原票、D-01、A11 回执为准，另读 A13 已提交 e230068aa 的相关差异。不得改任何产品、测试、计划、Git 状态、探针或共享清单，不得运行验证、服务、截图、构建、安装或派发。唯一可写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hj/report01.md。此为只读前置核查，A14 未开工。
+
+请沿真实构建、开发态、打包与宿主消费链查 A14 的最高风险边界。优先复用本仓库及 temp/sources 成熟实现，给出能实际执行的最小写入范围与单图双入口方案。重点明确 Desktop/Web 的独立 CSP、零内联首帧、静态清单不能对外放出桌面专属、样式分块检查、10 插件与系统页的真实静态依赖泄漏、ASAR 与 Linux 服务端、开发或验收脚本中旧文件名消费者，指出同 A13 改动重叠。对照 A01 采样驱动的入口假设，建议双侧如何测，区分可证与需实测，不能依据目标声称达标。提交简明证据和负向夹具建议，交回后停止并回告绝对路径。

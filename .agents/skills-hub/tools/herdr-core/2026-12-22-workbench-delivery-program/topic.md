@@ -19,6 +19,13 @@
 
 ## 决定与交接
 
+- 13:50 Windows。整合线变动与旧侧复核资料已存 `52c33ed7d`。旧侧 E3 实跑双端各 20 轮、每端六态。旧 Web Notes 的 D7 已逐字节核对窗后解析的 Worker，但未取网络体，保留失败。总索引在 baselines/calibrated/catalog-old-1348。A05 第四轮 `3c2a178c8` 87 单测与 12 条 E2E 通过，t1hd/report09 与 t1hr/report01 的组合新风险交 t1hk/task04，先由该执行者完成 t1hk/task03 的 W1 图谱和自动化首败核对。整合线暂存区仅 t1hk 操作。A12 第五轮 `f8ded41af` 收到两组复审。t1hr/task02 核对恢复时正文暂不可读，t1gw/task06 处理任务。A13 `0e0c38558` 由 t1hd/task10 复审，Lead 独立桌面复验。接续查整合线 program.md、原票、各报告与共享槽，仍未升级版本或公开。
+
+- 13:24 Windows。A05 整合三修 ac3a40bbc 有 77 项单测与 10 条实跑，按 t1hd/report07 及 t1hn/report02 继续两条时序，整合线产品与暂存区仅 t1hk/task02 写入。A12 的 b393e917b 两组审查后 t1gw/task05 处理根身份和取消告警，t1hn/task03 诊断任务侧。A13 的 dc39c7592 交 t1hd/task08 独立审查。新一轮旧侧双端六态已实跑，E3 交互按每平台四批各五轮串行采集。t1hp/task02 核实 D5 专用 Worker 负时长边界。协作状态、原件及未验项以对应报告和整合线 program.md 为准。
+
+- 13:06 Windows。主检出 `5f5fa7f6c` 保留旧产品，整合线资料到 `5f879b47e`（产品同 `a9b99ddd4`）。A05 已按 t1hh/report01 交 t1hk，持有整合线产品和暂存区，Lead 仅编辑未暂存 .agents 文档。A12 t1gw 已交部分小提交，t1hd/task06 固定只审至 44a8670fb，其余含任务图及回收修复须另审。A13 t1gx 在修。t1hj/report01 仅供 A14 开工前核对，尤须重对 A13 覆盖的入口。t1hh、t1hj、t1h1 已回收。
+- A01 old07-editor 延迟诊断 20 键均有局部反馈，窗口及回执仍超时。t1hd/report05 接收失败样本，回读未确认，严禁重发。old08-package 时钟不连续，修正测量时钟后 old09-package 导入、旁路复算通过，取消不适用。桌面资产 D4 已实跑，Web Notes 的一个后台入口交 t1hm 诊断。本机 Windows 邮件适配器单个合成新项写入亦报 Windows 错误码 8，未处置用户凭据，10 条 IMAP 仍未通过。非必要轮询须分状态判断。D3 双端操作各 16/16，E3 无操作与未提交稿各 60 s 两端均已实跑，余下场景分批串行执行。
+
 - 12:36 Windows。主检出保留旧版产品，私人会话索引仅本机保存。A01 的 E2 桌面读、受限读、调度、外改、导入和 SFTP 的样本及失败记录已在整合线报告补齐，交 t1hd/task03 独立审查。t1hf/report01 诊断两轮长文超时，t1h1/task05 仅写临时驱动，保留旧窗并拆分读请求与可编。A12 在 t1gw/task04，A13 经 t1gy/report07 和 t1hg/report01 确认三种丢稿路径，已交 t1gx/task04。t1hf 与 t1hg 均已回收。
 - 整合线 a9b99ddd4 已构建，单 worker 独立桌面 w1-f123-e2e-01 11/11。t1hd/report02 关闭已知问题，另发现锁请求与离场、解锁和同代回补交错风险，t1hh/task01 仅诊断。A05 仍待修。W1 仍在验收，后续 A14 及以后各票、合回主线、正式发布和统一归档均未放行验收。
 

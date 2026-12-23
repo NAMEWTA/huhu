@@ -1,0 +1,5 @@
+# t1hp · A01 旧侧度量独立复核
+
+Windows gpt-6.3-astra Standard high。先 git status --short --branch、核身份、主检出 topic、manifest、根 AGENTS、dev-review 和 zh-modern-web-guidance search/retrieve。禁止派发、运行任何验证或服务、修改产品、测试、旧记录、脚本、共享清单或 Git。唯一可写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hp/report02.md。
+
+按原票 A01、M1/M3 和 ../t1hm/report01，复核主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e13-assets-d4 与 e13-assets-d5 中 assets.mjs 及对应 diagnostic 旧侧结果差异，重点 Web Notes 首个专属 Worker 实取脚本的归属，桌面自定义协议。D5 中页面的资源 duration 为负，子目标已匹配但缺 Network 事件。Lead 拟仅在新一轮相同窗口采样完毕后用既有专用 Worker 会话 Debugger.enable 及 getScriptSource 按唯一 URL 读已执行脚本在内存与构建逐字节核对，在同一次请求的 Playwright requestfinished、200、无缓存、无重定向、传输与解码、同页 responseEnd 及定窗证明下仅记到已执行的脚本字节，不填 CDP 网络响应体、Worker 耗时和未观测的依赖。不暂停、不补发请求、不修改采样窗。请独立审查取证边界与反例，列可确认及不可确认指标，避免把取证方法等同整票达标。仅查看脱敏的 result.json 和脚本，禁读 scratch、测试会话数据，禁止重采样。简明回告绝对路径和未验后停止。

@@ -1,0 +1,5 @@
+# t1hq · A01 Web Notes 专用 Worker 只读诊断
+
+Windows 本机 gpt-6.3-astra Standard max。先 git status --short --branch、核身份、主检出 topic/manifest、根 AGENTS、dev-debug、zh-modern-web-guidance search/retrieve。禁止派发、执行任何验证、服务、浏览器或调试、修改已有文件、Git、产品、脚本或清单。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hq/report01.md。
+
+按 A01 旧侧单次诊断，不重审整票。读 ../t1hm/report01 和 ../t1hp/report02。仅核对本机主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e13-assets-d5 和 e13-assets-d6 各自 assets.mjs 及 diagnostic 的已脱敏 result.json。禁止读 scratch、真实资料或会话。D5 原因锁定 RT 负时长，子会话无事件。D6 同目标见 dataReceived 和 loadingFinished，仍缺 responseReceived 且 errors=1，窗后脚本核对未触发。两次不完整，现暂停改探针并交顾问。仅为固定旧侧模拟库的无敏感静态构建脚本取证。请精简给出最可能因果与不能推定的部分，在完全不延窗、不补请求、不暂停、不改产品且不放宽 D4/D5 判据下，评估窗后静态脚本源码证据、请求实际完成与不可证明的数值应如何分列，是否有必要再做一次最小诊断。若现有证据足够请说明可确认哪些数字。不要扩大范围或接入其他浏览器。写清未执行项，终端回告路径后停。
