@@ -8,6 +8,7 @@ export * from "./task-folder.js";
 export * from "./task-dependencies.js";
 export * from "./task-mutations.js";
 export * from "./ids.js";
+export * from "./builtin-plugin-meta.js";
 export * from "./plugin-manifest.js";
 export * from "./plugin-status.js";
 export * from "./kinds/index.js";

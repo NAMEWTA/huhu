@@ -1,3 +1,4 @@
+import { builtinPluginMeta } from "../../packages/contracts/src/builtin-plugin-meta.js";
 import { defineConfig } from "electron-vite";
 import { resolve } from "node:path";
 import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
@@ -9,22 +10,14 @@ export default defineConfig({
       externalizeDeps: {
         exclude: [
           "@huhu/engine",
-          "@huhu/plugin-mail",
+          ...Object.values(builtinPluginMeta).map(({ packageName }) => packageName),
           "@huhu/editor",
-          "@huhu/plugin-notes",
-          "@huhu/plugin-ssh",
-          "@huhu/plugin-versioning",
-          "@huhu/plugin-automations",
-          "@huhu/plugin-homecli",
-          "@huhu/plugin-safe",
-          "@huhu/plugin-ledger",
           "@huhu/kernel",
           "@huhu/vault",
           "@huhu/contracts",
           "@huhu/cordis",
           "@huhu/cosmokit",
           "@huhu/cordis-timer",
-          "@huhu/plugin-tasks",
           "@huhu/ui",
         ],
       },

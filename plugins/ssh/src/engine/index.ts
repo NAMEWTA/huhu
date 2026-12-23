@@ -16,7 +16,7 @@ import { registerHostAuthorities } from "./host-authorities.js";
 import { hostPackageFiles } from "./vault-hosts.js";
 import { HostConfigurations, type SshCredentialHost } from "./host-configurations.js";
 import { HostIntents } from "./host-intents.js";
-import { hostImportCapabilities } from "./import/capability.js";
+import { registerHostImport } from "./import/capability.js";
 import { registerSshKeys } from "./key-library-capabilities.js";
 import { keyLibraryPackageFile } from "./key-library.js";
 import { OutboundProxies, effectiveOutboundProxy, outboundProxyPackageFiles } from "./outbound-proxies.js";
@@ -612,9 +612,7 @@ export function apply(
       return runs.saveTemplate(input.id, input.name, context.signal);
     }),
   );
-  const [importPreview, importConfirm] = hostImportCapabilities(hosts, directory, api.vault.files, hostIntents, credentialHost, (kind, id) => api.events.publish("entity.changed", { kind, id, op: "updated" }));
-  api.defineCapability(importPreview);
-  api.defineCapability(importConfirm);
+  registerHostImport(api, hosts, directory, hostIntents, credentialHost, (kind, id) => api.events.publish("entity.changed", { kind, id, op: "updated" }));
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsOrganize, async (context, request) => {
       const update = async (scope?: Parameters<HostDirectory["organize"]>[1]) => {

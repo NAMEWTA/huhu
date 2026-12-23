@@ -50,6 +50,7 @@
       "tasks.dispatch",
       "tasks.dispatch.read",
       "tasks.dispatch.list",
+      "tasks.dispatch.summaries",
       "tasks.dispatch.retry",
       "tasks.dispatch.recent",
       "tasks.dispatch.directory",

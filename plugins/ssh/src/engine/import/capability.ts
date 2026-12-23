@@ -139,14 +139,15 @@ function plan(input: Confirm, current: ManagedHost[], external = false) {
   return planned;
 }
 
-export function hostImportCapabilities(
+export function registerHostImport(
+  api: HuhuApi,
   hosts: HostConfigurations,
   directory: HostDirectory,
-  files: HuhuApi["vault"]["files"],
   intents: HostIntents | undefined,
   credentials: SshCredentialHost | undefined,
   changed: (kind: "ssh-host" | "ssh-host-directory", id: string) => void,
-) {
+): void {
+  const { files } = api.vault;
   const key = randomBytes(32);
   const externalScope = (context: CapabilityContext, sourceDigest: string) => {
     const owner = externalSshOwner(context);
@@ -207,5 +208,6 @@ export function hostImportCapabilities(
       },
     });
   });
-  return [previewCapability, confirmCapability] as const;
+  api.defineCapability(previewCapability);
+  api.defineCapability(confirmCapability);
 }
