@@ -29,6 +29,7 @@ import {
   TaskFolderDeletePreviewInput,
   TaskFolderDeletePreviewResult,
   TaskBatchStatusInput,
+  TaskEarlyCompletionDisclosure,
   TaskBatchMoveInput,
   TaskBatchReorderInput,
   TaskBatchChainInput,
@@ -721,10 +722,14 @@ export const taskToolDescriptors = {
     exposable: true,
     defaultExposed: false,
     idempotency: "durable",
-    input: Versioned.extend({ status: TaskStatusSchema, confirmEarlyCompletion: z.boolean().optional() }).strict(),
+    input: Versioned.extend({
+      status: TaskStatusSchema,
+      confirmEarlyCompletion: TaskEarlyCompletionDisclosure.shape.reasons.optional(),
+    }).strict(),
     output: TaskDtoSchema,
     title: "变更任务状态",
-    description: "按版本完成或重开任务。等待中的任务须经用户确认后传入 confirmEarlyCompletion。",
+    description:
+      "按版本完成或重开任务。提前完成须经用户确认后将当时完整的 waitingReasons 原文数组（含 ID）传入 confirmEarlyCompletion，原因变化须重新确认。",
     risk: "high",
   }),
   commentsAdd: defineCapabilityDescriptor({

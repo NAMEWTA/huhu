@@ -616,7 +616,7 @@ export class TasksService {
     id: string,
     status: TaskStatus,
     expectedVersion: string,
-    confirmEarlyCompletion = false,
+    confirmEarlyCompletion?: readonly string[],
     beforeCommit?: () => void,
   ): Promise<TaskDto> {
     return this.dependencies.withWrite(() =>
@@ -631,11 +631,15 @@ export class TasksService {
         if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
 
         const completing = status === "completed";
-        const confirmed = new Set(confirmEarlyCompletion ? cur.waitingReasons : []);
+        const confirmed = new Set(confirmEarlyCompletion);
         const checkCompletion = (current: TaskDto) => {
-          if (!completing || current.waitingReasons.every((reason) => confirmed.has(reason))) return;
-          const reasons = [...current.dependencyProblems, ...current.waitingReasons];
-          throw new HuhuError("INVALID_INPUT", reasons.join("；"), {
+          const reasons = current.waitingReasons;
+          if (
+            !completing ||
+            (new Set(reasons).size === confirmed.size && reasons.every((reason) => confirmed.has(reason)))
+          )
+            return;
+          throw new HuhuError("INVALID_INPUT", "等待原因已变化或尚未确认，请核对后再完成。" + reasons.join("；"), {
             details: { reason: "early_completion_required", reasons },
           });
         };

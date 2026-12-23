@@ -773,7 +773,7 @@ describe("TasksService（schema 3）", () => {
     await expect(svc.setStatus(b.id, "completed", b.version)).rejects.toMatchObject({
       details: { reason: "early_completion_required", reasons: [expect.stringContaining(a.id)] },
     });
-    const done = await svc.setStatus(b.id, "completed", b.version, true);
+    const done = await svc.setStatus(b.id, "completed", b.version, svc.readCurrent(b.id).waitingReasons);
     expect(await svc.setStatus(b.id, "completed", b.version)).toEqual(done);
     expect(svc.read(a.id)).toMatchObject({ status: "open", effectiveDue: null });
     expect(svc.read(c.id).readiness).toBe("ready");
@@ -849,7 +849,7 @@ describe("TasksService（schema 3）", () => {
       desktop,
     );
     const following = await svc.create(w({ title: "外部后续", prerequisiteIds: [second.id] }), desktop);
-    await svc.setStatus(first.id, "completed", first.version, true);
+    await svc.setStatus(first.id, "completed", first.version, svc.readCurrent(first.id).waitingReasons);
     await svc.authorizeMcp(
       second.id,
       second.version,
@@ -2369,7 +2369,7 @@ describe("S5 完成确认与空操作按当前任务图判断", () => {
       const late = mode.includes("-");
       if (!late) rewrite();
       const operation = mode.startsWith("single")
-        ? svc.setStatus(b.id, "completed", b.version, false, late ? hook : undefined)
+        ? svc.setStatus(b.id, "completed", b.version, undefined, late ? hook : undefined)
         : svc.batch.setStatus(
             {
               tasks: [first, b].map((t) => ({ id: t.id, expectedVersion: t.version })),
@@ -2396,7 +2396,7 @@ describe("S5 完成确认与空操作按当前任务图判断", () => {
     const original = readFileSync(deps.files.abs(b.path));
     events.length = 0;
     await expect(
-      svc.setStatus(b.id, "completed", b.version, true, () => {
+      svc.setStatus(b.id, "completed", b.version, b.waitingReasons, () => {
         writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
       }),
     ).rejects.toMatchObject({
@@ -2407,7 +2407,9 @@ describe("S5 完成确认与空操作按当前任务图判断", () => {
     });
     expect(readFileSync(deps.files.abs(b.path))).toEqual(original);
     expect(events).toEqual([]);
-    expect((await svc.setStatus(b.id, "completed", b.version, true)).status).toBe("completed");
+    expect((await svc.setStatus(b.id, "completed", b.version, svc.readCurrent(b.id).waitingReasons)).status).toBe(
+      "completed",
+    );
   });
   test("监听未交付时旧边不能冒充串联空操作", async () => {
     const { svc, deps, events } = setup(undefined, { watched: true });
@@ -2428,3 +2430,40 @@ describe("S5 完成确认与空操作按当前任务图判断", () => {
     expect(events).toEqual([]);
   });
 });
+
+test.each(["reopen", "swap", "rename", "less", "cleared"])(
+  "S5 收到单项请求前等待集合改变，拒绝旧披露 %s",
+  async (mode) => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w({ title: "同名" }), desktop);
+    const c = await svc.create(w({ title: "同名" }), desktop);
+    const done = mode === "less" ? c : await svc.setStatus(c.id, "completed", c.version);
+    const b = await svc.create(w({ title: "待提前完成", prerequisiteIds: [a.id, c.id] }), desktop);
+    const original = readFileSync(deps.files.abs(b.path));
+    const prior = [...b.waitingReasons];
+    if (mode === "reopen" || mode === "swap") await svc.setStatus(c.id, "open", done.version);
+    if (["swap", "less", "cleared"].includes(mode)) await svc.setStatus(a.id, "completed", a.version);
+    if (mode === "rename") {
+      const path = deps.files.abs(a.path);
+      writeFileSync(path, patchFrontmatter(readFileSync(path, "utf8"), { title: "改名" }));
+    }
+    const latest = svc.readCurrent(b.id);
+    expect(latest.version).toBe(b.version);
+    expect(latest.waitingReasons).not.toEqual(prior);
+    events.length = 0;
+    await expect(svc.setStatus(b.id, "completed", b.version, prior)).rejects.toMatchObject({
+      details: { reason: "early_completion_required", reasons: latest.waitingReasons },
+    });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(original);
+    expect(events).toEqual([]);
+    const result = await svc.setStatus(
+      b.id,
+      "completed",
+      b.version,
+      latest.waitingReasons.length ? latest.waitingReasons.toReversed() : undefined,
+    );
+    expect(result.status).toBe("completed");
+    expect(result.comments.filter((c) => c.event === "close")).toHaveLength(1);
+    expect((await svc.setStatus(b.id, "open", result.version)).status).toBe("open");
+  },
+);

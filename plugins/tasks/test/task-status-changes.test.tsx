@@ -8,7 +8,7 @@ import { useTaskStatusChanges } from "../src/ui/useTaskStatusChanges.js";
 import { deferred } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => {
-  const engine = { vaultId: "vault", call: vi.fn() };
+  const engine = { vaultId: "vault", call: vi.fn(), readOperation: vi.fn() };
   const cache = { setQueryData: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), invalidateQueries: vi.fn() };
   const feedback = vi.fn<typeof import("@huhu/ui").showWorkbenchFeedback>(() => "toast");
   const registerFlusher = vi.fn((_flush: () => Promise<void>) => () => undefined);
@@ -22,6 +22,8 @@ vi.mock("@huhu/ui", async (load) => ({
   showWorkbenchFeedback: fixture.globalFeedback,
 }));
 vi.mock("@huhu/workbench", () => ({
+  createRequestId: () => "intent-early",
+  CapabilityError: class extends Error {},
   queryKey: (...args: unknown[]) => args,
   useEngine: () => fixture.engine,
   useQueryClient: () => fixture.cache,
@@ -84,7 +86,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   vi.clearAllMocks();
-  fixture.engine = { vaultId: "vault", call: vi.fn() };
+  fixture.engine = { vaultId: "vault", call: vi.fn(), readOperation: vi.fn() };
   root = createRoot(document.createElement("div"));
   fixture.active = true;
   fixture.cache.invalidateQueries.mockReset();
@@ -138,10 +140,10 @@ test("窗口内撤销保持 Agent 原状态和服务端版本", async () => {
   expect(fixture.feedback).toHaveBeenLastCalledWith("已撤销完成", "info", expect.objectContaining({ action: null }));
 });
 
-test("等待项先确认，取消不写入，确认后沿用撤销窗口并提交明确标志", async () => {
+test("等待项先确认，取消不写入，确认后沿用撤销窗口并提交原始原因", async () => {
   const waiting: TaskDto = { ...task, readiness: "waiting", waitingReasons: ["等待前置"] };
   await act(async () => current.changeStatus(waiting, "completed", true));
-  expect(current.earlyCompletion).toBe(waiting);
+  expect(current.earlyCompletion).toEqual(waiting);
   expect(current.changes.size).toBe(0);
   await act(async () => current.cancelEarlyCompletion());
   expect(fixture.engine.call).not.toHaveBeenCalled();
@@ -155,8 +157,13 @@ test("等待项先确认，取消不写入，确认后沿用撤销窗口并提�
   });
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
     "tasks.setStatus",
-    { id: waiting.id, status: "completed", expectedVersion: waiting.version, confirmEarlyCompletion: true },
-    { write: true },
+    {
+      id: waiting.id,
+      status: "completed",
+      expectedVersion: waiting.version,
+      confirmEarlyCompletion: waiting.waitingReasons,
+    },
+    { write: true, intentKey: "intent-early" },
   );
 });
 
@@ -171,8 +178,8 @@ test("U05 详情提前完成在确认和回读后才显示成功，不提供延�
   await act(async () => current.confirmEarlyCompletion());
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
     "tasks.setStatus",
-    expect.objectContaining({ id: task.id, confirmEarlyCompletion: true }),
-    { write: true },
+    expect.objectContaining({ id: task.id, confirmEarlyCompletion: waiting.waitingReasons }),
+    { write: true, intentKey: "intent-early" },
   );
   expect(fixture.feedback).not.toHaveBeenCalled();
   await act(async () => refreshed.resolve());
@@ -350,7 +357,7 @@ test.each(["vault", "other-vault"])("替换 Engine（%s）清除旧会话的状�
   fixture.engine.call.mockReturnValueOnce(write.promise);
   await act(async () => current.changeStatus(task, "completed"));
   expect(current.changes.has(task.id)).toBe(true);
-  fixture.engine = { vaultId, call: vi.fn().mockResolvedValue({}) };
+  fixture.engine = { vaultId, call: vi.fn().mockResolvedValue({}), readOperation: vi.fn() };
   await act(async () => root.render(<Probe />));
   expect(current.changes.has(task.id)).toBe(false);
   await act(async () => current.changeStatus(task, "completed"));
@@ -403,11 +410,54 @@ test("详情评论后读取的新版本可进入等待完成确认，即使列�
   fixture.cache.getQueryData.mockReturnValue([task]);
   fixture.engine.call.mockResolvedValueOnce({});
   await act(async () => current.changeStatus(afterComment, "completed"));
-  expect(current.earlyCompletion).toBe(afterComment);
+  expect(current.earlyCompletion).toEqual(afterComment);
   await act(async () => current.confirmEarlyCompletion());
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
     "tasks.setStatus",
-    { id: task.id, status: "completed", expectedVersion: "comment-saved", confirmEarlyCompletion: true },
-    { write: true },
+    {
+      id: task.id,
+      status: "completed",
+      expectedVersion: "comment-saved",
+      confirmEarlyCompletion: afterComment.waitingReasons,
+    },
+    { write: true, intentKey: "intent-early" },
   );
+});
+
+test("S5 离场提交保留弹窗原 ID，撤销不写入", async () => {
+  const waiting = { ...task, waitingReasons: ["同名 (a)"] };
+  await act(async () => current.changeStatus(waiting, "completed", true));
+  await act(async () => current.confirmEarlyCompletion());
+  await act(async () => current.changeStatus(waiting, "open"));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => current.changeStatus(waiting, "completed", true));
+  waiting.waitingReasons[0] = "同名 (b)";
+  expect(current.earlyCompletion?.waitingReasons).toEqual(["同名 (a)"]);
+  await act(async () => current.confirmEarlyCompletion());
+  fixture.active = false;
+  await act(async () => root.render(<Probe />));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.setStatus",
+    expect.objectContaining({ confirmEarlyCompletion: ["同名 (a)"] }),
+    { write: true, intentKey: "intent-early" },
+  );
+});
+
+test("S5 提前完成响应丢失，只重查原意图，未核实不另发", async () => {
+  const waiting = { ...task, waitingReasons: ["原始 (a)"] };
+  fixture.engine.call.mockRejectedValueOnce(new Error("断线"));
+  const result = { ok: true, data: { id: task.id, status: "completed" } };
+  const receipt = { capability: "tasks.setStatus", operationId: "original", state: "completed", result };
+  fixture.engine.readOperation.mockResolvedValueOnce({ ...receipt, state: "running" }).mockResolvedValueOnce(receipt);
+  await act(async () => current.changeStatus(waiting, "completed"));
+  await act(async () => current.confirmEarlyCompletion());
+  expect(current.changes.get(task.id)?.readFailed).toBe(true);
+  await act(async () => current.changeStatus(waiting, "completed"));
+  expect(current.earlyCompletion).toBeNull();
+  await act(async () => expect(current.retryStatusReads()).toBe(true));
+  expect(fixture.engine.readOperation.mock.calls).toEqual(
+    Array(2).fill([{ capability: "tasks.setStatus", intentKey: "intent-early" }]),
+  );
+  expect(current.changes.has(task.id)).toBe(false);
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
 });

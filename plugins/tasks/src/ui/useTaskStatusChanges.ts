@@ -6,7 +6,14 @@ import {
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
-import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
+import {
+  CapabilityError,
+  createRequestId,
+  queryKey,
+  registerFlusher,
+  useEngine,
+  useQueryClient,
+} from "@huhu/workbench";
 import {
   createElement,
   useCallback,
@@ -18,6 +25,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { t } from "./i18n.js";
+import { rejectedWrite } from "./task-drafts.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
 const UNDO_MS = 5000;
@@ -29,7 +37,7 @@ interface Change {
   timer: ReturnType<typeof setTimeout> | null;
   preview?: boolean;
   toast?: string | number;
-  confirmEarlyCompletion?: boolean;
+  early?: { reasons: string[]; intentKey: string; pending?: boolean; operationId?: string };
   write?: Promise<boolean>;
   failed?: boolean;
   readFailed?: boolean;
@@ -126,6 +134,34 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       change.readFailed = false;
       // Serialize our rereads so two status receipts never cancel each other's query.
       const refreshed = store.pendingRead.then(async () => {
+        const early = change.early;
+        if (early?.pending) {
+          const receipt = await engine.readOperation<{
+            capability: string;
+            operationId: string;
+            state: string;
+            result?: { ok: boolean; data?: Pick<TaskDto, "id" | "status">; error?: { message: string } };
+          }>({ capability: "tasks.setStatus", intentKey: early.intentKey });
+          if (
+            receipt.capability !== "tasks.setStatus" ||
+            !receipt.operationId ||
+            (early.operationId && receipt.operationId !== early.operationId)
+          )
+            throw new Error("原操作标识不匹配");
+          early.operationId = receipt.operationId;
+          if (receipt.state === "failed" && receipt.result?.ok === false) {
+            change.failed = true;
+            rejectedVersions.set(change.task.id, change.task.version);
+            report(receipt.result.error?.message ?? t.statusFailed);
+          } else if (
+            receipt.state !== "completed" ||
+            !receipt.result?.ok ||
+            receipt.result.data?.id !== change.task.id ||
+            receipt.result.data.status !== change.next
+          )
+            throw new Error("提前完成结果尚未确认，请稍后重新核对原操作。");
+          early.pending = false;
+        }
         await query.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true });
         if (query.getQueryState(key)?.fetchStatus === "paused") throw new Error(t.statusReadPaused);
       });
@@ -144,7 +180,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       publish();
       return true;
     },
-    [changes, key, publish, query, report, store],
+    [changes, engine, key, publish, query, rejectedVersions, report, store],
   );
 
   const commit = useCallback(
@@ -163,19 +199,33 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
               id: task.id,
               status: next,
               expectedVersion: task.version,
-              ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }),
+              ...(change.early && { confirmEarlyCompletion: change.early.reasons }),
             },
-            { write: true },
+            { write: true, ...(change.early && { intentKey: change.early.intentKey }) },
           );
         } catch (error) {
-          change.failed = true;
-          rejectedVersions.set(task.id, task.version);
-          report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`);
-          publish();
+          if (
+            change.early &&
+            !rejectedWrite(error) &&
+            !(error instanceof CapabilityError && error.details?.["outcome"] === "rejected")
+          ) {
+            change.early.pending = true;
+            const operationId = error instanceof CapabilityError && error.details?.["operationId"];
+            if (typeof operationId === "string") change.early.operationId = operationId;
+          } else {
+            change.failed = true;
+            rejectedVersions.set(task.id, task.version);
+            report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`);
+            publish();
+          }
         }
-        if (!change.failed && next === "completed" && pane.mounted && pane.active) completion.current?.(task);
+        if (!change.failed && !change.early?.pending && next === "completed" && pane.mounted && pane.active)
+          completion.current?.(task);
         const refreshed = await reconcile(change);
-        if (!change.failed && refreshed && pane.mounted && pane.active && next === "completed") receipt(task, true);
+        if (!change.failed && refreshed && pane.mounted && pane.active && next === "completed") {
+          if (change.early?.operationId) completion.current?.(task);
+          receipt(task, true);
+        }
         return !change.failed && refreshed;
       });
       publish();
@@ -217,7 +267,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
   }
 
   const [earlyCompletion, setEarlyCompletion] = useState<{ task: TaskDto; offerUndo: boolean } | null>(null);
-  function changeStatus(task: TaskDto, next: TaskStatus, offerUndo = false, confirmed = false) {
+  function changeStatus(task: TaskDto, next: TaskStatus, offerUndo = false, confirmed?: string[]) {
     const current = changes.get(task.id);
     if (current) {
       if (next !== "completed") undo(current);
@@ -229,7 +279,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       if (!latest?.some((row) => row.id === task.id && row.version === task.version)) return;
     }
     if (next === "completed" && task.waitingReasons.length && !confirmed) {
-      setEarlyCompletion({ task, offerUndo });
+      setEarlyCompletion({ task: { ...task, waitingReasons: [...task.waitingReasons] }, offerUndo });
       return;
     }
     const previous = receipts.current.get(task.id);
@@ -237,7 +287,12 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       dismissWorkbenchFeedback(previous);
       receipts.current.delete(task.id);
     }
-    const change: Change = { task, next, timer: null, ...(confirmed && { confirmEarlyCompletion: true }) };
+    const change: Change = {
+      task,
+      next,
+      timer: null,
+      ...(confirmed && { early: { reasons: [...confirmed], intentKey: createRequestId() } }),
+    };
     changes.set(task.id, change);
     if (!offerUndo || next !== "completed") {
       void commit(change);
@@ -267,11 +322,12 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       return failed.length > 0;
     },
     changes: snapshot.changes,
-    changeStatus,
+    changeStatus: (task: TaskDto, next: TaskStatus, offerUndo = false) => changeStatus(task, next, offerUndo),
     earlyCompletion: earlyCompletion?.task ?? null,
     cancelEarlyCompletion: () => setEarlyCompletion(null),
     confirmEarlyCompletion: () => {
-      if (earlyCompletion) changeStatus(earlyCompletion.task, "completed", earlyCompletion.offerUndo, true);
+      if (earlyCompletion)
+        changeStatus(earlyCompletion.task, "completed", earlyCompletion.offerUndo, earlyCompletion.task.waitingReasons);
       setEarlyCompletion(null);
     },
   };

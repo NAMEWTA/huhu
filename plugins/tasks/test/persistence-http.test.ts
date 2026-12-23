@@ -47,7 +47,7 @@ import type { HomecliOptions } from "../../homecli/src/engine/index.js";
 import { SessionsService } from "../../homecli/src/engine/sessions.js";
 import { TaskDispatch, type TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord, RuleSource } from "../src/engine/dispatch-store.js";
-import type { TaskRuleDispatch } from "../src/engine/index.js";
+import { taskToolDescriptors, type TaskRuleDispatch } from "../src/engine/index.js";
 import { TaskReceiptInbox } from "../src/engine/receipt-inbox.js";
 import { externalEntries, externalToolEntry } from "./external-tool-entry.js";
 import { TasksService } from "../src/engine/service.js";
@@ -433,6 +433,18 @@ test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来�
   expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toHaveLength(2);
 });
 
+test("S5 单项能力只接受原始原因数组，保留可选输入和持久意图", () => {
+  const descriptor = taskToolDescriptors.setStatus;
+  expect(descriptor).toMatchObject({ name: "tasks.setStatus", idempotency: "durable", defaultExposed: false });
+  const plain = { id: "id", expectedVersion: "v", status: "completed" };
+  expect(descriptor.input.parse(plain)).toEqual(plain);
+  for (const confirmEarlyCompletion of [false, true, [], [""], [false], "是"]) {
+    expect(descriptor.input.safeParse({ ...plain, confirmEarlyCompletion }).success).toBe(false);
+  }
+  const early = { ...plain, confirmEarlyCompletion: ["等待前置「同名」（A）", "等待前置「同名」（B）"] };
+  expect(descriptor.input.parse(early)).toEqual(early);
+});
+
 test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
   const root = tempVault();
   let engine = await start(root, true);
@@ -474,10 +486,28 @@ test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP
     ok: false,
     error: { details: { reason: "early_completion_required" } },
   });
-  expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion: true })).toMatchObject({
-    ok: true,
-    data: { readiness: "completed", inputRevision: 1 },
-  });
+  for (const confirmEarlyCompletion of [true, false, [], ["别的等待项"]]) {
+    expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+  }
+  const intentKey = randomUUID();
+  const submit = () =>
+    call<TaskDto>(
+      engine,
+      "tasks.setStatus",
+      { ...status, confirmEarlyCompletion: waiting.waitingReasons },
+      engine.rendererToken,
+      randomUUID(),
+      intentKey,
+    );
+  const completed = await submit();
+  expect(completed).toMatchObject({ ok: true, data: { readiness: "completed", inputRevision: 1 } });
+  expect((await submit()).data).toEqual(completed.data);
+  expect(
+    (await call<TaskDto>(engine, "tasks.read", { id: afterId })).data.comments.filter((c) => c.event === "close"),
+  ).toHaveLength(1);
   expect(await call(engine, "tasks.read", { id: beforeId })).toMatchObject({ ok: true, data: { status: "open" } });
   await stop(engine);
   engine = await start(root, false, true);
