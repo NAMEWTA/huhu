@@ -1521,3 +1521,55 @@ test("每日回顾保存步骤明确未受理时，重交只保存已创建的�
     save.mockRestore();
   }
 });
+
+test("S2 委派写命令中相同命名搜索步骤重新核实整页，写步骤仍只执行一次", async () => {
+  const root = tmp();
+  seedPluginPreferences(root, { notes: true });
+  const e = await start(root);
+  const id = "rank-step";
+  const grants = ["vault.read", "notes.write"];
+  const paths = ["hit.md", "outside.md", "x.md", "y.md", "z.md"];
+  for (const p of paths) writeFileSync(path.join(root, p), p === "hit.md" ? "distinctranktoken" : "other");
+  expect(e.index.refreshPaths(paths)).toEqual(new Set());
+  const descriptor = command(id, "write", {
+    scope: "write",
+    retry: "durable-steps",
+    dependencies: ["notes.create", "vault.search"],
+  });
+  const code = `import { writeFileSync } from "node:fs";
+ export function activate(api){
+   api.registerCommand("write",async(_,context)=>{
+     const once=()=>context.call("notes.create",{name:"singleproof",body:"independent"},"write-once");
+     const read=async(step)=>{try{return (await context.call("vault.search",{query:"distinctranktoken",limit:1},step)).hits}
+       catch(e){return e.code}};
+     const first=await once();
+     const before=await read("ranked-search");
+     writeFileSync(${JSON.stringify(path.join(root, "outside.md"))},"huhu://knowledge/memory/old");
+     const current=await read();
+     const next=await read("ranked-search");
+     writeFileSync(${JSON.stringify(path.join(root, "hit.md"))},"updated");
+     const repeated=await Promise.all([read("ranked-search"),read("ranked-search")]);
+     const mismatch=await context.call("vault.search",{query:"other"},"ranked-search").then(()=>"accepted",e=>e.code);
+     return JSON.stringify({before,current,next,repeated,mismatch,once:first.id===(await once()).id});
+   });
+ }`;
+  const source = fixture(id, grants, code, declared(descriptor));
+  expect(await call(e, "plugins.install", { source, grants })).toMatchObject({ ok: true });
+  const intent = randomUUID();
+  const run = () => call(e, "extensions." + id + ".write", {}, e.rendererToken, intent);
+  const result = await run();
+  expect(result).toMatchObject({ ok: true });
+  const page = JSON.parse(result.data);
+  expect(page.before).toMatchObject([{ path: "hit.md" }]);
+  expect(page.current).toMatchObject([{ path: "hit.md" }]);
+  expect(page.current[0].score).not.toBe(page.before[0].score);
+  expect(page.next).toStrictEqual(page.current);
+  for (const hits of page.repeated) expect([[], "NOT_FOUND"]).toContainEqual(hits);
+  expect(page.repeated).toHaveLength(2);
+  expect(page.mismatch).toBe("IDEMPOTENCY_MISMATCH");
+  expect(page.once).toBe(true);
+  expect((await run()).data).toBe(result.data);
+  expect(
+    (await call(e, "notes.list")).data.filter((row: { path: string }) => row.path.startsWith("singleproof")),
+  ).toHaveLength(1);
+});

@@ -411,3 +411,27 @@ test("入库源不可见项变化不影响当前主体，移走和同域链接�
     verify(await f.call("cli", rare), expected(f.docs.slice(1, 50), rare));
   }
 });
+
+test.each(["cli", "http"] as const)("S3 %s 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复", async (entry) => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const page = expected(entry === "cli" ? f.docs.slice(0, 50) : f.docs.slice(50), wide);
+  verify(await f.call(entry), page);
+  let queued = false;
+  f.config.state.allowUnregistered = () => {
+    if (!queued) {
+      queued = true;
+      queueMicrotask(() => {
+        f.config.exposed = false;
+      });
+    }
+    return true;
+  };
+  const answer = await f.call(entry);
+  expect(queued).toBe(true);
+  expect(answer).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  expect(answer).not.toHaveProperty("data");
+  expect(f.audit.list().at(-1)).toMatchObject({ entry, capability: "vault.search", code: "CAPABILITY_NOT_EXPOSED" });
+  f.config.exposed = true;
+  verify(await f.call(entry), page);
+});
