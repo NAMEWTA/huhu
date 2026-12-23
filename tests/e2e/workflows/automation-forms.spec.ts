@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
   DOMAIN_AUTOMATION_ACTIONS,
@@ -8,9 +8,34 @@ import {
   type Occurrence,
   type PlanRef,
 } from "../../../packages/contracts/src/index.js";
-import { fillDate } from "../helpers/date-fields.js";
+import { expectDate, fillDate } from "../helpers/date-fields.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function setTaipeiTimeZone(page: Page) {
+  await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+  await page.reload();
+  await engineReady(page);
+  expect(await call(page, "settings.get", {})).toMatchObject({ dateTime: { zone: "Asia/Taipei" } });
+}
+
+async function closePlanTest(page: Page, close: () => Promise<void>) {
+  try {
+    const editor = page.getByRole("dialog", { name: "新建计划" });
+    if (await editor.isVisible()) {
+      await page.keyboard.press("Escape");
+      const discard = page.getByRole("button", { name: "放弃更改" });
+      await expect.poll(async () => (await discard.isVisible()) || !(await editor.isVisible())).toBe(true);
+      if (await discard.isVisible()) {
+        await discard.click();
+        await expect(discard).toBeHidden();
+      }
+      await expect(editor).toBeHidden();
+    }
+  } finally {
+    await close();
+  }
+}
 
 async function expectOneScreen(dialog: Locator, kind: string) {
   await expect(dialog.getByRole("button", { name: "保存计划" })).toBeInViewport();
@@ -43,9 +68,7 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
         defaultAgent: null,
         agents: { codex: { command: codex } },
       });
-    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-    await page.reload();
-    await engineReady(page);
+    await setTaipeiTimeZone(page);
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
       win.setContentSize(1280, 800);
@@ -55,7 +78,7 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
     const editor = page.getByRole("dialog", { name: "新建计划" });
     const actions = DOMAIN_AUTOMATION_ACTIONS;
     const cron = "30 9 * * 1-5";
-    const summary = "每个工作日 09:30（Asia/Taipei）";
+    const summary = "每个工作日 09:30";
     for (const actionId of [actions.reminder, TASK_AUTOMATION_ACTIONS.scan, actions.prompt, actions.terminal]) {
       await page.getByRole("button", { name: "新建计划", exact: true }).click();
       const action = editor.getByRole("combobox", { name: "动作", exact: true });
@@ -75,11 +98,19 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
       await editor.getByRole("combobox", { name: "触发方式" }).selectOption({ label: "高级 Cron" });
       const expression = editor.getByLabel("Cron 表达式");
       await expression.fill("30 9 * * *");
-      await expect(editor.getByText("每天 09:30（Asia/Taipei）", { exact: true })).toBeVisible();
+      await expect(editor.getByText("每天 09:30", { exact: true })).toBeVisible();
       await expression.fill(cron);
       await expect(editor.getByText(summary, { exact: true })).toBeVisible();
       await editor.getByRole("button", { name: "预览计划" }).click();
-      await expect(editor.locator("ol time")).toHaveCount(3);
+      const times = editor.locator("ol time");
+      await expect(times).toHaveCount(3);
+      for (let index = 0; index < 3; index++) {
+        const time = times.nth(index);
+        await expect(time).toHaveText(/ 09:30$/);
+        const instant = await time.getAttribute("datetime");
+        expect(instant).toMatch(/T01:30:00\.000Z$/);
+        expect([1, 2, 3, 4, 5]).toContain(new Date(instant!).getUTCDay());
+      }
       await expectOneScreen(editor, actionId);
       await editor.getByRole("button", { name: "保存计划" }).click();
       await expect(editor).toBeHidden();
@@ -98,17 +129,12 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
       });
       if (actionId === actions.reminder)
         expect(saved.policy.fieldValues["params.text"]?.safeValue).toBe("手动核对提醒");
+      const detail = page.getByRole("dialog", { name: "计划详情", exact: true });
+      await detail.getByRole("button", { name: "关闭详情" }).click();
+      await expect(detail).toBeHidden();
     }
   } finally {
-    try {
-      if (await page.getByRole("dialog", { name: "新建计划" }).isVisible()) {
-        await page.keyboard.press("Escape");
-        const discard = page.getByRole("button", { name: "放弃更改" });
-        if (await discard.isVisible()) await discard.click();
-      }
-    } finally {
-      await close();
-    }
+    await closePlanTest(page, close);
   }
 });
 
@@ -164,9 +190,7 @@ test("U07 任务一次性提醒表单，保存实际计划", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ tasks: true, automations: true }));
   try {
     await engineReady(page);
-    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-    await page.reload();
-    await engineReady(page);
+    await setTaipeiTimeZone(page);
     const task = await call<{ id: string }>(page, "tasks.create", { title: "一次性提醒关联任务" });
 
     const editor = page.getByRole("dialog", { name: "新建计划" });
@@ -177,8 +201,13 @@ test("U07 任务一次性提醒表单，保存实际计划", async () => {
     await editor.getByText("从模板填入", { exact: true }).click();
     await editor.getByRole("button", { name: "一次性任务提醒" }).click();
     await editor.getByRole("combobox", { name: "任务", exact: true }).selectOption(task.id);
-    await fillDate(editor.getByRole("group", { name: "执行时间", exact: true }), "2099-04-10T09:00");
+    await expect(editor.getByRole("combobox", { name: "重复规则" })).toHaveValue("once");
+    const reminder = editor.getByRole("group", { name: "提醒时间", exact: true });
+    await expect(reminder).toBeVisible();
+    await fillDate(reminder, "2099-04-10T09:00");
+    await expectDate(reminder, "2099-04-10T09:00");
     await editor.getByRole("button", { name: "预览计划" }).click();
+    await expect(editor.locator("ol time")).toHaveText("2099年4月10日 09:00");
     await expect(editor.locator("ol time")).toHaveAttribute("datetime", "2099-04-10T01:00:00.000Z");
     await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(editor).toBeHidden();
@@ -191,13 +220,14 @@ test("U07 任务一次性提醒表单，保存实际计划", async () => {
     });
     expect(reminders.plans).toHaveLength(1);
     expect(await readPlan(reminders.plans[0]!)).toMatchObject({
+      actionId: TASK_AUTOMATION_ACTIONS.reminder,
       intent: "paused",
       target,
       source: { plugin: "tasks", object: target },
       policy: { fieldValues: { "trigger.at": { safeValue: "2099-04-10T01:00:00.000Z" } } },
     });
   } finally {
-    await close();
+    await closePlanTest(page, close);
   }
 });
 
