@@ -40,7 +40,7 @@ type Lock = { session: Session; leave: boolean; result: Promise<string | null> }
 // A lock outlives the exiting pane. Reject even a fresh cache hit for that generation.
 function createLockState() {
   const listeners = new Set<() => void>();
-  const views = new Map<Session, Promise<void>>();
+  const views = new Map<Session & { locked: boolean }, Promise<void>>();
   let current: Lock | undefined;
   return {
     views,
@@ -102,7 +102,8 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
   if (!engine) return;
   try {
     const state = lockState(engine);
-    const session = state.views.keys().next().value ?? (await engine.call<Session>("safe.status", {}));
+    const session =
+      [...state.views.keys()].find((view) => !view.locked) ?? (await engine.call<Session>("safe.status", {}));
     if (getEngine() !== engine) return;
     const error = await requestLock(engine, session, { isCurrent: () => getEngine() === engine });
     if (getEngine() === engine) showWorkbenchFeedback(error ?? "保险箱已锁定", error ? "error" : "success");
@@ -125,7 +126,10 @@ export function useSafeStatus() {
     (session: Session, leave = false) => requestLock(engine, session, { leave, refresh }),
     [engine, refresh],
   );
-  const [lastLock, setLastLock] = useState<Session | null>(null);
+  const [lastLock, updateLastLock] = useState<Session | null>(null);
+  function setLastLock(session: Session) {
+    updateLastLock((last) => (last && invalidates(session, last) ? last : session));
+  }
   const [failure, setFailure] = useState<{ lock: Lock; message: string }>();
   useEngineEvents((event) => {
     if (event.type !== "safe.locked" || event.vaultId !== engine.vaultId || !status.data) return;
@@ -133,12 +137,18 @@ export function useSafeStatus() {
     if (lock.success && invalidates(status.data, lock.data)) setLastLock(lock.data);
   });
   const st = status.data;
-  const locked = !st || st.locked || (lastLock !== null && invalidates(st, lastLock));
-  const lock = !locked && pending && invalidates(st, pending.session) ? pending : undefined;
-  const unlocked = !!st?.initialized && !st.corrupt && !locked && !lock;
+  const observed = st && lastLock && invalidates(st, lastLock) ? lastLock : null;
+  const locked = !st || st.locked || !!observed;
+  const session = observed ?? st;
+  const lock = session && pending && invalidates(session, pending.session) ? pending : undefined;
+  const visible = !!st?.initialized && !st.corrupt && !lock;
+  const unlocked = visible && !locked;
+  // Session loss can surface before the new generation arrives. Reserve its form key only, never a write token.
+  const unlockGeneration =
+    observed && st && !st.locked ? Math.max(observed.generation, st.generation + 1) : session?.generation;
   useLayoutEffect(() => {
-    if (!unlocked) return;
-    const view = { instanceId: st.instanceId, generation: st.generation };
+    if (!visible || !session) return;
+    const view = { instanceId: session.instanceId, generation: session.generation, locked };
     let cleared: () => void;
     state.views.set(
       view,
@@ -150,7 +160,7 @@ export function useSafeStatus() {
       cleared();
       state.views.delete(view);
     };
-  }, [state, unlocked, st?.instanceId, st?.generation]);
+  }, [state, visible, locked, session?.instanceId, session?.generation]);
   useEffect(() => {
     if (!lock) return;
     let live = true;
@@ -168,5 +178,5 @@ export function useSafeStatus() {
     return () => clearInterval(id);
   }, [unlocked, refresh]);
   const lockError = failure && failure.lock === lock ? failure.message : undefined;
-  return { status, refresh, unlocked, locked, setLastLock, lock, lockError, lockSession };
+  return { status, refresh, unlocked, locked, unlockGeneration, setLastLock, lock, lockError, lockSession };
 }

@@ -59,7 +59,8 @@ export function SafeModule(props: ModuleProps) {
 function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
-  const { status, refresh, locked, unlocked, setLastLock, lock, lockError, lockSession } = useSafeStatus();
+  const { status, refresh, locked, unlocked, unlockGeneration, setLastLock, lock, lockError, lockSession } =
+    useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
 
@@ -154,7 +155,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             <Audit />
           ) : locked ? (
             <UnlockScreen
-              key={st.instanceId}
+              key={`${st.instanceId}:${unlockGeneration}`}
               onUnlock={(password) => act<{ ok: true }>("safe.unlock", { password, session })}
               error={error}
               cooldown={st.cooldownSeconds}

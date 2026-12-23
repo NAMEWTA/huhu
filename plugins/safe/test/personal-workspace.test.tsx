@@ -1301,3 +1301,74 @@ test("锁定事件先切到解锁页后，状态代数递增不清空正在输�
   expect(after?.value).toBe("typing-master-password");
   expect(button("解锁保险箱")?.disabled).toBe(false);
 });
+
+test("同实例再次锁定立即清敏，同代回补、重复和旧事件不清除新输入", async () => {
+  const field = () => host.querySelector<HTMLInputElement>('[data-testid="safe-locked"] input[type="password"]')!;
+  const locked = (generation: number) =>
+    act(() =>
+      harness.listener?.({
+        type: "safe.locked",
+        vaultId: "vault-safe",
+        payload: { ...SESSION, generation, reason: "manual" },
+      }),
+    );
+  harness.status = { ...unlockedStatus, generation: 60 };
+  await renderSafe();
+  await locked(61);
+  await typeFixture(field(), SECRET);
+  harness.status = { ...unlockedStatus, locked: true, generation: 61 };
+  await renderSafe();
+  expect(field().value).toBe(SECRET);
+
+  await locked(62);
+  expect(field().value).toBe("");
+  expect(button("解锁保险箱")?.disabled).toBe(true);
+  await typeFixture(field(), "after-lock");
+  await locked(61);
+  await locked(62);
+  harness.status = { ...unlockedStatus, locked: true, generation: 62 };
+  await renderSafe();
+  await locked(62);
+  expect(field().value).toBe("after-lock");
+
+  harness.status = { ...unlockedStatus, locked: true, generation: 63 };
+  await renderSafe();
+  expect(field().value).toBe("");
+  await typeFixture(field(), "other-draft");
+  harness.status = { ...unlockedStatus, instanceId: A2, locked: true, generation: 63 };
+  await renderSafe();
+  expect(field().value).toBe("");
+});
+
+test("已锁定时全局命令在写入前卸载解锁框，事件后的输入跨过回执与回补", async () => {
+  harness.status = { ...unlockedStatus, locked: true, generation: 70 };
+  await renderSafe();
+  const field = () => host.querySelector<HTMLInputElement>('input[autocomplete="current-password"]');
+  await typeFixture(field()!, SECRET);
+  const receipt = deferred<{ locked: boolean; generation: number }>();
+  let cleared = false;
+  harness.lockImpl = () => {
+    cleared = field() === null;
+    return receipt.promise;
+  };
+  await act(async () => {
+    contributions.commands.find(({ id }) => id === "safe.lock")!.run();
+  });
+  expect(harness.calls.at(-1)).toEqual({ capability: "safe.lock", input: { session: { ...SESSION, generation: 70 } } });
+  expect(cleared).toBe(true);
+  await act(() =>
+    harness.listener?.({
+      type: "safe.locked",
+      vaultId: "vault-safe",
+      payload: { ...SESSION, generation: 71, reason: "manual" },
+    }),
+  );
+  expect(field()?.value).toBe("");
+  expect(button("解锁保险箱")?.disabled).toBe(true);
+  await typeFixture(field()!, "after-command");
+  await act(() => receipt.resolve({ locked: true, generation: 71 }));
+  harness.status = { ...unlockedStatus, locked: true, generation: 71 };
+  await renderSafe();
+  expect(field()?.value).toBe("after-command");
+  expect(button("解锁保险箱")?.disabled).toBe(false);
+});
