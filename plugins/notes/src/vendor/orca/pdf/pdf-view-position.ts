@@ -61,13 +61,7 @@ export type PdfViewPositionRecorder = {
 };
 
 /** Record armed positions with bounded LRU refresh; terminal disposal makes late writes inert after the owner detaches. */
-export function createPdfViewPositionRecorder({
-  key,
-  write,
-}: {
-  key: string;
-  write: (key: string, position: PdfViewPosition) => void;
-}): PdfViewPositionRecorder {
+export function createPdfViewPositionRecorder({ key, write }: { key: string; write: (key: string, position: PdfViewPosition) => void }): PdfViewPositionRecorder {
   let armed = false;
   let disposed = false;
   let pending: PdfViewPosition | null = null;

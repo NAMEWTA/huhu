@@ -7,11 +7,7 @@ export function clampPdfScale(scale: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, scale));
 }
 
-export function applyPdfScalePreference(
-  viewer: { currentScale: number; currentScaleValue: string },
-  preference: PdfScalePreference,
-  bounds: { min: number; max: number },
-): void {
+export function applyPdfScalePreference(viewer: { currentScale: number; currentScaleValue: string }, preference: PdfScalePreference, bounds: { min: number; max: number }): void {
   if (typeof preference === "number") {
     viewer.currentScale = clampPdfScale(preference, bounds.min, bounds.max);
     return;
@@ -19,15 +15,8 @@ export function applyPdfScalePreference(
   viewer.currentScaleValue = "page-width";
 }
 
-export function stepPdfScalePreference(
-  currentScale: number,
-  direction: "in" | "out",
-  bounds: { min: number; max: number; step: number },
-): { scale: number; preference: number } {
-  const next =
-    direction === "in"
-      ? clampPdfScale(currentScale * bounds.step, bounds.min, bounds.max)
-      : clampPdfScale(currentScale / bounds.step, bounds.min, bounds.max);
+export function stepPdfScalePreference(currentScale: number, direction: "in" | "out", bounds: { min: number; max: number; step: number }): { scale: number; preference: number } {
+  const next = direction === "in" ? clampPdfScale(currentScale * bounds.step, bounds.min, bounds.max) : clampPdfScale(currentScale / bounds.step, bounds.min, bounds.max);
   return { scale: next, preference: next };
 }
 
@@ -41,15 +30,11 @@ function stopAtPdfFitScale(previous: number, next: number, fitScale: number | nu
   }
   const before = previous / fitScale - 1;
   const after = next / fitScale - 1;
-  const crosses =
-    (before < -FIT_STOP_MARGIN && after > -FIT_STOP_MARGIN) || (before > FIT_STOP_MARGIN && after < FIT_STOP_MARGIN);
+  const crosses = (before < -FIT_STOP_MARGIN && after > -FIT_STOP_MARGIN) || (before > FIT_STOP_MARGIN && after < FIT_STOP_MARGIN);
   return crosses ? fitScale : next;
 }
 
-type PdfWheelZoomEvent = Pick<
-  WheelEvent,
-  "ctrlKey" | "deltaY" | "deltaMode" | "clientX" | "clientY" | "preventDefault"
->;
+type PdfWheelZoomEvent = Pick<WheelEvent, "ctrlKey" | "deltaY" | "deltaMode" | "clientX" | "clientY" | "preventDefault">;
 
 /** Ctrl-wheel / trackpad-pinch zoom that keeps the content under the pointer in place. */
 export function zoomPdfViewerWithWheel(
@@ -73,11 +58,7 @@ export function zoomPdfViewerWithWheel(
   event.preventDefault();
   const previous = viewer.currentScale;
   const fitScale = getFitScale();
-  const next = stopAtPdfFitScale(
-    previous,
-    clampPdfScale(previous * getPinchZoomFactor(event.deltaY, event.deltaMode), bounds.min, bounds.max),
-    fitScale,
-  );
+  const next = stopAtPdfFitScale(previous, clampPdfScale(previous * getPinchZoomFactor(event.deltaY, event.deltaMode), bounds.min, bounds.max), fitScale);
   if (next === previous) {
     return null;
   }
