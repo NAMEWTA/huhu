@@ -54,7 +54,8 @@ export function tabFilePath(tab: DocTab): string | null {
   return null;
 }
 
-const remapPath = (s: string, from: string, to: string): string => (s === from ? to : s.startsWith(`${from}/`) ? `${to}${s.slice(from.length)}` : s);
+const remapPath = (s: string, from: string, to: string): string =>
+  s === from ? to : s.startsWith(`${from}/`) ? `${to}${s.slice(from.length)}` : s;
 
 function remapTab(t: DocTab, from: string, to: string): DocTab {
   const oldPath = tabFilePath(t);
@@ -100,7 +101,8 @@ export function docTabsReducer(state: DocTabsState, action: DocTabsAction): DocT
     case "restore": {
       const tabs = action.tabs.filter((t) => t.vaultId === action.vaultId);
       const keys = new Set(tabs.map(tabKey));
-      const activeKey = action.activeKey && keys.has(action.activeKey) ? action.activeKey : tabs[0] ? tabKey(tabs[0]) : null;
+      const activeKey =
+        action.activeKey && keys.has(action.activeKey) ? action.activeKey : tabs[0] ? tabKey(tabs[0]) : null;
       return { vaultId: action.vaultId, tabs, activeKey, epoch: state.epoch + 1 };
     }
     case "switchVault":
@@ -123,7 +125,12 @@ export function docTabsReducer(state: DocTabsState, action: DocTabsAction): DocT
         return path === null || action.alive.has(path) || (t.kind === "file" && t.view === "viewer");
       });
       if (tabs.length === state.tabs.length) return state;
-      const activeKey = state.activeKey && tabs.some((t) => tabKey(t) === state.activeKey) ? state.activeKey : tabs[0] ? tabKey(tabs[0]) : null;
+      const activeKey =
+        state.activeKey && tabs.some((t) => tabKey(t) === state.activeKey)
+          ? state.activeKey
+          : tabs[0]
+            ? tabKey(tabs[0])
+            : null;
       return { ...state, tabs, activeKey };
     }
   }

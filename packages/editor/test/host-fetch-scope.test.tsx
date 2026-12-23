@@ -6,7 +6,11 @@ import "./vendor-jsdom-setup";
 import { expect, test, vi } from "vitest";
 import { installHostFetch, registerHostRoutes, type HostRoutes } from "../src/host/host-fetch";
 
-import { LocalReferenceContext, useLiveDocText, type LocalReferenceHost } from "../src/vendor/open-knowledge/app/src/editor/components/live-doc-pool";
+import {
+  LocalReferenceContext,
+  useLiveDocText,
+  type LocalReferenceHost,
+} from "../src/vendor/open-knowledge/app/src/editor/components/live-doc-pool";
 import { Pdf } from "../src/vendor/open-knowledge/app/src/editor/components/Pdf";
 import { useMirrorSource } from "../src/vendor/open-knowledge/app/src/editor/components/use-mirror-source";
 import { okFetch, useOkFetch } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
@@ -164,7 +168,11 @@ test("B01 未打开的镜像与画板从各自宿主读取，失效和切库取�
     const routes: HostRoutes = {
       "GET /api/reference-text": ({ url, signal }) => {
         if (signal) signals.push(signal);
-        return url.searchParams.get("doc") === "source" ? { text: `<MirrorSource name="excerpt">\n\n${contents}\n\n</MirrorSource>` } : hold ? pending.promise : { text: `board: ${contents}` };
+        return url.searchParams.get("doc") === "source"
+          ? { text: `<MirrorSource name="excerpt">\n\n${contents}\n\n</MirrorSource>` }
+          : hold
+            ? pending.promise
+            : { text: `board: ${contents}` };
       },
     };
     return {

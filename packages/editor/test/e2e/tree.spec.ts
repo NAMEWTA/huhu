@@ -10,18 +10,23 @@ async function boot() {
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.waitForFunction(() => Boolean((window as never as { __tree?: unknown }).__tree), null, { timeout: 30_000 });
+  await page.waitForFunction(() => Boolean((window as never as { __tree?: unknown }).__tree), null, {
+    timeout: 30_000,
+  });
   await expect(page.locator("[data-item-path]").first()).toBeVisible({ timeout: 30_000 });
   return { app, page, errors };
 }
-const paths = (page: Page) => page.locator("[data-item-path]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.itemPath));
+const paths = (page: Page) =>
+  page.locator("[data-item-path]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.itemPath));
 const row = (page: Page, p: string) => page.locator(`[data-item-path="${p}"]`).first();
 
 test.describe.configure({ mode: "serial" });
 
 test("A01 / A05：树列出真实文件（含空目录与非 Markdown），展开惰性加载子级", async () => {
   const { app, page, errors } = await boot();
-  expect(await paths(page)).toEqual(expect.arrayContaining(["Notes/", "Empty/", "data.json", "paper.pdf", "readme.md"]));
+  expect(await paths(page)).toEqual(
+    expect.arrayContaining(["Notes/", "Empty/", "data.json", "paper.pdf", "readme.md"]),
+  );
   await row(page, "Notes/").click();
   await expect(row(page, "Notes/a.md")).toBeVisible();
   expect(await paths(page)).toEqual(expect.arrayContaining(["Notes/a.md", "Notes/b.md", "Notes/pic.png"]));

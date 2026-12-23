@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Hint, MOTION_TOKENS, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -41,7 +43,10 @@ afterEach(async () => {
 
 const dialog = () => document.querySelector<HTMLDialogElement>("dialog");
 const base: Omit<SlideDrawerProps, "open" | "children"> = { title: "工作台导航", onClose: () => undefined };
-async function render(props: Partial<SlideDrawerProps> & { open: boolean }, preference: "system" | "reduced" | "full" = "full") {
+async function render(
+  props: Partial<SlideDrawerProps> & { open: boolean },
+  preference: "system" | "reduced" | "full" = "full",
+) {
   await act(async () => {
     root.render(
       <MotionProvider preference={preference}>
@@ -57,9 +62,19 @@ async function render(props: Partial<SlideDrawerProps> & { open: boolean }, pref
     );
   });
 }
-const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
+const settle = () =>
+  act(async () =>
+    animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()),
+  );
 const rect = (element: Element, box: { left: number; right: number; top: number; bottom: number }) => {
-  element.getBoundingClientRect = () => ({ ...box, width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top, toJSON: () => ({}) });
+  element.getBoundingClientRect = () => ({
+    ...box,
+    width: box.right - box.left,
+    height: box.bottom - box.top,
+    x: box.left,
+    y: box.top,
+    toJSON: () => ({}),
+  });
 };
 
 test("顶部灵动岛从胶囊展开并收回，减动切换立即交还焦点", async () => {
@@ -77,14 +92,18 @@ test("顶部灵动岛从胶囊展开并收回，减动切换立即交还焦点",
   expect(dialog()).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
-const press = (target: Element, type: string, clientX: number, clientY = 20) => act(async () => void target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY })));
+const press = (target: Element, type: string, clientX: number, clientY = 20) =>
+  act(async () => void target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY })));
 
 test("06 打开：左缘滑入 180ms ease-out，初始焦点由调用方指定", async () => {
   const initial = createRef<HTMLButtonElement>();
   await render({ open: true });
   expect(dialog()!.hasAttribute("open")).toBe(true);
   expect(dialog()!.dataset.side).toBe("left");
-  expect(animations[0]).toMatchObject({ frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], options: { duration: 180, easing: MOTION_TOKENS.easeSpringSmooth } });
+  expect(animations[0]).toMatchObject({
+    frames: [{ transform: "translateX(-100%)" }, { transform: "none" }],
+    options: { duration: 180, easing: MOTION_TOKENS.easeSpringSmooth },
+  });
 
   await render({ open: false });
   await settle();
@@ -178,7 +197,10 @@ test("Esc 只发出关闭请求；父级关闭后滑出 140ms，结束才关闭�
 
   await render({ open: false, onClose, onClosed, returnFocusRef });
   const exit = animations.at(-1)!;
-  expect(exit).toMatchObject({ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], options: { duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)" } });
+  expect(exit).toMatchObject({
+    frames: [{ transform: "none" }, { transform: "translateX(-100%)" }],
+    options: { duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)" },
+  });
   expect(dialog()!.hasAttribute("data-closing")).toBe(true);
   expect(onClosed).not.toHaveBeenCalled();
 
@@ -283,7 +305,13 @@ test("同屏互斥：后打开的抽屉请求先打开的抽屉关闭", async ()
 });
 
 const openDialogs = () => document.querySelectorAll("dialog[open]");
-const duo = (props: { first: Partial<SlideDrawerProps> & { open: boolean }; second: Partial<SlideDrawerProps> & { open: boolean } }, preference: "reduced" | "full" = "full") =>
+const duo = (
+  props: {
+    first: Partial<SlideDrawerProps> & { open: boolean };
+    second: Partial<SlideDrawerProps> & { open: boolean };
+  },
+  preference: "reduced" | "full" = "full",
+) =>
   act(async () =>
     root.render(
       <MotionProvider preference={preference}>
@@ -349,7 +377,14 @@ test("导航抽屉将当前项滚入视口，并在原生归焦后回到指定�
     act(() =>
       root.render(
         <MotionProvider preference="full">
-          <SlideDrawer {...base} open={open} variant="navigation" initialFocusRef={initial} returnFocusRef={{ current: trigger }} onClosed={onClosed}>
+          <SlideDrawer
+            {...base}
+            open={open}
+            variant="navigation"
+            initialFocusRef={initial}
+            returnFocusRef={{ current: trigger }}
+            onClosed={onClosed}
+          >
             <button
               type="button"
               ref={(button) => {
@@ -397,7 +432,9 @@ test("导航抽屉的当前项显示提示时，Esc 仍请求关闭抽屉", asyn
   expect(dialog()!.querySelector('[role="tooltip"]')?.textContent).toBe("当前会话");
 
   await act(() => {
-    current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true }));
+    current.current!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true }),
+    );
   });
   expect(onClose).not.toHaveBeenCalled();
   await act(() => {
@@ -425,7 +462,17 @@ test("窄栏日历横滑不拖动抽屉，下一次点日期仍能触发", async
   const grid = element.querySelector<HTMLElement>(".hu-calendar-scroll")!;
   Object.defineProperties(grid, { scrollWidth: { value: 308 }, clientWidth: { value: 267 } });
   const day = grid.querySelector("button")!;
-  const touch = (type: string, x: number, pointerId: number) => act(() => void day.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 130 }), { pointerId, pointerType: "touch", isPrimary: true })));
+  const touch = (type: string, x: number, pointerId: number) =>
+    act(
+      () =>
+        void day.dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 130 }), {
+            pointerId,
+            pointerType: "touch",
+            isPrimary: true,
+          }),
+        ),
+    );
   await touch("pointerdown", 160, 1);
   await touch("pointermove", 52, 1);
   expect(element.hasAttribute("data-dragging")).toBe(false);

@@ -6,7 +6,8 @@
 
 const CACHE_LIMIT = 6;
 const recent = new Map<string, string>();
-const identity = (vaultId: string, path: string, size: number, mtimeMs: number) => `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
+const identity = (vaultId: string, path: string, size: number, mtimeMs: number) =>
+  `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
 
 export function rememberImage(vaultId: string, path: string, size: number, mtimeMs: number, src: string): void {
   const key = identity(vaultId, path, size, mtimeMs);

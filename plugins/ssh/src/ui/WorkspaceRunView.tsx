@@ -1,8 +1,24 @@
-import { DialogPresence, Button, Dialog, IconButton, Select, type PrepareTerminalHandoff, type TabMenuAction, type TerminalInput } from "@huhu/ui";
+import {
+  DialogPresence,
+  Button,
+  Dialog,
+  IconButton,
+  Select,
+  type PrepareTerminalHandoff,
+  type TabMenuAction,
+  type TerminalInput,
+} from "@huhu/ui";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { MAX_WORKSPACE_PANES, splitTree, type ChangeWorkbenchWorkspaceRun, type WorkspaceLayout, type WorkspaceRun, type WorkspaceRunPane } from "../shared/workspace.js";
+import {
+  MAX_WORKSPACE_PANES,
+  splitTree,
+  type ChangeWorkbenchWorkspaceRun,
+  type WorkspaceLayout,
+  type WorkspaceRun,
+  type WorkspaceRunPane,
+} from "../shared/workspace.js";
 import { LAYOUT_LABELS } from "./WorkspaceLayout.js";
 import { WorkspaceCanvas } from "./WorkspaceCanvas.js";
 import { WorkspacePaneTools } from "./WorkspacePaneTools.js";
@@ -13,7 +29,12 @@ import type { ConnectionStatus } from "../shared/trust.js";
 import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
 import { MovableSshTerminal, terminalHost } from "./SshTerminalWindow.js";
-import { deviceDefaults, saveDevicePreferences, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
+import {
+  deviceDefaults,
+  saveDevicePreferences,
+  useDevicePreferences,
+  type DevicePreferences,
+} from "./device-preferences.js";
 import { AuthenticationDialog } from "./AuthenticationDialog.js";
 import { TerminalActions } from "./TerminalActions.js";
 import { RecordTerminal } from "./TerminalRecordings.js";
@@ -52,7 +73,17 @@ export function WorkspaceRunView({
   const engine = useEngine();
   const { endpoint } = engine;
   const qc = useQueryClient();
-  const { paneTools, paneToolSize, paneToolOrder, paneToolsMovable, groupVerticalTabs, collapseVerticalGroups, showPaneFiles, paneFilePosition, tabs } = useDevicePreferences();
+  const {
+    paneTools,
+    paneToolSize,
+    paneToolOrder,
+    paneToolsMovable,
+    groupVerticalTabs,
+    collapseVerticalGroups,
+    showPaneFiles,
+    paneFilePosition,
+    tabs,
+  } = useDevicePreferences();
   const [deciding, setDeciding] = useState<Record<string, boolean>>({});
   const [authentication, setAuthentication] = useState<string>();
   const [active, setActive] = useState(run.panes[0]?.paneId);
@@ -82,12 +113,20 @@ export function WorkspaceRunView({
   const [dock, setDock] = useState<"left" | "right">("right");
   const activePane = run.panes.find(({ paneId }) => paneId === active) ?? run.panes[0];
   const activeIndex = run.panes.indexOf(activePane!);
-  const canMove = Boolean(activePane && run.panes.length > 1 && run.panes.every(({ phase, sessionId, paneId }) => phase === "ready" && sessionId && preparations[sessionId] && !locked[paneId]));
+  const canMove = Boolean(
+    activePane &&
+    run.panes.length > 1 &&
+    run.panes.every(
+      ({ phase, sessionId, paneId }) => phase === "ready" && sessionId && preparations[sessionId] && !locked[paneId],
+    ),
+  );
   const awaitingInput = activePane?.phase === "ready" && Boolean(activePane.sessionId && !inputs[activePane.sessionId]);
   useLayoutEffect(() => {
     // The destination can close before the terminal bridge returns input control.
     if (!restoreFocus || !shown || detached || awaitingInput) return;
-    root.current?.querySelector<HTMLElement>('[data-active="true"] .xterm-helper-textarea')?.focus({ preventScroll: true });
+    root.current
+      ?.querySelector<HTMLElement>('[data-active="true"] .xterm-helper-textarea')
+      ?.focus({ preventScroll: true });
     setRestoreFocus(false);
   }, [restoreFocus, shown, detached, awaitingInput]);
 
@@ -101,7 +140,9 @@ export function WorkspaceRunView({
     setMoving(true);
     setLayoutError("");
     try {
-      const prepared = await Promise.all(run.panes.map(({ sessionId }) => preparations[sessionId!]!(handoffId, run.panes.length)));
+      const prepared = await Promise.all(
+        run.panes.map(({ sessionId }) => preparations[sessionId!]!(handoffId, run.panes.length)),
+      );
       if (prepared.some((ready) => !ready)) throw new Error("原工作区未能授权全部分栏，请重试。");
       const focus = await desktop.openSshWorkspaceWindow({
         vaultId: engine.vaultId,
@@ -122,8 +163,11 @@ export function WorkspaceRunView({
       setRestoreFocus(true);
     }
   }
-  const remainingHosts = hosts.filter(({ hostId }) => hostId.startsWith("host-owned-") && !run.panes.some((pane) => pane.hostId === hostId));
-  const canSplit = !saving && activePane?.phase !== "reconnect" && remainingHosts.some(({ hostId }) => hostId === splitHost);
+  const remainingHosts = hosts.filter(
+    ({ hostId }) => hostId.startsWith("host-owned-") && !run.panes.some((pane) => pane.hostId === hostId),
+  );
+  const canSplit =
+    !saving && activePane?.phase !== "reconnect" && remainingHosts.some(({ hostId }) => hostId === splitHost);
   const query = queryKey(engine.vaultId, "ssh.workspace.runs.list", {});
   function setDeviceLayout(patch: Partial<DevicePreferences>, message = "已保存本机布局。") {
     try {
@@ -140,7 +184,11 @@ export function WorkspaceRunView({
     setSaving(true);
     setLayoutError("");
     try {
-      const next = await engine.call<WorkspaceRun>("ssh.workspace.runs.changeLayout", { id: run.id, expectedLayoutRevision: revision, change }, { write: true });
+      const next = await engine.call<WorkspaceRun>(
+        "ssh.workspace.runs.changeLayout",
+        { id: run.id, expectedLayoutRevision: revision, change },
+        { write: true },
+      );
       if (change.action === "split") {
         const added = next.panes.find(({ hostId }) => hostId === change.hostId);
         if (added) setActive(added.paneId);
@@ -157,7 +205,11 @@ export function WorkspaceRunView({
   }
   async function cancelPaneReconnect(paneId: string) {
     try {
-      await engine.call("ssh.workspace.runs.cancelPaneReconnect", { id: run.id, generation: run.generation, paneId }, { write: true });
+      await engine.call(
+        "ssh.workspace.runs.cancelPaneReconnect",
+        { id: run.id, generation: run.generation, paneId },
+        { write: true },
+      );
       await qc.invalidateQueries({ queryKey: query });
     } catch (error) {
       setLayoutError(error instanceof Error ? error.message : "无法取消分栏自动重连。");
@@ -186,7 +238,11 @@ export function WorkspaceRunView({
     const previous = order[index - 1];
     return [
       { label: "重命名标签", disabled: saving, run: () => setRenaming({ id: paneId, label }) },
-      { label: locked[paneId] ? "解除输入锁定" : "锁定输入", disabled: pane.phase !== "ready", run: () => setLocked((current) => ({ ...current, [paneId]: !current[paneId] })) },
+      {
+        label: locked[paneId] ? "解除输入锁定" : "锁定输入",
+        disabled: pane.phase !== "ready",
+        run: () => setLocked((current) => ({ ...current, [paneId]: !current[paneId] })),
+      },
       {
         label: "与前一标签交换",
         disabled: saving || !previous,
@@ -207,30 +263,74 @@ export function WorkspaceRunView({
   const paneMenu: MenuEntry[] = [
     ...(activePane
       ? ([
-          { label: "与前一分栏交换", disabled: saving || activeIndex < 1, run: () => swap(activePane.paneId, run.panes[activeIndex - 1]!.paneId) },
-          { label: "与后一分栏交换", disabled: saving || activeIndex >= run.panes.length - 1, run: () => swap(activePane.paneId, run.panes[activeIndex + 1]!.paneId) },
-          { label: "关闭活动分栏", danger: true, disabled: saving || run.panes.length < 2, run: () => void apply({ action: "close", paneId: activePane.paneId }) },
+          {
+            label: "与前一分栏交换",
+            disabled: saving || activeIndex < 1,
+            run: () => swap(activePane.paneId, run.panes[activeIndex - 1]!.paneId),
+          },
+          {
+            label: "与后一分栏交换",
+            disabled: saving || activeIndex >= run.panes.length - 1,
+            run: () => swap(activePane.paneId, run.panes[activeIndex + 1]!.paneId),
+          },
+          {
+            label: "关闭活动分栏",
+            danger: true,
+            disabled: saving || run.panes.length < 2,
+            run: () => void apply({ action: "close", paneId: activePane.paneId }),
+          },
         ] satisfies MenuEntry[])
       : []),
     ...(tree?.kind === "split"
       ? ([
           "separator",
-          { label: "切换分割方向", disabled: saving, run: () => relayout({ kind: "custom", tree: { ...tree, axis: tree.axis === "row" ? "column" : "row" } }) },
-          { label: "缩小首个分区", disabled: saving || tree.firstPercent <= 10, run: () => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.max(10, tree.firstPercent - 5) } }) },
-          { label: "放大首个分区", disabled: saving || tree.firstPercent >= 90, run: () => relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.min(90, tree.firstPercent + 5) } }) },
+          {
+            label: "切换分割方向",
+            disabled: saving,
+            run: () => relayout({ kind: "custom", tree: { ...tree, axis: tree.axis === "row" ? "column" : "row" } }),
+          },
+          {
+            label: "缩小首个分区",
+            disabled: saving || tree.firstPercent <= 10,
+            run: () =>
+              relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.max(10, tree.firstPercent - 5) } }),
+          },
+          {
+            label: "放大首个分区",
+            disabled: saving || tree.firstPercent >= 90,
+            run: () =>
+              relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.min(90, tree.firstPercent + 5) } }),
+          },
         ] satisfies MenuEntry[])
       : []),
-    ...(activePane && run.panes.length < MAX_WORKSPACE_PANES && remainingHosts.length > 0 ? (["separator", { label: "分割活动分栏…", run: () => setSplitting(true) }] satisfies MenuEntry[]) : []),
+    ...(activePane && run.panes.length < MAX_WORKSPACE_PANES && remainingHosts.length > 0
+      ? (["separator", { label: "分割活动分栏…", run: () => setSplitting(true) }] satisfies MenuEntry[])
+      : []),
     ...(run.panes.length > 1
       ? ([
           "separator",
-          desktop ? { label: "将工作区移至新窗口", disabled: !canMove || moving || saving, run: () => void moveWorkspace() } : { label: "将工作区移至新窗口（Web 端暂不支持）", disabled: true, run: () => undefined },
+          desktop
+            ? { label: "将工作区移至新窗口", disabled: !canMove || moving || saving, run: () => void moveWorkspace() }
+            : { label: "将工作区移至新窗口（Web 端暂不支持）", disabled: true, run: () => undefined },
         ] satisfies MenuEntry[])
       : []),
     ...(showFiles ? ([{ label: "收起文件面板", run: () => setShowFiles(false) }] satisfies MenuEntry[]) : []),
   ];
-  const visiblePanes = shown && !detached ? run.panes.filter((pane) => (!(maximized || run.layout.kind === "tabs") || pane.paneId === activePane?.paneId) && pane.phase === "ready" && pane.sessionId) : [];
-  const targetInputs = visiblePanes.map((pane) => ({ id: pane.paneId, label: pane.label, sessionId: pane.sessionId!, send: locked[pane.paneId] ? undefined : inputs[pane.sessionId!] }));
+  const visiblePanes =
+    shown && !detached
+      ? run.panes.filter(
+          (pane) =>
+            (!(maximized || run.layout.kind === "tabs") || pane.paneId === activePane?.paneId) &&
+            pane.phase === "ready" &&
+            pane.sessionId,
+        )
+      : [];
+  const targetInputs = visiblePanes.map((pane) => ({
+    id: pane.paneId,
+    label: pane.label,
+    sessionId: pane.sessionId!,
+    send: locked[pane.paneId] ? undefined : inputs[pane.sessionId!],
+  }));
   const liveBroadcast = currentBroadcastTargets(broadcast, targetInputs);
   const broadcastLost = broadcast.length > 0 && liveBroadcast.length === 0;
   useLayoutEffect(() => {
@@ -254,14 +354,30 @@ export function WorkspaceRunView({
   const attachedFiles = shown && !detached && showFiles && activePane && (
     <div key="attached-files" className="ssh-workspace-attached-files">
       {activePane.phase === "ready" && activePane.sessionId ? (
-        <AttachedFiles key={activePane.sessionId} hostId={activePane.hostId} shellId={activePane.sessionId} onOpen={onOpenFiles} title={`活动分栏文件 · ${activePane.label}`} followDirectory />
+        <AttachedFiles
+          key={activePane.sessionId}
+          hostId={activePane.hostId}
+          shellId={activePane.sessionId}
+          onOpen={onOpenFiles}
+          title={`活动分栏文件 · ${activePane.label}`}
+          followDirectory
+        />
       ) : (
         <p role="status">{activePane.label}的连接尚未就绪</p>
       )}
     </div>
   );
   return (
-    <section ref={root} className="ssh-workspace-run-layout" data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
+    <section
+      ref={root}
+      className="ssh-workspace-run-layout"
+      data-testid="ssh-workspace-run"
+      data-run-id={run.id}
+      data-generation={run.generation}
+      data-layout-revision={run.layoutRevision ?? run.id}
+      aria-label="工作区分栏"
+      inert={!shown}
+    >
       {detached && <p role="status">工作区已移至新窗口。关闭该窗口可移回。</p>}
       <div hidden={detached} inert={moving}>
         <div className="ssh-run-bar">
@@ -284,14 +400,28 @@ export function WorkspaceRunView({
             </Select>
           </label>
           <div className="ssh-run-actions">
-            {activePane && <IconButton controlSize="compact" icon={maximized ? Minimize : Maximize} label={maximized ? "还原分栏" : "最大化活动分栏"} onClick={() => setMaximized(!maximized)} />}
-            <IconButton controlSize="compact" icon={Settings2} label="本机布局偏好…" onClick={() => setPreferencesOpen(true)} />
+            {activePane && (
+              <IconButton
+                controlSize="compact"
+                icon={maximized ? Minimize : Maximize}
+                label={maximized ? "还原分栏" : "最大化活动分栏"}
+                onClick={() => setMaximized(!maximized)}
+              />
+            )}
+            <IconButton
+              controlSize="compact"
+              icon={Settings2}
+              label="本机布局偏好…"
+              onClick={() => setPreferencesOpen(true)}
+            />
             <FloatingMenu label="分栏操作" entries={paneMenu} />
           </div>
         </div>
         {layoutError && <p role="alert">{layoutError}</p>}
         {!preferencesOpen && <div role="status">{deviceNotice}</div>}
-        {shown && <TerminalActions targets={targetInputs} activeTargetId={activePane?.paneId} onBroadcast={setBroadcast} />}
+        {shown && (
+          <TerminalActions targets={targetInputs} activeTargetId={activePane?.paneId} onBroadcast={setBroadcast} />
+        )}
         {liveBroadcast.length > 0 && (
           <div className="ssh-workspace-controls">
             <span role="status">键入广播中 · {liveBroadcast.map(({ label }) => label).join("、")}</span>
@@ -300,11 +430,21 @@ export function WorkspaceRunView({
             </Button>
           </div>
         )}
-        <div className="ssh-workspace-file-layout" data-file-position={attachedFiles ? paneFilePosition : "below"} style={{ "--ssh-file-panel-width": `${fileWidthPreview ?? fileWidth}px` } as CSSProperties}>
+        <div
+          className="ssh-workspace-file-layout"
+          data-file-position={attachedFiles ? paneFilePosition : "below"}
+          style={{ "--ssh-file-panel-width": `${fileWidthPreview ?? fileWidth}px` } as CSSProperties}
+        >
           {paneFilePosition === "left" && attachedFiles && (
             <>
               {attachedFiles}
-              <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="left" />
+              <FileColumnResize
+                label="文件面板"
+                width={fileWidthPreview ?? fileWidth}
+                preview={setFileWidthPreview}
+                save={setFileWidth}
+                panelSide="left"
+              />
             </>
           )}
           <div key="terminal" className={showMonitor ? "ssh-monitor-grid" : undefined} data-dock={dock}>
@@ -323,10 +463,19 @@ export function WorkspaceRunView({
                 onActive={setActive}
                 onSwap={swap}
                 onResize={async (tree, revision) => {
-                  await apply({ action: "layout", layout: { kind: "custom", tree }, paneIds: run.panes.map(({ paneId }) => paneId) }, revision);
+                  await apply(
+                    {
+                      action: "layout",
+                      layout: { kind: "custom", tree },
+                      paneIds: run.panes.map(({ paneId }) => paneId),
+                    },
+                    revision,
+                  );
                 }}
                 tabActions={tabActions}
-                onCloseTabs={(ids) => (ids.length === run.panes.length ? onCloseRun() : apply({ action: "closeMany", paneIds: [...ids] }))}
+                onCloseTabs={(ids) =>
+                  ids.length === run.panes.length ? onCloseRun() : apply({ action: "closeMany", paneIds: [...ids] })
+                }
                 render={(pane, visible) => {
                   const prompt = pane.prompt;
                   const decidingKey = prompt ? `${prompt.attemptId}:${prompt.hop}` : "";
@@ -340,7 +489,15 @@ export function WorkspaceRunView({
                     }
                   }
                   return (
-                    <article className="ssh-workspace-run-pane" data-testid="ssh-workspace-run-pane" data-pane-id={pane.paneId} data-session-id={pane.sessionId} data-phase={pane.phase} key={pane.paneId} aria-label={pane.label}>
+                    <article
+                      className="ssh-workspace-run-pane"
+                      data-testid="ssh-workspace-run-pane"
+                      data-pane-id={pane.paneId}
+                      data-session-id={pane.sessionId}
+                      data-phase={pane.phase}
+                      key={pane.paneId}
+                      aria-label={pane.label}
+                    >
                       <header className="ssh-workspace-controls">
                         <strong>{pane.label}</strong>
                         <span role="status">{PHASES[pane.phase]}</span>
@@ -353,7 +510,12 @@ export function WorkspaceRunView({
                           </>
                         )}
                         {pane.phase === "ready" && (
-                          <Button aria-pressed={Boolean(locked[pane.paneId])} onClick={() => setLocked((current) => ({ ...current, [pane.paneId]: !current[pane.paneId] }))}>
+                          <Button
+                            aria-pressed={Boolean(locked[pane.paneId])}
+                            onClick={() =>
+                              setLocked((current) => ({ ...current, [pane.paneId]: !current[pane.paneId] }))
+                            }
+                          >
                             {locked[pane.paneId] ? "解除输入锁定" : "锁定输入"}
                           </Button>
                         )}
@@ -378,13 +540,21 @@ export function WorkspaceRunView({
                           </div>
                         </div>
                       )}
-                      {pane.authPrompt && <Button onClick={() => setAuthentication(pane.authPrompt?.promptId)}>继续交互认证</Button>}
+                      {pane.authPrompt && (
+                        <Button onClick={() => setAuthentication(pane.authPrompt?.promptId)}>继续交互认证</Button>
+                      )}
                       {shown && pane.authPrompt && (
                         <DialogPresence key={pane.authPrompt.promptId}>
                           {(presentation) =>
                             pane.authPrompt &&
                             authentication === pane.authPrompt.promptId && (
-                              <AuthenticationDialog presentation={presentation} key={authentication} prompt={pane.authPrompt} onClose={() => setAuthentication(undefined)} onAnswered={() => setAuthentication(undefined)} />
+                              <AuthenticationDialog
+                                presentation={presentation}
+                                key={authentication}
+                                prompt={pane.authPrompt}
+                                onClose={() => setAuthentication(undefined)}
+                                onAnswered={() => setAuthentication(undefined)}
+                              />
                             )
                           }
                         </DialogPresence>
@@ -397,7 +567,12 @@ export function WorkspaceRunView({
                           size={paneToolSize}
                           order={paneToolOrder}
                           movable={paneToolsMovable}
-                          onMove={(dock) => setDeviceLayout({ paneTools: dock }, `已将工具栏移至分栏${dock === "top" ? "上方" : "下方"}。`)}
+                          onMove={(dock) =>
+                            setDeviceLayout(
+                              { paneTools: dock },
+                              `已将工具栏移至分栏${dock === "top" ? "上方" : "下方"}。`,
+                            )
+                          }
                           onStatus={setDeviceNotice}
                           onFiles={() => {
                             setActive(pane.paneId);
@@ -421,10 +596,17 @@ export function WorkspaceRunView({
                                 token={terminalToken(endpoint)}
                                 sessionId={pane.sessionId}
                                 observe={Boolean(locked[pane.paneId])}
-                                onTerminalHandoff={(prepare) => setPreparations((current) => (current[pane.sessionId!] === prepare ? current : { ...current, [pane.sessionId!]: prepare }))}
+                                onTerminalHandoff={(prepare) =>
+                                  setPreparations((current) =>
+                                    current[pane.sessionId!] === prepare
+                                      ? current
+                                      : { ...current, [pane.sessionId!]: prepare },
+                                  )
+                                }
                                 onTerminalInput={inputCallback(pane.sessionId)}
                                 onTerminalKey={(keys) => {
-                                  if (document.visibilityState === "visible") broadcastTerminalKey(liveBroadcast, pane.paneId, keys);
+                                  if (document.visibilityState === "visible")
+                                    broadcastTerminalKey(liveBroadcast, pane.paneId, keys);
                                 }}
                               />
                             </div>
@@ -438,7 +620,16 @@ export function WorkspaceRunView({
             </div>
             {showMonitor &&
               (activePane?.phase === "ready" && activePane.sessionId ? (
-                <MonitorSidebar key={activePane.sessionId} hostId={activePane.hostId} shellId={activePane.sessionId} name={activePane.label} shown={shown} dock={dock} onDock={setDock} onClose={() => setShowMonitor(false)} />
+                <MonitorSidebar
+                  key={activePane.sessionId}
+                  hostId={activePane.hostId}
+                  shellId={activePane.sessionId}
+                  name={activePane.label}
+                  shown={shown}
+                  dock={dock}
+                  onDock={setDock}
+                  onClose={() => setShowMonitor(false)}
+                />
               ) : (
                 <aside className="ssh-monitor-side hu-stack" aria-label="活动分栏监控">
                   <p role="status">活动分栏的原连接已关闭或尚未就绪。</p>
@@ -446,7 +637,15 @@ export function WorkspaceRunView({
                 </aside>
               ))}
           </div>
-          {paneFilePosition === "right" && attachedFiles && <FileColumnResize label="文件面板" width={fileWidthPreview ?? fileWidth} preview={setFileWidthPreview} save={setFileWidth} panelSide="right" />}
+          {paneFilePosition === "right" && attachedFiles && (
+            <FileColumnResize
+              label="文件面板"
+              width={fileWidthPreview ?? fileWidth}
+              preview={setFileWidthPreview}
+              save={setFileWidth}
+              panelSide="right"
+            />
+          )}
           {paneFilePosition !== "left" && attachedFiles}
         </div>
         <DialogPresence>
@@ -458,7 +657,12 @@ export function WorkspaceRunView({
                   <div className="ssh-run-preference-row">
                     <label className="hu-field">
                       分栏工具栏位置
-                      <Select value={paneTools} onChange={(event) => setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })}>
+                      <Select
+                        value={paneTools}
+                        onChange={(event) =>
+                          setDeviceLayout({ paneTools: event.currentTarget.value as DevicePreferences["paneTools"] })
+                        }
+                      >
                         <option value="top">上方</option>
                         <option value="bottom">下方</option>
                         <option value="hidden">隐藏</option>
@@ -466,14 +670,28 @@ export function WorkspaceRunView({
                     </label>
                     <label className="hu-field">
                       工具栏顺序
-                      <Select value={paneToolOrder} onChange={(event) => setDeviceLayout({ paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"] })}>
+                      <Select
+                        value={paneToolOrder}
+                        onChange={(event) =>
+                          setDeviceLayout({
+                            paneToolOrder: event.currentTarget.value as DevicePreferences["paneToolOrder"],
+                          })
+                        }
+                      >
                         <option value="files-first">文件、监控</option>
                         <option value="monitor-first">监控、文件</option>
                       </Select>
                     </label>
                     <label className="hu-field">
                       工具栏尺寸
-                      <Select value={paneToolSize} onChange={(event) => setDeviceLayout({ paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"] })}>
+                      <Select
+                        value={paneToolSize}
+                        onChange={(event) =>
+                          setDeviceLayout({
+                            paneToolSize: event.currentTarget.value as DevicePreferences["paneToolSize"],
+                          })
+                        }
+                      >
                         <option value="small">小</option>
                         <option value="medium">中</option>
                         <option value="large">大</option>
@@ -483,13 +701,23 @@ export function WorkspaceRunView({
                   <div className="ssh-run-preference-row">
                     <label className="hu-field">
                       工作区标签方向
-                      <Select value={tabs} onChange={(event) => setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })}>
+                      <Select
+                        value={tabs}
+                        onChange={(event) =>
+                          setDeviceLayout({ tabs: event.currentTarget.value === "left" ? "left" : "top" })
+                        }
+                      >
                         <option value="top">上方</option>
                         <option value="left">左侧</option>
                       </Select>
                     </label>
                     <label className="row">
-                      <input type="checkbox" checked={groupVerticalTabs} disabled={tabs !== "left"} onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })} />
+                      <input
+                        type="checkbox"
+                        checked={groupVerticalTabs}
+                        disabled={tabs !== "left"}
+                        onChange={(event) => setDeviceLayout({ groupVerticalTabs: event.currentTarget.checked })}
+                      />
                       纵向标签按同目标分组
                     </label>
                   </div>
@@ -497,7 +725,12 @@ export function WorkspaceRunView({
                     <Button
                       onClick={() =>
                         setDeviceLayout(
-                          { paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize, paneToolsMovable: deviceDefaults.paneToolsMovable },
+                          {
+                            paneTools: deviceDefaults.paneTools,
+                            paneToolOrder: deviceDefaults.paneToolOrder,
+                            paneToolSize: deviceDefaults.paneToolSize,
+                            paneToolsMovable: deviceDefaults.paneToolsMovable,
+                          },
                           "已恢复工具栏默认布局。",
                         )
                       }
@@ -547,7 +780,11 @@ export function WorkspaceRunView({
               >
                 <label className="hu-field">
                   新分栏主机
-                  <Select value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""} disabled={saving || activePane.phase === "reconnect"} onChange={(event) => setSplitHost(event.currentTarget.value)}>
+                  <Select
+                    value={remainingHosts.some(({ hostId }) => hostId === splitHost) ? splitHost : ""}
+                    disabled={saving || activePane.phase === "reconnect"}
+                    onChange={(event) => setSplitHost(event.currentTarget.value)}
+                  >
                     <option value="">请选择主机</option>
                     {remainingHosts.map(({ hostId, name }) => (
                       <option key={hostId} value={hostId}>
@@ -586,7 +823,13 @@ export function WorkspaceRunView({
                 >
                   <label className="hu-field">
                     标签名称
-                    <input name="label" value={renaming.label} maxLength={100} required onChange={(event) => setRenaming({ ...renaming, label: event.currentTarget.value })} />
+                    <input
+                      name="label"
+                      value={renaming.label}
+                      maxLength={100}
+                      required
+                      onChange={(event) => setRenaming({ ...renaming, label: event.currentTarget.value })}
+                    />
                   </label>
                 </form>
               </Dialog>

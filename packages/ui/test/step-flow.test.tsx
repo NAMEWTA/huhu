@@ -6,7 +6,9 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider, StepFlow, type StepFlowProps } from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -127,7 +129,9 @@ test("focus does not move on mount and follows the new step afterwards", async (
 });
 
 test("focusTarget overrides the default and falls back when it returns nothing", async () => {
-  const target = vi.fn((index: number, element: HTMLElement) => (index === 1 ? element.querySelector<HTMLElement>("button") : undefined));
+  const target = vi.fn((index: number, element: HTMLElement) =>
+    index === 1 ? element.querySelector<HTMLElement>("button") : undefined,
+  );
   await act(async () => root.render(<Harness focusTarget={target} />));
   await click("next");
   expect(document.activeElement!.textContent).toBe("retry");
@@ -193,7 +197,8 @@ test("a step change puts the step bar and the new step at the top of the scrolle
 
 test("only the active panel takes part in layout so a long earlier step cannot hold the height up", () => {
   const css = readFileSync(new FileURL("../src/styles/components/step-flow.css", import.meta.url), "utf8");
-  const rule = (selector: string) => css.match(new RegExp(selector.replace(/[.[\]()"=:]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
+  const rule = (selector: string) =>
+    css.match(new RegExp(selector.replace(/[.[\]()"=:]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
   const leaving = rule('.hu-step-flow-panel:not([data-position="active"])');
   expect(leaving).toContain("position: absolute");
   expect(leaving).toContain("inset-block-start: 0");

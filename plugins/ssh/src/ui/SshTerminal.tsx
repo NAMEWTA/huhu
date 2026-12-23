@@ -1,4 +1,14 @@
-import { DialogPresence, APPEARANCE_CHANGED, appearanceController, Button, Dialog, MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import {
+  DialogPresence,
+  APPEARANCE_CHANGED,
+  appearanceController,
+  Button,
+  Dialog,
+  MobileTerminalControls,
+  TerminalView,
+  type TerminalInput,
+  type TerminalViewProps,
+} from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { terminalLineHeights, useDevicePreferences } from "./device-preferences.js";
@@ -56,13 +66,22 @@ export function SshTerminal(props: TerminalViewProps) {
       rightClickSelectsWord: terminalRightClickWord,
       scrollOnUserInput: terminalScrollOnInput,
     }),
-    [terminalLineHeight, terminalCursor, terminalCursorBlink, terminalScrollback, terminalWordSeparator, terminalRightClickWord, terminalScrollOnInput],
+    [
+      terminalLineHeight,
+      terminalCursor,
+      terminalCursorBlink,
+      terminalScrollback,
+      terminalWordSeparator,
+      terminalRightClickWord,
+      terminalScrollOnInput,
+    ],
   );
   const scale = canScaleTerminal() ? fontSize / 13 : 1;
   const previous = useRef(font);
   useEffect(() => {
     // TerminalView re-reads its inherited font on the standard appearance event.
-    if (previous.current !== font) window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGED, { detail: appearanceController().get() }));
+    if (previous.current !== font)
+      window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGED, { detail: appearanceController().get() }));
     previous.current = font;
   }, [font]);
   const style = { zoom: scale, "--terminal-font": monospace[font] } as CSSProperties;
@@ -72,7 +91,14 @@ export function SshTerminal(props: TerminalViewProps) {
   }
   return (
     <>
-      {input && props.visible !== false && !props.paused && <MobileTerminalControls key={props.sessionId} input={input} target={props.ariaLabel} host={new URL(props.baseUrl, window.location.href).host} />}
+      {input && props.visible !== false && !props.paused && (
+        <MobileTerminalControls
+          key={props.sessionId}
+          input={input}
+          target={props.ariaLabel}
+          host={new URL(props.baseUrl, window.location.href).host}
+        />
+      )}
       {terminalCompletion && (
         <Button type="button" disabled={!input} aria-keyshortcuts="Control+Space" onClick={openCompletion}>
           命令补全
@@ -102,7 +128,13 @@ export function SshTerminal(props: TerminalViewProps) {
           terminalCompletion &&
           completing &&
           input && (
-            <Dialog {...presentation} title="终端命令补全" description="选择快捷命令插入当前终端。" error={completionError} onClose={() => setCompleting(false)}>
+            <Dialog
+              {...presentation}
+              title="终端命令补全"
+              description="选择快捷命令插入当前终端。"
+              error={completionError}
+              onClose={() => setCompleting(false)}
+            >
               <ShortcutPicker
                 onSelect={(entry) => {
                   if (input(entry.text, false) === "sent") setCompleting(false);

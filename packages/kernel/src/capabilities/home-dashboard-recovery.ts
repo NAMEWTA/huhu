@@ -1,4 +1,11 @@
-import { DASHBOARD_COLUMNS, DashboardBoardSchema, errors, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
+import {
+  DASHBOARD_COLUMNS,
+  DashboardBoardSchema,
+  errors,
+  type DashboardBoard,
+  type DashboardRepairChange,
+  type HomeWidgetDefinition,
+} from "@huhu/contracts";
 import { z } from "zod";
 
 export type DashboardWidgetSizeRule = Pick<HomeWidgetDefinition, "minSize" | "defaultSize" | "maxSize">;
@@ -33,7 +40,13 @@ function firstFreePlacement(item: Placement, occupied: readonly Placement[]): Pl
   throw errors.invalidInput("没有可用于修复看板的空位", [{ instanceId: item.instanceId }]);
 }
 
-const rawGeometrySchema = z.strictObject({ instanceId: placementSchema.shape.instanceId, x: z.unknown().optional(), y: z.unknown().optional(), w: z.unknown().optional(), h: z.unknown().optional() });
+const rawGeometrySchema = z.strictObject({
+  instanceId: placementSchema.shape.instanceId,
+  x: z.unknown().optional(),
+  y: z.unknown().optional(),
+  w: z.unknown().optional(),
+  h: z.unknown().optional(),
+});
 const repairSourceSchema = DashboardBoardSchema.extend({ layout: z.array(rawGeometrySchema) });
 
 function finiteCoordinate(value: unknown): number | null {
@@ -41,7 +54,16 @@ function finiteCoordinate(value: unknown): number | null {
 }
 
 function validSize(w: number | null, h: number | null, rule?: DashboardWidgetSizeRule): Size | undefined {
-  if (w === null || h === null || !Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 1 || w > DASHBOARD_COLUMNS || h < 1) return undefined;
+  if (
+    w === null ||
+    h === null ||
+    !Number.isSafeInteger(w) ||
+    !Number.isSafeInteger(h) ||
+    w < 1 ||
+    w > DASHBOARD_COLUMNS ||
+    h < 1
+  )
+    return undefined;
   if (rule && (w < rule.minSize.w || w > rule.maxSize.w || h < rule.minSize.h || h > rule.maxSize.h)) return undefined;
   return { w, h };
 }
@@ -50,17 +72,27 @@ function clampPosition(value: number | null | undefined, max: number): number {
   return value == null ? 0 : Math.min(max, Math.max(0, Math.trunc(value)));
 }
 
-export function planDashboardRepair(value: unknown, widgets: ReadonlyMap<string, DashboardWidgetSizeRule>): { board: DashboardBoard; changes: Change[] } {
+export function planDashboardRepair(
+  value: unknown,
+  widgets: ReadonlyMap<string, DashboardWidgetSizeRule>,
+): { board: DashboardBoard; changes: Change[] } {
   const parsed = repairSourceSchema.safeParse(value);
   if (!parsed.success) throw errors.invalidInput("看板结构或实例关联键损坏", [{ reason: "invalid-structure" }]);
   const { instances, layout, ...metadata } = parsed.data;
   const ids = new Set(instances.map(({ instanceId }) => instanceId));
   const geometries = new Map<string, NonNullable<DashboardRepairChange["before"]>>();
   for (const { instanceId, x, y, w, h } of layout) {
-    if (geometries.has(instanceId)) throw errors.invalidInput("看板几何关联键重复", [{ reason: "duplicate-placement", instanceId }]);
-    geometries.set(instanceId, { x: finiteCoordinate(x), y: finiteCoordinate(y), w: finiteCoordinate(w), h: finiteCoordinate(h) });
+    if (geometries.has(instanceId))
+      throw errors.invalidInput("看板几何关联键重复", [{ reason: "duplicate-placement", instanceId }]);
+    geometries.set(instanceId, {
+      x: finiteCoordinate(x),
+      y: finiteCoordinate(y),
+      w: finiteCoordinate(w),
+      h: finiteCoordinate(h),
+    });
   }
-  if (ids.size !== instances.length) throw errors.invalidInput("看板实例关联键重复", [{ reason: "duplicate-instance" }]);
+  if (ids.size !== instances.length)
+    throw errors.invalidInput("看板实例关联键重复", [{ reason: "duplicate-instance" }]);
 
   const changes: Change[] = [];
   for (const [instanceId, before] of geometries) {

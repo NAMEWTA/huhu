@@ -6,7 +6,10 @@ type MailPaneWidths = Settings["mail"];
 type Pane = keyof MailPaneWidths;
 type PaneSave = { width: number; failed: boolean };
 
-export function useMailPaneWidths(settings: Settings | undefined, access: ReturnType<typeof useCapability<{ readOnly: boolean }>>) {
+export function useMailPaneWidths(
+  settings: Settings | undefined,
+  access: ReturnType<typeof useCapability<{ readOnly: boolean }>>,
+) {
   const engine = useEngine();
   const query = useQueryClient();
   const [localWidths, setLocalWidths] = useState<Partial<MailPaneWidths>>({});
@@ -14,14 +17,19 @@ export function useMailPaneWidths(settings: Settings | undefined, access: Return
   const pending = useRef(new Set<Promise<void>>());
   const unsaved = useRef(new Map<Pane, PaneSave>());
   const hasFailure = useCallback(() => [...unsaved.current.values()].some((save) => save.failed), []);
-  const { mutateAsync } = useCapabilityMutation<Settings, { pane: Pane; width: number }>(({ pane, width }) => ({ name: "settings.update", input: { patch: { mail: { [pane]: width } } } }), {
-    scope: { id: `mail-pane-widths:${engine.vaultId}` },
-    async onSuccess(next, { pane }) {
-      const key = queryKey(engine.vaultId, "settings.get");
-      await query.cancelQueries({ queryKey: key, exact: true });
-      query.setQueryData<Settings>(key, (current) => (current ? { ...current, mail: { ...current.mail, [pane]: next.mail[pane] } } : next));
+  const { mutateAsync } = useCapabilityMutation<Settings, { pane: Pane; width: number }>(
+    ({ pane, width }) => ({ name: "settings.update", input: { patch: { mail: { [pane]: width } } } }),
+    {
+      scope: { id: `mail-pane-widths:${engine.vaultId}` },
+      async onSuccess(next, { pane }) {
+        const key = queryKey(engine.vaultId, "settings.get");
+        await query.cancelQueries({ queryKey: key, exact: true });
+        query.setQueryData<Settings>(key, (current) =>
+          current ? { ...current, mail: { ...current.mail, [pane]: next.mail[pane] } } : next,
+        );
+      },
     },
-  });
+  );
 
   function savePane(pane: Pane, width: number) {
     const save = { width, failed: false };

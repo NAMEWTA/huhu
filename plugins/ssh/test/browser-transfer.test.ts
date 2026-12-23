@@ -31,7 +31,14 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { createModuleCredentialHost } from "../../../apps/engine/src/module-credential-host.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex, endpointRootBinding } from "../../../packages/vault/src/index.js";
+import {
+  OperationLog,
+  SemanticRepository,
+  SystemDeletion,
+  Vault,
+  VaultIndex,
+  endpointRootBinding,
+} from "../../../packages/vault/src/index.js";
 import manifestJson from "../huhu-plugin.json" with { type: "json" };
 import { apply, SSH_PUBLIC_TERMINAL_ACCESS, sshCapabilityDescriptors, type SshManager } from "../src/engine/index.js";
 import type { VaultPreferencesSnapshot } from "../src/shared/preferences.js";
@@ -97,7 +104,13 @@ async function fixture(options: FakeSshOptions = {}) {
     vaultId: vault.id,
     vaultInstance,
     authenticateKey: (bearer) => gateway.authenticateKey(bearer),
-    policy: { ttlMs: 60_000, maxSessionsPerKey: 4, maxSessions: 8, failuresPerAddress: { attempts: 10, windowMs: 10_000 }, failuresGlobal: { attempts: 10, windowMs: 10_000 } },
+    policy: {
+      ttlMs: 60_000,
+      maxSessionsPerKey: 4,
+      maxSessions: 8,
+      failuresPerAddress: { attempts: 10, windowMs: 10_000 },
+      failuresGlobal: { attempts: 10, windowMs: 10_000 },
+    },
   });
   const ssh = await startFakeSsh(options);
   let activeGeneration: WebSessionGeneration | undefined;
@@ -133,7 +146,12 @@ async function fixture(options: FakeSshOptions = {}) {
     pluginOrigin: () => "builtin",
   });
   function invoke(caller: Caller, capability: string, input: unknown, subject: string = caller) {
-    return dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, subject);
+    return dispatcher.call(
+      caller,
+      { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+      undefined,
+      subject,
+    );
   }
   events.subscribe((event) => {
     if (event.type !== "ssh.hostKeyPrompt") return;
@@ -142,8 +160,11 @@ async function fixture(options: FakeSshOptions = {}) {
     const { attemptId, hop, hostId, fingerprint } = prompt.data;
     if (fingerprint !== ssh.fingerprint) return;
     queueMicrotask(() => {
-      const status = hostId.startsWith("host-quick-") ? manager.quickStatus(hostId.slice("host-quick-".length))?.status : manager.connectionStatuses().find((item) => item.attemptId === attemptId);
-      if (status?.state === "waiting" && status.prompt.hop === hop) manager.decide(attemptId, hop, true, status.prompt.promptId, false);
+      const status = hostId.startsWith("host-quick-")
+        ? manager.quickStatus(hostId.slice("host-quick-".length))?.status
+        : manager.connectionStatuses().find((item) => item.attemptId === attemptId);
+      if (status?.state === "waiting" && status.prompt.hop === hop)
+        manager.decide(attemptId, hop, true, status.prompt.promptId, false);
     });
   });
   plugins.register({
@@ -157,7 +178,13 @@ async function fixture(options: FakeSshOptions = {}) {
       }));
     },
   });
-  const webSessions = createPublicWebSessionHttp({ vaultInstance, generation: (id) => (activeGeneration?.generation === id ? activeGeneration : undefined), dispatcher, hostVersion: "fixture-host", webVersion: "fixture-web" });
+  const webSessions = createPublicWebSessionHttp({
+    vaultInstance,
+    generation: (id) => (activeGeneration?.generation === id ? activeGeneration : undefined),
+    dispatcher,
+    hostVersion: "fixture-host",
+    webVersion: "fixture-web",
+  });
   const handler = createPublicHostHttpHandler({
     assetRoot,
     hostStatus: () => service.status(),
@@ -173,7 +200,13 @@ async function fixture(options: FakeSshOptions = {}) {
       if (!terminal) throw new Error("Public SSH terminal access was not provided");
       const generation = sessions.openGeneration(id);
       activeGeneration = generation;
-      const streams = attachPublicWorkbenchStreams(server, { events, generation: id, hostStatus: () => service.status(), webSessions, terminal });
+      const streams = attachPublicWorkbenchStreams(server, {
+        events,
+        generation: id,
+        hostStatus: () => service.status(),
+        webSessions,
+        terminal,
+      });
       return () => {
         generation.close();
         activeGeneration = undefined;
@@ -197,16 +230,21 @@ async function fixture(options: FakeSshOptions = {}) {
   const ready = await service.start("required", { enabled: true, bind: "127.0.0.1", port: 0 });
   if (ready.state !== "running") throw new Error("SSH transfer fixture did not start");
   const origin = `http://127.0.0.1:${ready.port}`;
-  const request = (pathname: string, init?: RequestInit) => fetch(origin + pathname, { signal: AbortSignal.timeout(10_000), ...init });
+  const request = (pathname: string, init?: RequestInit) =>
+    fetch(origin + pathname, { signal: AbortSignal.timeout(10_000), ...init });
   const login = async () => {
-    const response = await request("/api/v1/session", { method: "POST", headers: { origin, authorization: `Bearer ${webKey.token}` } });
+    const response = await request("/api/v1/session", {
+      method: "POST",
+      headers: { origin, authorization: `Bearer ${webKey.token}` },
+    });
     const cookie = response.headers.get("set-cookie")?.split(";", 1)[0];
     const principal = webSessions.authenticate(cookie, { via: "direct", origin, generation: ready.generation });
     if (response.status !== 204 || !cookie || !principal) throw new Error("SSH transfer fixture did not log in");
     return { cookie, principal };
   };
   const browser = await login();
-  const call = (capability: string, input: unknown, actor: WebSessionPrincipal = browser.principal) => invoke(actor.caller, capability, input, actor.subject);
+  const call = (capability: string, input: unknown, actor: WebSessionPrincipal = browser.principal) =>
+    invoke(actor.caller, capability, input, actor.subject);
   const { hostId } = data<{ hostId: string }>(
     await invoke("desktop", "ssh.hosts.configure", {
       name: "browser fixture",
@@ -220,14 +258,20 @@ async function fixture(options: FakeSshOptions = {}) {
     }),
   );
   data(await call("ssh.connect", { hostId }));
-  const { fileSessionId, connectionId } = data<{ fileSessionId: string; connectionId: string }>(await call("ssh.fileSessions.open", { hostId, attached: true }));
+  const { fileSessionId, connectionId } = data<{ fileSessionId: string; connectionId: string }>(
+    await call("ssh.fileSessions.open", { hostId, attached: true }),
+  );
   const selection = async (actor: WebSessionPrincipal = browser.principal) => {
-    const { revision } = data<{ revision: string }>(await call("ssh.fileSessions.properties", { fileSessionId, path: remotePath }, actor));
+    const { revision } = data<{ revision: string }>(
+      await call("ssh.fileSessions.properties", { fileSessionId, path: remotePath }, actor),
+    );
     return { fileSessionId, remotePath, expectedRevision: revision };
   };
-  const grant = async (actor: WebSessionPrincipal = browser.principal) => data<{ handle: string }>(await call(downloadGrant, await selection(actor), actor)).handle;
+  const grant = async (actor: WebSessionPrincipal = browser.principal) =>
+    data<{ handle: string }>(await call(downloadGrant, await selection(actor), actor)).handle;
   const logout = (cookie: string) => request("/api/v1/session", { method: "DELETE", headers: { origin, cookie } });
-  const publicTerminal = (id: string, cookie = browser.cookie) => connectTerminal(origin.replace("http:", "ws:") + terminalPath(id), { cookie, origin });
+  const publicTerminal = (id: string, cookie = browser.cookie) =>
+    connectTerminal(origin.replace("http:", "ws:") + terminalPath(id), { cookie, origin });
   const privateTerminals = async () => {
     const desktopTokens = new TokenTable();
     const token = desktopTokens.issue("desktop");
@@ -235,11 +279,35 @@ async function fixture(options: FakeSshOptions = {}) {
     if (!terminal) throw new Error("Private SSH terminal bridge was not provided");
     const server = await startEngineServer({ dispatcher, registry, tokens: desktopTokens, events, terminal });
     onTestFinished(() => server.close());
-    return (id: string) => connectTerminal(`ws://127.0.0.1:${server.port}` + terminalPath(id), { origin: RENDERER_ORIGIN }, [`bearer.${token}`]);
+    return (id: string) =>
+      connectTerminal(`ws://127.0.0.1:${server.port}` + terminalPath(id), { origin: RENDERER_ORIGIN }, [
+        `bearer.${token}`,
+      ]);
   };
-  const openShell = async (actor: WebSessionPrincipal = browser.principal) => data<{ id: string }>(await call("ssh.shells.open", { hostId }, actor)).id;
+  const openShell = async (actor: WebSessionPrincipal = browser.principal) =>
+    data<{ id: string }>(await call("ssh.shells.open", { hostId }, actor)).id;
   const terminalAccess = () => getService<PublicTerminalAccess>(SSH_PUBLIC_TERMINAL_ACCESS);
-  return { ...browser, ssh, plugins, dispatcher, fileSessionId, request, login, logout, call, invoke, selection, grant, manager, hostId, connectionId, publicTerminal, privateTerminals, openShell, terminalAccess };
+  return {
+    ...browser,
+    ssh,
+    plugins,
+    dispatcher,
+    fileSessionId,
+    request,
+    login,
+    logout,
+    call,
+    invoke,
+    selection,
+    grant,
+    manager,
+    hostId,
+    connectionId,
+    publicTerminal,
+    privateTerminals,
+    openShell,
+    terminalAccess,
+  };
 }
 
 test("真实 SFTP 文件通过公开 Web 句柄下载超过 32 MiB，边读边校验摘要", { timeout: 45_000 }, async () => {
@@ -249,10 +317,15 @@ test("真实 SFTP 文件通过公开 Web 句柄下载超过 32 MiB，边读边�
   const expected = createHash("sha256").update(bytes).digest("hex");
   f.ssh.fs.files.set(remotePath, bytes);
   const handle = await f.grant();
-  const response = await f.request(requestPath(handle), { headers: { cookie: f.cookie }, signal: AbortSignal.timeout(40_000) });
+  const response = await f.request(requestPath(handle), {
+    headers: { cookie: f.cookie },
+    signal: AbortSignal.timeout(40_000),
+  });
   expect(response.status).toBe(200);
   expect(response.headers.get("content-length")).toBe(String(bytes.length));
-  expect(response.headers.get("content-disposition")).toContain("filename*=UTF-8''%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%A0%E8%BE%93.bin");
+  expect(response.headers.get("content-disposition")).toContain(
+    "filename*=UTF-8''%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%A0%E8%BE%93.bin",
+  );
   const hash = createHash("sha256");
   const stream = response.body!.getReader();
   let received = 0;
@@ -274,7 +347,10 @@ test("签发和领取之间版本变化被拒，关闭文件会话撤销未领�
   const f = await fixture();
   f.ssh.fs.files.set(remotePath, Buffer.from("old"));
   const selected = await f.selection();
-  expect(await f.call(downloadGrant, { ...selected, expectedRevision: "0".repeat(64) })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await f.call(downloadGrant, { ...selected, expectedRevision: "0".repeat(64) })).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   const handle = await f.grant();
   f.ssh.fs.files.set(remotePath, Buffer.from("changed"));
   const response = await f.request(requestPath(handle), { headers: { cookie: f.cookie } });
@@ -293,13 +369,31 @@ test("签发只信任 Web 工作台的实际 caller 和 subject，输入限制�
   expect(f.dispatcher.discover(f.principal.caller).map(({ name }) => name)).toContain(downloadGrant);
   for (const caller of ["http", "mcp", "cli"] as const) {
     expect(f.dispatcher.discover(caller).map(({ name }) => name)).not.toContain(downloadGrant);
-    expect(await f.invoke(caller, downloadGrant, selected)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+    expect(await f.invoke(caller, downloadGrant, selected)).toMatchObject({
+      ok: false,
+      error: { code: "CAPABILITY_NOT_EXPOSED" },
+    });
   }
-  expect(await f.invoke("desktop", downloadGrant, selected)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  expect(await f.invoke(f.principal.caller, downloadGrant, selected, randomUUID())).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  const forged = { ...selected, caller: f.principal.caller, subject: f.principal.subject, localPath: "/fixture/local-path", handle: randomUUID() };
+  expect(await f.invoke("desktop", downloadGrant, selected)).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
+  expect(await f.invoke(f.principal.caller, downloadGrant, selected, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
+  const forged = {
+    ...selected,
+    caller: f.principal.caller,
+    subject: f.principal.subject,
+    localPath: "/fixture/local-path",
+    handle: randomUUID(),
+  };
   expect(await f.call(downloadGrant, forged)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await f.call(downloadGrant, { ...selected, fileSessionId: randomUUID() })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  expect(await f.call(downloadGrant, { ...selected, fileSessionId: randomUUID() })).toMatchObject({
+    ok: false,
+    error: { code: "NOT_FOUND" },
+  });
 });
 
 test("共享工作台文件会话可分别签发，退出浏览器和停用插件撤销各自句柄", async () => {
@@ -324,7 +418,10 @@ test("共享工作台文件会话可分别签发，退出浏览器和停用插�
 
   const pending = await f.grant(other.principal);
   await f.plugins.disable("ssh");
-  expect(await f.call(downloadGrant, selected, other.principal)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+  expect(await f.call(downloadGrant, selected, other.principal)).toMatchObject({
+    ok: false,
+    error: { code: "PLUGIN_DISABLED" },
+  });
   expect((await f.request(requestPath(pending), { headers: { cookie: other.cookie } })).status).toBe(404);
 });
 
@@ -361,7 +458,10 @@ test("公开 WS 仅允许开壳会话附着和重连，注销只清退该会话�
   const firstShell = await f.openShell();
   const otherShell = await f.openShell(other.principal);
   const terminal = f.terminalAccess();
-  expect(terminal?.ownerOf(firstShell, f.principal)).toEqual({ caller: f.principal.caller, subject: f.principal.subject });
+  expect(terminal?.ownerOf(firstShell, f.principal)).toEqual({
+    caller: f.principal.caller,
+    subject: f.principal.subject,
+  });
   expect(terminal?.ownerOf(firstShell, { ...f.principal, subject: "different-key" })).toBeUndefined();
   expect(terminal?.ownerOf(firstShell, { ...f.principal, signal: new AbortController().signal })).toBeUndefined();
   expect(await upgradeStatus(f.publicTerminal(firstShell, other.cookie).socket)).toBe(404);
@@ -390,7 +490,13 @@ test("公开 WS 仅允许开壳会话附着和重连，注销只清退该会话�
 test("公开 WS 拒绝桌面、快速和工具终端，原私有桌面桥仍可收发", async () => {
   const f = await fixture();
   const desktopShell = data<{ id: string }>(await f.invoke("desktop", "ssh.shells.open", { hostId: f.hostId })).id;
-  const tool = await f.manager.openToolShell(f.hostId, desktopShell, f.connectionId, "sleep 5", new AbortController().signal);
+  const tool = await f.manager.openToolShell(
+    f.hostId,
+    desktopShell,
+    f.connectionId,
+    "sleep 5",
+    new AbortController().signal,
+  );
   const quickId = randomUUID();
   const quick = f.manager.startQuick(quickId, { user: "fixture", host: "127.0.0.1", port: f.ssh.port }, "pw");
   await expect.poll(() => f.manager.quickStatus(quickId)?.shellId).toMatch(/^ssh-quick-/);
@@ -400,7 +506,10 @@ test("公开 WS 拒绝桌面、快速和工具终端，原私有桌面桥仍可�
   expect(await upgradeStatus(f.publicTerminal(desktopShell).socket)).toBe(404);
   expect(await upgradeStatus(f.publicTerminal(tool.id).socket)).toBe(404);
   expect(await upgradeStatus(f.publicTerminal(quickShell).socket)).toBe(404);
-  expect(await f.call("ssh.shells.open", { hostId: quick.hostId })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+  expect(await f.call("ssh.shells.open", { hostId: quick.hostId })).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
 
   const privateTerminal = await f.privateTerminals();
   await echo(privateTerminal(desktopShell), "desktop private terminal");
@@ -409,7 +518,12 @@ test("公开 WS 拒绝桌面、快速和工具终端，原私有桌面桥仍可�
 test("独立连接打开后若原 Web 会话在请求完成前注销，不会留下公有终端", async () => {
   const f = await fixture();
   const settings = data<VaultPreferencesSnapshot>(await f.invoke("desktop", "ssh.settings.get", {}));
-  data(await f.invoke("desktop", "ssh.settings.update", { expectedRevision: settings.revision, change: { section: "connection", values: { ...settings.values.connection, shareConnections: false } } }));
+  data(
+    await f.invoke("desktop", "ssh.settings.update", {
+      expectedRevision: settings.revision,
+      change: { section: "connection", values: { ...settings.values.connection, shareConnections: false } },
+    }),
+  );
   let openedShell!: (id: string) => void;
   let release!: () => void;
   const opened = new Promise<string>((resolve) => {

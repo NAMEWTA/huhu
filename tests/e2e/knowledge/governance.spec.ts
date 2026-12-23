@@ -21,7 +21,12 @@ const atlas = "Projects/Atlas.md";
 const boreal = "Projects/Boreal.md";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
-async function webCall(context: BrowserContext, origin: string, capability: string, input: object): Promise<CapabilityResult<unknown>> {
+async function webCall(
+  context: BrowserContext,
+  origin: string,
+  capability: string,
+  input: object,
+): Promise<CapabilityResult<unknown>> {
   const response = await context.request.post(origin + "/api/v1/call", {
     headers: { origin },
     data: { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
@@ -85,7 +90,10 @@ test("M03 Desktop、网页访问密钥、CLI 和 MCP 共用授权与撤回", asy
     await expect(webB.getByTestId("home-dashboard")).toBeVisible();
     const grantA = { subject: accessA.id, scope: scopeA, purposes: ["recall"] };
     const grantB = { subject: accessB.id, scope: scopeB, purposes: ["recall"] };
-    const credential = await call<{ token: string; id: string }>(page, "access.keys.create", { purpose: "tool", name: "M03 fixture" });
+    const credential = await call<{ token: string; id: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "M03 fixture",
+    });
     await call(page, "gateway.mcp.update", { enabled: true });
     await call(page, "gateway.update", { capability: "vault.readFile", exposed: true });
     const mcpUrl = await page.evaluate(async () => {
@@ -95,13 +103,31 @@ test("M03 Desktop、网页访问密钥、CLI 和 MCP 共用授权与撤回", asy
     });
     const session = await openMcpSession(mcpUrl, credential.token);
     const mcpRead = async () => {
-      const response = await mcpRequest(mcpUrl, credential.token, mcpRpc("tools/call", { name: "vault_readFile", arguments: { path: atlas } }), session);
+      const response = await mcpRequest(
+        mcpUrl,
+        credential.token,
+        mcpRpc("tools/call", { name: "vault_readFile", arguments: { path: atlas } }),
+        session,
+      );
       expect(response.ok).toBe(true);
-      return (await response.json()).result as { isError?: boolean; structuredContent?: { data: { text: string } }; content?: { text: string }[] };
+      return (await response.json()).result as {
+        isError?: boolean;
+        structuredContent?: { data: { text: string } };
+        content?: { text: string }[];
+      };
     };
     const cliRead = async () => {
       const script = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-      const args = [script, "call", "vault.readFile", "--vault", desktop!.vault, "--json", "--input-json", JSON.stringify({ path: atlas })];
+      const args = [
+        script,
+        "call",
+        "vault.readFile",
+        "--vault",
+        desktop!.vault,
+        "--json",
+        "--input-json",
+        JSON.stringify({ path: atlas }),
+      ];
       const { stdout } = await promisify(execFile)(process.execPath, args).catch((error: { stdout?: string }) => {
         if (!error.stdout) throw error;
         return { stdout: error.stdout };
@@ -111,26 +137,51 @@ test("M03 Desktop、网页访问密钥、CLI 和 MCP 共用授权与撤回", asy
     const initial = await call<{ revision: string }>(page, "knowledge.policy.read", {});
     const policy = await call<{ revision: string }>(page, "knowledge.policy.update", {
       expectedRevision: initial.revision,
-      grants: [grantA, grantB, { subject: "cli", scope: scopeA, purposes: ["recall"] }, { subject: `mcp:${credential.id}`, scope: scopeA, purposes: ["recall"] }],
+      grants: [
+        grantA,
+        grantB,
+        { subject: "cli", scope: scopeA, purposes: ["recall"] },
+        { subject: `mcp:${credential.id}`, scope: scopeA, purposes: ["recall"] },
+      ],
     });
-    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
     const hidden = await webCall(a, origin, "notes.read", { path: "Projects/never-existed.md" });
     expect(await webCall(a, origin, "notes.read", { path: boreal })).toEqual(hidden);
     expect(await webCall(b, origin, "notes.read", { path: atlas })).toEqual(hidden);
-    expect(await webCall(a, origin, "vault.list", { dir: "Projects" })).toMatchObject({ ok: true, data: { total: 1, entries: [{ path: atlas }] } });
-    expect(await webCall(b, origin, "vault.list", { dir: "Projects" })).toMatchObject({ ok: true, data: { total: 1, entries: [{ path: boreal }] } });
-    expect(await webCall(a, origin, "vault.readRange", { path: atlas, offset: 0, length: 31 })).toMatchObject({ ok: true });
+    expect(await webCall(a, origin, "vault.list", { dir: "Projects" })).toMatchObject({
+      ok: true,
+      data: { total: 1, entries: [{ path: atlas }] },
+    });
+    expect(await webCall(b, origin, "vault.list", { dir: "Projects" })).toMatchObject({
+      ok: true,
+      data: { total: 1, entries: [{ path: boreal }] },
+    });
+    expect(await webCall(a, origin, "vault.readRange", { path: atlas, offset: 0, length: 31 })).toMatchObject({
+      ok: true,
+    });
     expect(await cliRead()).toMatchObject({ ok: true, data: { text: "M03AtlasCanary" } });
     expect(await mcpRead()).toMatchObject({ structuredContent: { data: { text: "M03AtlasCanary" } } });
 
     // Capture the actual browser event frames to verify same-session policy invalidation.
-    const ready = webA.waitForEvent("websocket", { predicate: (socket) => new URL(socket.url()).pathname === "/ws/events" }).then(async (socket) => {
-      await socket.waitForEvent("framereceived", { predicate: (frame) => JSON.parse(String(frame.payload)).type === "hello" });
-      return socket;
-    });
+    const ready = webA
+      .waitForEvent("websocket", { predicate: (socket) => new URL(socket.url()).pathname === "/ws/events" })
+      .then(async (socket) => {
+        await socket.waitForEvent("framereceived", {
+          predicate: (frame) => JSON.parse(String(frame.payload)).type === "hello",
+        });
+        return socket;
+      });
     const [stream] = await Promise.all([ready, webA.reload()]);
-    const reset = stream.waitForEvent("framereceived", { predicate: (frame) => JSON.parse(String(frame.payload)).type === "resync" });
+    const reset = stream.waitForEvent("framereceived", {
+      predicate: (frame) => JSON.parse(String(frame.payload)).type === "resync",
+    });
     await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [grantB] });
     await reset;
     expect(await webCall(a, origin, "notes.read", { path: atlas })).toEqual(hidden);
@@ -138,9 +189,15 @@ test("M03 Desktop、网页访问密钥、CLI 和 MCP 共用授权与撤回", asy
     const mcpDenied = await mcpRead();
     expect(mcpDenied.isError).toBe(true);
     expect(JSON.parse(mcpDenied.content![0]!.text)).toMatchObject({ code: "NOT_FOUND" });
-    expect(await webCall(b, origin, "vault.readFile", { path: boreal })).toMatchObject({ ok: true, data: { text: "M03BorealCanary" } });
+    expect(await webCall(b, origin, "vault.readFile", { path: boreal })).toMatchObject({
+      ok: true,
+      data: { text: "M03BorealCanary" },
+    });
     await webA.reload();
-    expect(await webCall(a, origin, "vault.list", { dir: "Projects" })).toMatchObject({ ok: true, data: { total: 0, entries: [] } });
+    expect(await webCall(a, origin, "vault.list", { dir: "Projects" })).toMatchObject({
+      ok: true,
+      data: { total: 0, entries: [] },
+    });
   } finally {
     await browser?.close();
     await desktop?.close();

@@ -65,7 +65,9 @@ test("UX03 Electron 标签菜单翻转和键盘归焦，日历 Esc 只关闭内�
     await expect.poll(async () => (await viewportBounds(calendar)).within).toBe(true);
     await page.locator("html").evaluate((root) => root.setAttribute("data-density", "touch"));
     const day = calendar.locator(".hu-date-day:not([data-outside-month])").first();
-    await expect.poll(() => day.evaluate((element) => Math.min(element.clientWidth, element.clientHeight))).toBeGreaterThanOrEqual(44);
+    await expect
+      .poll(() => day.evaluate((element) => Math.min(element.clientWidth, element.clientHeight)))
+      .toBeGreaterThanOrEqual(44);
     await expect.poll(async () => (await viewportBounds(calendar)).within).toBe(true);
     await page.keyboard.press("Escape");
     await expect(date).toBeFocused();
@@ -79,7 +81,10 @@ test("UX03 Electron 标签菜单翻转和键盘归焦，日历 Esc 只关闭内�
 });
 
 function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0, y = 0) {
-  return cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" || type === "touchMove" ? [{ x, y }] : [] });
+  return cdp.send("Input.dispatchTouchEvent", {
+    type,
+    touchPoints: type === "touchStart" || type === "touchMove" ? [{ x, y }] : [],
+  });
 }
 
 test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {

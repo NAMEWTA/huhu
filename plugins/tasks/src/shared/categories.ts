@@ -22,7 +22,11 @@ export interface CategorizableTask {
   status: TaskStatus;
 }
 
-export function inCategory(task: CategorizableTask & { readiness?: string }, category: TaskCategory, today: string): boolean {
+export function inCategory(
+  task: CategorizableTask & { readiness?: string },
+  category: TaskCategory,
+  today: string,
+): boolean {
   switch (category) {
     case "all":
       return true;
@@ -36,8 +40,14 @@ export function inCategory(task: CategorizableTask & { readiness?: string }, cat
 }
 
 /** 已完成栏计已完成总数，其余计该栏未完成数。 */
-export function categoryCount<T extends CategorizableTask & { readiness?: string }>(tasks: readonly T[], category: TaskCategory, today: string): number {
-  return tasks.filter((task) => inCategory(task, category, today) && (category === "completed" || task.status === "open")).length;
+export function categoryCount<T extends CategorizableTask & { readiness?: string }>(
+  tasks: readonly T[],
+  category: TaskCategory,
+  today: string,
+): number {
+  return tasks.filter(
+    (task) => inCategory(task, category, today) && (category === "completed" || task.status === "open"),
+  ).length;
 }
 
 export function isOverdue(task: CategorizableTask, today: string): boolean {

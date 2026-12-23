@@ -23,7 +23,14 @@ const impact = z.strictObject({
 });
 const preview = confirmation.extend({ label: z.string(), email: z.email(), impact, pending: z.boolean() });
 export const pendingRemoval = accountVersion.extend({ label: z.string() });
-const removalRecord = z.discriminatedUnion("state", [preview.extend({ state: z.literal("pending"), folders: z.array(z.string()), digests: z.array(z.hash("sha256", { enc: "hex" })) }), confirmation.extend({ state: z.literal("removed") })]);
+const removalRecord = z.discriminatedUnion("state", [
+  preview.extend({
+    state: z.literal("pending"),
+    folders: z.array(z.string()),
+    digests: z.array(z.hash("sha256", { enc: "hex" })),
+  }),
+  confirmation.extend({ state: z.literal("removed") }),
+]);
 type RemovalRecord = z.infer<typeof removalRecord>;
 export type AccountRemovalPreview = z.infer<typeof preview>;
 const directory = ".huhu/mail/removed-accounts";
@@ -59,7 +66,15 @@ export class AccountRemovals {
       if (!name.endsWith(".json")) return [];
       const id = z.uuid().safeParse(name.slice(0, -5));
       const record = id.success ? this.read(id.data)?.record : undefined;
-      return record?.state === "pending" ? [pendingRemoval.parse({ accountId: record.accountId, expectedRevision: record.expectedRevision, label: record.label })] : [];
+      return record?.state === "pending"
+        ? [
+            pendingRemoval.parse({
+              accountId: record.accountId,
+              expectedRevision: record.expectedRevision,
+              label: record.label,
+            }),
+          ]
+        : [];
     });
   }
 
@@ -101,7 +116,11 @@ function stale() {
   return new HuhuError("VERSION_CONFLICT", "邮箱或删除影响已变化，请刷新预览后再确认。");
 }
 
-function publicPreview({ folders: _folders, digests: _digests, ...view }: Omit<Extract<RemovalRecord, { state: "pending" }>, "state">): AccountRemovalPreview {
+function publicPreview({
+  folders: _folders,
+  digests: _digests,
+  ...view
+}: Omit<Extract<RemovalRecord, { state: "pending" }>, "state">): AccountRemovalPreview {
   return view;
 }
 
@@ -158,7 +177,10 @@ export function registerAccountRemoval(
     const cache = messages.versions(accountId, folders);
     const draftRecords = drafts.accountRecords(accountId);
     const history = outbox.accountRecords(accountId);
-    const attachments = new Set([...draftRecords.flatMap((record) => record.attachments), ...history.flatMap((record) => record.attachments)]);
+    const attachments = new Set([
+      ...draftRecords.flatMap((record) => record.attachments),
+      ...history.flatMap((record) => record.attachments),
+    ]);
     const otherDigests = new Set([...drafts.otherAttachmentDigests(accountId), ...outbox.attachmentDigests(accountId)]);
     const shared = [...attachments].filter((digest) => otherDigests.has(digest));
     const impact = {
@@ -174,7 +196,16 @@ export function registerAccountRemoval(
     const impactKey = createHash("sha256")
       .update(JSON.stringify([target, draftRecords, history, cache, shared, current.configured]))
       .digest("hex");
-    return { ...target, email, label: label || email, impact, impactKey, pending: false, folders, digests: [...attachments] };
+    return {
+      ...target,
+      email,
+      label: label || email,
+      impact,
+      impactKey,
+      pending: false,
+      folders,
+      digests: [...attachments],
+    };
   }
 
   api.defineCapability(
@@ -227,7 +258,11 @@ export function registerAccountRemoval(
             await drafts.retireAccount(accountId);
             messages.retireAccount(accountId, record.folders);
           });
-          const swept = await drafts.sweepUnreferenced(() => outbox.attachmentDigests(), undefined, new Set(record.digests));
+          const swept = await drafts.sweepUnreferenced(
+            () => outbox.attachmentDigests(),
+            undefined,
+            new Set(record.digests),
+          );
           if (swept.failed.length) return { accountId, state: "pending" as const };
           await owner.removeDefinition({ accountId, expectedRevision }, lifetime);
           if (!(await owner.recover())) return { accountId, state: "pending" as const };

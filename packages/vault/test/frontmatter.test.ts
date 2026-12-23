@@ -71,10 +71,16 @@ describe("档案用的 frontmatter 辅助", () => {
   });
   test("patchFrontmatter quoted：文本字段加双引号；renameFrontmatterKeys 保持位置与其他键", async () => {
     const { patchFrontmatter, renameFrontmatterKeys } = await import("../src/semantic/frontmatter.js");
-    const out = patchFrontmatter("---\n电话: x\n---\n正文\n", { 电话: "0123", 手机: "5" }, { quoted: ["电话", "手机"] });
+    const out = patchFrontmatter(
+      "---\n电话: x\n---\n正文\n",
+      { 电话: "0123", 手机: "5" },
+      { quoted: ["电话", "手机"] },
+    );
     expect(out).toContain('电话: "0123"');
     expect(out).toContain('手机: "5"');
-    const renamed = renameFrontmatterKeys("---\na: 1 # 注释\n电话: '1'\nc: 3\n---\n正文\n", [{ from: "电话", to: "手机" }]);
+    const renamed = renameFrontmatterKeys("---\na: 1 # 注释\n电话: '1'\nc: 3\n---\n正文\n", [
+      { from: "电话", to: "手机" },
+    ]);
     expect(renamed).toBe("---\na: 1 # 注释\n手机: '1'\nc: 3\n---\n正文\n");
     expect(() => renameFrontmatterKeys("---\na: 1\nb: 2\n---\n", [{ from: "a", to: "b" }])).toThrow(/已存在/);
     expect(() => renameFrontmatterKeys("---\na: [\n---\n", [{ from: "a", to: "b" }])).toThrow(/无法解析/);

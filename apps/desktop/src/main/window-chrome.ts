@@ -1,14 +1,31 @@
-import { BrowserWindow, ipcMain, nativeTheme, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from "electron";
+import {
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  type BrowserWindowConstructorOptions,
+  type IpcMainInvokeEvent,
+} from "electron";
 import type { WindowChromeColors, WindowChromeState } from "@huhu/workbench";
 import { DEFAULT_THEME, THEMES, type ThemeDefinition } from "../../../../packages/ui/src/themes/index.js";
-import { WINDOW_CHROME_CHANGED, WINDOW_CHROME_COLORS, WINDOW_CHROME_HEIGHT, WINDOW_CHROME_OVERLAY_COLOR, WINDOW_CHROME_STATE } from "../window-chrome-ipc.js";
+import {
+  WINDOW_CHROME_CHANGED,
+  WINDOW_CHROME_COLORS,
+  WINDOW_CHROME_HEIGHT,
+  WINDOW_CHROME_OVERLAY_COLOR,
+  WINDOW_CHROME_STATE,
+} from "../window-chrome-ipc.js";
 
 // Platform and overlay structure adapted from Open Knowledge (GPL-3.0),
 // b2af296a73049ddd47f6d679b36774ecbdd3d19b, packages/desktop/src/main/window-chrome.ts.
 const canSetOverlay = process.platform === "win32" || process.platform === "linux";
 type Palette = ThemeDefinition["modes"]["light"]["core"];
-const paletteColors = (core: Palette): WindowChromeColors => ({ background: core.sidebar, foreground: core.text, canvas: core.bg });
-const systemPalette = (): Palette => THEMES[DEFAULT_THEME].modes[nativeTheme.shouldUseDarkColors ? "dark" : "light"].core;
+const paletteColors = (core: Palette): WindowChromeColors => ({
+  background: core.sidebar,
+  foreground: core.text,
+  canvas: core.bg,
+});
+const systemPalette = (): Palette =>
+  THEMES[DEFAULT_THEME].modes[nativeTheme.shouldUseDarkColors ? "dark" : "light"].core;
 const fields = ["background", "foreground", "canvas"] as const;
 const allowed = Object.values(THEMES).flatMap(({ modes }) => [modes.light.core, modes.dark.core]);
 
@@ -18,7 +35,11 @@ const allowed = Object.values(THEMES).flatMap(({ modes }) => [modes.light.core, 
  * （渲染进程把模态开合经可信 IPC 交给 Main，Main 按模态暗化重算符号色）；实测前不增设模态开关或对应 IPC。
  */
 function overlay(palette: Palette, focused: boolean) {
-  return { color: WINDOW_CHROME_OVERLAY_COLOR, symbolColor: focused ? palette.text : palette.muted, height: WINDOW_CHROME_HEIGHT };
+  return {
+    color: WINDOW_CHROME_OVERLAY_COLOR,
+    symbolColor: focused ? palette.text : palette.muted,
+    height: WINDOW_CHROME_HEIGHT,
+  };
 }
 
 export function nativeTitleOptions(): BrowserWindowConstructorOptions {
@@ -34,7 +55,9 @@ export function nativeTitleOptions(): BrowserWindowConstructorOptions {
 function matchPalette(value: unknown): Palette | undefined {
   if (typeof value !== "object" || value === null || Object.keys(value).length !== 3) return undefined;
   const colors = value as Record<string, unknown>;
-  return allowed.find((entry) => fields.every((key) => Object.hasOwn(colors, key) && colors[key] === paletteColors(entry)[key]));
+  return allowed.find((entry) =>
+    fields.every((key) => Object.hasOwn(colors, key) && colors[key] === paletteColors(entry)[key]),
+  );
 }
 
 function snapshot(win: BrowserWindow): WindowChromeState {
@@ -48,11 +71,24 @@ export function installWindowChrome(rendererAddress: string) {
 
   function trustedDocument(address: string | undefined) {
     const url = address && URL.parse(address);
-    return !!url && !!renderer && url.protocol === renderer.protocol && url.host === renderer.host && url.pathname === renderer.pathname && !url.username && !url.password;
+    return (
+      !!url &&
+      !!renderer &&
+      url.protocol === renderer.protocol &&
+      url.host === renderer.host &&
+      url.pathname === renderer.pathname &&
+      !url.username &&
+      !url.password
+    );
   }
 
   function senderWindow(event: IpcMainInvokeEvent) {
-    if (event.sender.isDestroyed() || event.senderFrame !== event.sender.mainFrame || !trustedDocument(event.senderFrame?.url)) throw new Error("untrusted window chrome sender");
+    if (
+      event.sender.isDestroyed() ||
+      event.senderFrame !== event.sender.mainFrame ||
+      !trustedDocument(event.senderFrame?.url)
+    )
+      throw new Error("untrusted window chrome sender");
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed() || !attached.has(win)) throw new Error("window chrome unavailable");
     return win;
@@ -77,7 +113,12 @@ export function installWindowChrome(rendererAddress: string) {
     if (!palette) throw new Error("invalid window chrome colors");
     const previous = attached.get(win)?.colors;
     const next = paletteColors(palette);
-    if (previous?.background === next.background && previous.foreground === next.foreground && previous.canvas === next.canvas) return;
+    if (
+      previous?.background === next.background &&
+      previous.foreground === next.foreground &&
+      previous.canvas === next.canvas
+    )
+      return;
     attached.set(win, { colors: next, palette });
     paint(win, palette);
   });
@@ -92,7 +133,12 @@ export function installWindowChrome(rendererAddress: string) {
       win.setTitle(title);
       win.on("page-title-updated", (event) => event.preventDefault());
       const publish = () => {
-        if (!win.isDestroyed() && !win.webContents.isDestroyed() && !win.webContents.isCrashed() && trustedDocument(win.webContents.mainFrame?.url)) {
+        if (
+          !win.isDestroyed() &&
+          !win.webContents.isDestroyed() &&
+          !win.webContents.isCrashed() &&
+          trustedDocument(win.webContents.mainFrame?.url)
+        ) {
           win.webContents.send(WINDOW_CHROME_CHANGED, snapshot(win));
         }
       };
@@ -114,7 +160,8 @@ export function installWindowChrome(rendererAddress: string) {
     },
     setVaultTitle(name?: string) {
       // Main supplies a display name derived from the selected vault's final path component.
-      const safeName = name && !/[/\\:\p{Cc}\p{Bidi_Control}]/u.test(name) ? Array.from(name.trim()).slice(0, 120).join("") : "";
+      const safeName =
+        name && !/[/\\:\p{Cc}\p{Bidi_Control}]/u.test(name) ? Array.from(name.trim()).slice(0, 120).join("") : "";
       title = safeName ? `${safeName} — HUHU` : "HUHU";
       for (const win of attached.keys()) if (!win.isDestroyed()) win.setTitle(title);
     },

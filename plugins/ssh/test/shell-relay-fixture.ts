@@ -3,7 +3,9 @@ import net from "node:net";
 import type { ServerChannel } from "ssh2";
 
 export function localPosixCommand(channel: ServerChannel, command?: string) {
-  const process = spawn("/bin/sh", command === undefined ? [] : ["-c", command], { env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" } });
+  const process = spawn("/bin/sh", command === undefined ? [] : ["-c", command], {
+    env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" },
+  });
   channel.pipe(process.stdin);
   process.stdout.pipe(channel, { end: false });
   process.stderr.resume();
@@ -25,7 +27,11 @@ export function openPosixTestPty(channel: ServerChannel, cwd: string): Promise<v
   const args = process.platform === "darwin" ? ["-q", "/dev/null", "/bin/sh"] : ["-qefc", "/bin/sh", "/dev/null"];
   // Git Bash uses pipes here, so reproduce the remote PTY's Enter translation.
   const pty = windows
-    ? spawn(bash!, ["--noprofile", "--norc", "-s"], { cwd, windowsHide: true, env: { SystemRoot: process.env.SystemRoot, HOME: cwd, TERM: "xterm-256color" } })
+    ? spawn(bash!, ["--noprofile", "--norc", "-s"], {
+        cwd,
+        windowsHide: true,
+        env: { SystemRoot: process.env.SystemRoot, HOME: cwd, TERM: "xterm-256color" },
+      })
     : spawn("/usr/bin/script", args, { cwd, env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TERM: "xterm-256color" } });
   if (windows) channel.on("data", (chunk: Buffer) => pty.stdin.write(chunk.toString().replaceAll("\r", "\n")));
   else channel.pipe(pty.stdin);

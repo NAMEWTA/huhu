@@ -1,4 +1,13 @@
-import { KnowledgeHash, KnowledgeId, KnowledgeInstant, KnowledgeRef, KnowledgeScope, KnowledgeSequence, KnowledgeVaultPath, decodeKnowledgeRef } from "@huhu/contracts";
+import {
+  KnowledgeHash,
+  KnowledgeId,
+  KnowledgeInstant,
+  KnowledgeRef,
+  KnowledgeScope,
+  KnowledgeSequence,
+  KnowledgeVaultPath,
+  decodeKnowledgeRef,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
@@ -10,7 +19,11 @@ const fragment = z.strictObject({
   fragmentId: KnowledgeId,
   quoteHash: KnowledgeHash.optional(),
 });
-const fingerprint = z.strictObject({ digest: KnowledgeHash, length: z.int().min(1).max(32_000), filter: z.int().nonnegative().max(0xffffffff) });
+const fingerprint = z.strictObject({
+  digest: KnowledgeHash,
+  length: z.int().min(1).max(32_000),
+  filter: z.int().nonnegative().max(0xffffffff),
+});
 export const MemoryTombstone = z.strictObject({
   id: KnowledgeId,
   scope: KnowledgeScope,
@@ -37,7 +50,9 @@ function windowHash(text: string, length: number): number {
 
 export function contentFingerprint(content: string): ArtifactFingerprint | undefined {
   const value = canonical(content);
-  return value && value.length <= 32_000 ? { digest: hashKnowledgeBytes(value), length: value.length, filter: windowHash(value, value.length) } : undefined;
+  return value && value.length <= 32_000
+    ? { digest: hashKnowledgeBytes(value), length: value.length, filter: windowHash(value, value.length) }
+    : undefined;
 }
 
 export function containsFingerprint(text: string, fingerprints: readonly ArtifactFingerprint[]): boolean {
@@ -60,29 +75,52 @@ export function containsFingerprint(text: string, fingerprints: readonly Artifac
     for (let cursor = 0; cursor <= last; cursor++) {
       const candidates = windows.get(hash);
       if (candidates?.has(hashKnowledgeBytes(content.slice(cursor, cursor + length)))) return true;
-      if (cursor < last) hash = (Math.imul(hash - Math.imul(content.charCodeAt(cursor), weight), multiplier) + content.charCodeAt(cursor + length)) >>> 0;
+      if (cursor < last)
+        hash =
+          (Math.imul(hash - Math.imul(content.charCodeAt(cursor), weight), multiplier) +
+            content.charCodeAt(cursor + length)) >>>
+          0;
     }
   }
   return false;
 }
 
 export function tombstones(view: KnowledgeSnapshot): MemoryTombstone[] {
-  return view.entries(TOMBSTONES).map((path) => MemoryTombstone.parse(JSON.parse(view.read(path)!.bytes.toString("utf8"))));
+  return view
+    .entries(TOMBSTONES)
+    .map((path) => MemoryTombstone.parse(JSON.parse(view.read(path)!.bytes.toString("utf8"))));
 }
 
-export function deniesFragment(tombstone: MemoryTombstone, sourceId: string, fragmentId: string, quoteHash?: string): boolean {
-  return tombstone.fragments.some((fragment) => fragment.sourceId === sourceId && (fragment.fragmentId === fragmentId || (!!quoteHash && fragment.quoteHash === quoteHash)));
+export function deniesFragment(
+  tombstone: MemoryTombstone,
+  sourceId: string,
+  fragmentId: string,
+  quoteHash?: string,
+): boolean {
+  return tombstone.fragments.some(
+    (fragment) =>
+      fragment.sourceId === sourceId &&
+      (fragment.fragmentId === fragmentId || (!!quoteHash && fragment.quoteHash === quoteHash)),
+  );
 }
 
 export function deniesRef(tombstone: MemoryTombstone, ref: string): boolean {
   const parsed = KnowledgeRef.safeParse(ref);
   if (!parsed.success) return false;
   const { kind, id, fragmentId } = decodeKnowledgeRef(parsed.data);
-  return tombstone.entities.includes(id) || tombstone.refs.includes(parsed.data) || ((kind === "source" || kind === "evidence") && fragmentId !== undefined && deniesFragment(tombstone, id, fragmentId));
+  return (
+    tombstone.entities.includes(id) ||
+    tombstone.refs.includes(parsed.data) ||
+    ((kind === "source" || kind === "evidence") &&
+      fragmentId !== undefined &&
+      deniesFragment(tombstone, id, fragmentId))
+  );
 }
 
 export function deniesAdmission(view: KnowledgeSnapshot, statement: string, refs: readonly string[]) {
-  return tombstones(view).some((row) => containsFingerprint(statement, row.content) || refs.some((ref) => deniesRef(row, ref)));
+  return tombstones(view).some(
+    (row) => containsFingerprint(statement, row.content) || refs.some((ref) => deniesRef(row, ref)),
+  );
 }
 
 export function redactSource(view: KnowledgeSnapshot, sourceId: string, text: string, path?: string): string {
@@ -91,14 +129,24 @@ export function redactSource(view: KnowledgeSnapshot, sourceId: string, text: st
     .flatMap(({ content }) => content);
   if (!containsFingerprint(text, fingerprints)) return text;
   const lines = text.split("\n");
-  const masked = lines.map((line) => (containsFingerprint(line, fingerprints) ? " ".repeat(Buffer.byteLength(line)) : line)).join("\n");
+  const masked = lines
+    .map((line) => (containsFingerprint(line, fingerprints) ? " ".repeat(Buffer.byteLength(line)) : line))
+    .join("\n");
   // A cross-line phrase cannot be sent until a revision with individually admissible fragments exists.
   return masked === text || containsFingerprint(masked, fingerprints) ? "" : masked;
 }
 
-export function vaultSourceFragment(view: KnowledgeSnapshot, sourceId: string, revision: string, path: string, redacted: boolean) {
+export function vaultSourceFragment(
+  view: KnowledgeSnapshot,
+  sourceId: string,
+  revision: string,
+  path: string,
+  redacted: boolean,
+) {
   const base = `frag-${hashKnowledgeBytes(JSON.stringify([sourceId, revision]))}`;
-  const selectors = tombstones(view).filter((row) => row.sourceIds.includes(sourceId) || row.sourcePaths.includes(path));
+  const selectors = tombstones(view).filter(
+    (row) => row.sourceIds.includes(sourceId) || row.sourcePaths.includes(path),
+  );
   const suppressed = selectors.some((row) => deniesFragment(row, sourceId, base));
   if (!redacted && !suppressed) return base;
   return `frag-${hashKnowledgeBytes(JSON.stringify([sourceId, revision, selectors.map(({ id, deletionEpoch }) => [id, deletionEpoch])]))}`;

@@ -47,7 +47,10 @@ test("U03 新库经快捷新建打开任务表单，取消归焦、保存一次�
     await trigger.press("Home");
     const command = page.getByRole("button", { name: "新建任务" });
     await expect(command).toBeFocused();
-    await expect(page.getByRole("group", { name: "快捷新建" }).getByRole("button")).toHaveText(["新建任务", "新建笔记"]);
+    await expect(page.getByRole("group", { name: "快捷新建" }).getByRole("button")).toHaveText([
+      "新建任务",
+      "新建笔记",
+    ]);
     await command.press("Enter");
     const editor = page.getByTestId("task-editor");
     await expect(editor.getByLabel("任务名称")).toBeFocused();
@@ -73,7 +76,11 @@ test("U03 快捷新建逐项展开、中途关闭和记账取消", async () => {
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
-    const book = await call<{ id: string }>(page, "ledger.books.create", { name: "工作台", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+    const book = await call<{ id: string }>(page, "ledger.books.create", {
+      name: "工作台",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "现金" },
+    });
     const trigger = page.getByTestId("global-create");
     await expect(trigger).toBeVisible();
     const transitions = await trigger.evaluate(async (button: HTMLButtonElement) => {
@@ -97,7 +104,9 @@ test("U03 快捷新建逐项展开、中途关闭和记账取消", async () => {
     const ledger = page.getByRole("button", { name: "记一笔" });
     await expect(ledger).toBeFocused();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(() => ledger.locator(".hu-floating-action-shape").evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expect
+      .poll(() => ledger.locator(".hu-floating-action-shape").evaluate((node) => node.getAnimations().length))
+      .toBe(0);
     await ledger.press("Enter");
     await expect(page.getByTestId("ledger-record-form").getByLabel("事项")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -197,7 +206,8 @@ async function pointBetweenCards(page: Page, selector: string) {
       for (const b of boxes) {
         const top = Math.max(a.top, b.top, 0);
         const bottom = Math.min(a.bottom, b.bottom, innerHeight);
-        if (b.left >= a.right && b.left - a.right < 32 && bottom - top > 40) return { x: (a.right + b.left) / 2, y: (top + bottom) / 2 };
+        if (b.left >= a.right && b.left - a.right < 32 && bottom - top > 40)
+          return { x: (a.right + b.left) / 2, y: (top + bottom) / 2 };
       }
     throw new Error("没有可见的相邻卡片");
   });
@@ -210,7 +220,11 @@ async function pointBetweenCards(page: Page, selector: string) {
         (cards) =>
           cards.filter((card) => {
             const edge = getComputedStyle(card, "::after");
-            return Number(edge.opacity) > 0 && edge.backgroundImage.includes("radial-gradient") && edge.pointerEvents === "none";
+            return (
+              Number(edge.opacity) > 0 &&
+              edge.backgroundImage.includes("radial-gradient") &&
+              edge.pointerEvents === "none"
+            );
           }).length,
       ),
     )

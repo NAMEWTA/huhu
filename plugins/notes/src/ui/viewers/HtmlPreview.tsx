@@ -1,7 +1,7 @@
 import { Button, CrossfadeSwitch, Segmented } from "@huhu/ui";
 import { host, useCapability, useEngine, useHasCapability } from "@huhu/workbench";
 import { RefreshCw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
 import { useFlushedMode } from "../documents/useFlushedMode.js";
 import { FileToolbar } from "./FileChrome.js";
@@ -42,12 +42,25 @@ export function HtmlView({ path }: { path: string }) {
     shown.current = mode;
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest("[inert]")) return;
-    const targets = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-testid="html-mode"] [role="tab"][aria-selected="true"]') ?? []).filter((element) => !element.closest("[inert]"));
+    const targets = Array.from(
+      root.current?.querySelectorAll<HTMLElement>('[data-testid="html-mode"] [role="tab"][aria-selected="true"]') ?? [],
+    ).filter((element) => !element.closest("[inert]"));
     targets.at(-1)?.focus({ preventScroll: true });
   }, [mode]);
   // Both views are siblings of one surface: they cross-fade, and only the active one is mounted. The document session lives here, so unsaved edits survive the switch.
   const pane =
-    mode === "source" ? <TextFileView path={path} language="text" toolbarLead={toggle} /> : <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} source={snap.text} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
+    mode === "source" ? (
+      <TextFileView path={path} language="text" toolbarLead={toggle} />
+    ) : (
+      <HtmlPreviewPane
+        path={path}
+        toggle={toggle}
+        version={snap.baseVersion}
+        source={snap.text}
+        unsaved={snap.hasUnsaved || snap.writeUnconfirmed}
+        loaded={snap.loaded}
+      />
+    );
   return (
     <div ref={root} className="notes-viewer-switch">
       <CrossfadeSwitch className="notes-viewer-switch" activeKey={mode} panes={[{ key: mode, node: pane }]} />
@@ -55,17 +68,34 @@ export function HtmlView({ path }: { path: string }) {
   );
 }
 
-function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { path: string; toggle: React.ReactNode; version: string; source: string; unsaved: boolean; loaded: boolean }) {
+function HtmlPreviewPane({
+  path,
+  toggle,
+  version,
+  source,
+  unsaved,
+  loaded,
+}: {
+  path: string;
+  toggle: React.ReactNode;
+  version: string;
+  source: string;
+  unsaved: boolean;
+  loaded: boolean;
+}) {
   const engine = useEngine();
   const api = host();
   const hasWebPreview = useHasCapability("notes.preview.grant");
   const web = engine.endpoint.host.kind === "browser" && hasWebPreview;
-  const [grant, setGrant] = useState<{ url: string; nonce: string } | null>(null);
+  const [issued, setGrant] = useState<{ url: string; nonce: string; request: object } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const supported = Boolean(api?.previewGrant) || web;
 
+  // Detach the old iframe before its desktop grant is revoked, even on refresh.
+  const identity = useMemo(() => ({}), [engine, path, version, source, refresh, supported, loaded, unsaved]);
+  const grant = issued?.request === identity ? issued : null;
   useEffect(() => {
     if (!supported || !loaded || unsaved) return;
     let alive = true;
@@ -74,7 +104,11 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
     setError(null);
     const request = async () => {
       if (api?.previewGrant) return api.previewGrant(path);
-      const { url } = await engine.call<{ url: string }>("notes.preview.grant", { path, expectedVersion: version, resources: previewResources(path, source) }, { signal: controller.signal });
+      const { url } = await engine.call<{ url: string }>(
+        "notes.preview.grant",
+        { path, expectedVersion: version, resources: previewResources(path, source) },
+        { signal: controller.signal },
+      );
       const nonce = /^\/preview\/([a-f0-9]{32})\//.exec(url)?.[1];
       if (!nonce) throw new Error("预览地址无效");
       return { ok: true as const, url, nonce };
@@ -89,7 +123,7 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
         if (!r.ok) return setError(r.reason);
         mine = r.nonce;
         setBlocked(0);
-        setGrant({ url: r.url, nonce: r.nonce });
+        setGrant({ url: r.url, nonce: r.nonce, request: identity });
       },
       (error: unknown) => {
         if (alive) setError(error instanceof Error ? error.message : String(error));
@@ -99,10 +133,9 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
       alive = false;
       controller.abort();
       if (mine) void api?.previewRevoke?.(mine);
-      setGrant(null);
     };
     // version / refresh 变化 → 重新签发（保存后预览更新）
-  }, [api, engine, path, version, source, refresh, loaded, unsaved, supported]);
+  }, [api, engine, path, version, source, identity, loaded, unsaved, supported]);
 
   useEffect(() => {
     if (!api?.onPreviewBlocked || !grant) return;
@@ -118,7 +151,13 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} data-testid="html-preview">
       <FileToolbar path={path}>
         {toggle}
-        <Button icon={RefreshCw} aria-label={v.htmlRefresh} title={v.htmlRefresh} data-testid="html-refresh" onClick={reload}>
+        <Button
+          icon={RefreshCw}
+          aria-label={v.htmlRefresh}
+          title={v.htmlRefresh}
+          data-testid="html-refresh"
+          onClick={reload}
+        >
           <span className="notes-file-action-label">{v.htmlRefresh}</span>
         </Button>
       </FileToolbar>

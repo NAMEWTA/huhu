@@ -21,7 +21,8 @@ export interface StepFlowProps {
   compact?: boolean;
 }
 
-const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]';
+const FOCUSABLE =
+  'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]';
 
 /**
  * N 步流程的分步条与横向换页。头部的步骤条和各步容器在同一个弹窗正文里，固定的标题与底部操作区由 Dialog 提供，
@@ -29,7 +30,14 @@ const FOCUSABLE = 'input:not([type="hidden"]):not(:disabled), select:not(:disabl
  * 离开的步骤立即惰性且对读屏隐藏，并立刻脱离文档流（只在移出动画中继续绘制），所以容器高度过渡到当前一步，
  * 长的上一步不会撑高新一步，也不会把正文留在滚动很远的位置。系统或工作台减少动效时直接到终态。
  */
-export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel = "步骤", compact = false }: StepFlowProps) {
+export function StepFlow({
+  steps,
+  activeStep,
+  renderStep,
+  focusTarget,
+  ariaLabel = "步骤",
+  compact = false,
+}: StepFlowProps) {
   const { reduced } = useMotionPolicy();
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -47,12 +55,23 @@ export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel
     if (!panel) return;
     const region = viewport.current;
     if (region && !reduced && oldPanel && typeof region.animate === "function") {
-      const from = sizing.current?.playState === "running" ? region.getBoundingClientRect().height : oldPanel.offsetHeight;
+      const from =
+        sizing.current?.playState === "running" ? region.getBoundingClientRect().height : oldPanel.offsetHeight;
       sizing.current?.cancel();
       const to = panel.offsetHeight;
-      sizing.current = from > 0 && to > 0 && from !== to ? region.animate([{ blockSize: `${from}px` }, { blockSize: `${to}px` }], { duration: MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut }) : null;
+      sizing.current =
+        from > 0 && to > 0 && from !== to
+          ? region.animate([{ blockSize: `${from}px` }, { blockSize: `${to}px` }], {
+              duration: MOTION_TOKENS.enter,
+              easing: MOTION_TOKENS.easeOut,
+            })
+          : null;
     }
-    const target = focusTarget?.(current, panel) ?? panel.querySelector<HTMLElement>("[data-step-focus]:not(:disabled)") ?? panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+    const target =
+      focusTarget?.(current, panel) ??
+      panel.querySelector<HTMLElement>("[data-step-focus]:not(:disabled)") ??
+      panel.querySelector<HTMLElement>(FOCUSABLE) ??
+      panel;
     // 焦点先落下但不让浏览器自行滚动，再显式把「步骤条 + 新一步的顶部」放到可视区顶端，最后确保焦点控件可见：
     // 长的上一步把弹窗正文滚到很下面时，新一步的开头和焦点都不会留在视口之外。
     target.focus({ preventScroll: true });
@@ -69,9 +88,16 @@ export function StepFlow({ steps, activeStep, renderStep, focusTarget, ariaLabel
     <div ref={rootRef} className="hu-step-flow" data-reduced={reduced || undefined}>
       <ol className="hu-step-flow-steps" data-compact={compact || undefined} aria-label={ariaLabel}>
         {steps.map((step, index) => (
-          <li key={step.id} className="hu-step-flow-step" data-state={index < current ? "done" : index === current ? "current" : "todo"} aria-current={index === current ? "step" : undefined}>
+          <li
+            key={step.id}
+            className="hu-step-flow-step"
+            data-state={index < current ? "done" : index === current ? "current" : "todo"}
+            aria-current={index === current ? "step" : undefined}
+          >
             <span className="hu-step-flow-bar" aria-hidden="true" />
-            <span className={compact && index !== current ? "hu-step-flow-live" : "hu-step-flow-label"}>{`${index + 1}/${steps.length} ${step.label}`}</span>
+            <span
+              className={compact && index !== current ? "hu-step-flow-live" : "hu-step-flow-label"}
+            >{`${index + 1}/${steps.length} ${step.label}`}</span>
           </li>
         ))}
       </ol>

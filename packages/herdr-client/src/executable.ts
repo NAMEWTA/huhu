@@ -11,10 +11,16 @@ export function runnable(candidate: string, platform: NodeJS.Platform = process.
   }
 }
 
-const exts = (env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[] => (platform === "win32" ? (env["PATHEXT"] ?? ".EXE;.CMD;.BAT").split(";").map((e) => e.toLowerCase()) : [""]);
+const exts = (env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string[] =>
+  platform === "win32" ? (env["PATHEXT"] ?? ".EXE;.CMD;.BAT").split(";").map((e) => e.toLowerCase()) : [""];
 
 /** 在一组目录里查找可执行文件（Windows 考虑 PATHEXT）。 */
-export function findInDirs(cmd: string, dirs: string[], env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
+export function findInDirs(
+  cmd: string,
+  dirs: string[],
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
   const extensions = exts(env, platform);
   const suffixes = extensions.includes(path.extname(cmd).toLowerCase()) ? [""] : extensions;
   for (const dir of dirs) {
@@ -27,7 +33,11 @@ export function findInDirs(cmd: string, dirs: string[], env: NodeJS.ProcessEnv =
 }
 
 /** 在 PATH 里查找可执行文件。 */
-export function findOnPath(cmd: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
+export function findOnPath(
+  cmd: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
   const dirs = (env["PATH"] ?? env["Path"] ?? "").split(platform === "win32" ? ";" : ":").filter(Boolean);
   return findInDirs(cmd, dirs, env, platform);
 }

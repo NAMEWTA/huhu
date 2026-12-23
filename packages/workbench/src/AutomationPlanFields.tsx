@@ -1,6 +1,23 @@
 import { TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
-import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { DialogPresence, Disclosure, Button, CalendarDateField, ClockField, Dialog, formatVaultInstant, ScheduledInstantField, Select } from "@huhu/ui";
+import type {
+  HcObservationOption,
+  PluginStatus,
+  PlanDetailSchema,
+  PlanSchedule,
+  PlanFieldView,
+  PlanMutationResultSchema,
+} from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  DialogPresence,
+  Disclosure,
+  Button,
+  CalendarDateField,
+  ClockField,
+  Dialog,
+  ScheduledInstantField,
+  Select,
+} from "@huhu/ui";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -34,18 +51,33 @@ export function usePlanSubmission(scope: string) {
     const request = requests.get(scope) ?? { capability, input: { ...input, intentId: createPlanIntentId() } };
     requests.set(scope, request);
     try {
-      const result = await engine.call<Result>(request.capability, request.input, { write: true, idempotencyKey: request.input.intentId });
+      const result = await engine.call<Result>(request.capability, request.input, {
+        write: true,
+        idempotencyKey: request.input.intentId,
+      });
       requests.delete(scope);
       if (result.outcome === "not-accepted") {
         const error = result.error;
-        setMessage(error.kind === "field-validation" ? error.fields.map((field) => field.message).join("；") : mutationErrors[error.kind]);
+        setMessage(
+          error.kind === "field-validation"
+            ? error.fields.map((field) => field.message).join("；")
+            : mutationErrors[error.kind],
+        );
       }
       if (result.outcome !== "not-accepted" || result.error.kind === "revision-conflict") {
-        await cache.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && (String(queryKey[1]).startsWith("automations.plans.") || queryKey[1] === "mail.sync.settings") });
+        await cache.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === engine.vaultId &&
+            (String(queryKey[1]).startsWith("automations.plans.") || queryKey[1] === "mail.sync.settings"),
+        });
       }
       return result;
     } catch (error) {
-      if (error instanceof CapabilityError && (error.details?.["outcome"] === "not-accepted" || ["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "CAPABILITY_NOT_EXPOSED"].includes(error.code))) {
+      if (
+        error instanceof CapabilityError &&
+        (error.details?.["outcome"] === "not-accepted" ||
+          ["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "CAPABILITY_NOT_EXPOSED"].includes(error.code))
+      ) {
         requests.delete(scope);
         setMessage(error.message);
       } else setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
@@ -85,7 +117,19 @@ export function planFieldApplies(path: string, kind: unknown, frequency: unknown
   return true;
 }
 
-export function PlanFieldInput({ field, value, change, disabled, error }: { field: PlanFieldView; value: unknown; change(value: unknown): void; disabled: boolean; error?: string }) {
+export function PlanFieldInput({
+  field,
+  value,
+  change,
+  disabled,
+  error,
+}: {
+  field: PlanFieldView;
+  value: unknown;
+  change(value: unknown): void;
+  disabled: boolean;
+  error?: string;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const label = field.label;
   const labelId = useId();
@@ -97,12 +141,34 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
     </span>
   ) : null;
   if (field.kind === "instant")
-    return <ScheduledInstantField label={label} required={field.required} timeZone={zone} value={typeof value === "string" ? value : null} onChange={change} disabled={disabled || !zone} {...(error && { error })} />;
+    return (
+      <ScheduledInstantField
+        label={label}
+        required={field.required}
+        timeZone={zone}
+        value={typeof value === "string" ? value : null}
+        onChange={change}
+        disabled={disabled || !zone}
+        {...(error && { error })}
+      />
+    );
   if (field.kind === "date" || field.kind === "time") {
-    const props = { label, showLabel: true, required: field.required, disabled, value: typeof value === "string" ? value : null, onChange: change, ...(error && { isInvalid: true, "aria-describedby": errorId }) };
+    const props = {
+      label,
+      showLabel: true,
+      required: field.required,
+      disabled,
+      value: typeof value === "string" ? value : null,
+      onChange: change,
+      ...(error && { isInvalid: true, "aria-describedby": errorId }),
+    };
     return (
       <>
-        {field.kind === "date" ? <CalendarDateField {...props} {...(zone && { timeZone: zone })} /> : <ClockField {...props} />}
+        {field.kind === "date" ? (
+          <CalendarDateField {...props} {...(zone && { timeZone: zone })} />
+        ) : (
+          <ClockField {...props} />
+        )}
         {warning}
       </>
     );
@@ -111,7 +177,13 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
     return (
       <label>
         <span id={labelId}>{label}</span>
-        <Select {...errorAttributes} aria-labelledby={labelId} disabled={disabled} value={JSON.stringify(value) ?? ""} onChange={(e) => change(JSON.parse(e.currentTarget.value))}>
+        <Select
+          {...errorAttributes}
+          aria-labelledby={labelId}
+          disabled={disabled}
+          value={JSON.stringify(value) ?? ""}
+          onChange={(e) => change(JSON.parse(e.currentTarget.value))}
+        >
           <option value="" disabled>
             请选择
           </option>
@@ -127,7 +199,14 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
   if (field.kind === "boolean")
     return (
       <label>
-        <input {...errorAttributes} aria-labelledby={labelId} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => change(e.currentTarget.checked)} />
+        <input
+          {...errorAttributes}
+          aria-labelledby={labelId}
+          type="checkbox"
+          disabled={disabled}
+          checked={value === true}
+          onChange={(e) => change(e.currentTarget.checked)}
+        />
         <span id={labelId}>{label}</span>
         {warning}
       </label>
@@ -140,7 +219,12 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
           const days: number[] = Array.isArray(value) ? value : [];
           return (
             <label key={day}>
-              <input type="checkbox" checked={days.includes(index)} onChange={(e) => change(e.currentTarget.checked ? [...days, index] : days.filter((n) => n !== index))} />周{day}
+              <input
+                type="checkbox"
+                checked={days.includes(index)}
+                onChange={(e) => change(e.currentTarget.checked ? [...days, index] : days.filter((n) => n !== index))}
+              />
+              周{day}
             </label>
           );
         })}
@@ -156,7 +240,12 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
           aria-labelledby={labelId}
           disabled={disabled}
           value={typeof value === "object" && value && "id" in value ? String(value.id) : ""}
-          onChange={(e) => change({ kind: typeof value === "object" && value && "kind" in value ? value.kind : field.selectorId, id: e.currentTarget.value })}
+          onChange={(e) =>
+            change({
+              kind: typeof value === "object" && value && "kind" in value ? value.kind : field.selectorId,
+              id: e.currentTarget.value,
+            })
+          }
         />
         {warning}
       </label>
@@ -174,7 +263,13 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
         step={field.step}
         required={field.required}
         value={typeof value === "number" || typeof value === "string" ? value : ""}
-        onChange={(e) => change(field.kind === "number" && e.currentTarget.value !== "" ? e.currentTarget.valueAsNumber : e.currentTarget.value)}
+        onChange={(e) =>
+          change(
+            field.kind === "number" && e.currentTarget.value !== ""
+              ? e.currentTarget.valueAsNumber
+              : e.currentTarget.value,
+          )
+        }
       />
       {warning}
     </label>
@@ -182,8 +277,12 @@ export function PlanFieldInput({ field, value, change, disabled, error }: { fiel
 }
 
 export function focusPlanField(form: HTMLElement | null, path: string) {
-  const field = [...(form?.querySelectorAll<HTMLElement>("[data-plan-field]") ?? [])].find((element) => element.dataset.planField === path);
-  const control = field?.querySelector<HTMLElement>('[data-segment][contenteditable="true"], input:not(:disabled, [type="hidden"], [tabindex="-1"]), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)');
+  const field = [...(form?.querySelectorAll<HTMLElement>("[data-plan-field]") ?? [])].find(
+    (element) => element.dataset.planField === path,
+  );
+  const control = field?.querySelector<HTMLElement>(
+    '[data-segment][contenteditable="true"], input:not(:disabled, [type="hidden"], [tabindex="-1"]), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)',
+  );
   for (let container = control?.parentElement; container && container !== form; container = container.parentElement) {
     if (container instanceof HTMLDetailsElement) container.open = true;
   }
@@ -195,7 +294,8 @@ function displayPlanValue(field: PlanFieldView | undefined, value: unknown, zone
   if (label !== undefined) return label;
   if (value === undefined || value === null || value === "") return "未设置";
   if (typeof value === "boolean") return value ? "是" : "否";
-  if (field?.kind === "instant" && typeof value === "string") return formatVaultInstant(value, zone, { includeYear: true });
+  if (field?.kind === "instant" && typeof value === "string")
+    return formatVaultInstant(value, zone, { includeYear: true });
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (Array.isArray(value)) {
     if (field?.kind === "weekdays")
@@ -214,16 +314,46 @@ function displayPlanValue(field: PlanFieldView | undefined, value: unknown, zone
 export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | undefined) {
   const target = plan?.target ?? { kind: "", id: "" };
   const task = useCapability<{ title: string }>("tasks.read", { id: target.id }, { enabled: target.kind === "task" });
-  const spaces = useCapability<{ id: string; name: string }[]>("homecli.workspaces.local.list", {}, { enabled: target.kind === "space" });
-  const drafts = useCapability<{ drafts: { draftId: string; subject: string }[] }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
-  const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") });
-  const observations = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") });
+  const spaces = useCapability<{ id: string; name: string }[]>(
+    "homecli.workspaces.local.list",
+    {},
+    { enabled: target.kind === "space" },
+  );
+  const drafts = useCapability<{ drafts: { draftId: string; subject: string }[] }>(
+    "mail.drafts.automationChoices",
+    {},
+    { enabled: target.kind === "mail-draft" },
+  );
+  const sessions = useCapability<{ id: string; name: string }[]>(
+    "homecli.sessions.list",
+    {},
+    { enabled: target.kind === "homecli-observation" && !target.id.startsWith("[") },
+  );
+  const observations = useCapability<HcObservationOption[]>(
+    "homecli.sessions.observationTargets",
+    {},
+    { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") },
+  );
   const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
-  const account = useCapability<{ accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[] }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
-  const panels = useCapability<{ id: string; name: string }[]>("ssh.monitor.panels.list", {}, { enabled: target.kind === "ssh-monitor-panel" });
-  const forwards = useCapability<{ id: string; revision: string; name: string }[]>("ssh.forwarding.rules.list", {}, { enabled: target.kind === "ssh-forward-recovery" });
+  const account = useCapability<{
+    accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[];
+  }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });
+  const panels = useCapability<{ id: string; name: string }[]>(
+    "ssh.monitor.panels.list",
+    {},
+    { enabled: target.kind === "ssh-monitor-panel" },
+  );
+  const forwards = useCapability<{ id: string; revision: string; name: string }[]>(
+    "ssh.forwarding.rules.list",
+    {},
+    { enabled: target.kind === "ssh-forward-recovery" },
+  );
   const recurring = target.kind === "ledger-recurring" ? recurringBook(target.id) : undefined;
-  const entries = useCapability<{ rows: { rule: { planId: string; title: string } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
+  const entries = useCapability<{ rows: { rule: { planId: string; title: string } }[] }>(
+    "ledger.recurring.list",
+    { bookId: recurring },
+    { enabled: !!recurring },
+  );
   const label = plan?.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
   switch (target.kind) {
     case "knowledge-stage":
@@ -241,12 +371,30 @@ export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | 
     case "ssh-monitor-panel":
       return panels.data?.find(({ id }) => id === target.id)?.name || label || "监控面板";
     case "ssh-forward-recovery":
-      return forwards.data?.find(({ id, revision }) => JSON.stringify([id, revision]) === target.id)?.name || label || "转发规则";
+      return (
+        forwards.data?.find(({ id, revision }) => JSON.stringify([id, revision]) === target.id)?.name ||
+        label ||
+        "转发规则"
+      );
     case "ledger-recurring":
       return entries.data?.rows.find(({ rule }) => rule.planId === plan?.planId)?.rule.title || label || "固定收支";
     case "homecli-observation": {
-      if (!target.id.startsWith("[")) return sessions.data?.find(({ id }) => id === target.id)?.name || label || "终端会话";
-      return observations.data?.find(({ target: t }) => JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]) === target.id)?.title || label || "终端会话";
+      if (!target.id.startsWith("["))
+        return sessions.data?.find(({ id }) => id === target.id)?.name || label || "终端会话";
+      return (
+        observations.data?.find(
+          ({ target: t }) =>
+            JSON.stringify([
+              t.kind,
+              t.id,
+              t.coreId,
+              t.machineId,
+              ...("processGeneration" in t ? [t.processGeneration] : []),
+            ]) === target.id,
+        )?.title ||
+        label ||
+        "终端会话"
+      );
     }
     case "vault":
       return vault.data?.name || "当前资料库";
@@ -290,20 +438,35 @@ export function AutomationPlanFields({
   useLayoutEffect(() => {
     if (badField && !write.busy) focusPlanField(form.current, badField);
   }, [badField, write.busy]);
-  const { confirmation } = useDraftDismissal({ dirty: !!draft, enabled: !!draft || !!write.original || write.busy, locked: write.busy || !!write.original, saving: write.busy, close: () => setDraft(undefined), registerLeaveGuard });
+  const { confirmation } = useDraftDismissal({
+    dirty: !!draft,
+    enabled: !!draft || !!write.original || write.busy,
+    locked: write.busy || !!write.original,
+    saving: write.busy,
+    close: () => setDraft(undefined),
+    registerLeaveGuard,
+  });
   const conflict = draft && draft.revision !== plan.revision;
   const editable = writable && plan.policy.allowedOperations.includes("update");
   function valueOf(path: string) {
     if (draft && Object.hasOwn(draft.patch, path)) return draft.patch[path];
-    return plan.policy.fieldValues[path]?.safeValue ?? plan.policy.fixedFields.find((field) => field.path === path)?.safeValue;
+    return (
+      plan.policy.fieldValues[path]?.safeValue ??
+      plan.policy.fixedFields.find((field) => field.path === path)?.safeValue
+    );
   }
   const kind = valueOf("trigger.kind");
   const frequency = valueOf("trigger.frequency");
   const reminder = plan.actionId === TASK_AUTOMATION_ACTIONS.reminder;
-  const applies = (path: string) => planFieldApplies(path, kind, frequency, Object.hasOwn(plan.policy.fieldValues, path));
+  const applies = (path: string) =>
+    planFieldApplies(path, kind, frequency, Object.hasOwn(plan.policy.fieldValues, path));
   const fields = plan.policy.editableFields
     .filter((field) => applies(field.path) && (!reminder || field.path !== "trigger.weekdays"))
-    .map((field) => (reminder && field.path === "trigger.frequency" && field.choices ? { ...field, choices: field.choices.filter(({ value }) => value === "daily" || value === "weekly") } : field));
+    .map((field) =>
+      reminder && field.path === "trigger.frequency" && field.choices
+        ? { ...field, choices: field.choices.filter(({ value }) => value === "daily" || value === "weekly") }
+        : field,
+    );
   return (
     <>
       {confirmation}
@@ -314,7 +477,11 @@ export function AutomationPlanFields({
             e.preventDefault();
             if (!editable || (!write.original && (!draft || conflict))) return;
             setFieldErrors({});
-            const result = await write.submit("automations.plans.update", { planId: plan.planId, expectedRevision: draft?.revision, patch: draft && Object.fromEntries(Object.entries(draft.patch).filter(([path]) => applies(path))) });
+            const result = await write.submit("automations.plans.update", {
+              planId: plan.planId,
+              expectedRevision: draft?.revision,
+              patch: draft && Object.fromEntries(Object.entries(draft.patch).filter(([path]) => applies(path))),
+            });
             if (result?.outcome === "completed") {
               setDraft(undefined);
               onSaved?.();
@@ -338,7 +505,12 @@ export function AutomationPlanFields({
                   const patch: Record<string, unknown> = { ...draft?.patch, [f.path]: value };
                   if (reminder) {
                     const day = f.path === "trigger.startOn" ? value : valueOf("trigger.startOn");
-                    if ((f.path === "trigger.frequency" ? value : frequency) === "weekly" && typeof day === "string" && day) patch["trigger.weekdays"] = [new Date(day).getUTCDay()];
+                    if (
+                      (f.path === "trigger.frequency" ? value : frequency) === "weekly" &&
+                      typeof day === "string" &&
+                      day
+                    )
+                      patch["trigger.weekdays"] = [new Date(day).getUTCDay()];
                   }
                   setDraft({ revision: draft?.revision ?? plan.revision, patch });
                 }}
@@ -371,7 +543,9 @@ export function AutomationPlanFields({
           )}
         </form>
       )}
-      {plan.policy.fixedFields.length > 0 && <FixedPlanFields plan={plan} targetName={targetName} sourceName={sourceName} />}
+      {plan.policy.fixedFields.length > 0 && (
+        <FixedPlanFields plan={plan} targetName={targetName} sourceName={sourceName} />
+      )}
       {write.message && <p role="alert">{write.message}</p>}
     </>
   );
@@ -392,7 +566,15 @@ function FixedSourceName({ plugin }: { plugin: string }) {
   return plugin === "kernel" ? "专注" : (plugins.data?.find((item) => item.id === plugin)?.title ?? "来源模块");
 }
 
-function FixedPlanFields({ plan, targetName, sourceName }: { plan: AutomationPlanDetail; targetName: string | undefined; sourceName: string | undefined }) {
+function FixedPlanFields({
+  plan,
+  targetName,
+  sourceName,
+}: {
+  plan: AutomationPlanDetail;
+  targetName: string | undefined;
+  sourceName: string | undefined;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const business: Record<string, [string, ReactNode]> = {
     source: ["来源模块", sourceName ?? <FixedSourceName plugin={plan.source.plugin} />],
@@ -430,7 +612,15 @@ function FixedPlanFields({ plan, targetName, sourceName }: { plan: AutomationPla
   );
 }
 
-export function SourcePlanFields({ planId, writable, changed }: { planId: string; writable: boolean; changed(): Promise<unknown> }) {
+export function SourcePlanFields({
+  planId,
+  writable,
+  changed,
+}: {
+  planId: string;
+  writable: boolean;
+  changed(): Promise<unknown>;
+}) {
   const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId });
   if (detail.error)
     return (
@@ -452,7 +642,15 @@ export function SourcePlanFields({ planId, writable, changed }: { planId: string
 }
 
 const sourceLabels = { pause: "暂停计划", resume: "启用计划", delete: "删除计划" } as const;
-function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDetail; writable: boolean; reload(): Promise<unknown> }) {
+function SourceOperations({
+  plan,
+  writable,
+  reload,
+}: {
+  plan: AutomationPlanDetail;
+  writable: boolean;
+  reload(): Promise<unknown>;
+}) {
   const write = usePlanSubmission("source-operations:" + plan.planId);
   const [confirmation, setConfirmation] = useState<{ operation: keyof typeof sourceLabels; revision: string }>();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -462,7 +660,11 @@ function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDeta
         (Object.keys(sourceLabels) as (keyof typeof sourceLabels)[])
           .filter((op) => plan.policy.allowedOperations.includes(op))
           .map((operation) => (
-            <Button key={operation} disabled={write.busy || !!write.original} onClick={() => setConfirmation({ operation, revision: plan.revision })}>
+            <Button
+              key={operation}
+              disabled={write.busy || !!write.original}
+              onClick={() => setConfirmation({ operation, revision: plan.revision })}
+            >
               {sourceLabels[operation]}
             </Button>
           ))}
@@ -487,7 +689,10 @@ function SourceOperations({ plan, writable, reload }: { plan: AutomationPlanDeta
               <Button
                 disabled={!writable || write.busy}
                 onClick={async () => {
-                  const r = await write.submit("automations.plans." + confirmation.operation, { planId: plan.planId, expectedRevision: confirmation.revision });
+                  const r = await write.submit("automations.plans." + confirmation.operation, {
+                    planId: plan.planId,
+                    expectedRevision: confirmation.revision,
+                  });
                   if (r) {
                     setConfirmation(undefined);
                     await reload();

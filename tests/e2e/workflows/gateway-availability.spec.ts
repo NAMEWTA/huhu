@@ -6,7 +6,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 async function openMcp(page: Page) {
   await engineReady(page);
   await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
-  await expect(page.getByTestId("mcp-tools")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "服务与策略" })).toHaveAttribute("aria-selected", "true");
 }
 
 test("新库默认启用管理插件并可检查内置能力，按键往返所属插件", async () => {
@@ -16,6 +16,7 @@ test("新库默认启用管理插件并可检查内置能力，按键往返所�
     const tools = page.getByTestId("mcp-tools");
     await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
     await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).not.toBeChecked();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     await expect(tools).not.toContainText("无法读取外部 MCP 目录");
     const filter = tools.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("tasks.list");
@@ -26,7 +27,9 @@ test("新库默认启用管理插件并可检查内置能力，按键往返所�
     await dialog.getByRole("button", { name: "查看所属插件" }).press("Enter");
     const pane = page.locator('[data-pane="plugin:tasks"][data-layer="active"]');
     await expect(pane.getByTestId("plugin-detail").getByRole("heading", { name: "任务", exact: true })).toBeVisible();
-    await expect(pane.getByTestId("plugin-permissions-runtime").getByTestId("plugin-capabilities")).toContainText("tasks.list");
+    await expect(pane.getByTestId("plugin-permissions-runtime").getByTestId("plugin-capabilities")).toContainText(
+      "tasks.list",
+    );
     await page.getByRole("button", { name: "返回能力目录" }).press("Enter");
     await expect(filter).toHaveValue("tasks.list");
     await expect(item).toBeFocused();
@@ -60,13 +63,16 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
       if (fail && request.method() === "POST" && request.postDataJSON().capability === "mcp.sources.list") {
-        await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } } });
+        await route.fulfill({
+          json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } },
+        });
       } else await route.continue();
     });
     await openMcp(page);
     const status = async () => (await call<{ mcp: { enabled: boolean } }>(page, "gateway.get", {})).mcp;
     const before = await status();
     expect(before.enabled).toBe(false);
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const tools = page.getByTestId("mcp-tools");
     await expect(tools).toContainText("无法读取外部 MCP 目录");
     await tools.getByRole("textbox", { name: "筛选能力" }).fill("tasks.list");
@@ -74,6 +80,7 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
     fail = false;
     await tools.getByRole("button", { name: "重试", exact: true }).click();
     await expect(tools).toContainText("全目录");
+    await page.getByRole("tab", { name: "服务与策略", exact: true }).click();
     await page.getByTestId("gateway-mcp-config").click();
     const dialog = page.getByTestId("gateway-mcp-dialog");
     const port = dialog.getByLabel("本机端口");
@@ -93,9 +100,15 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
     await expect(toggle).not.toBeChecked();
     expect(await status()).toEqual(before);
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const name of ["Resources", "Templates", "Prompts", "Tools"]) {
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
+    for (const [name, id] of [
+      ["资源", "resources"],
+      ["资源模板", "templates"],
+      ["提示词", "prompts"],
+      ["工具", "tools"],
+    ] as const) {
       await page.getByRole("tab", { name, exact: true }).click();
-      await expect(page.getByTestId("mcp-" + name.toLowerCase())).toBeVisible();
+      await expect(page.getByTestId("mcp-" + id)).toBeVisible();
     }
     await page.getByRole("button", { name: "管理外部来源" }).press("Enter");
     await expect(page.getByRole("heading", { name: "外部 MCP 服务", exact: true })).toBeFocused();
@@ -118,7 +131,9 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     await openMcp(page);
     type Entry = { plugin: string; name: string; exposable: boolean; selected: boolean | null; exposed: boolean };
     const entries = await call<Entry[]>(page, "capabilities.list", { includeInactive: true });
-    const knowledge = entries.filter((entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name));
+    const knowledge = entries.filter(
+      (entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name),
+    );
     const allowed = [
       "knowledge.describe",
       "knowledge.search",
@@ -152,6 +167,7 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     expect(knowledge.filter((entry) => !entry.exposable)).toHaveLength(24);
     expect(knowledge.filter((entry) => entry.selected || entry.exposed)).toEqual([]);
     const removed = ["knowledge.index.status", "knowledge.index.rebuild"];
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const tools = page.getByTestId("mcp-tools");
     const filter = tools.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("knowledge.search");

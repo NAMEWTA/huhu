@@ -1,6 +1,17 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,7 +29,8 @@ const env = {
 };
 
 afterAll(() => {
-  if (existsSync(BIN) && (process.platform === "win32" || existsSync(env.HC_SOCKET))) spawnSync(BIN, ["server", "stop"], { env });
+  if (existsSync(BIN) && (process.platform === "win32" || existsSync(env.HC_SOCKET)))
+    spawnSync(BIN, ["server", "stop"], { env });
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -31,11 +43,26 @@ function hasProbeHome(pid: number, home: string): boolean {
   }
 }
 
-const probeErrorCodes = new Set(["ENOENT", "EACCES", "EPERM", "EINVAL", "ESRCH", "ETIMEDOUT", "ECONNREFUSED", "ECONNRESET", "EPIPE", "HERDR_UNAVAILABLE"]);
+const probeErrorCodes = new Set([
+  "ENOENT",
+  "EACCES",
+  "EPERM",
+  "EINVAL",
+  "ESRCH",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EPIPE",
+  "HERDR_UNAVAILABLE",
+]);
 const probeRpcCodes = new Set([-32700, -32600, -32601, -32602, -32603, -32000]);
 
-function summarizeProbeError(error: unknown): { category: "rpc" | "timeout" | "abort" | "exception" | "unknown"; code: string | number | null } {
-  if (error instanceof HerdrError) return { category: "rpc", code: probeRpcCodes.has(error.rpc.code) ? error.rpc.code : null };
+function summarizeProbeError(error: unknown): {
+  category: "rpc" | "timeout" | "abort" | "exception" | "unknown";
+  code: string | number | null;
+} {
+  if (error instanceof HerdrError)
+    return { category: "rpc", code: probeRpcCodes.has(error.rpc.code) ? error.rpc.code : null };
   if (error instanceof DOMException && error.name === "TimeoutError") return { category: "timeout", code: null };
   if (error instanceof DOMException && error.name === "AbortError") return { category: "abort", code: null };
   if (!(error instanceof Error)) return { category: "unknown", code: null };
@@ -47,7 +74,9 @@ type ProbeFailure = { stage: string; error: ReturnType<typeof summarizeProbeErro
 
 function reportProbeFailures(run: () => Promise<ProbeFailure[]>) {
   return async () => {
-    const failures = await run().catch((error) => [{ stage: "setup-or-finalization", error: summarizeProbeError(error) }]);
+    const failures = await run().catch((error) => [
+      { stage: "setup-or-finalization", error: summarizeProbeError(error) },
+    ]);
     if (failures.length) throw new Error(`直连诊断或清理失败 ${JSON.stringify(failures)}`);
   };
 }
@@ -99,7 +128,16 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
     let verifiedCore = false;
     let t: TerminalStream | undefined;
     let address: string | undefined;
-    const state = { version: "", firstDataMs: null as number | null, lastDataMs: null as number | null, frames: 0, bytes: 0, bytesByDeadline: 0, canRepaints: 0, tailMs: null as number | null };
+    const state = {
+      version: "",
+      firstDataMs: null as number | null,
+      lastDataMs: null as number | null,
+      frames: 0,
+      bytes: 0,
+      bytesByDeadline: 0,
+      canRepaints: 0,
+      tailMs: null as number | null,
+    };
     const sampleMs = 20_000;
     const marker = Buffer.from("FLOOD-DONE-42-10485760");
     const ready = Buffer.from("HUHU-FLOOD-READY-42");
@@ -110,13 +148,32 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
     const tailSeen = new Promise<void>((resolve) => {
       endSample = resolve;
     });
-    let read: { status: "read"; atMs: number; complete: boolean; how: string | null; characters: number; hasTail: boolean; hasPromptLikeLastLine: boolean } | { status: "error"; error: ReturnType<typeof summarizeProbeError> } | undefined;
+    let read:
+      | {
+          status: "read";
+          atMs: number;
+          complete: boolean;
+          how: string | null;
+          characters: number;
+          hasTail: boolean;
+          hasPromptLikeLastLine: boolean;
+        }
+      | { status: "error"; error: ReturnType<typeof summarizeProbeError> }
+      | undefined;
     let stop: { stopped: boolean } | { error: ReturnType<typeof summarizeProbeError> } | undefined;
     const forcedPids: number[] = [];
     const failures: ProbeFailure[] = [];
     let stage = "core-start";
     try {
-      await expect.poll(() => ({ ready: !spawnFailure && (lstatSync(endpoint, { throwIfNoEntry: false })?.isSocket() ?? false), exit: core.exitCode }), { timeout: 6_000 }).toEqual({ ready: true, exit: null });
+      await expect
+        .poll(
+          () => ({
+            ready: !spawnFailure && (lstatSync(endpoint, { throwIfNoEntry: false })?.isSocket() ?? false),
+            exit: core.exitCode,
+          }),
+          { timeout: 6_000 },
+        )
+        .toEqual({ ready: true, exit: null });
       stage = "core-identity";
       await c.connect(AbortSignal.timeout(3_000));
       const status = await c.call<{ pid: number; version: string }>("server.status", {}, AbortSignal.timeout(3_000));
@@ -126,10 +183,22 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
       expect(status.version).toBe(version.slice(3));
       state.version = status.version;
       stage = "terminal-attach";
-      const run = await c.call<{ address: string }>("terminal.run", { argv: ["/bin/sh"], cwd: root, name: "flood-attach-probe", env: probeEnv, no_parent: true, keep: false });
+      const run = await c.call<{ address: string }>("terminal.run", {
+        argv: ["/bin/sh"],
+        cwd: root,
+        name: "flood-attach-probe",
+        env: probeEnv,
+        no_parent: true,
+        keep: false,
+      });
       address = run.address;
       expect(address).toMatch(/^t[1-9][0-9bcdfghjkmnpqrstvwxyz]{0,7}$/u);
-      t = await attachTerminal(endpoint, { terminal: address, cols: 100, rows: 30, signal: AbortSignal.timeout(6_000) });
+      t = await attachTerminal(endpoint, {
+        terminal: address,
+        cols: 100,
+        rows: 30,
+        signal: AbortSignal.timeout(6_000),
+      });
       t.onData((bytes) => {
         const target = releasedAt === undefined ? ready : marker;
         const overlap = target.length - 1;
@@ -152,7 +221,11 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
         endSample();
       });
       const gate = path.join(root, "gate");
-      t.write(Buffer.from(`printf 'HUHU-FLOOD-READY-%s\\n' "$((6*7))"; while [ ! -f '${gate}' ]; do sleep 0.01; done; count=$(yes 0123456789abcdef | head -c 10485760 | tee /dev/tty | wc -c); echo FLOOD-DONE-$((6*7))-$count\n`));
+      t.write(
+        Buffer.from(
+          `printf 'HUHU-FLOOD-READY-%s\\n' "$((6*7))"; while [ ! -f '${gate}' ]; do sleep 0.01; done; count=$(yes 0123456789abcdef | head -c 10485760 | tee /dev/tty | wc -c); echo FLOOD-DONE-$((6*7))-$count\n`,
+        ),
+      );
       stage = "shell-ready";
       await expect.poll(() => readySeen, { timeout: 4_000 }).toBe(true);
       stage = "flood-window";
@@ -167,7 +240,11 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
       }
       const snapshot = { ...state, atMs: performance.now() - releasedAt };
       try {
-        const output = await c.call<{ text: string; complete: boolean; how: string }>("terminal.read", { terminal: address, lines: 40 }, AbortSignal.timeout(4_000));
+        const output = await c.call<{ text: string; complete: boolean; how: string }>(
+          "terminal.read",
+          { terminal: address, lines: 40 },
+          AbortSignal.timeout(4_000),
+        );
         read = {
           status: "read",
           atMs: performance.now() - releasedAt,
@@ -180,9 +257,14 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
       } catch (error) {
         read = { status: "error", error: summarizeProbeError(error) };
       }
-      console.info("flood-attach-probe", JSON.stringify({ address, binSha256, windowMs: sampleMs, snapshot, throughCoreRead: state, read }));
+      console.info(
+        "flood-attach-probe",
+        JSON.stringify({ address, binSha256, windowMs: sampleMs, snapshot, throughCoreRead: state, read }),
+      );
       stage = "tail-deadline";
-      expect(snapshot.tailMs !== null && snapshot.tailMs <= sampleMs, "直连 attach 必须在 20 秒内收到洪流尾标").toBe(true);
+      expect(snapshot.tailMs !== null && snapshot.tailMs <= sampleMs, "直连 attach 必须在 20 秒内收到洪流尾标").toBe(
+        true,
+      );
       stage = "core-read";
       expect(read).toMatchObject({ status: "read", hasTail: true });
     } catch (error) {
@@ -214,10 +296,19 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
           process.kill(pid, "SIGKILL");
           forcedPids.push(pid);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ESRCH") failures.push({ stage: "process-cleanup", error: summarizeProbeError(error) });
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH")
+            failures.push({ stage: "process-cleanup", error: summarizeProbeError(error) });
         }
       }
-      await expect.poll(() => ({ pids: ownedPids(), coreAlive: core.pid !== undefined && core.exitCode === null && core.signalCode === null }), { timeout: 4_000 }).toEqual({ pids: [], coreAlive: false });
+      await expect
+        .poll(
+          () => ({
+            pids: ownedPids(),
+            coreAlive: core.pid !== undefined && core.exitCode === null && core.signalCode === null,
+          }),
+          { timeout: 4_000 },
+        )
+        .toEqual({ pids: [], coreAlive: false });
       if (verifiedCore) expect(stop, "私有 Core 应返回停止回执").toEqual({ stopped: true });
       expect(forcedPids, "Core 和 holder 应正常退出").toEqual([]);
     } catch (error) {
@@ -226,7 +317,22 @@ test.runIf(process.platform === "linux" && process.env["HUHU_ATTACH_FLOOD_PROBE"
       const remaining = ownedPids();
       const coreExited = core.pid === undefined || core.exitCode !== null || core.signalCode !== null;
       const sockets = readdirSync(runtime).filter((name) => /^hc(?:\.holder(?:\.[^.]+)?)?\.sock$/u.test(name));
-      console.info("flood-attach-cleanup", JSON.stringify({ root, corePid: core.pid, exit: core.exitCode, signal: core.signalCode, stop, forcedPids, remaining, sockets, readySeen, spawnFailure, stderrBytes }));
+      console.info(
+        "flood-attach-cleanup",
+        JSON.stringify({
+          root,
+          corePid: core.pid,
+          exit: core.exitCode,
+          signal: core.signalCode,
+          stop,
+          forcedPids,
+          remaining,
+          sockets,
+          readySeen,
+          spawnFailure,
+          stderrBytes,
+        }),
+      );
       if (remaining.length === 0 && coreExited) rmSync(root, { recursive: true, force: true });
     }
     return failures;
@@ -241,7 +347,11 @@ describe.skipIf(!existsSync(BIN))("真实 Herdr Core：attach 终端", () => {
       spawnSync(BIN, ["server", "start"], { env });
       const c = new HerdrClient({ endpoint: env.HC_SOCKET });
       await c.connect();
-      const run = await c.call<{ address: string }>("terminal.run", { argv: ["/bin/sh"], cwd: "/tmp", name: "attach-test" });
+      const run = await c.call<{ address: string }>("terminal.run", {
+        argv: ["/bin/sh"],
+        cwd: "/tmp",
+        name: "attach-test",
+      });
       const t = await attachTerminal(env.HC_SOCKET, { terminal: run.address, cols: 100, rows: 30 });
       let out = "";
       const closed = new Promise<{ reason?: string; exit_code?: number | null } | null>((r) => t.onClose(r));

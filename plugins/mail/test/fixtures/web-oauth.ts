@@ -38,10 +38,28 @@ export async function startWebOAuthIssuer() {
     exchanges.push({ verifier, redirect });
     const now = Math.floor(Date.now() / 1000);
     const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "key" })).toString("base64url");
-    const payload = Buffer.from(JSON.stringify({ iss: issuerId, sub: "fixture-user", aud: clientId, iat: now, exp: now + 600, nonce: ticket.get("nonce"), email: ticket.get("login_hint"), email_verified: true })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        iss: issuerId,
+        sub: "fixture-user",
+        aud: clientId,
+        iat: now,
+        exp: now + 600,
+        nonce: ticket.get("nonce"),
+        email: ticket.get("login_hint"),
+        email_verified: true,
+      }),
+    ).toString("base64url");
     const signature = sign("RSA-SHA256", Buffer.from(header + "." + payload), privateKey).toString("base64url");
     response.end(
-      JSON.stringify({ token_type: "Bearer", access_token: "fixture-access", refresh_token: "fixture-refresh", expires_in: 3600, scope: "openid email https://mail.google.com/", id_token: [header, payload, signature].join(".") }),
+      JSON.stringify({
+        token_type: "Bearer",
+        access_token: "fixture-access",
+        refresh_token: "fixture-refresh",
+        expires_in: 3600,
+        scope: "openid email https://mail.google.com/",
+        id_token: [header, payload, signature].join("."),
+      }),
     );
   });
   server.listen(0, "127.0.0.1");

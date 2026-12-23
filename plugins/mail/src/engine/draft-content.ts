@@ -45,16 +45,68 @@ export const storedDraftContent = draftContent.extend({ attachments: attachmentR
 export type DraftContent = z.infer<typeof draftContent>;
 export type StoredDraftContent = z.infer<typeof storedDraftContent>;
 
-const textBlocks = new Set(["paragraph", "heading", "codeBlock"]);
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const inlineTags = new Map([
+  ["bold", "strong"],
+  ["italic", "em"],
+  ["strike", "s"],
+  ["underline", "u"],
+  ["code", "code"],
+]);
+const blockTags = new Map([
+  ["paragraph", "p"],
+  ["blockquote", "blockquote"],
+  ["bulletList", "ul"],
+  ["orderedList", "ol"],
+  ["listItem", "li"],
+]);
 
-export function draftPlainText(body: DraftContent["body"]): string {
-  const lines: string[] = [];
-  function append(node: EditorNode): void {
-    if (node.text !== undefined) lines.push(node.text);
-    if (node.type === "hardBreak") lines.push("\n");
-    for (const child of node.content ?? []) append(child);
-    if (textBlocks.has(node.type)) lines.push("\n");
+function safeHref(value: unknown): string | undefined {
+  if (typeof value !== "string" || !URL.canParse(value)) return;
+  const url = new URL(value);
+  if (["https:", "http:", "mailto:"].includes(url.protocol)) return url.href;
+}
+
+// Render both MIME alternatives from the frozen document. Never pass editor attributes to the MIME composer.
+export function renderDraftBody(body: DraftContent["body"]) {
+  function render(node: EditorNode): { text: string; html: string } {
+    if (node.type === "hardBreak") return { text: "\n", html: "<br>" };
+    if (node.type === "horizontalRule") return { text: "---\n", html: "<hr>" };
+    if (node.type === "text") {
+      const label = node.text ?? "";
+      let html = escapeHtml(label);
+      let href: string | undefined;
+      for (const mark of node.marks ?? []) {
+        if (mark.type === "link") href ??= safeHref(mark.attrs?.href);
+        const tag = inlineTags.get(mark.type);
+        if (tag) html = `<${tag}>${html}</${tag}>`;
+      }
+      return {
+        text: href && href !== label ? `${label} <${href}>` : label,
+        html: href ? `<a href="${escapeHtml(href)}">${html}</a>` : html,
+      };
+    }
+    const children = node.content?.map(render) ?? [];
+    const text = children.map((child) => child.text).join("");
+    const html = children.map((child) => child.html).join("");
+    if (node.type === "codeBlock") return { text: text + "\n", html: `<pre><code>${html}</code></pre>` };
+    const level = node.attrs?.level;
+    const tag =
+      node.type === "heading"
+        ? `h${typeof level === "number" && [1, 2, 3, 4, 5, 6].includes(level) ? level : 1}`
+        : blockTags.get(node.type);
+    if (!tag) return { text, html };
+    const line = node.type === "listItem" ? "- " + text : text;
+    return {
+      text: line.endsWith("\n") && node.type !== "paragraph" ? line : line + "\n",
+      html: `<${tag}>${html}</${tag}>`,
+    };
   }
-  append(body);
-  return lines.join("");
+  return render(body);
 }

@@ -16,7 +16,12 @@ async function caller(page: Page): Promise<Call> {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability: cap,
+            input: inp,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         return r.json();
       },
@@ -107,14 +112,17 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await search.clear();
     await expect(page.getByTestId("archive-row")).toHaveCount(2);
     const child = (name: string) => page.getByTestId("archive-file").filter({ hasText: name });
-    const tab = (kind: string, title: string) => page.locator(`[data-tab-kind="${kind}"] [data-testid="document-tab"][title="${title}"]`);
+    const tab = (kind: string, title: string) =>
+      page.locator(`[data-tab-kind="${kind}"] [data-testid="document-tab"][title="${title}"]`);
     await row("李四").click();
     await expect(page.getByTestId("archive-body")).toContainText("李四正文");
     await row("张三").click();
     await page.getByTestId("archive-open-markdown").click();
     await page.getByTestId("archive-open-record-view").click();
     await child("校样").click();
-    const currentFolder = page.getByRole("navigation", { name: "当前目录" }).getByRole("button", { name: "校样", exact: true });
+    const currentFolder = page
+      .getByRole("navigation", { name: "当前目录" })
+      .getByRole("button", { name: "校样", exact: true });
     await expect(currentFolder).toHaveAttribute("aria-current", "page");
     await expect(currentFolder.locator("strong")).toHaveCSS("font-weight", "600");
     await child("跟进.md").click();
@@ -322,14 +330,22 @@ test("E04：记录改名同步两个标签，外部改写和删除更新同一�
     await expect(phone).toHaveText("123");
     const disk = path.join(vault, newPath);
     writeFileSync(disk, readFileSync(disk, "utf8").replace("123", "987") + "\n外部写入同一档案。\n");
-    await expect.poll(async () => (await call("notes.read", { path: newPath })).data?.text).toContain("外部写入同一档案。");
+    await expect
+      .poll(async () => (await call("notes.read", { path: newPath })).data?.text)
+      .toContain("外部写入同一档案。");
     await expect(phone).toHaveText("987", { timeout: 20_000 });
     await expect(page.getByTestId("archive-body")).toContainText("外部写入同一档案。");
     await markdownTab.click();
     await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("外部写入同一档案。");
     await expect(await openNoteProperties(page)).toContainText("987");
     rmSync(path.dirname(disk), { recursive: true });
-    await expect.poll(async () => (await call("notes.list", { filter: "all" })).data.some((note: { path: string }) => note.path === newPath), { timeout: 20_000 }).toBe(false);
+    await expect
+      .poll(
+        async () =>
+          (await call("notes.list", { filter: "all" })).data.some((note: { path: string }) => note.path === newPath),
+        { timeout: 20_000 },
+      )
+      .toBe(false);
     await expect(markdownTab).toHaveCount(0, { timeout: 20_000 });
     await expect(recordTab).toHaveCount(0, { timeout: 20_000 });
     expect(readdirSync(path.join(vault, base)).sort()).toEqual(["index.md", "李四"]);
@@ -376,7 +392,8 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
     expect(disk()).not.toContain("999");
     // 字段写入磁盘后，会话仍需通过 notes.read 读回合并版本才会解除未保存状态。
     const merged = page.waitForResponse(async (response) => {
-      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST" || !response.ok()) return false;
+      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST" || !response.ok())
+        return false;
       if (response.request().postDataJSON()?.capability !== "notes.read") return false;
       const body = await response.text();
       return body.includes("999") && body.includes("两种编辑都保留");
@@ -393,7 +410,10 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
     await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
     await page.getByTestId("archive-open-markdown").click();
-    await expect(page.locator('[data-tab-kind="file"]').getByTestId("document-tab")).toHaveAttribute("title", indexPath);
+    await expect(page.locator('[data-tab-kind="file"]').getByTestId("document-tab")).toHaveAttribute(
+      "title",
+      indexPath,
+    );
     await expect(prose).toContainText("两种编辑都保留");
     await expect(await openNoteProperties(page)).toContainText("999");
     expect(disk()).toContain("999");
@@ -439,8 +459,17 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
     const dir = ".huhu/notes/archives/通讯录/张三";
     const attachment = `${dir}/可引用.html`;
     writeFileSync(path.join(vault, dir, "展示.html"), "<!doctype html><h1>档案 HTML 附件</h1>");
-    writeFileSync(path.join(vault, dir, "密码.pdf"), readFileSync(new URL("../../fixtures/password-protected.pdf", import.meta.url)));
-    writeFileSync(path.join(vault, dir, "图像.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    writeFileSync(
+      path.join(vault, dir, "密码.pdf"),
+      readFileSync(new URL("../../fixtures/password-protected.pdf", import.meta.url)),
+    );
+    writeFileSync(
+      path.join(vault, dir, "图像.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
@@ -458,7 +487,10 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
       await expect(viewer).toHaveAttribute("data-viewer", kind!);
       const attachmentTab = page.getByTestId("document-tab").filter({ hasText: name });
       await expect(attachmentTab).toHaveAttribute("title", `${dir}/${name}`);
-      if (kind === "html") await expect(page.frameLocator('[data-testid="html-preview-frame"]').getByRole("heading")).toHaveText("档案 HTML 附件");
+      if (kind === "html")
+        await expect(page.frameLocator('[data-testid="html-preview-frame"]').getByRole("heading")).toHaveText(
+          "档案 HTML 附件",
+        );
       if (kind === "pdf") await expect(page.getByTestId("pdf-error")).toContainText("受密码保护");
       if (kind === "image") {
         await expect(viewer.getByTestId("file-image")).toHaveAttribute("alt", name!);
@@ -473,18 +505,29 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
       await expect(record).toHaveAttribute("aria-selected", "true");
     }
 
-    await page.getByTestId("archive-file-input").setInputFiles({ name: "可引用.html", mimeType: "text/html", buffer: Buffer.from("<h1>双链目标</h1>") });
+    await page
+      .getByTestId("archive-file-input")
+      .setInputFiles({ name: "可引用.html", mimeType: "text/html", buffer: Buffer.from("<h1>双链目标</h1>") });
     await expect(page.getByTestId("archive-file").filter({ hasText: "可引用.html" })).toBeVisible();
     await page.getByTestId("notes-section-all").click();
     const source = treeItem(page, "引用来源.md");
     await source.click();
     const prose = page.getByTestId("markdown-editor").locator(".ProseMirror");
     await prose.click();
-    await page.keyboard.type("@可引用");
-    await expect(page.getByTestId("editor-ref-menu")).toContainText(attachment);
+    const menu = page.getByTestId("editor-ref-menu");
+    await page.keyboard.type("@通讯录");
+    await expect(menu.getByTitle(`${dir}/index.md`, { exact: true })).toBeVisible();
+    await expect(menu.getByTitle(`${dir}/`, { exact: true })).toBeVisible();
+    await expect(menu.getByTitle(".huhu/notes/archives/通讯录/index.md", { exact: true })).toHaveCount(0);
+    for (let i = 0; i < "通讯录".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("可引用");
+    await expect(menu).toContainText(attachment);
+    await expect(menu.getByRole("option")).toHaveCount(1);
+    await expect(menu.getByRole("option")).toHaveAttribute("title", attachment);
     await page.keyboard.press("Enter");
     const readSource = () => readFileSync(path.join(vault, "引用来源.md"), "utf8");
     await expect.poll(readSource).toContain(`[[${attachment}]]`);
+    expect(readSource()).not.toContain("[[.huhu/notes/archives/通讯录/index.md]]");
     await page.getByRole("button", { name: "关闭 引用来源", exact: true }).click();
     await record.click();
     await expect(record).toHaveAttribute("aria-selected", "true");
@@ -512,7 +555,12 @@ test("D06 从档案视图重开同一笔记仍读取原评论线程", async () =
     await page.getByRole("button", { name: "文档详情", exact: true }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
     const addComment = await caller(page);
-    await addComment("comments.create", { path: ".huhu/notes/archives/通讯录/张三/index.md", target: "property", property: "电话", text: "档案同一线程" });
+    await addComment("comments.create", {
+      path: ".huhu/notes/archives/通讯录/张三/index.md",
+      target: "property",
+      property: "电话",
+      text: "档案同一线程",
+    });
     await expect(page.getByTestId("comment-thread")).toContainText("档案同一线程");
     const comments = path.join(vault, ".huhu/notes/comments");
     const stored = () => readdirSync(comments);

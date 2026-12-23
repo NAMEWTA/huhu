@@ -8,7 +8,15 @@ import { csvParseRows } from "d3-dsv";
 import { afterEach, expect, test, vi } from "vitest";
 import { attachmentPath, bookDirectory } from "../src/engine/store.js";
 import type { Book } from "../src/shared/books.js";
-import type { AccountsView, Attachment, BasePreview, BatchPreview, DictionaryItem, RecordsPage, RecordView } from "../src/shared/entries.js";
+import type {
+  AccountsView,
+  Attachment,
+  BasePreview,
+  BatchPreview,
+  DictionaryItem,
+  RecordsPage,
+  RecordView,
+} from "../src/shared/entries.js";
 import { ledgerEngine } from "./fixture.js";
 
 const teardown: (() => void | Promise<void>)[] = [];
@@ -69,7 +77,12 @@ async function setup() {
     toAmountMinor: "2500",
   };
   async function create(title: string, record: unknown) {
-    return engine.call<LedgerRecord>("ledger.records.create", { ...version((await view()).book), title, intentKey: randomUUID(), record });
+    return engine.call<LedgerRecord>("ledger.records.create", {
+      ...version((await view()).book),
+      title,
+      intentKey: randomUUID(),
+      record,
+    });
   }
   return { directory, engine, book, view, first, second, day, income, expense, transfer, create };
 }
@@ -83,13 +96,34 @@ test("calibration, income, expense and one exact transfer produce 95 and 125; fi
   expect(accounts.map(({ balanceMinor }) => balanceMinor)).toEqual(["9500", "12500"]);
   expect(accounts[0]?.bases.map(({ balanceMinor }) => balanceMinor)).toEqual(["0", "10000"]);
 
-  const request = { bookId: f.book.id, filters: { from: f.day, to: f.day, accountIds: [f.first.id], currency: "CNY", minMinor: "1000", maxMinor: "3000", payee: "商户" }, pageSize: 1 };
+  const request = {
+    bookId: f.book.id,
+    filters: {
+      from: f.day,
+      to: f.day,
+      accountIds: [f.first.id],
+      currency: "CNY",
+      minMinor: "1000",
+      maxMinor: "3000",
+      payee: "商户",
+    },
+    pageSize: 1,
+  };
   const page = await f.engine.call<RecordsPage>("ledger.records.list", request);
   const next = await f.engine.call<RecordsPage>("ledger.records.list", { ...request, page: 2 });
   expect(page.total).toBe(3);
   expect(page.rows).toHaveLength(1);
   expect(next.rows[0]?.record.id).not.toBe(page.rows[0]?.record.id);
-  expect(page.totals).toEqual([{ currency: "CNY", incomeMinor: "3000", expenseMinor: "1000", netMinor: "2000", transferInMinor: "2500", transferOutMinor: "2500" }]);
+  expect(page.totals).toEqual([
+    {
+      currency: "CNY",
+      incomeMinor: "3000",
+      expenseMinor: "1000",
+      netMinor: "2000",
+      transferInMinor: "2500",
+      transferOutMinor: "2500",
+    },
+  ]);
   expect(next.totals).toEqual(page.totals);
   expect(
     await f.engine.call<RecordsPage>("ledger.records.list", {
@@ -124,7 +158,16 @@ test("multi-value filters share ordered pages, exact currency totals and CSV row
   expect(second.total).toBe(2);
   expect(first.rows.map(({ record }) => record.id)).toEqual([income.id]);
   expect(second.rows.map(({ record }) => record.id)).toEqual([transfer.id]);
-  expect(first.totals).toEqual([{ currency: "CNY", incomeMinor: "9007199254740993", expenseMinor: "0", netMinor: "9007199254740993", transferInMinor: "2500", transferOutMinor: "2500" }]);
+  expect(first.totals).toEqual([
+    {
+      currency: "CNY",
+      incomeMinor: "9007199254740993",
+      expenseMinor: "0",
+      netMinor: "9007199254740993",
+      transferInMinor: "2500",
+      transferOutMinor: "2500",
+    },
+  ]);
   expect(second.totals).toEqual(first.totals);
 
   const { csv, count } = await f.engine.call<{ csv: string; count: number }>("ledger.exports.csv", query);
@@ -159,7 +202,10 @@ test("failed transfer publication leaves both balances intact across reopen; rac
     accounts: [{ balanceMinor: "10000" }, { balanceMinor: "10000" }],
   });
   expect(await reopened.call<RecordsPage>("ledger.records.list", { bookId: f.book.id })).toMatchObject({ total: 0 });
-  const results = await Promise.all([reopened.invoke("ledger.records.create", payload), reopened.invoke("ledger.records.create", { ...payload, title: "竞争提交", intentKey: randomUUID() })]);
+  const results = await Promise.all([
+    reopened.invoke("ledger.records.create", payload),
+    reopened.invoke("ledger.records.create", { ...payload, title: "竞争提交", intentKey: randomUUID() }),
+  ]);
   expect(results.filter(({ ok }) => ok)).toHaveLength(1);
   expect(results.find(({ ok }) => !ok)).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
   expect(await reopened.call<AccountsView>("ledger.accounts.list", { bookId: f.book.id })).toMatchObject({
@@ -210,7 +256,13 @@ test("archive blocks new category references and batch edits or deletion must ma
   });
   const a = await f.create("第一笔", { ...f.expense, categoryId: category.id });
   const b = await f.create("第二笔", { ...f.expense, categoryId: category.id });
-  await f.engine.call("ledger.dictionaries.save", { ...version((await f.view()).book), id: category.id, kind: category.kind, name: "交通", status: "archived" });
+  await f.engine.call("ledger.dictionaries.save", {
+    ...version((await f.view()).book),
+    id: category.id,
+    kind: category.kind,
+    name: "交通",
+    status: "archived",
+  });
   const blocked = await f.engine.invoke("ledger.records.create", {
     ...version((await f.view()).book),
     title: "新引用",
@@ -219,12 +271,23 @@ test("archive blocks new category references and batch edits or deletion must ma
   });
   expect(blocked).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   const selection = [a, b].map((entry) => ({ recordId: entry.id, recordRevision: entry.revision }));
-  const batch = { ...version((await f.view()).book), selection, action: { kind: "update", patch: { memo: "集体修改" } } };
+  const batch = {
+    ...version((await f.view()).book),
+    selection,
+    action: { kind: "update", patch: { memo: "集体修改" } },
+  };
   const preview = await f.engine.call<BatchPreview>("ledger.records.previewBatch", batch);
   expect(preview.count).toBe(2);
-  expect(await f.engine.call("ledger.records.confirmBatch", { ...batch, previewId: preview.previewId })).toEqual({ count: 2 });
-  expect(await f.engine.invoke("ledger.records.confirmBatch", { ...batch, previewId: preview.previewId })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-  const result = await f.engine.call<RecordsPage>("ledger.records.list", { bookId: f.book.id, filters: { memo: "修改", categoryId: category.id } });
+  expect(await f.engine.call("ledger.records.confirmBatch", { ...batch, previewId: preview.previewId })).toEqual({
+    count: 2,
+  });
+  expect(
+    await f.engine.invoke("ledger.records.confirmBatch", { ...batch, previewId: preview.previewId }),
+  ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  const result = await f.engine.call<RecordsPage>("ledger.records.list", {
+    bookId: f.book.id,
+    filters: { memo: "修改", categoryId: category.id },
+  });
   expect(result.total).toBe(2);
   const remove = {
     ...version(result.book),
@@ -232,8 +295,35 @@ test("archive blocks new category references and batch edits or deletion must ma
     action: { kind: "delete" },
   };
   const removal = await f.engine.call<BatchPreview>("ledger.records.previewBatch", remove);
-  expect(await f.engine.call("ledger.records.confirmBatch", { ...remove, previewId: removal.previewId })).toEqual({ count: 2 });
+  expect(await f.engine.call("ledger.records.confirmBatch", { ...remove, previewId: removal.previewId })).toEqual({
+    count: 2,
+  });
   expect(await f.engine.call<RecordsPage>("ledger.records.list", { bookId: f.book.id })).toMatchObject({ total: 0 });
+});
+
+test("单删预览后发生并发编辑，旧确认和刷新账本后的旧流水版本都被拒绝", async () => {
+  const f = await setup();
+  const original = await f.create("原支出", f.expense);
+  const selected = { recordId: original.id, recordRevision: original.revision };
+  const book = version((await f.view()).book);
+  const deletion = { ...book, selection: [selected], action: { kind: "delete" } };
+  const { previewId } = await f.engine.call<BatchPreview>("ledger.records.previewBatch", deletion);
+  const updated = await f.engine.call<LedgerRecord>("ledger.records.update", {
+    ...book,
+    ...selected,
+    title: "已修订",
+    record: { ...f.expense, amountMinor: "2300" },
+  });
+  expect(updated.revision).not.toBe(original.revision);
+  const conflict = { ok: false, error: { code: "VERSION_CONFLICT" } };
+  expect(await f.engine.invoke("ledger.records.confirmBatch", { ...deletion, previewId })).toMatchObject(conflict);
+  expect(
+    await f.engine.invoke("ledger.records.previewBatch", { ...deletion, ...version((await f.view()).book) }),
+  ).toMatchObject(conflict);
+  expect(await f.engine.call("ledger.records.get", { bookId: f.book.id, recordId: original.id })).toMatchObject({
+    record: updated,
+    title: "已修订",
+  });
 });
 
 test("managed attachment commits with its reference, survives reopen and edit, clones by identity and reports missing bytes", async () => {
@@ -257,15 +347,24 @@ test("managed attachment commits with its reference, survives reopen and edit, c
       },
     });
   });
-  expect(await f.engine.invoke("ledger.attachments.upload", upload)).toMatchObject({ ok: false, error: { code: "WRITE_PARTIAL" } });
+  expect(await f.engine.invoke("ledger.attachments.upload", upload)).toMatchObject({
+    ok: false,
+    error: { code: "WRITE_PARTIAL" },
+  });
   const files = f.engine.vault.files.abs(bookDirectory(f.book.id) + "/attachments");
   expect(existsSync(files) ? readdirSync(files) : []).toEqual([]);
-  expect(await f.engine.call<RecordView>("ledger.records.get", { bookId: f.book.id, recordId: record.id })).toMatchObject({ attachments: [] });
+  expect(
+    await f.engine.call<RecordView>("ledger.records.get", { bookId: f.book.id, recordId: record.id }),
+  ).toMatchObject({ attachments: [] });
   const attachment = await f.engine.call<Attachment>("ledger.attachments.upload", upload);
   await f.engine.close();
 
   const reopened = await session(f.directory);
-  expect(await reopened.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: attachment.id })).toEqual({ status: "available", attachment, base64: data });
+  expect(await reopened.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: attachment.id })).toEqual({
+    status: "available",
+    attachment,
+    base64: data,
+  });
   const existing = await reopened.call<RecordView>("ledger.records.get", { bookId: f.book.id, recordId: record.id });
   let current = (await reopened.call<AccountsView>("ledger.accounts.list", { bookId: f.book.id })).book;
   const edited = await reopened.call<LedgerRecord>("ledger.records.update", {
@@ -284,6 +383,11 @@ test("managed attachment commits with its reference, survives reopen and edit, c
   expect(clone.id).not.toBe(record.id);
   expect(clone.attachmentIds).toEqual([attachment.id]);
   rmSync(reopened.vault.files.abs(attachmentPath(f.book.id, attachment.id)));
-  expect(await reopened.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: attachment.id })).toEqual({ status: "missing", attachment });
-  expect(await reopened.call("ledger.records.get", { bookId: f.book.id, recordId: clone.id })).toMatchObject({ attachments: [{ id: attachment.id, missing: true }] });
+  expect(await reopened.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: attachment.id })).toEqual({
+    status: "missing",
+    attachment,
+  });
+  expect(await reopened.call("ledger.records.get", { bookId: f.book.id, recordId: clone.id })).toMatchObject({
+    attachments: [{ id: attachment.id, missing: true }],
+  });
 });

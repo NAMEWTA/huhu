@@ -68,4 +68,5 @@ export function codeRanges(text: string): [number, number][] {
 }
 
 /** `pos` 是否落在代码区域内。 */
-export const inCodeRange = (ranges: readonly [number, number][], pos: number): boolean => ranges.some(([a, b]) => pos >= a && pos < b);
+export const inCodeRange = (ranges: readonly [number, number][], pos: number): boolean =>
+  ranges.some(([a, b]) => pos >= a && pos < b);

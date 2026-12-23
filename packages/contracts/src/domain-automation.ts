@@ -25,10 +25,21 @@ export interface AutomationPromptSessions {
   hasSpace(spaceId: string): boolean;
   hasProvider(provider: string): boolean;
   launch(spaceId: string, input: AutomationPromptInput, operationRef: string, signal: AbortSignal): Promise<void>;
-  inspect(operationRef: string, signal: AbortSignal): Promise<import("./automation-plan-model.js").AutomationInspectResult>;
+  inspect(
+    operationRef: string,
+    signal: AbortSignal,
+  ): Promise<import("./automation-plan-model.js").AutomationInspectResult>;
 }
 
-export type ActivityObservationStatus = "open" | "not_started" | "running" | "waiting_input" | "completed" | "succeeded" | "failed" | "unknown";
+export type ActivityObservationStatus =
+  | "open"
+  | "not_started"
+  | "running"
+  | "waiting_input"
+  | "completed"
+  | "succeeded"
+  | "failed"
+  | "unknown";
 export type ActivityObservationSource = {
   kind: string;
   owns(id: string): boolean | Promise<boolean>;

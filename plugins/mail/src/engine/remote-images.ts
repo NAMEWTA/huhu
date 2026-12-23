@@ -2,7 +2,7 @@ import { lookup } from "node:dns";
 import { get } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, remoteImageUrl, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, remoteImageUrl, type MailHtmlNode } from "../shared/mail-html-tree.js";
 
 export const maxRemoteImages = 8;
 export const remoteImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"] as const;
@@ -84,7 +84,11 @@ async function readImage(url: string, signal: AbortSignal) {
     ).on("error", reject);
   });
   const contentType = response.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
-  if (response.statusCode !== 200 || !remoteImageTypes.includes(contentType as ImageType) || Number(response.headers["content-length"]) > maxImageBytes) {
+  if (
+    response.statusCode !== 200 ||
+    !remoteImageTypes.includes(contentType as ImageType) ||
+    Number(response.headers["content-length"]) > maxImageBytes
+  ) {
     response.destroy();
     return null;
   }
@@ -98,7 +102,9 @@ async function readImage(url: string, signal: AbortSignal) {
     }
     chunks.push(chunk);
   }
-  return size ? { url, mediaType: contentType as ImageType, base64: Buffer.concat(chunks, size).toString("base64") } : null;
+  return size
+    ? { url, mediaType: contentType as ImageType, base64: Buffer.concat(chunks, size).toString("base64") }
+    : null;
 }
 
 export async function loadRemoteImages(html: string, cancelled: AbortSignal) {
@@ -106,5 +112,8 @@ export async function loadRemoteImages(html: string, cancelled: AbortSignal) {
   const signal = AbortSignal.any([cancelled, AbortSignal.timeout(8_000)]);
   const results = await Promise.all(urls.map((url) => readImage(url, signal).catch(() => null)));
   cancelled.throwIfAborted();
-  return { images: results.filter((image) => image !== null), failed: results.filter((image) => image === null).length };
+  return {
+    images: results.filter((image) => image !== null),
+    failed: results.filter((image) => image === null).length,
+  };
 }

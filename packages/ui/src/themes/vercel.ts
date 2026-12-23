@@ -1,15 +1,39 @@
 import type { ThemeDefinition } from "./schema.js";
 import { darkElevation, darkStates, darkSurface, lightElevation, lightStates, lightSurface } from "./surfaces.js";
 
-const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = ["#f5a623", "#ff0080", "#29bc9b", "#7928ca", "#0070f3", "#f9cb28", "#50e3c2", "#ab570a"];
+const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = [
+  "#f5a623",
+  "#ff0080",
+  "#29bc9b",
+  "#7928ca",
+  "#0070f3",
+  "#f9cb28",
+  "#50e3c2",
+  "#ab570a",
+];
 
 export const vercel: ThemeDefinition = {
   id: "vercel",
   name: "Vercel",
   description: "中性灰功能栏与高对比度主按钮",
   reference: "design-refs/vercel/DESIGN.md",
-  type: { titleWeight: 600, titleTracking: "0", bodyLeading: 1.5, strongWeight: 600, labelTransform: "none", labelTracking: "0" },
-  shape: { control: "6px", card: "9px", popover: "13px", badge: "5px", buttonPrimary: "6px", pressTransform: "none", focusHalo: "none" },
+  type: {
+    titleWeight: 600,
+    titleTracking: "0",
+    bodyLeading: 1.5,
+    strongWeight: 600,
+    labelTransform: "none",
+    labelTracking: "0",
+  },
+  shape: {
+    control: "6px",
+    card: "9px",
+    popover: "13px",
+    badge: "5px",
+    buttonPrimary: "6px",
+    pressTransform: "none",
+    focusHalo: "none",
+  },
   modes: {
     light: {
       core: {

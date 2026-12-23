@@ -66,12 +66,14 @@
     overflow: visible;
   }
 
-  [class~="ok-root"]:is(.editor-ok-compact-view-article, .editor-ok-compact-view-embedded) :is(.editor-ok-compact-grid, .tiptap-editor, .editor-ok-compact-column, [class~="tiptap-editor-portal-content"]) {
+  [class~="ok-root"]:is(.editor-ok-compact-view-article, .editor-ok-compact-view-embedded)
+    :is(.editor-ok-compact-grid, .tiptap-editor, .editor-ok-compact-column, [class~="tiptap-editor-portal-content"]) {
     block-size: auto;
     --margin-width: 0px;
   }
 
-  [class~="ok-root"]:is(.editor-ok-compact-view-article, .editor-ok-compact-view-embedded) :is(.editor-ok-compact-paragraphs, .ProseMirror) {
+  [class~="ok-root"]:is(.editor-ok-compact-view-article, .editor-ok-compact-view-embedded)
+    :is(.editor-ok-compact-paragraphs, .ProseMirror) {
     block-size: auto;
     min-block-size: 0;
     margin-inline: 0;
@@ -100,7 +102,8 @@
     --margin-right-width: 0px;
   }
 
-  [class~="ok-root"].editor-ok-compact-view-embedded :is(.editor-ok-compact-column, [class~="tiptap-editor-portal-content"]) {
+  [class~="ok-root"].editor-ok-compact-view-embedded
+    :is(.editor-ok-compact-column, [class~="tiptap-editor-portal-content"]) {
     min-inline-size: 0;
   }
 

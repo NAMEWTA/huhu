@@ -13,7 +13,12 @@ function queuesItself(node) {
   if (callback?.type !== "Identifier") return false;
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.type === "FunctionDeclaration" && parent.id?.name === callback.name) return true;
-    if (parent.type === "VariableDeclarator" && parent.id.name === callback.name && ["ArrowFunctionExpression", "FunctionExpression"].includes(parent.init?.type)) return true;
+    if (
+      parent.type === "VariableDeclarator" &&
+      parent.id.name === callback.name &&
+      ["ArrowFunctionExpression", "FunctionExpression"].includes(parent.init?.type)
+    )
+      return true;
   }
   return false;
 }
@@ -46,7 +51,12 @@ function localCallee(callee, sourceCode) {
     if (parent.type !== "MethodDefinition" && parent.type !== "PropertyDefinition") continue;
     const methodName = memberName(callee);
     if (!methodName) return;
-    return parent.parent.body.find((member) => member.static === parent.static && (member.computed ? member.key.value : member.key.name) === methodName && functionTypes.has(member.value?.type))?.value;
+    return parent.parent.body.find(
+      (member) =>
+        member.static === parent.static &&
+        (member.computed ? member.key.value : member.key.name) === methodName &&
+        functionTypes.has(member.value?.type),
+    )?.value;
   }
 }
 
@@ -86,14 +96,20 @@ export default {
   rules: {
     "no-private-periodic-timer": {
       create(context) {
-        const report = (node) => context.report({ node, message: "业务周期调度使用 Automations 计划端口，技术定时需注明用途。" });
+        const report = (node) =>
+          context.report({ node, message: "业务周期调度使用 Automations 计划端口，技术定时需注明用途。" });
         const calls = [];
         const timers = [];
         return {
           CallExpression(node) {
             calls.push(node);
-            if (callableName(node.callee) === "setTimeout" && functionTypes.has(node.arguments[0]?.type)) timers.push(node);
-            if ((node.callee.type === "Identifier" && node.callee.name === "setInterval") || (callableName(node.callee) === "setTimeout" && queuesItself(node))) report(node);
+            if (callableName(node.callee) === "setTimeout" && functionTypes.has(node.arguments[0]?.type))
+              timers.push(node);
+            if (
+              (node.callee.type === "Identifier" && node.callee.name === "setInterval") ||
+              (callableName(node.callee) === "setTimeout" && queuesItself(node))
+            )
+              report(node);
           },
           "Program:exit"() {
             checkCallbackCycles(timers, calls, context.sourceCode, report);
@@ -105,7 +121,11 @@ export default {
             if (node.imported.name === "setInterval" && timerModule.test(node.parent.source?.value)) report(node);
           },
           Property(node) {
-            if (node.parent.type === "ObjectPattern" && (node.computed ? node.key.value : node.key.name) === "setInterval") report(node);
+            if (
+              node.parent.type === "ObjectPattern" &&
+              (node.computed ? node.key.value : node.key.name) === "setInterval"
+            )
+              report(node);
           },
         };
       },
@@ -118,11 +138,14 @@ export default {
             const sink = node.callee.object;
             const target = node.arguments[0]?.value;
             const notification = node.arguments[0];
-            const hasTitle = notification?.type === "ObjectExpression" && notification.properties.some(({ key }) => (key?.name ?? key?.value) === "title");
+            const hasTitle =
+              notification?.type === "ObjectExpression" &&
+              notification.properties.some(({ key }) => (key?.name ?? key?.value) === "title");
             if (
               (name === "notify" && (sink || hasTitle)) ||
               name === "notifyHistoryFailure" ||
-              ((name === "send" || name === "create") && (sink?.name === "notifications" || memberName(sink) === "notifications")) ||
+              ((name === "send" || name === "create") &&
+                (sink?.name === "notifications" || memberName(sink) === "notifications")) ||
               (target === notificationCapability && ["call", "dispatch", "invoke"].includes(name)) ||
               (target === "notification.created" && ["publish", "emit"].includes(name))
             ) {

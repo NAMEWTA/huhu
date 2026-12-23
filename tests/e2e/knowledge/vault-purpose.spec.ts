@@ -40,7 +40,16 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     await dialog.getByLabel("证据读取", { exact: true }).selectOption("true");
     await dialog.getByRole("button", { name: "保存范围用途" }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: relative })).sources).toMatchObject([{ inheritedFrom: "Docs", scope }]);
+    await expect
+      .poll(
+        async () =>
+          (
+            await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {
+              path: relative,
+            })
+          ).sources,
+      )
+      .toMatchObject([{ inheritedFrom: "Docs", scope }]);
 
     const access = await createWebAccess(page, await startLocalHost(page), "跨端工作台");
     browser = await chromium.launch();
@@ -51,12 +60,28 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     const bootstrap = await web.request.get(origin + "/api/v1/bootstrap");
     expect(bootstrap.ok()).toBe(true);
     expect(await bootstrap.json()).toMatchObject({ sessionId: expect.any(String) });
-    const token = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "目录用途夹具" });
+    const token = await call<{ id: string; token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "目录用途夹具",
+    });
     const policy = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [access.id, "cli", "mcp:" + token.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
+    await call(page, "knowledge.policy.update", {
+      expectedRevision: policy.revision,
+      grants: [access.id, "cli", "mcp:" + token.id].map((subject) => ({
+        subject,
+        scope,
+        purposes: ["recall", "evidence"],
+      })),
+    });
     const resources = { "knowledge.scopes": [scope.scopeId] };
-    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
     await call(page, "gateway.update", { capability: "notes.read", exposed: true });
     await call(page, "gateway.mcp.update", { enabled: true });
     const mcpUrl = await page.evaluate(async () => (await window.huhuHost!.engine()).baseUrl + "/mcp");
@@ -80,11 +105,21 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
       return JSON.parse(stdout);
     };
     const mcpRead = async () => {
-      const result = await mcpRequest(mcpUrl, token.token, mcpRpc("tools/call", { name: "notes_read", arguments: input }), session);
+      const result = await mcpRequest(
+        mcpUrl,
+        token.token,
+        mcpRpc("tools/call", { name: "notes_read", arguments: input }),
+        session,
+      );
       expect(result.status).toBe(200);
       return (await result.json()).result;
     };
-    const search = () => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "raw", query: "VaultPurposeFixture", scope });
+    const search = () =>
+      call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", {
+        view: "raw",
+        query: "VaultPurposeFixture",
+        scope,
+      });
     expect((await search()).hits).toMatchObject([{ path: relative }]);
     expect(await webRead()).toMatchObject({ ok: true, data: { text: statement } });
     expect(await cliRead()).toMatchObject({ ok: true, data: { text: statement } });

@@ -5,10 +5,15 @@ const PREVIOUS = "huhu:previous-draft-scope";
 let active: EngineEndpoint | null = null;
 
 function scopeOf(endpoint: EngineEndpoint): string | undefined {
-  return endpoint.host.kind === "browser" ? PREFIX + JSON.stringify([endpoint.vaultId, endpoint.host.draftScopeId]) + ":" : undefined;
+  return endpoint.host.kind === "browser"
+    ? PREFIX + JSON.stringify([endpoint.vaultId, endpoint.host.draftScopeId]) + ":"
+    : undefined;
 }
 
-export function browserDraftStorage(endpoint: EngineEndpoint, resource: string): { read(): string | null; write(value: string): void; remove(): void } | undefined {
+export function browserDraftStorage(
+  endpoint: EngineEndpoint,
+  resource: string,
+): { read(): string | null; write(value: string): void; remove(): void } | undefined {
   const scope = scopeOf(endpoint);
   if (!scope) return undefined;
   const key = scope + encodeURIComponent(resource);
@@ -24,7 +29,9 @@ export function browserDraftStorage(endpoint: EngineEndpoint, resource: string):
 }
 
 function storedKeys(scope: string): string[] {
-  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => key !== null && key.startsWith(scope));
+  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(
+    (key): key is string => key !== null && key.startsWith(scope),
+  );
 }
 
 function previousScope(): string | null {
@@ -32,7 +39,13 @@ function previousScope(): string | null {
   if (!scope?.startsWith(PREFIX) || !scope.endsWith(":")) return null;
   try {
     const parts: unknown = JSON.parse(scope.slice(PREFIX.length, -1));
-    if (Array.isArray(parts) && parts.length === 2 && parts.every((part) => typeof part === "string" && part.length > 0) && scope === PREFIX + JSON.stringify(parts) + ":") return scope;
+    if (
+      Array.isArray(parts) &&
+      parts.length === 2 &&
+      parts.every((part) => typeof part === "string" && part.length > 0) &&
+      scope === PREFIX + JSON.stringify(parts) + ":"
+    )
+      return scope;
   } catch {
     // A damaged tab record cannot authorize deletion of a broader prefix.
   }
@@ -63,7 +76,10 @@ export function switchBrowserDraftScope(current: EngineEndpoint | null): (() => 
 export function browserDraftEntries(endpoint: EngineEndpoint): { resource: string; value: string }[] {
   const scope = scopeOf(endpoint);
   if (!scope || active !== endpoint) return [];
-  return storedKeys(scope).map((key) => ({ resource: decodeURIComponent(key.slice(scope.length)), value: localStorage.getItem(key) ?? "" }));
+  return storedKeys(scope).map((key) => ({
+    resource: decodeURIComponent(key.slice(scope.length)),
+    value: localStorage.getItem(key) ?? "",
+  }));
 }
 
 /** The signed-out tab can discard its previous local drafts without revealing any draft contents. */

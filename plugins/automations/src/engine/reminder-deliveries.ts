@@ -101,7 +101,8 @@ export class ReminderDeliveries {
   ) {
     const stat = statSync(files.root, { bigint: true });
     const identity = filesystemIdentity(stat);
-    this.owner = identity && stat.birthtimeNs > 0n ? digest([vaultId, machine, identity, String(stat.birthtimeNs)]) : null;
+    this.owner =
+      identity && stat.birthtimeNs > 0n ? digest([vaultId, machine, identity, String(stat.birthtimeNs)]) : null;
   }
 
   async close(): Promise<void> {
@@ -111,7 +112,10 @@ export class ReminderDeliveries {
 
   readonly taskPlanNotifications: TaskAutomationNotificationService = {
     send: async (occurrence: Occurrence, task, assertAdmissible) => {
-      const at = occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : (occurrence.actualAt ?? this.now().toISOString());
+      const at =
+        occurrence.timing.trigger === "scheduled"
+          ? occurrence.timing.scheduledFor
+          : (occurrence.actualAt ?? this.now().toISOString());
       const id = taskPlanDeliveryId(occurrence.operationRef);
       assertAdmissible();
       const row = await this.run(id, {
@@ -130,9 +134,17 @@ export class ReminderDeliveries {
           journalOperationRef: occurrence.operationRef,
         },
       });
-      if (row?.cancelled) return { state: "failed", operationRef: notificationId(id), domainRef: null, safeSummary: "原计划或任务已变化" };
+      if (row?.cancelled)
+        return {
+          state: "failed",
+          operationRef: notificationId(id),
+          domainRef: null,
+          safeSummary: "原计划或任务已变化",
+        };
       const inspected = this.taskPlanNotifications.inspect(occurrence.operationRef);
-      return inspected.kind === "accepted" ? inspected.effect : { state: "unknown", operationRef: notificationId(id), domainRef: null, safeSummary: inspected.reason };
+      return inspected.kind === "accepted"
+        ? inspected.effect
+        : { state: "unknown", operationRef: notificationId(id), domainRef: null, safeSummary: inspected.reason };
     },
     inspect: (operationRef) => {
       const id = taskPlanDeliveryId(operationRef);
@@ -140,9 +152,19 @@ export class ReminderDeliveries {
       const row = this.load(id)?.data;
       if (row && !this.owns(row)) return { kind: "unknown", reason: "提醒归属已变化" };
       if (row?.notification === "sent" || this.notifications.has(notice)) {
-        return { kind: "accepted", effect: { state: "completed", operationRef: notice, domainRef: { kind: "notification", id: notice }, safeSummary: "任务提醒已发送" } };
+        return {
+          kind: "accepted",
+          effect: {
+            state: "completed",
+            operationRef: notice,
+            domainRef: { kind: "notification", id: notice },
+            safeSummary: "任务提醒已发送",
+          },
+        };
       }
-      return row?.notification === "sending" || row?.notification === "unknown" ? { kind: "unknown", reason: "通知送达待核实" } : { kind: "confirmed-not-accepted", reason: "尚未开始发送通知" };
+      return row?.notification === "sending" || row?.notification === "unknown"
+        ? { kind: "unknown", reason: "通知送达待核实" }
+        : { kind: "confirmed-not-accepted", reason: "尚未开始发送通知" };
     },
   };
 
@@ -159,9 +181,32 @@ export class ReminderDeliveries {
   ): Promise<AutomationExecutionReceipt> {
     const at = occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : occurrence.actualAt!;
     const { planId, revision } = occurrence.plan;
-    const plan: PlanReminder = { planId, revision, scheduledFor: at, source: "generic-reminder", title, effect, ...options, journalOccurrenceId: occurrence.occurrenceId, journalOperationRef: occurrence.operationRef };
-    const row = await this.run(taskPlanDeliveryId(occurrence.operationRef), { ruleId: planId, at, plan, assertCurrent });
-    if (!row) return { state: "completed", outcome: "skipped", reason: "plan-unavailable", operationRef: occurrence.operationRef, domainRef: null, safeSummary: "发生已失去执行资格" };
+    const plan: PlanReminder = {
+      planId,
+      revision,
+      scheduledFor: at,
+      source: "generic-reminder",
+      title,
+      effect,
+      ...options,
+      journalOccurrenceId: occurrence.occurrenceId,
+      journalOperationRef: occurrence.operationRef,
+    };
+    const row = await this.run(taskPlanDeliveryId(occurrence.operationRef), {
+      ruleId: planId,
+      at,
+      plan,
+      assertCurrent,
+    });
+    if (!row)
+      return {
+        state: "completed",
+        outcome: "skipped",
+        reason: "plan-unavailable",
+        operationRef: occurrence.operationRef,
+        domainRef: null,
+        safeSummary: "发生已失去执行资格",
+      };
     const result = this.inspectReminder(occurrence.operationRef);
     if (result.kind === "accepted") return result.effect;
     return { state: "unknown", operationRef: occurrence.operationRef, domainRef: null, safeSummary: result.reason };
@@ -170,7 +215,8 @@ export class ReminderDeliveries {
   async reconcileReminder(operationRef: string): Promise<AutomationInspectResult> {
     const id = taskPlanDeliveryId(operationRef);
     const row = this.load(id);
-    if (row && this.owns(row.data) && row.data.journalOccurrenceId && this.current(row.data) && !row.data.finishedAt) await this.run(id);
+    if (row && this.owns(row.data) && row.data.journalOccurrenceId && this.current(row.data) && !row.data.finishedAt)
+      await this.run(id);
     return this.inspectReminder(operationRef);
   }
 
@@ -178,15 +224,36 @@ export class ReminderDeliveries {
     const id = taskPlanDeliveryId(operationRef);
     const row = this.load(id)?.data;
     if (!row) return { kind: "confirmed-not-accepted", reason: "reminder-not-recorded" };
-    if (!this.owns(row) || !row.journalOccurrenceId || row.source === "task-reminder") return { kind: "unknown", reason: "reminder-owner-unavailable" };
+    if (!this.owns(row) || !row.journalOccurrenceId || row.source === "task-reminder")
+      return { kind: "unknown", reason: "reminder-owner-unavailable" };
     const receipt = this.readPlanOccurrence(id)!;
     const effects = receipt.effects.map((item) => ({
-      state: item.state === "completed" ? ("completed" as const) : item.state === "unknown" ? ("unknown" as const) : ("failed" as const),
+      state:
+        item.state === "completed"
+          ? ("completed" as const)
+          : item.state === "unknown"
+            ? ("unknown" as const)
+            : ("failed" as const),
       operationRef: item.effectId,
       domainRef: item.target,
-      safeSummary: item.kind === "focus-settlement" ? "专注结算" : item.kind === "notification" ? "提醒通知" : item.kind === "task-comment" ? "任务评论" : "提醒任务",
+      safeSummary:
+        item.kind === "focus-settlement"
+          ? "专注结算"
+          : item.kind === "notification"
+            ? "提醒通知"
+            : item.kind === "task-comment"
+              ? "任务评论"
+              : "提醒任务",
     }));
-    const state = !row.finishedAt ? "accepted" : effects.some((e) => e.state === "unknown") ? "unknown" : effects.every((e) => e.state === "completed") ? "completed" : effects.some((e) => e.state === "completed") ? "partial" : "failed";
+    const state = !row.finishedAt
+      ? "accepted"
+      : effects.some((e) => e.state === "unknown")
+        ? "unknown"
+        : effects.every((e) => e.state === "completed")
+          ? "completed"
+          : effects.some((e) => e.state === "completed")
+            ? "partial"
+            : "failed";
     return {
       kind: "accepted",
       effect: {
@@ -219,7 +286,8 @@ export class ReminderDeliveries {
     }
     if (row.notification !== "disabled") {
       const effectId = notificationId(id);
-      const state = row.notification === "sent" ? "completed" : row.notification === "pending" ? "not-accepted" : "unknown";
+      const state =
+        row.notification === "sent" ? "completed" : row.notification === "pending" ? "not-accepted" : "unknown";
       effects.push({
         effectId,
         kind: "notification",
@@ -245,7 +313,14 @@ export class ReminderDeliveries {
     }
     if (row.comment && row.targetTask) {
       const effectId = commentId(id);
-      const state = row.comment === "written" ? "completed" : row.comment === "pending" ? "not-accepted" : row.comment === "writing" ? "unknown" : "failed";
+      const state =
+        row.comment === "written"
+          ? "completed"
+          : row.comment === "pending"
+            ? "not-accepted"
+            : row.comment === "writing"
+              ? "unknown"
+              : "failed";
       effects.push({
         effectId,
         kind: "task-comment",
@@ -261,15 +336,32 @@ export class ReminderDeliveries {
       occurrenceId: id,
       plan: { planId: row.ruleId, revision: row.ruleVersion },
       timing: row.scheduledFor ? { trigger: "scheduled", scheduledFor: row.scheduledFor } : { trigger: "manual" },
-      state: effects.some(({ state }) => state === "unknown") ? "unknown" : row.cancelled ? "cancelled" : row.finishedAt ? (effects.some(({ state }) => state === "failed") ? "failed" : "completed") : "accepted",
+      state: effects.some(({ state }) => state === "unknown")
+        ? "unknown"
+        : row.cancelled
+          ? "cancelled"
+          : row.finishedAt
+            ? effects.some(({ state }) => state === "failed")
+              ? "failed"
+              : "completed"
+            : "accepted",
       acceptedAt: row.startedAt,
-      frozenInput: { revision: row.ruleVersion, digest: digest([row.text, row.taskBody, row.notificationModule, ...effects.map(({ effectId }) => effectId)]) },
+      frozenInput: {
+        revision: row.ruleVersion,
+        digest: digest([row.text, row.taskBody, row.notificationModule, ...effects.map(({ effectId }) => effectId)]),
+      },
       execution: null,
       effects,
     };
   }
 
-  async recoverJournalEffect(database: PlanDatabase, link: PlanOccurrenceLink, effectId: string, signal: AbortSignal, canRecover: (id: string) => boolean) {
+  async recoverJournalEffect(
+    database: PlanDatabase,
+    link: PlanOccurrenceLink,
+    effectId: string,
+    signal: AbortSignal,
+    canRecover: (id: string) => boolean,
+  ) {
     const detail = database.read((db) => readPlanOccurrence(db, link.occurrenceId));
     const effect = detail?.effects.find((item) => item.effectId === effectId);
     if (!detail || detail.occurrence.plan.planId !== link.planId || !effect) throw errors.notFound("原发生效果");
@@ -288,7 +380,12 @@ export class ReminderDeliveries {
     });
   }
 
-  async recoverEffect(link: PlanOccurrenceLink, effectId: string, signal: AbortSignal, assertCurrent?: () => void): Promise<PlanOccurrence> {
+  async recoverEffect(
+    link: PlanOccurrenceLink,
+    effectId: string,
+    signal: AbortSignal,
+    assertCurrent?: () => void,
+  ): Promise<PlanOccurrence> {
     const { planId, occurrenceId } = link;
     if (!Id.safeParse(occurrenceId).success) throw errors.notFound("可恢复的原发生");
     return this.gate.serialize(async () => {
@@ -340,7 +437,8 @@ export class ReminderDeliveries {
     if (!stored) return null;
     try {
       const data = RecordSchema.parse(JSON.parse(stored.bytes.toString("utf8")));
-      if (data.id !== id || taskPlanDeliveryId(data.journalOperationRef) !== id) throw new Error("Reminder identity mismatch");
+      if (data.id !== id || taskPlanDeliveryId(data.journalOperationRef) !== id)
+        throw new Error("Reminder identity mismatch");
       return { data, version: stored.version };
     } catch {
       throw new HuhuError("WRITE_PARTIAL", "自动化提醒记录损坏", { details: { id } });
@@ -349,7 +447,11 @@ export class ReminderDeliveries {
 
   private async save(data: ReminderRecord, expectedVersion: string | null, beforeCommit?: () => void): Promise<Stored> {
     this.lifetime.signal.throwIfAborted();
-    const { version } = await this.files.write(`${directory}/${data.id}.json`, Buffer.from(JSON.stringify(data) + "\n"), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
+    const { version } = await this.files.write(
+      `${directory}/${data.id}.json`,
+      Buffer.from(JSON.stringify(data) + "\n"),
+      { expectedVersion, ...(beforeCommit && { beforeCommit }) },
+    );
     return { data, version };
   }
 
@@ -362,7 +464,10 @@ export class ReminderDeliveries {
   }
 
   private current(data: ReminderRecord): boolean {
-    return Boolean(this.taskPlanCurrent?.(data.journalOccurrenceId) && (data.source !== "task-reminder" || (data.targetTask && this.taskAvailable(data.targetTask))));
+    return Boolean(
+      this.taskPlanCurrent?.(data.journalOccurrenceId) &&
+      (data.source !== "task-reminder" || (data.targetTask && this.taskAvailable(data.targetTask))),
+    );
   }
 
   private async createTask(
@@ -374,7 +479,17 @@ export class ReminderDeliveries {
     const tasks = this.tasks();
     if (!tasks) throw errors.pluginDisabled("tasks");
     try {
-      await tasks.createFromRule({ taskId: reminderTaskId(data.id), ruleId: data.ruleId, occurrenceId: data.journalOccurrenceId, title: data.text.slice(0, 200), body: data.taskBody, execution: null }, beforeCommit);
+      await tasks.createFromRule(
+        {
+          taskId: reminderTaskId(data.id),
+          ruleId: data.ruleId,
+          occurrenceId: data.journalOccurrenceId,
+          title: data.text.slice(0, 200),
+          body: data.taskBody,
+          execution: null,
+        },
+        beforeCommit,
+      );
       return "created";
     } catch (error) {
       if (!isHuhuError(error) || !["NOT_FOUND", "VERSION_CONFLICT"].includes(error.code)) throw error;
@@ -398,8 +513,19 @@ export class ReminderDeliveries {
     const stableNotification = notificationId(id);
     if (row.data.notification === "pending" && this.current(row.data)) {
       const source = row.data;
-      if (source.source === "focus-deadline" && source.scheduledFor && !this.focus?.settle({ planId: source.ruleId, revision: source.ruleVersion, scheduledFor: source.scheduledFor }, source.journalOccurrenceId)) return source;
-      row = await this.save({ ...row.data, notification: "sending", ...(source.source === "focus-deadline" && { focusSettled: true }) }, row.version);
+      if (
+        source.source === "focus-deadline" &&
+        source.scheduledFor &&
+        !this.focus?.settle(
+          { planId: source.ruleId, revision: source.ruleVersion, scheduledFor: source.scheduledFor },
+          source.journalOccurrenceId,
+        )
+      )
+        return source;
+      row = await this.save(
+        { ...row.data, notification: "sending", ...(source.source === "focus-deadline" && { focusSettled: true }) },
+        row.version,
+      );
       this.lifetime.signal.throwIfAborted();
       if (this.current(row.data)) {
         try {
@@ -419,7 +545,10 @@ export class ReminderDeliveries {
       }
     }
     if (row.data.notification === "sending") {
-      row = await this.save({ ...row.data, notification: this.notifications.has(stableNotification) ? "sent" : "unknown" }, row.version);
+      row = await this.save(
+        { ...row.data, notification: this.notifications.has(stableNotification) ? "sent" : "unknown" },
+        row.version,
+      );
     }
     if (row.data.task === "pending" && this.current(row.data)) {
       if (!this.tasks()) return row.data;
@@ -445,12 +574,24 @@ export class ReminderDeliveries {
         this.lifetime.signal.throwIfAborted();
         row = await this.save({ ...row.data, comment: await this.commentTask(row.data, taskId) }, row.version);
       }
-    } else if (row.data.comment === "pending" && row.data.targetTask && this.readComment?.(row.data.targetTask, commentId(id), row.data.text)) {
+    } else if (
+      row.data.comment === "pending" &&
+      row.data.targetTask &&
+      this.readComment?.(row.data.targetTask, commentId(id), row.data.text)
+    ) {
       // Older interrupted attempts recorded only "pending", even after a successful comment write.
       row = await this.save({ ...row.data, comment: "written" }, row.version);
     }
-    const cancelled = row.data.cancelled || ((row.data.notification === "pending" || row.data.task === "pending" || row.data.comment === "pending") && !this.current(row.data));
-    const completed = (await this.save({ ...row.data, ...(cancelled && { cancelled }), finishedAt: this.now().toISOString() }, row.version)).data;
+    const cancelled =
+      row.data.cancelled ||
+      ((row.data.notification === "pending" || row.data.task === "pending" || row.data.comment === "pending") &&
+        !this.current(row.data));
+    const completed = (
+      await this.save(
+        { ...row.data, ...(cancelled && { cancelled }), finishedAt: this.now().toISOString() },
+        row.version,
+      )
+    ).data;
     return completed;
   }
 
@@ -463,7 +604,9 @@ export class ReminderDeliveries {
         trigger.assertCurrent?.();
         const { revision, title, taskId, source, effect } = trigger.plan;
         const { journalOccurrenceId, journalOperationRef } = trigger.plan;
-        const current = this.taskPlanCurrent?.(journalOccurrenceId) && (source !== "task-reminder" || (taskId && this.taskAvailable(taskId)));
+        const current =
+          this.taskPlanCurrent?.(journalOccurrenceId) &&
+          (source !== "task-reminder" || (taskId && this.taskAvailable(taskId)));
         if (!this.owner || !current) return null;
         return this.save(
           {
@@ -478,7 +621,8 @@ export class ReminderDeliveries {
             finishedAt: null,
             text: title,
             taskBody: taskId ? `${title}\n\n相关任务：[[${this.taskPath(taskId) ?? taskId}]]` : title,
-            notificationModule: source === "task-reminder" ? "tasks" : source === "focus-deadline" ? "home" : "automations",
+            notificationModule:
+              source === "task-reminder" ? "tasks" : source === "focus-deadline" ? "home" : "automations",
             notification: effect === "notification" || effect === "both" ? "pending" : "disabled",
             task: effect === "task" || effect === "both" ? "pending" : "disabled",
             ...(effect === "comment" && { comment: "pending" }),

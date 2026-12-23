@@ -14,9 +14,9 @@
 - 仅删除确认过期（31 项仅出现一次 + 30 项未命中）的 61 条 CSS 重复基线；剩余 27 条活重复留待 `16` 经 AST+渲染复核后逐条收敛。
 
 ## 验收
-- [ ] `<PasswordInput>`（显隐+高熵生成）、`<ConfirmDialog>`（遮罩内按外放不误关+Esc 回焦）、`<ConflictResolver>`（字段级对比+复制抢救）、`<KeyValueGrid>`、`<ShortcutKbd>`（Win/Linux `Ctrl` vs macOS `⌘`）均有独立单测通过，且不破坏原生密码自动填充与 IME 输入。
-- [ ] 全仓检索确认 `@huhu/ui/git-history` 零残留引用，`oxlint` 新增规则能拦截引擎层重新导入 `@huhu/ui/**`（附负向违规用例验证）。
-- [ ] `css-duplicates-baseline.json` 61 条过期基线清零，运行现有 CSS 检查脚本（`scripts/check-css-classes.mjs`）通过，`vendor-overrides.css` 与七层 `@layer` 首行声明完好。
+- [x] `<PasswordInput>`（显隐+高熵生成）、`<ConfirmDialog>`（遮罩内按外放不误关+Esc 回焦）、`<ConflictResolver>`（字段级对比+复制抢救）、`<KeyValueGrid>`、`<ShortcutKbd>`（Win/Linux `Ctrl` vs macOS `⌘`）均有独立单测通过，且不破坏原生密码自动填充与 IME 输入。
+- [x] 全仓检索确认 `@huhu/ui/git-history` 零残留引用，`oxlint` 新增规则能拦截引擎层重新导入 `@huhu/ui/**`（附负向违规用例验证）。
+- [x] `css-duplicates-baseline.json` 61 条过期基线清零，运行现有 CSS 检查脚本（`scripts/check-css-classes.mjs`）通过，`vendor-overrides.css` 与七层 `@layer` 首行声明完好。
 
 ## 验证入口
 - 实施者运行新增及受影响的 `@huhu/ui` 与 `versioning` 定向单测：`pnpm exec vitest run <测试文件>`（逐文件）；运行 `node scripts/check-css-classes.mjs`。

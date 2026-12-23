@@ -1,12 +1,25 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { archiveSegments, KnowledgePolicy, KnowledgePurpose, errors, type KnowledgeSource, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
+import {
+  archiveSegments,
+  KnowledgePolicy,
+  KnowledgePurpose,
+  errors,
+  type KnowledgeSource,
+  type KnowledgeVaultPurposeRule,
+} from "@huhu/contracts";
 import { normalizeRelPath, protectedKindOf, resolveReadableAsset, type VaultFiles } from "@huhu/vault";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
 export const knowledgePolicyPath = `${KNOWLEDGE_DIR}/governance/policy.json`;
-export const initialKnowledgePolicy = { revision: "r0", grants: [], vaultRules: [], policyEpoch: 0, deletionEpoch: 0 } satisfies ReturnType<typeof KnowledgePolicy.parse>;
+export const initialKnowledgePolicy = {
+  revision: "r0",
+  grants: [],
+  vaultRules: [],
+  policyEpoch: 0,
+  deletionEpoch: 0,
+} satisfies ReturnType<typeof KnowledgePolicy.parse>;
 
 export function vaultPurposeRules(view: KnowledgeSnapshot): KnowledgeVaultPurposeRule[] {
   const file = view.read(knowledgePolicyPath);
@@ -18,19 +31,27 @@ export function withinVaultPurposePath(relative: string, directory: string | nul
 }
 
 export function eligibleVaultPurposePath(relative: string) {
-  return archiveSegments(relative) !== null || (!protectedKindOf(relative) && !relative.split("/").some((segment) => segment.startsWith(".")));
+  return (
+    archiveSegments(relative) !== null ||
+    (!protectedKindOf(relative) && !relative.split("/").some((segment) => segment.startsWith(".")))
+  );
 }
 
 function realVaultPath(files: VaultFiles, relative: string) {
   const resolved = resolveReadableAsset(files.root, relative);
-  if (path.relative(realpathSync(files.root), resolved).split(path.sep).join("/") !== relative) throw errors.invalidInput("请选择 Vault 内的实际路径");
+  if (path.relative(realpathSync(files.root), resolved).split(path.sep).join("/") !== relative)
+    throw errors.invalidInput("请选择 Vault 内的实际路径");
   return lstatSync(resolved);
 }
 
 export function validateVaultPurposeRule(files: VaultFiles, rule: KnowledgeVaultPurposeRule) {
   const relative = rule.path;
   if (relative === null) return;
-  if (normalizeRelPath(relative) !== relative || !eligibleVaultPurposePath(relative) || !realVaultPath(files, relative).isDirectory()) {
+  if (
+    normalizeRelPath(relative) !== relative ||
+    !eligibleVaultPurposePath(relative) ||
+    !realVaultPath(files, relative).isDirectory()
+  ) {
     throw errors.invalidInput("请选择 Vault 内的普通目录");
   }
 }
@@ -47,11 +68,23 @@ export function regularVaultPurposeFile(files: VaultFiles, relative: string) {
 export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles) {
   const rules = vaultPurposeRules(view).sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
   const identities = rules.length
-    ? new Map(Object.entries(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}") as Record<string, string>).map(([relative, id]) => [id, relative]))
+    ? new Map(
+        Object.entries(
+          JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}") as Record<
+            string,
+            string
+          >,
+        ).map(([relative, id]) => [id, relative]),
+      )
     : new Map<string, string>();
-  const match = (relative: string) => (eligibleVaultPurposePath(relative) ? rules.filter(({ path }) => withinVaultPurposePath(relative, path)) : []);
-  const permits = (matching: readonly KnowledgeVaultPurposeRule[], purpose: (typeof KnowledgePurpose.options)[number]) =>
-    !matching.some((rule) => rule.permissions[purpose] === false) && matching.some((rule) => rule.permissions[purpose] === true);
+  const match = (relative: string) =>
+    eligibleVaultPurposePath(relative) ? rules.filter(({ path }) => withinVaultPurposePath(relative, path)) : [];
+  const permits = (
+    matching: readonly KnowledgeVaultPurposeRule[],
+    purpose: (typeof KnowledgePurpose.options)[number],
+  ) =>
+    !matching.some((rule) => rule.permissions[purpose] === false) &&
+    matching.some((rule) => rule.permissions[purpose] === true);
   const checked = new Map<string, boolean>();
   return {
     rules,
@@ -70,7 +103,8 @@ export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles)
       const key = JSON.stringify([relative, source.contentHash]);
       const prior = checked.get(key);
       if (prior !== undefined) return prior;
-      const stat = regularVaultPurposeFile(files, relative) && lstatSync(files.abs(relative), { throwIfNoEntry: false });
+      const stat =
+        regularVaultPurposeFile(files, relative) && lstatSync(files.abs(relative), { throwIfNoEntry: false });
       const bytes = stat && stat.size <= 10 * 1024 * 1024 ? files.read(relative)?.bytes : undefined;
       const verified = !!bytes && hashKnowledgeBytes(bytes) === source.contentHash;
       checked.set(key, verified);
@@ -83,9 +117,20 @@ export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles)
       const locator = { kind: "vault" as const, path: relative };
       if (source.admittedHash !== null) return relative === source.locator.path ? source : { ...source, locator };
       if (!matching.length) return source;
-      const permissions = Object.fromEntries(KnowledgePurpose.options.map((purpose) => [purpose, permits(matching, purpose)]));
-      const admittedHash = Object.values(permissions).some(Boolean) && regularVaultPurposeFile(files, relative) ? source.contentHash : null;
-      return { ...source, locator, scope: matching.find((rule) => rule.scope !== undefined)?.scope ?? source.scope, permissions, admittedHash };
+      const permissions = Object.fromEntries(
+        KnowledgePurpose.options.map((purpose) => [purpose, permits(matching, purpose)]),
+      );
+      const admittedHash =
+        Object.values(permissions).some(Boolean) && regularVaultPurposeFile(files, relative)
+          ? source.contentHash
+          : null;
+      return {
+        ...source,
+        locator,
+        scope: matching.find((rule) => rule.scope !== undefined)?.scope ?? source.scope,
+        permissions,
+        admittedHash,
+      };
     },
   };
 }

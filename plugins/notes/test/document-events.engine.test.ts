@@ -13,14 +13,23 @@ test.each(["shared.md", "shared.html"])("保存 %s 通知同库其他编辑会�
   const running = await boot({ vaultPath: root, create: true });
   const client: SessionEngine = {
     async call<T>(capability: string, input: unknown): Promise<T> {
-      const result = await running.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await running.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!result.ok) throw new Error(result.error.code);
       return result.data as T;
     },
   };
   const options = { engine: client, autosave: () => false, pollMs: 0 };
   const writer: SessionEngine = { call: client.call };
-  const clean = new DocumentSession({ ...options, engine: writer, id: { vaultId: running.vault.id, path: file, epoch: 1 } });
+  const clean = new DocumentSession({
+    ...options,
+    engine: writer,
+    id: { vaultId: running.vault.id, path: file, epoch: 1 },
+  });
   const dirty = new DocumentSession({ ...options, id: { vaultId: running.vault.id, path: file, epoch: 2 } });
   const events: { path: string; writeId?: string }[] = [];
   const deltas: NoteIndexDelta[] = [];
@@ -41,21 +50,41 @@ test.each(["shared.md", "shared.html"])("保存 %s 通知同库其他编辑会�
     dirty.setText("my unsaved input");
     const otherWriteId = randomUUID();
     const baseline = await client.call<VaultIndexSnapshot>("vault.indexSnapshot", {});
-    await client.call("notes.save", { path: `./${file}`, text: "from another workbench", expectedVersion: version, writeId: otherWriteId });
+    await client.call("notes.save", {
+      path: `./${file}`,
+      text: "from another workbench",
+      expectedVersion: version,
+      writeId: otherWriteId,
+    });
     expect(readFileSync(path.join(root, file), "utf8")).toBe("from another workbench");
     expect(events).toEqual([{ path: file, writeId: otherWriteId }]);
     const current = await client.call<VaultIndexSnapshot>("vault.indexSnapshot", {});
-    expect(deltas).toEqual([{ before: baseline.revision, revision: current.revision, entry: current.entries.find(({ path }) => path === file), tagsChanged: false }]);
+    expect(deltas).toEqual([
+      {
+        before: baseline.revision,
+        revision: current.revision,
+        entry: current.entries.find(({ path }) => path === file),
+        tagsChanged: false,
+      },
+    ]);
     expect(current.revision).toBe(baseline.revision + 1);
     await expect.poll(() => clean.currentText()).toBe("from another workbench");
-    await expect.poll(dirty.getSnapshot).toMatchObject({ text: "my unsaved input", state: "conflict", hasUnsaved: true });
-    await expect(client.call("notes.save", { path: file, text: "stale", expectedVersion: version })).rejects.toThrow("VERSION_CONFLICT");
+    await expect
+      .poll(dirty.getSnapshot)
+      .toMatchObject({ text: "my unsaved input", state: "conflict", hasUnsaved: true });
+    await expect(client.call("notes.save", { path: file, text: "stale", expectedVersion: version })).rejects.toThrow(
+      "VERSION_CONFLICT",
+    );
     expect(events).toEqual([{ path: file, writeId: otherWriteId }]);
     expect(readFileSync(path.join(root, file), "utf8")).toBe("from another workbench");
     clean.setText("saved by the subscribed editor");
     const calls = vi.spyOn(writer, "call");
     expect(await clean.save()).toBe(true);
-    expect(clean.getSnapshot()).toMatchObject({ text: "saved by the subscribed editor", state: "saved", hasUnsaved: false });
+    expect(clean.getSnapshot()).toMatchObject({
+      text: "saved by the subscribed editor",
+      state: "saved",
+      hasUnsaved: false,
+    });
     expect(dirty.getSnapshot()).toMatchObject({ text: "my unsaved input", state: "conflict", hasUnsaved: true });
     expect(events).toEqual([
       { path: file, writeId: otherWriteId },
@@ -77,7 +106,12 @@ test.each(["shared.md", "shared.html"])("保存 %s 通知同库其他编辑会�
     await Promise.all(calls.mock.results.map(({ value }) => value));
 
     expect(readFileSync(path.join(root, file), "utf8")).toBe("A");
-    expect(clean.getSnapshot()).toMatchObject({ text: "B", baseVersion: savedVersion, state: "dirty", hasUnsaved: true });
+    expect(clean.getSnapshot()).toMatchObject({
+      text: "B",
+      baseVersion: savedVersion,
+      state: "dirty",
+      hasUnsaved: true,
+    });
     expect(calls).not.toHaveBeenCalled();
     calls.mockRestore();
     expect(await clean.save()).toBe(true);

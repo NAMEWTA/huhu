@@ -1,17 +1,61 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { archiveSegments, errors, isWorkbenchCaller, KINDS, VaultIndexEntrySchema, VaultIndexSnapshotSchema, VaultListInput, VaultListOutput, VaultReadRangeInput, VaultReadRangeOutput } from "@huhu/contracts";
-import { isVaultLocalPath, isModuleDocument, listDir, machineId, normalizeRelPath, OperationLog, protectedKindOf, readAsset, resolveReadableAsset, VaultIndex, type Vault } from "@huhu/vault";
+import {
+  archiveSegments,
+  errors,
+  isWorkbenchCaller,
+  KINDS,
+  VaultIndexEntrySchema,
+  VaultIndexSnapshotSchema,
+  VaultListInput,
+  VaultListOutput,
+  VaultReadRangeInput,
+  VaultReadRangeOutput,
+} from "@huhu/contracts";
+import {
+  isVaultLocalPath,
+  isModuleDocument,
+  listDir,
+  machineId,
+  normalizeRelPath,
+  OperationLog,
+  protectedKindOf,
+  readAsset,
+  resolveReadableAsset,
+  VaultIndex,
+  type Vault,
+} from "@huhu/vault";
 import { z } from "zod";
 import type { CapabilityRegistry } from "./define.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
-const DOMAIN_BY_DIR: Record<string, string> = Object.fromEntries(Object.values(KINDS).map((k) => [k.dir, k.plugin === "tasks" ? "tasks" : k.plugin === "notes" ? "comments" : k.dir === "Automations" ? "automations" : "runs"]));
+const DOMAIN_BY_DIR: Record<string, string> = Object.fromEntries(
+  Object.values(KINDS).map((k) => [
+    k.dir,
+    k.plugin === "tasks"
+      ? "tasks"
+      : k.plugin === "notes"
+        ? "comments"
+        : k.dir === "Automations"
+          ? "automations"
+          : "runs",
+  ]),
+);
 /** .huhu 下不作为“受管数据”列出的目录：运行态、历史仓库、缓存、草稿/回收站/操作日志（可靠性材料）、保险箱密文、界面状态。 */
-const HIDDEN_STATE_DIRS = new Set(["runtime", "history", "cache", "drafts", "operations", "safe", "ui", "diagnostics", "tmp"]);
+const HIDDEN_STATE_DIRS = new Set([
+  "runtime",
+  "history",
+  "cache",
+  "drafts",
+  "operations",
+  "safe",
+  "ui",
+  "diagnostics",
+  "tmp",
+]);
 const MANAGED_EXT = new Set([".md", ".json"]);
 const MAX_MANAGED = 20_000;
 const VAULT_INFO_PATH = ".huhu/vault.json";
@@ -45,7 +89,8 @@ function assertPublicFile(root: string, relative: string): void {
   for (const part of normalized.split("/")) {
     current = path.join(current, part);
     const entry = lstatSync(current);
-    if (entry.isSymbolicLink() || (entry.isFile() && entry.nlink !== 1)) throw errors.permissionDenied("外部入口不能读取链接");
+    if (entry.isSymbolicLink() || (entry.isFile() && entry.nlink !== 1))
+      throw errors.permissionDenied("外部入口不能读取链接");
   }
   if (!lstatSync(current).isFile()) throw errors.notFound("普通文件");
 }
@@ -67,7 +112,8 @@ function walkState(root: string, dir: string, out: { path: string; size: number;
   for (const e of names) {
     if (out.length >= MAX_MANAGED) return;
     const rel = `${dir}/${e.name}`;
-    if (isVaultLocalPath(rel) || isModuleDocument(rel) || rel === ".huhu/ssh/credentials" || rel === ".huhu/ssh/hosts") continue;
+    if (isVaultLocalPath(rel) || isModuleDocument(rel) || rel === ".huhu/ssh/credentials" || rel === ".huhu/ssh/hosts")
+      continue;
     if (e.isDirectory()) {
       if (dir === ".huhu" && HIDDEN_STATE_DIRS.has(e.name)) continue;
       if (e.name === "backups") continue;
@@ -127,8 +173,16 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       ...durableExternal,
       exposable: true,
       defaultExposed: false,
-      input: z.strictObject({ name: z.string().optional(), description: z.string().optional(), vaultId: z.string().optional(), expectedVersion: z.string().optional() }),
-      output: z.union([z.object({ name: z.string(), description: z.string() }), z.object({ vaultId: z.string(), version: z.string() })]),
+      input: z.strictObject({
+        name: z.string().optional(),
+        description: z.string().optional(),
+        vaultId: z.string().optional(),
+        expectedVersion: z.string().optional(),
+      }),
+      output: z.union([
+        z.object({ name: z.string(), description: z.string() }),
+        z.object({ vaultId: z.string(), version: z.string() }),
+      ]),
       handler: ({ caller }, i) => {
         const workbench = isWorkbenchCaller(caller);
         if (!workbench) {
@@ -137,7 +191,10 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
           const version = infoVersion();
           if (!version || i.expectedVersion !== version) throw errors.versionConflict(version ?? "missing");
         }
-        const r = vault.updateInfo({ ...(i.name !== undefined ? { name: i.name } : {}), ...(i.description !== undefined ? { description: i.description } : {}) });
+        const r = vault.updateInfo({
+          ...(i.name !== undefined ? { name: i.name } : {}),
+          ...(i.description !== undefined ? { description: i.description } : {}),
+        });
         return workbench ? { name: r.name, description: r.description } : { vaultId: r.id, version: infoVersion()! };
       },
     }),
@@ -149,7 +206,12 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       input: z.object({}),
-      output: z.object({ root: z.string(), readOnly: z.boolean(), description: z.string(), engineDevice: z.string().optional() }),
+      output: z.object({
+        root: z.string(),
+        readOnly: z.boolean(),
+        description: z.string(),
+        engineDevice: z.string().optional(),
+      }),
       handler: ({ caller }) => ({
         root: vault.root,
         readOnly: vault.readOnly,
@@ -175,7 +237,10 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: VaultIndexSnapshotSchema,
       exposable: false,
       defaultExposed: false,
-      handler: (c) => ({ revision: c.knowledge && c.caller !== "desktop" ? 0 : index.treeRevision, entries: index.entries().filter((entry) => c.knowledge?.allowPath(entry.path) ?? true) }),
+      handler: (c) => ({
+        revision: c.knowledge && c.caller !== "desktop" ? 0 : index.treeRevision,
+        entries: index.entries().filter((entry) => c.knowledge?.allowPath(entry.path) ?? true),
+      }),
     }),
     registerKernelCapability(registry, {
       name: "vault.list",
@@ -188,7 +253,13 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: (c, i) => {
         if (!isWorkbenchCaller(c.caller) && i.includeProtected) throw errors.invalidInput("外部入口不能列出受保护目录");
-        return listDir(vault.root, i.dir, { archive: isWorkbenchCaller(c.caller), cursor: i.cursor, limit: i.limit, includeProtected: i.includeProtected, ...(c.knowledge && { allow: c.knowledge.allowPath }) });
+        return listDir(vault.root, i.dir, {
+          archive: isWorkbenchCaller(c.caller),
+          cursor: i.cursor,
+          limit: i.limit,
+          includeProtected: i.includeProtected,
+          ...(c.knowledge && { allow: c.knowledge.allowPath }),
+        });
       },
     }),
     registerKernelCapability(registry, {
@@ -203,7 +274,15 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       handler: ({ caller }, i) => {
         assertReadableFile(vault, i.path, isWorkbenchCaller(caller));
         const { bytes, size, version } = readAsset(vault.root, i.path, i.offset, i.length, i.expectedVersion);
-        return { path: i.path, offset: i.offset, length: bytes.length, size, version, base64: bytes.toString("base64"), eof: i.offset + bytes.length >= size };
+        return {
+          path: i.path,
+          offset: i.offset,
+          length: bytes.length,
+          size,
+          version,
+          base64: bytes.toString("base64"),
+          eof: i.offset + bytes.length >= size,
+        };
       },
     }),
     registerKernelCapability(registry, {
@@ -212,21 +291,30 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       scope: "read",
       risk: "high",
       input: z.object({}),
-      output: z.object({ files: z.array(z.object({ path: z.string(), domain: z.string(), size: z.number(), mtimeMs: z.number() })), truncated: z.boolean() }),
+      output: z.object({
+        files: z.array(z.object({ path: z.string(), domain: z.string(), size: z.number(), mtimeMs: z.number() })),
+        truncated: z.boolean(),
+      }),
       exposable: true,
       defaultExposed: false,
       handler: ({ caller, knowledge }) => {
         const files: { path: string; domain: string; size: number; mtimeMs: number }[] = [];
         const workbench = isWorkbenchCaller(caller);
         for (const e of index.entries()) {
-          if (e.type !== "file" || !MANAGED_EXT.has(path.extname(e.path).toLowerCase()) || (!workbench && protectedKindOf(e.path))) continue;
+          if (
+            e.type !== "file" ||
+            !MANAGED_EXT.has(path.extname(e.path).toLowerCase()) ||
+            (!workbench && protectedKindOf(e.path))
+          )
+            continue;
           if (knowledge && !knowledge.allowPath(e.path)) continue;
           files.push({ path: e.path, domain: domainOf(e.path), size: e.size, mtimeMs: e.mtimeMs });
         }
         if (workbench) {
           const state: { path: string; size: number; mtimeMs: number }[] = [];
           walkState(vault.root, ".huhu", state);
-          for (const f of state) if (!knowledge || knowledge.allowPath(f.path)) files.push({ ...f, domain: domainOf(f.path) });
+          for (const f of state)
+            if (!knowledge || knowledge.allowPath(f.path)) files.push({ ...f, domain: domainOf(f.path) });
         }
         files.sort((a, b) => a.path.localeCompare(b.path));
         return { files: files.slice(0, MAX_MANAGED), truncated: files.length > MAX_MANAGED };
@@ -238,7 +326,15 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       scope: "read",
       risk: "high",
       input: z.object({ opIds: z.array(z.string()).max(1000).optional() }),
-      output: z.array(z.object({ opId: z.string(), kind: z.string(), state: z.string(), createdAt: z.string(), attention: z.array(z.string()) })),
+      output: z.array(
+        z.object({
+          opId: z.string(),
+          kind: z.string(),
+          state: z.string(),
+          createdAt: z.string(),
+          attention: z.array(z.string()),
+        }),
+      ),
       exposable: true,
       defaultExposed: false,
       // 未完成操作：写到一半的多文件操作（prepared）与需要人工处理的（needs_attention）；用于数据页与“关闭前备份”
@@ -246,20 +342,53 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         new OperationLog(vault.files, path.join(vault.stateDir, "operations"))
           .list()
           .filter((o) => o.state === "prepared" || o.state === "needs_attention")
-          .filter((o) => !knowledge || o.steps.every(({ path, from }) => knowledge.allowPath(path) && (!from || knowledge.allowPath(from))))
-          .filter((o) => (!opIds || opIds.includes(o.opId)) && (isWorkbenchCaller(caller) || publicOperationKinds.has(o.kind)))
-          .map((o) => ({ opId: o.opId, kind: o.kind, state: o.state, createdAt: o.createdAt, attention: isWorkbenchCaller(caller) ? (o.attention ?? []) : [] })),
+          .filter(
+            (o) =>
+              !knowledge ||
+              o.steps.every(({ path, from }) => knowledge.allowPath(path) && (!from || knowledge.allowPath(from))),
+          )
+          .filter(
+            (o) =>
+              (!opIds || opIds.includes(o.opId)) && (isWorkbenchCaller(caller) || publicOperationKinds.has(o.kind)),
+          )
+          .map((o) => ({
+            opId: o.opId,
+            kind: o.kind,
+            state: o.state,
+            createdAt: o.createdAt,
+            attention: isWorkbenchCaller(caller) ? (o.attention ?? []) : [],
+          })),
     }),
     registerKernelCapability(registry, {
       name: "vault.search",
       plugin: "kernel",
       scope: "read",
-      input: z.object({ query: z.string().min(1), kind: z.string().optional(), limit: z.number().int().min(1).max(200).default(50) }),
-      output: z.object({ indexing: z.boolean(), hits: z.array(z.object({ path: z.string(), kind: z.string(), id: z.string().optional(), title: z.string(), score: z.number(), archive: z.boolean() })) }),
+      input: z.object({
+        query: z.string().min(1),
+        kind: z.string().optional(),
+        limit: z.number().int().min(1).max(200).default(50),
+      }),
+      output: z.object({
+        indexing: z.boolean(),
+        hits: z.array(
+          z.object({
+            path: z.string(),
+            kind: z.string(),
+            id: z.string().optional(),
+            title: z.string(),
+            score: z.number(),
+            archive: z.boolean(),
+          }),
+        ),
+      }),
       exposable: true,
       defaultExposed: false,
       handler: (c, i) => {
-        const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}), ...(c.knowledge?.filterSearch && { allow: c.knowledge.allowPath }) });
+        const r = index.query(i.query, {
+          limit: i.limit,
+          ...(i.kind ? { kind: i.kind } : {}),
+          ...(c.knowledge?.filterSearch && { allow: c.knowledge.allowPath }),
+        });
         return { ...r, hits: r.hits.map((h) => ({ ...h, archive: Boolean(archiveSegments(h.path)) })) }; // 档案是普通笔记，另加标记供命令面板分组
       },
     }),
@@ -275,7 +404,14 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       handler: ({ caller }, i) => {
         const workbench = isWorkbenchCaller(caller);
         assertReadableFile(vault, i.path, workbench);
-        const { bytes, size, version } = readAsset(vault.root, i.path, 0, MAX_READ_BYTES, i.expectedVersion, MAX_READ_BYTES);
+        const { bytes, size, version } = readAsset(
+          vault.root,
+          i.path,
+          0,
+          MAX_READ_BYTES,
+          i.expectedVersion,
+          MAX_READ_BYTES,
+        );
         return { path: i.path, base64: bytes.toString("base64"), size, ...(!workbench && { version }) };
       },
     }),

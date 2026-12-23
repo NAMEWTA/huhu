@@ -1,4 +1,5 @@
-import { Disclosure, formatVaultInstant, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Disclosure, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCapability } from "../engine-client/react.js";
@@ -54,12 +55,22 @@ export function AboutPage() {
         ) : (
           <>
             {row(c.app, `${info.name} ${info.version}`, "about-version")}
-            {info.commit ? row("构建", `${info.commit}${info.builtAt ? ` · ${formatVaultInstant(info.builtAt, zone, { includeYear: true })}` : ""}`, "about-build") : null}
+            {info.commit
+              ? row(
+                  "构建",
+                  `${info.commit}${info.builtAt ? ` · ${formatVaultInstant(info.builtAt, zone, { includeYear: true })}` : ""}`,
+                  "about-build",
+                )
+              : null}
             {row(c.platform, `${info.platform} / ${info.arch}`, "about-platform")}
             {row("Electron", info.electron, "about-electron")}
             {row("Chromium", info.chrome, "about-chrome")}
             {row("Node.js", info.node, "about-node")}
-            {row("Herdr Core", core.data?.state === "connected" && core.data.version ? core.data.version : c.coreUnavailable, "about-herdr")}
+            {row(
+              "Herdr Core",
+              core.data?.state === "connected" && core.data.version ? core.data.version : c.coreUnavailable,
+              "about-herdr",
+            )}
           </>
         )}
       </SettingsGroup>

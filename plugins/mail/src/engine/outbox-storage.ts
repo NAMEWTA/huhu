@@ -11,27 +11,52 @@ const outboxDirectory = ".huhu/mail/outbox";
 export const outboxRecordPath = (operationId: string) => `${outboxDirectory}/${operationId}.json`;
 export const isOutboxRecordPath = (relative: string) => /^\.huhu\/mail\/outbox\/[a-f0-9]{64}\.json$/.test(relative);
 export const operationIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
-export const messageId = z.string().regex(/^<[0-9a-f-]{36}@huhu\.local>$/);
-const identity = z.strictObject({ format: z.literal(1), operationId: operationIdSchema, draftId: uuid, revision: uuid, messageId });
-export const lineage = z.strictObject({ parentOperationId: operationIdSchema, parentMessageId: messageId, originalOperationId: operationIdSchema, originalMessageId: messageId });
+export const messageId = z
+  .string()
+  .regex(/^<[0-9a-f-]{36}@[a-z0-9.-]+>$/i)
+  .refine((id) => z.email().safeParse(id.slice(1, -1)).success);
+const identity = z.strictObject({
+  format: z.literal(1),
+  operationId: operationIdSchema,
+  draftId: uuid,
+  revision: uuid,
+  messageId,
+});
+export const lineage = z.strictObject({
+  parentOperationId: operationIdSchema,
+  parentMessageId: messageId,
+  originalOperationId: operationIdSchema,
+  originalMessageId: messageId,
+});
+const renderedPart = z.string().max(2 * 1024 * 1024);
+export const renderedBody = z.strictObject({ text: renderedPart, html: renderedPart });
 const intentSchema = identity.extend({
   retry: lineage.optional(),
   claimedAt: z.iso.datetime(),
   from: z.email(),
   auth: z.enum(["password", "app-password", "oauth2"]),
   graph: z.strictObject({ clientId: z.string().min(1), subject: z.string().min(1) }).optional(),
-  smtp: z.strictObject({ host: z.string().min(1), port: z.number().int().min(1).max(65_535), security: z.enum(["tls", "starttls", "none"]) }),
+  smtp: z.strictObject({
+    host: z.string().min(1),
+    port: z.number().int().min(1).max(65_535),
+    security: z.enum(["tls", "starttls", "none"]),
+  }),
   draft: storedDraftContent,
-  text: z.string().max(2 * 1024 * 1024),
+  text: renderedPart,
   result: smtpResultSchema.safeExtend({ finishedAt: z.iso.datetime() }).nullable(),
 });
 const deletedSchema = identity.extend({
   deleted: z.literal(true),
-  retry: z.strictObject({ parentOperationId: operationIdSchema, recipientKeys: z.array(operationIdSchema).min(1).max(3_000) }).optional(),
+  retry: z
+    .strictObject({ parentOperationId: operationIdSchema, recipientKeys: z.array(operationIdSchema).min(1).max(3_000) })
+    .optional(),
   evidence: z
     .strictObject({
       claimedAt: z.iso.datetime(),
-      outcome: z.union([intentSchema.shape.result.unwrap(), z.strictObject({ reason: z.literal("result-not-recorded"), recipients: smtpResultSchema.shape.recipients })]),
+      outcome: z.union([
+        intentSchema.shape.result.unwrap(),
+        z.strictObject({ reason: z.literal("result-not-recorded"), recipients: smtpResultSchema.shape.recipients }),
+      ]),
     })
     .optional(),
 });
@@ -43,15 +68,20 @@ const hash = (fields: string[]) => createHash("sha256").update(fields.join("\0")
 // Vault-relative storage scopes the claim. Restoring a Vault preserves its existing operations.
 export const operationIdFor = (draftId: string, revision: string) => hash(["mail-submit", draftId, revision]);
 // A deleted child keeps this parent-scoped claim without retaining the address in clear text.
-export const retryRecipientKey = (parentOperationId: string, address: string) => hash(["mail-retry-recipient", parentOperationId, address]);
-export const retryOperationIdFor = (parentOperationId: string, draftId: string, revision: string, keys: string[]) => hash(["mail-retry", parentOperationId, draftId, revision, ...keys.toSorted()]);
+export const retryRecipientKey = (parentOperationId: string, address: string) =>
+  hash(["mail-retry-recipient", parentOperationId, address]);
+export const retryOperationIdFor = (parentOperationId: string, draftId: string, revision: string, keys: string[]) =>
+  hash(["mail-retry", parentOperationId, draftId, revision, ...keys.toSorted()]);
 
 export function recipientsOf({ to, cc, bcc }: StoredDraftContent): string[] {
   return [...to, ...cc, ...bcc];
 }
 
 export function hasSameRecipients(result: MailSmtpResult, addresses: string[]): boolean {
-  return result.recipients.length === addresses.length && result.recipients.every((recipient, index) => recipient.address === addresses[index]);
+  return (
+    result.recipients.length === addresses.length &&
+    result.recipients.every((recipient, index) => recipient.address === addresses[index])
+  );
 }
 
 export function selectedRecipientKeys(record: OutboxRecord): string[] {
@@ -64,13 +94,25 @@ export function selectedRecipientKeys(record: OutboxRecord): string[] {
 export function parseOutboxRecord(value: unknown, operationId?: string): OutboxRecord {
   const record = outboxRecordSchema.parse(value);
   const { draftId, revision, retry } = record;
-  const expected = retry ? retryOperationIdFor(retry.parentOperationId, draftId, revision, selectedRecipientKeys(record)) : operationIdFor(draftId, revision);
-  if (record.operationId !== expected || (operationId && record.operationId !== operationId)) throw new Error("outbox identity mismatch");
-  if (!("deleted" in record) && record.result && !hasSameRecipients(record.result, recipientsOf(record.draft))) throw new Error("outbox recipients mismatch");
+  const expected = retry
+    ? retryOperationIdFor(retry.parentOperationId, draftId, revision, selectedRecipientKeys(record))
+    : operationIdFor(draftId, revision);
+  if (record.operationId !== expected || (operationId && record.operationId !== operationId))
+    throw new Error("outbox identity mismatch");
+  if (!("deleted" in record) && record.result && !hasSameRecipients(record.result, recipientsOf(record.draft)))
+    throw new Error("outbox recipients mismatch");
   return record;
 }
 
-export function deleteDetails({ format, operationId, draftId, revision, messageId, retry, ...details }: OutboxIntent): z.infer<typeof deletedSchema> {
+export function deleteDetails({
+  format,
+  operationId,
+  draftId,
+  revision,
+  messageId,
+  retry,
+  ...details
+}: OutboxIntent): z.infer<typeof deletedSchema> {
   return {
     format,
     operationId,
@@ -78,14 +120,30 @@ export function deleteDetails({ format, operationId, draftId, revision, messageI
     revision,
     messageId,
     deleted: true,
-    ...(retry && { retry: { parentOperationId: retry.parentOperationId, recipientKeys: recipientsOf(details.draft).map((address) => retryRecipientKey(retry.parentOperationId, address)) } }),
+    ...(retry && {
+      retry: {
+        parentOperationId: retry.parentOperationId,
+        recipientKeys: recipientsOf(details.draft).map((address) =>
+          retryRecipientKey(retry.parentOperationId, address),
+        ),
+      },
+    }),
   };
 }
 
 const visibleDelivery = z.strictObject({
-  message: z.strictObject({ source: z.literal("sent"), accountId: uuid, operationId: operationIdSchema, subject: z.string(), date: z.iso.datetime() }),
+  message: z.strictObject({
+    source: z.literal("sent"),
+    accountId: uuid,
+    operationId: operationIdSchema,
+    subject: z.string(),
+    date: z.iso.datetime(),
+  }),
   internetId: messageId,
-  delivery: z.strictObject({ operationId: operationIdSchema, recipients: z.array(smtpResultSchema.shape.recipients.element.pick({ address: true, state: true })) }),
+  delivery: z.strictObject({
+    operationId: operationIdSchema,
+    recipients: z.array(smtpResultSchema.shape.recipients.element.pick({ address: true, state: true })),
+  }),
   accepted: z.array(z.string()),
   from: z.string(),
 });
@@ -93,7 +151,9 @@ export type VisibleDelivery = z.infer<typeof visibleDelivery>;
 
 export function publicDelivery(record: OutboxIntent) {
   const published = new Set([...record.draft.to, ...record.draft.cc]);
-  const recipients = record.result?.recipients.flatMap(({ address, state }) => (published.has(address) ? [{ address, state }] : [])) ?? [];
+  const recipients =
+    record.result?.recipients.flatMap(({ address, state }) => (published.has(address) ? [{ address, state }] : [])) ??
+    [];
   return {
     delivery: { operationId: record.operationId, recipients },
     accepted: recipients.flatMap(({ address, state }) => (state === "accepted" ? [address] : [])),
@@ -194,7 +254,10 @@ export class OutboxStorage {
     }
   }
 
-  read(operationId: string, onBytes?: (path: string, bytes: Buffer) => void): { record: OutboxRecord; version: string } | null {
+  read(
+    operationId: string,
+    onBytes?: (path: string, bytes: Buffer) => void,
+  ): { record: OutboxRecord; version: string } | null {
     try {
       const relative = outboxRecordPath(operationId);
       const file = this.files.read(relative);
@@ -207,7 +270,15 @@ export class OutboxStorage {
     }
   }
 
-  async write(record: OutboxRecord, expectedVersion: string | null): Promise<{ version: string }> {
+  async write(value: OutboxRecord, expectedVersion: string | null): Promise<{ version: string }> {
+    let record: OutboxRecord;
+    try {
+      record = parseOutboxRecord(value);
+    } catch {
+      throw new HuhuError("INVALID_INPUT", "投递记录未通过完整性校验，无法保存。", {
+        details: { reason: "invalid-outbox-record" },
+      });
+    }
     try {
       const source = outboxRecordPath(record.operationId);
       const result = await this.files.write(source, Buffer.from(JSON.stringify(record) + "\n"), { expectedVersion });
@@ -227,6 +298,9 @@ export class OutboxStorage {
   }
 
   private readFailure(): HuhuError {
-    return new HuhuError("INTERNAL", "无法读取邮件投递记录", { retryable: false, details: { reason: "outbox-read-failed" } });
+    return new HuhuError("INTERNAL", "无法读取邮件投递记录", {
+      retryable: false,
+      details: { reason: "outbox-read-failed" },
+    });
   }
 }

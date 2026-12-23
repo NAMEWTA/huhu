@@ -34,13 +34,26 @@ async function stop(engine: RunningEngine) {
   engines.splice(engines.indexOf(engine), 1);
 }
 
-async function call<T = unknown>(engine: RunningEngine, capability: string, input: unknown, external: boolean | string = false, intentKey?: string) {
+async function call<T = unknown>(
+  engine: RunningEngine,
+  capability: string,
+  input: unknown,
+  external: boolean | string = false,
+  intentKey?: string,
+) {
   const response = await fetch(`http://127.0.0.1:${engine.port}/api/v1/call`, {
     method: "POST",
-    headers: { authorization: `Bearer ${typeof external === "string" ? external : external ? engine.cliToken : engine.rendererToken}`, "content-type": "application/json" },
+    headers: {
+      authorization: `Bearer ${typeof external === "string" ? external : external ? engine.cliToken : engine.rendererToken}`,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), intentKey }),
   });
-  return (await response.json()) as { ok: boolean; data: T; error?: { code: string; details?: Record<string, unknown> } };
+  return (await response.json()) as {
+    ok: boolean;
+    data: T;
+    error?: { code: string; details?: Record<string, unknown> };
+  };
 }
 
 async function invoke<T = unknown>(engine: RunningEngine, capability: string, input: unknown) {
@@ -73,15 +86,28 @@ test("外部只读动作边界与提醒创建意图跨重启沿用原计划", as
   ({ engine } = await start(root));
   expect(await call(engine, create, draft, true)).toEqual(initial);
   const [space] = await invoke<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
-  const prompt = { ...draft, actionId: "automations.agent.prompt", target: { kind: "space", id: space!.id }, params: { prompt: "fixture", provider: "codex" }, intentId: randomUUID() };
+  const prompt = {
+    ...draft,
+    actionId: "automations.agent.prompt",
+    target: { kind: "space", id: space!.id },
+    params: { prompt: "fixture", provider: "codex" },
+    intentId: randomUUID(),
+  };
   const result = await call(engine, create, prompt, true);
   expect(PlanMutationResultSchema.parse(result.data)).toMatchObject({ outcome: "not-accepted" });
-  expect(ActionDirectorySchema.parse(await invoke(engine, "automations.plans.actions", {})).actions.find((entry) => entry.actionId === prompt.actionId)).toMatchObject({ workbenchUse: "desktop", externalUse: "none" });
+  expect(
+    ActionDirectorySchema.parse(await invoke(engine, "automations.plans.actions", {})).actions.find(
+      (entry) => entry.actionId === prompt.actionId,
+    ),
+  ).toMatchObject({ workbenchUse: "desktop", externalUse: "none" });
 });
 
 async function toolsFor(entry: ExternalEntry, engine: RunningEngine) {
   await invoke(engine, "plugins.setEnabled", { id: "mcp", enabled: true });
-  const { token } = await invoke<{ token: string }>(engine, "access.keys.create", { purpose: "tool", name: "automations-domain-fixture" });
+  const { token } = await invoke<{ token: string }>(engine, "access.keys.create", {
+    purpose: "tool",
+    name: "automations-domain-fixture",
+  });
   await invoke(engine, "gateway.mcp.update", { enabled: true });
   return { external: await externalToolEntry(entry, engine, token), token };
 }

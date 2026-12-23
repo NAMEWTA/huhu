@@ -18,8 +18,14 @@ const put = (root: string, rel: string, text: string) => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), text);
 };
-const automationDatabaseFiles = [".huhu/automations/automations.sqlite", ".huhu/automations/automations.sqlite-journal", ".huhu/automations/automations.sqlite-wal", ".huhu/automations/automations.sqlite-shm"];
-const indexed = (root: string) => execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const automationDatabaseFiles = [
+  ".huhu/automations/automations.sqlite",
+  ".huhu/automations/automations.sqlite-journal",
+  ".huhu/automations/automations.sqlite-wal",
+  ".huhu/automations/automations.sqlite-shm",
+];
+const indexed = (root: string) =>
+  execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
 
 describe("VaultGit（ACC-VS-07）", () => {
   test("不是仓库：isRepo=false；init 创建仓库与默认 .gitignore，且不覆盖已有 .gitignore", async () => {
@@ -41,7 +47,11 @@ describe("VaultGit（ACC-VS-07）", () => {
     const root = tmp();
     await new VaultGit(root).init();
     for (const file of automationDatabaseFiles) put(root, file, "本机状态");
-    const portable = [".huhu/automations/automations.sqlite.notes", ".huhu/automations/scripts.json", "Notes/automations.sqlite"];
+    const portable = [
+      ".huhu/automations/automations.sqlite.notes",
+      ".huhu/automations/scripts.json",
+      "Notes/automations.sqlite",
+    ];
     for (const file of portable) put(root, file, "保留");
     execFileSync("git", ["-C", root, "add", "-A"]);
     expect(indexed(root)).toEqual([".gitignore", ...portable]);
@@ -52,7 +62,9 @@ describe("VaultGit（ACC-VS-07）", () => {
     const g = new VaultGit(root);
     put(root, ".gitignore", "# 已有规则\n");
     await g.init();
-    const local = automationDatabaseFiles.map((file) => (file.endsWith("-wal") ? file.replace("automations.sqlite", "Automations.sqlite") : file));
+    const local = automationDatabaseFiles.map((file) =>
+      file.endsWith("-wal") ? file.replace("automations.sqlite", "Automations.sqlite") : file,
+    );
     for (const file of local) put(root, file, "本机状态");
     const script = ".huhu/automations/scripts.json";
     const adjacent = ".huhu/automations/automations.sqlite.notes";

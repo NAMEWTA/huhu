@@ -1,5 +1,16 @@
 import { createHash } from "node:crypto";
-import { closeSync, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync, type BigIntStats, type Dirent } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  type BigIntStats,
+  type Dirent,
+} from "node:fs";
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { filesystemIdentity } from "@huhu/vault";
 import os from "node:os";
@@ -48,18 +59,30 @@ const UUID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 const CODEX_FILE_ID = /-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.jsonl$/i;
 
 export type UuidHistoryProvider = "claude" | "codex";
-export type SelectedHistorySource = Pick<HistoryEntry, "provider" | "nativeSessionId" | "file" | "historyId" | "cwd"> & { revision?: string | undefined };
+export type SelectedHistorySource = Pick<
+  HistoryEntry,
+  "provider" | "nativeSessionId" | "file" | "historyId" | "cwd"
+> & { revision?: string | undefined };
 
 export function isUuidHistoryId(id: string): boolean {
   return UUID_RE.test(id);
 }
 
-export function historyProfileKey(provider: UuidHistoryProvider | "agy"): "CLAUDE_CONFIG_DIR" | "CODEX_HOME" | "ANTIGRAVITY_CLI_HOME" {
+export function historyProfileKey(
+  provider: UuidHistoryProvider | "agy",
+): "CLAUDE_CONFIG_DIR" | "CODEX_HOME" | "ANTIGRAVITY_CLI_HOME" {
   return provider === "agy" ? "ANTIGRAVITY_CLI_HOME" : provider === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME";
 }
 
-export function nativeHistoryProfile(provider: UuidHistoryProvider | "agy", env: NodeJS.ProcessEnv, home = os.homedir()): string | undefined {
-  const dir = provider === "agy" ? agyRoot(env, home) : env[historyProfileKey(provider)] || path.join(home, provider === "claude" ? ".claude" : ".codex");
+export function nativeHistoryProfile(
+  provider: UuidHistoryProvider | "agy",
+  env: NodeJS.ProcessEnv,
+  home = os.homedir(),
+): string | undefined {
+  const dir =
+    provider === "agy"
+      ? agyRoot(env, home)
+      : env[historyProfileKey(provider)] || path.join(home, provider === "claude" ? ".claude" : ".codex");
   if (!path.isAbsolute(dir)) return undefined;
   try {
     return statSync(dir).isDirectory() ? realpathSync(dir) : undefined;
@@ -109,7 +132,8 @@ function parse(line: string): Record<string, unknown> | null {
 }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
 function cleanTitle(s: string): string | null {
   const t = s.replace(/\s+/g, " ").trim();
@@ -221,36 +245,66 @@ function sourceStamp(stat: BigIntStats) {
   const fileId = stat.isFile() && filesystemIdentity(stat);
   if (!fileId) throw new Error("Native history file identity is unavailable");
   const physical = `${fileId}:${stat.birthtimeNs}`;
-  const revision = createHash("sha256").update([physical, stat.size, stat.mtimeNs, stat.ctimeNs].map(String).join(":")).digest("hex");
+  const revision = createHash("sha256")
+    .update([physical, stat.size, stat.mtimeNs, stat.ctimeNs].map(String).join(":"))
+    .digest("hex");
   return { physical, revision, updatedAt: stat.mtime.toISOString(), size: Number(stat.size) };
 }
 
-function useHistorySource<T>(file: string, inspect: (fd: number, stamp: ReturnType<typeof sourceStamp>) => T, expectedRevision?: string): T {
+function useHistorySource<T>(
+  file: string,
+  inspect: (fd: number, stamp: ReturnType<typeof sourceStamp>) => T,
+  expectedRevision?: string,
+): T {
   if (realpathSync(file) !== file) throw new Error("Native history path is no longer canonical");
   const before = sourceStamp(lstatSync(file, { bigint: true }));
   const fd = openSync(file, "r");
   try {
     const opened = sourceStamp(fstatSync(fd, { bigint: true }));
-    if (opened.physical !== before.physical || (expectedRevision && opened.revision !== expectedRevision)) throw new Error("Native history source changed");
+    if (opened.physical !== before.physical || (expectedRevision && opened.revision !== expectedRevision))
+      throw new Error("Native history source changed");
     const result = inspect(fd, opened);
     const after = sourceStamp(lstatSync(file, { bigint: true }));
-    if (opened.physical !== after.physical || (expectedRevision && after.revision !== expectedRevision)) throw new Error("Native history source changed");
+    if (opened.physical !== after.physical || (expectedRevision && after.revision !== expectedRevision))
+      throw new Error("Native history source changed");
     return result;
   } finally {
     closeSync(fd);
   }
 }
 
-function historyIdentity(provider: HistoryEntry["provider"], id: string, file: string, rawCwd: string, cwd: string, physical: string) {
+function historyIdentity(
+  provider: HistoryEntry["provider"],
+  id: string,
+  file: string,
+  rawCwd: string,
+  cwd: string,
+  physical: string,
+) {
   return createHash("sha256")
     .update(JSON.stringify([provider, id, file, rawCwd, cwd, physical]))
     .digest("hex");
 }
 
-export function readSelectedHistory<T>(provider: HistoryEntry["provider"], file: string, nativeId: string, historyId: string, project: (fd: number) => T, expectedRevision?: string, expectedCwd?: string): T | undefined {
+export function readSelectedHistory<T>(
+  provider: HistoryEntry["provider"],
+  file: string,
+  nativeId: string,
+  historyId: string,
+  project: (fd: number) => T,
+  expectedRevision?: string,
+  expectedCwd?: string,
+): T | undefined {
   try {
     if (provider === "agy") {
-      const entry = currentAgyEntry({ provider, file, nativeSessionId: nativeId, historyId, ...(expectedRevision && { revision: expectedRevision }), ...(expectedCwd && { cwd: expectedCwd }) });
+      const entry = currentAgyEntry({
+        provider,
+        file,
+        nativeSessionId: nativeId,
+        historyId,
+        ...(expectedRevision && { revision: expectedRevision }),
+        ...(expectedCwd && { cwd: expectedCwd }),
+      });
       return entry && !entry.partial ? useHistorySource(file, project, entry.revision) : undefined;
     }
     return useHistorySource(
@@ -284,17 +338,31 @@ function uuidStores(provider: UuidHistoryProvider, profile: string) {
       ];
 }
 
-function recordUuidCandidate(provider: UuidHistoryProvider, depth: number, entry: Dirent, location: string, candidates: Map<string, string | null>): void {
+function recordUuidCandidate(
+  provider: UuidHistoryProvider,
+  depth: number,
+  entry: Dirent,
+  location: string,
+  candidates: Map<string, string | null>,
+): void {
   const { name } = entry;
   if (!name.toLowerCase().endsWith(".jsonl")) return;
-  const id = provider === "claude" && depth === 0 ? name.slice(0, -".jsonl".length) : provider === "codex" && name.startsWith("rollout-") ? CODEX_FILE_ID.exec(name)?.[1] : undefined;
+  const id =
+    provider === "claude" && depth === 0
+      ? name.slice(0, -".jsonl".length)
+      : provider === "codex" && name.startsWith("rollout-")
+        ? CODEX_FILE_ID.exec(name)?.[1]
+        : undefined;
   if (!id || !isUuidHistoryId(id)) return;
   const key = id.toLowerCase();
   candidates.set(key, !candidates.has(key) && entry.isFile() ? location : null);
 }
 
 /** UUID lookups also account for candidates outside the selected Space, including archived files. */
-export function nativeHistoryCandidates(provider: UuidHistoryProvider, profile: string): ReadonlyMap<string, string | null> | undefined {
+export function nativeHistoryCandidates(
+  provider: UuidHistoryProvider,
+  profile: string,
+): ReadonlyMap<string, string | null> | undefined {
   if (!path.isAbsolute(profile)) return undefined;
   const candidates = new Map<string, string | null>();
   const visit = (dir: string, depth: number, optional = false) => {
@@ -303,7 +371,8 @@ export function nativeHistoryCandidates(provider: UuidHistoryProvider, profile: 
       if (realpathSync(dir) !== dir) throw new Error("Noncanonical history directory");
       entries = readdirSync(dir, { withFileTypes: true });
     } catch (error) {
-      if (optional && (error as NodeJS.ErrnoException).code === "ENOENT" && !lstatSync(dir, { throwIfNoEntry: false })) return;
+      if (optional && (error as NodeJS.ErrnoException).code === "ENOENT" && !lstatSync(dir, { throwIfNoEntry: false }))
+        return;
       throw error;
     }
     for (const entry of entries) {
@@ -312,7 +381,8 @@ export function nativeHistoryCandidates(provider: UuidHistoryProvider, profile: 
         visit(location, depth - 1);
         continue;
       }
-      if (depth > 0 && entry.isSymbolicLink() && statSync(location, { throwIfNoEntry: false })?.isDirectory()) throw new Error("Aliased history directory");
+      if (depth > 0 && entry.isSymbolicLink() && statSync(location, { throwIfNoEntry: false })?.isDirectory())
+        throw new Error("Aliased history directory");
       recordUuidCandidate(provider, depth, entry, location, candidates);
     }
   };
@@ -331,7 +401,11 @@ function absent(error: unknown): undefined {
 }
 
 /** The browse projection refreshes the same candidate set without a synchronous directory walk. */
-async function projectedUuidCandidates(provider: UuidHistoryProvider, profile: string, signal?: AbortSignal): Promise<ReadonlyMap<string, string | null> | undefined> {
+async function projectedUuidCandidates(
+  provider: UuidHistoryProvider,
+  profile: string,
+  signal?: AbortSignal,
+): Promise<ReadonlyMap<string, string | null> | undefined> {
   const candidates = new Map<string, string | null>();
   const visit = async (dir: string, depth: number, optional = false): Promise<void> => {
     signal?.throwIfAborted();
@@ -344,7 +418,8 @@ async function projectedUuidCandidates(provider: UuidHistoryProvider, profile: s
         await visit(location, depth - 1);
         continue;
       }
-      if (depth > 0 && entry.isSymbolicLink() && (await stat(location).catch(absent))?.isDirectory()) throw new Error("Aliased history directory");
+      if (depth > 0 && entry.isSymbolicLink() && (await stat(location).catch(absent))?.isDirectory())
+        throw new Error("Aliased history directory");
       recordUuidCandidate(provider, depth, entry, location, candidates);
     }
   };
@@ -358,13 +433,34 @@ async function projectedUuidCandidates(provider: UuidHistoryProvider, profile: s
   }
 }
 
-export function nativeHistorySourceMatches(source: SelectedHistorySource, profile?: string, lookup?: ReadonlyMap<string, string | null>): boolean {
-  if (source.provider === "agy") return Boolean(profile && agyConversationRoot(source.file, source.nativeSessionId) === profile && currentAgyEntry(source));
+export function nativeHistorySourceMatches(
+  source: SelectedHistorySource,
+  profile?: string,
+  lookup?: ReadonlyMap<string, string | null>,
+): boolean {
+  if (source.provider === "agy")
+    return Boolean(
+      profile && agyConversationRoot(source.file, source.nativeSessionId) === profile && currentAgyEntry(source),
+    );
   if (source.provider !== "pi") {
     const candidates = lookup ?? (profile ? nativeHistoryCandidates(source.provider, profile) : undefined);
-    if (!isUuidHistoryId(source.nativeSessionId) || candidates?.get(source.nativeSessionId.toLowerCase()) !== source.file) return false;
+    if (
+      !isUuidHistoryId(source.nativeSessionId) ||
+      candidates?.get(source.nativeSessionId.toLowerCase()) !== source.file
+    )
+      return false;
   }
-  return readSelectedHistory(source.provider, source.file, source.nativeSessionId, source.historyId, () => true, source.revision, source.provider === "pi" ? undefined : source.cwd) === true;
+  return (
+    readSelectedHistory(
+      source.provider,
+      source.file,
+      source.nativeSessionId,
+      source.historyId,
+      () => true,
+      source.revision,
+      source.provider === "pi" ? undefined : source.cwd,
+    ) === true
+  );
 }
 
 /** The UUID is reserved in the launch request. Claude may write the transcript only after the first user input. */
@@ -381,7 +477,12 @@ function historyChild(provider: UuidHistoryProvider, file: string, id: string, c
   try {
     return useHistorySource(file, (fd, stamp) => {
       const parsed = parsers[provider](headLines(fd, stamp.size));
-      if (!parsed.cwd || path.relative(realpathSync(parsed.cwd), cwd) !== "" || (provider === "codex" && parsed.id !== id)) return undefined;
+      if (
+        !parsed.cwd ||
+        path.relative(realpathSync(parsed.cwd), cwd) !== "" ||
+        (provider === "codex" && parsed.id !== id)
+      )
+        return undefined;
       return historyIdentity(provider, id, file, parsed.cwd, real(parsed.cwd), stamp.physical);
     });
   } catch {
@@ -398,7 +499,10 @@ function codexRoot(env: NodeJS.ProcessEnv, home: string): string {
 }
 
 function piRoot(env: NodeJS.ProcessEnv, home: string): string {
-  return env["PI_CODING_AGENT_SESSION_DIR"] || path.join(env["PI_CODING_AGENT_DIR"] || path.join(home, ".pi", "agent"), "sessions");
+  return (
+    env["PI_CODING_AGENT_SESSION_DIR"] ||
+    path.join(env["PI_CODING_AGENT_DIR"] || path.join(home, ".pi", "agent"), "sessions")
+  );
 }
 
 function agyRoot(env: NodeJS.ProcessEnv, home: string) {
@@ -409,7 +513,9 @@ function agyEntries(root: string, signal?: AbortSignal, id?: string): HistoryEnt
   return agySummaries(root, id).flatMap(({ summary, file, partial }) => {
     signal?.throwIfAborted();
     try {
-      const source = partial ? useHistorySource(file, (_fd, stamp) => ({ stamp, parsed: undefined })) : parseSource("agy", file);
+      const source = partial
+        ? useHistorySource(file, (_fd, stamp) => ({ stamp, parsed: undefined }))
+        : parseSource("agy", file);
       const { stamp, parsed } = source;
       if (parsed?.id && parsed.id !== summary.id) return [];
       const title = (summary.title && cleanTitle(summary.title)) || parsed?.title || null;
@@ -436,7 +542,15 @@ function agyEntries(root: string, signal?: AbortSignal, id?: string): HistoryEnt
 
 function currentAgyEntry(source: Omit<SelectedHistorySource, "cwd"> & { cwd?: string }) {
   const root = agyConversationRoot(source.file, source.nativeSessionId);
-  return root && agyEntries(root, undefined, source.nativeSessionId).find((entry) => entry.historyId === source.historyId && (!source.cwd || entry.cwd === source.cwd) && (!source.revision || entry.revision === source.revision));
+  return (
+    root &&
+    agyEntries(root, undefined, source.nativeSessionId).find(
+      (entry) =>
+        entry.historyId === source.historyId &&
+        (!source.cwd || entry.cwd === source.cwd) &&
+        (!source.revision || entry.revision === source.revision),
+    )
+  );
 }
 
 type Provider = HistoryEntry["provider"];
@@ -450,7 +564,15 @@ function parseSource(provider: Provider, file: string) {
   });
 }
 
-function historyEntry(provider: Provider, file: string, id: string, rawCwd: string, cwd: string, title: string | null, stamp: SourceStamp): HistoryEntry {
+function historyEntry(
+  provider: Provider,
+  file: string,
+  id: string,
+  rawCwd: string,
+  cwd: string,
+  title: string | null,
+  stamp: SourceStamp,
+): HistoryEntry {
   return {
     provider,
     historyId: historyIdentity(provider, id, file, rawCwd, cwd, stamp.physical),
@@ -519,19 +641,26 @@ export class HistoryProjection {
     private readonly now = Date.now,
   ) {}
 
-  async scan(o: ScanOptions, { fresh = false } = {}): Promise<ScanResult & { candidates: Map<Provider, Snapshot["candidates"]> }> {
+  async scan(
+    o: ScanOptions,
+    { fresh = false } = {},
+  ): Promise<ScanResult & { candidates: Map<Provider, Snapshot["candidates"]> }> {
     const env = o.env ?? process.env;
     const home = o.home ?? os.homedir();
     const roots = o.roots.map(real);
     const providers = o.providers ?? agentIds;
     const snapshots = await Promise.all(providers.map((provider) => this.snapshot(provider, env, home, fresh)));
-    const entries = snapshots.flatMap(({ byCwd }) => [...byCwd].flatMap(([cwd, rows]) => (roots.some((root) => within(root, cwd)) ? rows : [])));
+    const entries = snapshots.flatMap(({ byCwd }) =>
+      [...byCwd].flatMap(([cwd, rows]) => (roots.some((root) => within(root, cwd)) ? rows : [])),
+    );
     entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.historyId.localeCompare(b.historyId));
     return {
       entries,
       skipped: snapshots.reduce((count, item) => count + item.skipped, 0),
       limitedProviders: [],
-      candidates: new Map<Provider, Snapshot["candidates"]>(providers.map((provider, index) => [provider, snapshots[index]?.candidates])),
+      candidates: new Map<Provider, Snapshot["candidates"]>(
+        providers.map((provider, index) => [provider, snapshots[index]?.candidates]),
+      ),
     };
   }
 
@@ -540,11 +669,20 @@ export class HistoryProjection {
     const roots = o.roots.map(real);
     const select = async (refresh: boolean) => {
       const snapshot = await this.snapshot(provider, o.env ?? process.env, o.home ?? os.homedir(), refresh);
-      const matches = (snapshot.byNativeId.get(nativeSessionId) ?? []).filter(({ cwd }) => roots.some((root) => within(root, cwd)));
-      const hit = historyId ? matches.find((entry) => entry.historyId === historyId) : matches.length === 1 ? matches[0] : undefined;
+      const matches = (snapshot.byNativeId.get(nativeSessionId) ?? []).filter(({ cwd }) =>
+        roots.some((root) => within(root, cwd)),
+      );
+      const hit = historyId
+        ? matches.find((entry) => entry.historyId === historyId)
+        : matches.length === 1
+          ? matches[0]
+          : undefined;
       // A projection locates candidates. Selection always opens the source again.
       const current = hit && (provider === "agy" ? currentAgyEntry(hit) : readHistoryEntry(provider, hit.file));
-      const selected = current && current.historyId === hit?.historyId && roots.some((root) => within(root, current.cwd)) ? current : undefined;
+      const selected =
+        current && current.historyId === hit?.historyId && roots.some((root) => within(root, current.cwd))
+          ? current
+          : undefined;
       return { selected, matches: matches.length };
     };
     const refreshFirst = fresh || !historyId;
@@ -574,7 +712,13 @@ export class HistoryProjection {
     return refresh;
   }
 
-  private async refresh(provider: Provider, root: string, prior: Snapshot | undefined, env: NodeJS.ProcessEnv, home: string): Promise<Snapshot> {
+  private async refresh(
+    provider: Provider,
+    root: string,
+    prior: Snapshot | undefined,
+    env: NodeJS.ProcessEnv,
+    home: string,
+  ): Promise<Snapshot> {
     const sources = new Map<string, CachedSource>();
     const byCwd = new Map<string, HistoryEntry[]>();
     const byNativeId = new Map<string, HistoryEntry[]>();
@@ -627,7 +771,8 @@ export class HistoryProjection {
     }
     this.signal?.throwIfAborted();
     const profile = provider === "pi" ? undefined : nativeHistoryProfile(provider, env, home);
-    const candidates = provider !== "pi" && profile ? await projectedUuidCandidates(provider, profile, this.signal) : undefined;
+    const candidates =
+      provider !== "pi" && profile ? await projectedUuidCandidates(provider, profile, this.signal) : undefined;
     this.signal?.throwIfAborted();
     return { sources, byCwd, byNativeId, skipped, candidates, at: this.now() };
   }

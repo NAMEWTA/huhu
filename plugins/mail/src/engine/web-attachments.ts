@@ -1,17 +1,42 @@
 import { randomUUID } from "node:crypto";
 import { errors, HuhuError } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  type CapabilityContext,
+  type HuhuApi,
+  type WebSessionPrincipal,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { attachmentName, attachmentSize } from "./draft-attachments.js";
 import { uuid } from "./draft-content.js";
 import type { MailDrafts } from "./drafts.js";
 
-const transfer = { plugin: "mail", exposable: false, defaultExposed: false, risk: "high", scope: "write", idempotency: "handler" } as const;
+const transfer = {
+  plugin: "mail",
+  exposable: false,
+  defaultExposed: false,
+  risk: "high",
+  scope: "write",
+  idempotency: "handler",
+} as const;
 const handleInput = z.strictObject({ handle: uuid });
-const uploadInput = z.strictObject({ draftId: uuid, expectedRevision: uuid, name: attachmentName, size: attachmentSize });
+const uploadInput = z.strictObject({
+  draftId: uuid,
+  expectedRevision: uuid,
+  name: attachmentName,
+  size: attachmentSize,
+});
 type Upload = z.infer<typeof uploadInput>;
 export type MailWebPrincipalLookup = (caller: string, subject: string) => WebSessionPrincipal | null;
-type Slot = { input: Upload; session: WebSessionPrincipal; onSessionEnd: () => void; controller: AbortController; timer: NodeJS.Timeout; claimed: boolean };
+type Slot = {
+  input: Upload;
+  session: WebSessionPrincipal;
+  onSessionEnd: () => void;
+  controller: AbortController;
+  timer: NodeJS.Timeout;
+  claimed: boolean;
+};
 export const MAIL_WEB_ATTACHMENTS_SERVICE = "mail.webAttachments";
 export const webAttachmentDescriptors = {
   begin: defineCapabilityDescriptor({
@@ -32,12 +57,19 @@ export const webAttachmentDescriptors = {
   }),
 };
 
-export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, lifetime: AbortSignal, webPrincipal: MailWebPrincipalLookup, sweep: (digest: string) => Promise<unknown>) {
+export function registerWebAttachmentUploads(
+  api: HuhuApi,
+  drafts: MailDrafts,
+  lifetime: AbortSignal,
+  webPrincipal: MailWebPrincipalLookup,
+  sweep: (digest: string) => Promise<unknown>,
+) {
   const slots = new Map<string, Slot>();
   function requireSession({ caller, subject, delegatedBy }: CapabilityContext, capability: string) {
     if (!caller.startsWith("web:") || !subject || delegatedBy) throw errors.permissionDenied(capability);
     const session = webPrincipal(caller, subject);
-    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied(capability);
+    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted)
+      throw errors.permissionDenied(capability);
     return session;
   }
   function retire(handle: string, slot: Slot) {
@@ -94,14 +126,29 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
     }),
   );
 
-  return async (caller: string, handle: string, body: ReadableStream<Uint8Array>, contentLength: number | undefined, signal: AbortSignal) => {
+  return async (
+    caller: string,
+    handle: string,
+    body: ReadableStream<Uint8Array>,
+    contentLength: number | undefined,
+    signal: AbortSignal,
+    beginCommit: () => void,
+  ) => {
     const slot = slots.get(handle);
-    if (!slot || slot.session.caller !== caller || slot.session.signal.aborted || slot.claimed || slot.controller.signal.aborted) throw errors.notFound("上传句柄不可用。");
+    if (
+      !slot ||
+      slot.session.caller !== caller ||
+      slot.session.signal.aborted ||
+      slot.claimed ||
+      slot.controller.signal.aborted
+    )
+      throw errors.notFound("上传句柄不可用。");
     slot.claimed = true;
     const active = AbortSignal.any([signal, slot.session.signal, slot.controller.signal, lifetime]);
     const { draftId, expectedRevision, name, size } = slot.input;
     try {
-      if (contentLength !== undefined && contentLength !== size) throw new HuhuError("INVALID_INPUT", "附件大小与登记时不符。");
+      if (contentLength !== undefined && contentLength !== size)
+        throw new HuhuError("INVALID_INPUT", "附件大小与登记时不符。");
       const result = await drafts.addUploadedAttachment(
         { draftId, expectedRevision },
         {
@@ -109,13 +156,20 @@ export function registerWebAttachmentUploads(api: HuhuApi, drafts: MailDrafts, l
           size,
           async *read(readSignal) {
             const reader = body.getReader();
+            let received = 0;
             const stop = () => void reader.cancel().catch(() => undefined);
             readSignal.addEventListener("abort", stop, { once: true });
             try {
               for (;;) {
                 readSignal.throwIfAborted();
                 const { done, value } = await reader.read();
-                if (done) return;
+                readSignal.throwIfAborted();
+                if (done) {
+                  // Only a complete, size-checked source can enter commitAttachment.
+                  if (received === size) beginCommit();
+                  return;
+                }
+                received += value.byteLength;
                 yield value;
               }
             } finally {

@@ -2,12 +2,23 @@ import { ModuleCredentials, type CredentialOwner, CredentialError, mcpRouteError
 import { randomUUID } from "node:crypto";
 import { HuhuError, errors, type McpSource } from "@huhu/contracts";
 import { refreshAuthorization } from "@modelcontextprotocol/sdk/client/auth.js";
-import { OAuthClientInformationFullSchema, OAuthMetadataSchema, OAuthTokensSchema, OpenIdProviderMetadataSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
+import {
+  OAuthClientInformationFullSchema,
+  OAuthMetadataSchema,
+  OAuthTokensSchema,
+  OpenIdProviderMetadataSchema,
+} from "@modelcontextprotocol/sdk/shared/auth.js";
 import { z } from "zod";
+import type { EngineEndpoint } from "./network.js";
 import { oauthFetch } from "./oauth-network.js";
 import type { McpSourceStore } from "./store.js";
 
-const definitionSchema = z.strictObject({ sourceId: z.string(), target: z.string(), account: z.string(), kind: z.enum(["remote", "stdio", "oauth"]) });
+const definitionSchema = z.strictObject({
+  sourceId: z.string(),
+  target: z.string(),
+  account: z.string(),
+  kind: z.enum(["remote", "stdio", "oauth"]),
+});
 type Definition = z.infer<typeof definitionSchema>;
 export type McpCredentialHost = Omit<CredentialOwner<Definition>, "pluginId" | "definition" | "targets">;
 
@@ -38,17 +49,23 @@ export function credentialReference(source: McpSource): string | undefined {
 
 export function clearCredential(config: McpSource["configuration"]): McpSource["configuration"] {
   if (config.transport === "stdio") {
-    return config.credentialEnvironment ? { ...config, credentialEnvironment: { names: config.credentialEnvironment.names } } : config;
+    return config.credentialEnvironment
+      ? { ...config, credentialEnvironment: { names: config.credentialEnvironment.names } }
+      : config;
   }
   const auth = config.authentication;
-  if (auth.kind === "credential") return { ...config, authentication: { kind: "credential-needed", header: auth.header } };
-  if (config.transport === "streamable-http" && auth.kind === "oauth") return { ...config, authentication: { kind: "oauth" } };
+  if (auth.kind === "credential")
+    return { ...config, authentication: { kind: "credential-needed", header: auth.header } };
+  if (config.transport === "streamable-http" && auth.kind === "oauth")
+    return { ...config, authentication: { kind: "oauth" } };
   return config;
 }
 
 const targetOf = (source: McpSource) => {
   const config = source.configuration;
-  return config.transport === "stdio" ? JSON.stringify([config.transport, config.command, config.cwd ?? null, config.args]) : JSON.stringify([config.transport, config.url]);
+  return config.transport === "stdio"
+    ? JSON.stringify([config.transport, config.command, config.cwd ?? null, config.args])
+    : JSON.stringify([config.transport, config.url]);
 };
 
 function bound(source: McpSource, material: McpCredentialMaterial, reference: string): McpSource["configuration"] {
@@ -61,7 +78,9 @@ function bound(source: McpSource, material: McpCredentialMaterial, reference: st
   }
   if (config.transport !== "stdio" && material.kind === "remote") {
     const auth = config.authentication;
-    const header = Object.keys(material.headers)[0] ?? (auth.kind === "credential-needed" || auth.kind === "credential" ? auth.header : "Authorization");
+    const header =
+      Object.keys(material.headers)[0] ??
+      (auth.kind === "credential-needed" || auth.kind === "credential" ? auth.header : "Authorization");
     return { ...config, authentication: { kind: "credential", reference, header } };
   }
   throw errors.invalidInput("当前传输不支持此认证类型");
@@ -71,7 +90,9 @@ export function credentialFailure(error: unknown) {
   if (error instanceof HuhuError) return error;
   if (error instanceof CredentialError && error.code === "conflict") return errors.versionConflict("credential");
   if (error instanceof CredentialError && error.code === "cancelled") return errors.engineClosing();
-  return new HuhuError("PROVIDER_UNAUTHENTICATED", "无法使用本机 MCP 凭据。请检查凭据宿主或重新绑定。", { retryable: false });
+  return new HuhuError("PROVIDER_UNAUTHENTICATED", "无法使用本机 MCP 凭据。请检查凭据宿主或重新绑定。", {
+    retryable: false,
+  });
 }
 
 export class McpCredentials {
@@ -81,6 +102,7 @@ export class McpCredentials {
 
   constructor(
     private readonly store: McpSourceStore,
+    private readonly endpoint: EngineEndpoint,
     host?: McpCredentialHost,
   ) {
     if (host)
@@ -88,7 +110,9 @@ export class McpCredentials {
         ...host,
         pluginId: "mcp",
         definition: definitionSchema,
-        targets: (definition) => ({ authentication: JSON.stringify([definition.sourceId, definition.target, definition.account, definition.kind]) }),
+        targets: (definition) => ({
+          authentication: JSON.stringify([definition.sourceId, definition.target, definition.account, definition.kind]),
+        }),
       });
   }
 
@@ -103,13 +127,23 @@ export class McpCredentials {
   current(source: McpSource, requireRevision = true) {
     try {
       const latest = this.store.source(source.sourceId);
-      return (!requireRevision || latest.revision === source.revision) && latest.enabled === source.enabled && canonicalJson(latest.configuration) === canonicalJson(source.configuration);
+      return (
+        (!requireRevision || latest.revision === source.revision) &&
+        latest.enabled === source.enabled &&
+        canonicalJson(latest.configuration) === canonicalJson(source.configuration)
+      );
     } catch {
       return false;
     }
   }
 
-  async stage(source: McpSource, account: string, material: McpCredentialMaterial, signal?: AbortSignal, isCurrent?: () => boolean): Promise<SourceCredentialStage> {
+  async stage(
+    source: McpSource,
+    account: string,
+    material: McpCredentialMaterial,
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+  ): Promise<SourceCredentialStage> {
     this.store.files.assertWritable();
     const owner = this.owner;
     if (!owner) throw credentialFailure(undefined);
@@ -121,7 +155,9 @@ export class McpCredentials {
         entityId: reference,
         expectedRevision: null,
         definition: { sourceId: source.sourceId, target: targetOf(source), account, kind: material.kind },
-        actions: [{ purpose: "authentication", action: "replace", value: JSON.stringify(materialSchema.parse(material)) }],
+        actions: [
+          { purpose: "authentication", action: "replace", value: JSON.stringify(materialSchema.parse(material)) },
+        ],
         signal: lifetime,
         ...(isCurrent && { isCurrent }),
       });
@@ -131,12 +167,20 @@ export class McpCredentials {
     }
   }
 
-  async discard(reference: string, revision?: string): Promise<void> {
+  async discard(reference: string, revision?: string, sourceVersion?: string | null): Promise<void> {
     try {
       const owner = this.owner;
       if (!owner) return;
       const known = revision ?? (await owner.list()).find((entry) => entry.entityId === reference)?.revision;
-      if (known) await owner.delete(reference, known);
+      if (known)
+        await owner.delete(reference, known, undefined, () => {
+          // Recheck at the credential commit, including explicit unbinds and import cleanup.
+          const current = this.store.read();
+          return (
+            (sourceVersion === undefined || current.version === sourceVersion) &&
+            !current.rejectedReferences.has(reference)
+          );
+        });
     } catch {
       // Unreferenced material is unreachable. Reconcile on the next module activation.
     }
@@ -145,9 +189,14 @@ export class McpCredentials {
   async reconcile() {
     const owner = this.owner;
     if (!owner || this.store.files.readOnly) return;
-    const references = new Set(this.store.read().data.sources.map(credentialReference));
-    for (const entry of await owner.list()) {
-      if (!references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision);
+    const { data, rejectedCount, version } = this.store.read();
+    // A damaged row cannot prove ownership, even with a plausible ID.
+    // Recovery retains all committed definitions and their material.
+    if (rejectedCount === 0) {
+      const references = new Set(data.sources.map(credentialReference));
+      for (const entry of await owner.list()) {
+        if (!references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision, version);
+      }
     }
     await owner.recover();
   }
@@ -157,8 +206,16 @@ export class McpCredentials {
     if (!reference) return { state: this.available ? "unconfigured" : "temporarily-unavailable", account: null };
     if (!this.owner) return { state: "temporarily-unavailable", account: null };
     try {
-      const row = (await this.owner.list()).find((entry) => entry.entityId === reference && entry.definition.sourceId === source.sourceId && entry.definition.target === targetOf(source));
-      return { state: row?.authState["authentication"] ?? "needs-reconfiguration", account: row?.definition.account ?? null };
+      const row = (await this.owner.list()).find(
+        (entry) =>
+          entry.entityId === reference &&
+          entry.definition.sourceId === source.sourceId &&
+          entry.definition.target === targetOf(source),
+      );
+      return {
+        state: row?.authState["authentication"] ?? "needs-reconfiguration",
+        account: row?.definition.account ?? null,
+      };
     } catch {
       return { state: "temporarily-unavailable", account: null };
     }
@@ -169,7 +226,10 @@ export class McpCredentials {
     const config = source.configuration;
     const reference = credentialReference(source);
     if (!reference) {
-      if ((config.transport === "stdio" && config.credentialEnvironment?.names.length) || (config.transport !== "stdio" && ["credential-needed", "oauth"].includes(config.authentication.kind))) {
+      if (
+        (config.transport === "stdio" && config.credentialEnvironment?.names.length) ||
+        (config.transport !== "stdio" && ["credential-needed", "oauth"].includes(config.authentication.kind))
+      ) {
         throw mcpRouteError("authentication-required", { sourceId: source.sourceId });
       }
       return undefined;
@@ -182,10 +242,18 @@ export class McpCredentials {
       });
       scope.throwIfAborted();
       if (!read || !this.current(source, false)) throw mcpRouteError("authentication-required");
-      if (read.material.kind !== "oauth" || read.material.expiresAt === null || read.material.expiresAt > Date.now() + 5_000) return read.material;
+      if (
+        read.material.kind !== "oauth" ||
+        read.material.expiresAt === null ||
+        read.material.expiresAt > Date.now() + 5_000
+      )
+        return read.material;
       const existing = this.refreshes.get(reference);
       if (existing && !existing.scope.aborted) return await existing.result;
-      const refresh = { scope, result: this.refresh(source, reference, read.definition, read.revision, read.material, scope) };
+      const refresh = {
+        scope,
+        result: this.refresh(source, reference, read.definition, read.revision, read.material, scope),
+      };
       this.refreshes.set(reference, refresh);
       try {
         return await refresh.result;
@@ -198,7 +266,14 @@ export class McpCredentials {
     }
   }
 
-  private async refresh(source: McpSource, reference: string, definition: Definition, revision: string, material: OAuthMaterial, scope: AbortSignal): Promise<OAuthMaterial> {
+  private async refresh(
+    source: McpSource,
+    reference: string,
+    definition: Definition,
+    revision: string,
+    material: OAuthMaterial,
+    scope: AbortSignal,
+  ): Promise<OAuthMaterial> {
     const refreshToken = material.tokens.refresh_token;
     if (!refreshToken) throw mcpRouteError("authentication-required");
     const signal = AbortSignal.any([this.lifetime.signal, scope, AbortSignal.timeout(12_000)]);
@@ -207,7 +282,7 @@ export class McpCredentials {
       ...(material.metadata && { metadata: material.metadata }),
       refreshToken,
       resource: material.resource,
-      fetchFn: oauthFetch(new URL(material.resource), signal),
+      fetchFn: oauthFetch(new URL(material.resource), signal, this.endpoint),
     });
     const updated = { ...material, tokens, expiresAt: expiry(tokens.expires_in) };
     await this.owner!.save({
@@ -222,4 +297,5 @@ export class McpCredentials {
   }
 }
 
-export const expiry = (expiresIn: number | undefined) => (expiresIn === undefined ? null : Date.now() + expiresIn * 1000);
+export const expiry = (expiresIn: number | undefined) =>
+  expiresIn === undefined ? null : Date.now() + expiresIn * 1000;

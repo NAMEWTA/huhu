@@ -2,7 +2,19 @@ import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-pr
 /* oxlint-disable typescript/no-explicit-any */
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrClient, HerdrCore } from "../../packages/herdr-client/src/index.js";
@@ -13,13 +25,34 @@ import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";
 import { createScaleVault, seedTaskScrollVault } from "../perf/scale-vault.js";
 import { withFixtureCleanup, withFixtureDeadline } from "./helpers/candidate-desktop.js";
 import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
-import { isolatedRuntimeDisplayArgs, openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
-import { observeTaskPerformance, observeTaskQuit, observeTerminalFlood, observeTerminalFloodBridge, readTerminalFloodTail } from "./helpers/perf-diagnostics.js";
+import {
+  isolatedRuntimeDisplayArgs,
+  openApp,
+  rmTree,
+  root,
+  USER_DATA_ARG,
+  withPluginChoices,
+} from "./helpers/launch.js";
+import {
+  observeTaskPerformance,
+  observeTaskQuit,
+  observeTerminalFlood,
+  observeTerminalFloodBridge,
+  readTerminalFloodTail,
+} from "./helpers/perf-diagnostics.js";
 import { observePluginPerformance } from "./helpers/plugin-perf-diagnostics.js";
 import { treeFileRows, treeFolder, treeItem, treeSettled } from "./helpers/tree.js";
 import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge.js";
 
-import { journeyMachine, journeyPercentiles, launchJourney, measureNoteJourney, noteScenarios, prepareNotes, seedComments } from "./perf-note-journey.js";
+import {
+  journeyMachine,
+  journeyPercentiles,
+  launchJourney,
+  measureNoteJourney,
+  noteScenarios,
+  prepareNotes,
+  seedComments,
+} from "./perf-note-journey.js";
 
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
@@ -45,11 +78,17 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
   for (let i = 0; i < 2000; i++) {
     const dir = path.join(vault, `文件夹${i % 40}`);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, `笔记${i}.md`), `# 笔记${i}\n\n${"这是一段用来撑大索引的正文，包含发布、计划、复盘等词。".repeat(20)}\n`);
+    writeFileSync(
+      path.join(dir, `笔记${i}.md`),
+      `# 笔记${i}\n\n${"这是一段用来撑大索引的正文，包含发布、计划、复盘等词。".repeat(20)}\n`,
+    );
   }
   seedPluginPreferences(vault, { ledger: true });
   const t0 = Date.now();
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", USER_DATA_ARG],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   let diagnostics: ReturnType<typeof observePluginPerformance> | undefined;
   try {
     const page = await app.firstWindow();
@@ -67,14 +106,23 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
           const r = await fetch(`${e.baseUrl}/api/v1/call`, {
             method: "POST",
             headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-            body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+            body: JSON.stringify({
+              capability: cap,
+              input: inp,
+              requestId: crypto.randomUUID(),
+              idempotencyKey: crypto.randomUUID(),
+            }),
           });
           return r.json();
         },
         [ep, capability, input] as const,
       );
     // 等索引建完再量内存
-    await expect.poll(async () => ((await call("vault.search", { query: "笔记1999" })) as any).data?.indexing, { timeout: 60_000 }).toBe(false);
+    await expect
+      .poll(async () => ((await call("vault.search", { query: "笔记1999" })) as any).data?.indexing, {
+        timeout: 60_000,
+      })
+      .toBe(false);
 
     diagnostics?.mark("index-ready");
     const t1 = Date.now();
@@ -92,7 +140,11 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
     atMost(on, 300);
 
     const runtime = path.join(vault, ".huhu", "runtime");
-    const pid = Number(readFileSync(path.join(runtime, readdirSync(runtime).sort().at(-1) as string, "engine.json"), "utf8").match(/"pid":(\d+)/)?.[1]);
+    const pid = Number(
+      readFileSync(path.join(runtime, readdirSync(runtime).sort().at(-1) as string, "engine.json"), "utf8").match(
+        /"pid":(\d+)/,
+      )?.[1],
+    );
     if (process.platform !== "win32") {
       const rssKiB = Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim());
       note("Engine 常驻内存", `${(rssKiB / 1024).toFixed(0)} MiB（目标 ≤ 600）`);
@@ -100,7 +152,10 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
     }
   } finally {
     try {
-      if (diagnostics) await withFixtureDeadline(2_000, () => diagnostics!.attach()).catch(() => console.error("[perf-diagnostics] plugin attachment incomplete"));
+      if (diagnostics)
+        await withFixtureDeadline(2_000, () => diagnostics!.attach()).catch(() =>
+          console.error("[perf-diagnostics] plugin attachment incomplete"),
+        );
     } finally {
       await app.close();
       rmSync(vault, { recursive: true, force: true });
@@ -113,8 +168,14 @@ test("打开 1 MiB Markdown 到可编辑 ≤ 500 ms", async () => {
   // 真实笔记按段落组织：每行一段（空行分隔）。单个 1 MiB 的超长段落会触发 @lezer/markdown 行内解析（LinkEnd）的超线性回扫，
   // 是上游解析器的已知病态输入（4 MiB 约 10 s），不是“打开 1 MiB 笔记”的典型场景，见 progress.md。
   const line = "这是一行用于测试大文档打开速度的正文，包含 **加粗**、`行内代码` 与 [[链接]]。\n\n";
-  writeFileSync(path.join(vault, "大文档.md"), `# 大文档\n\n${line.repeat(Math.ceil((1024 * 1024) / Buffer.byteLength(line)))}`);
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+  writeFileSync(
+    path.join(vault, "大文档.md"),
+    `# 大文档\n\n${line.repeat(Math.ceil((1024 * 1024) / Buffer.byteLength(line)))}`,
+  );
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", USER_DATA_ARG],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -126,7 +187,11 @@ test("打开 1 MiB Markdown 到可编辑 ≤ 500 ms", async () => {
     // 不用两次 expect().toContain*：它们按 100/250/500/1000 ms 退避轮询，会给结果加上最多 1 s 的量化误差（同一实现测得 215 / 470 / 900 ms 三档）。
     await page.evaluate(() => {
       (window as unknown as { __t0: number }).__t0 = 0;
-      document.addEventListener("pointerdown", () => ((window as unknown as { __t0: number }).__t0 = performance.now()), { capture: true, once: true });
+      document.addEventListener(
+        "pointerdown",
+        () => ((window as unknown as { __t0: number }).__t0 = performance.now()),
+        { capture: true, once: true },
+      );
     });
     await item.click();
     // 超过 LARGE_DOC_CHARS 的文档默认以源码模式（CodeMirror，视口渲染）打开；富文本表示延后到切换时才构建（P-S3-01）
@@ -150,7 +215,10 @@ test("打开 1 MiB Markdown 到可编辑 ≤ 500 ms", async () => {
 
 /** 编辑器探针：keydown → 编辑区 DOM 更新完成的时间（应用自己的处理耗时；不含合成器绘制，Xvfb 没有真实 vsync）。 */
 const editProbe = () => {
-  const w = window as unknown as { __edit?: number[]; __huhuPerf?: { t0: number; cm: number[]; toString: number[]; onChange: number[] } };
+  const w = window as unknown as {
+    __edit?: number[];
+    __huhuPerf?: { t0: number; cm: number[]; toString: number[]; onChange: number[] };
+  };
   w.__edit = [];
   w.__huhuPerf = { t0: 0, cm: [], toString: [], onChange: [] };
   let t0 = 0;
@@ -172,9 +240,15 @@ const editProbe = () => {
 
 test("编辑输入延迟 p95 ≤ 16 ms（实时预览，5,000 行文档）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-perf-"));
-  const body = Array.from({ length: 5000 }, (_, i) => `第 ${i} 行：这是一段正文，包含 **加粗**、\`代码\` 与 [[链接${i % 50}]]。`).join("\n\n");
+  const body = Array.from(
+    { length: 5000 },
+    (_, i) => `第 ${i} 行：这是一段正文，包含 **加粗**、\`代码\` 与 [[链接${i % 50}]]。`,
+  ).join("\n\n");
   writeFileSync(path.join(vault, "长文.md"), `# 长文\n\n${body}\n`);
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", USER_DATA_ARG],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -191,15 +265,23 @@ test("编辑输入延迟 p95 ≤ 16 ms（实时预览，5,000 行文档）", asy
     await page.waitForTimeout(300);
     const lat = await page.evaluate(() => (window as unknown as { __edit: number[] }).__edit);
     expect(lat.length).toBeGreaterThan(60);
-    const stages = await page.evaluate(() => (window as unknown as { __huhuPerf: { cm: number[]; toString: number[]; onChange: number[] } }).__huhuPerf);
+    const stages = await page.evaluate(
+      () => (window as unknown as { __huhuPerf: { cm: number[]; toString: number[]; onChange: number[] } }).__huhuPerf,
+    );
     const median = (xs: number[]) => {
       if (xs.length === 0) return "未采到（n=0）";
       const sorted = [...xs].sort((a, b) => a - b);
       return `${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms（n=${sorted.length}）`;
     };
-    note("输入延迟分阶段（中位数）", `keydown→CM 事务完成 ${median(stages.cm)}；doc.toString() ${median(stages.toString)}；onChange 同步部分 ${median(stages.onChange)}`);
+    note(
+      "输入延迟分阶段（中位数）",
+      `keydown→CM 事务完成 ${median(stages.cm)}；doc.toString() ${median(stages.toString)}；onChange 同步部分 ${median(stages.onChange)}`,
+    );
     const v = p95(lat);
-    note("编辑输入延迟（keydown→编辑区 DOM 更新）", `p95 ${v.toFixed(1)} ms，最大 ${Math.max(...lat).toFixed(1)} ms，样本 ${lat.length}（目标 p95 ≤ 16 ms）`);
+    note(
+      "编辑输入延迟（keydown→编辑区 DOM 更新）",
+      `p95 ${v.toFixed(1)} ms，最大 ${Math.max(...lat).toFixed(1)} ms，样本 ${lat.length}（目标 p95 ≤ 16 ms）`,
+    );
     atMost(v, 16);
   } finally {
     await app.close();
@@ -216,7 +298,10 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     // Measure list scrolling on a populated Vault without live file-import work.
     await seedTaskScrollVault(vault, 1001);
     const seeded = Date.now();
-    app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+    app = await electron.launch({
+      args: [root, "--no-sandbox", USER_DATA_ARG],
+      env: { ...process.env, HUHU_VAULT: vault },
+    });
     const page = await app.firstWindow();
     if (collectDiagnostics) {
       diagnostics = await observeTaskPerformance(page, test.info());
@@ -224,7 +309,11 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     }
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
-    await expect.poll(async () => (await engineCall<unknown[]>(page, "tasks.list", { status: ["open"] })).length, { timeout: 30_000 }).toBe(1001);
+    await expect
+      .poll(async () => (await engineCall<unknown[]>(page, "tasks.list", { status: ["open"] })).length, {
+        timeout: 30_000,
+      })
+      .toBe(1001);
     await expect(page.getByTestId("task-row").first()).toBeVisible({ timeout: 30_000 });
     diagnostics?.mark("first-row-visible");
     // 用相邻 rAF 回调的间隔衡量卡顿（本环境不上报 longtask 条目）；正向对照：人为阻塞 120 ms，必须被看到
@@ -279,7 +368,10 @@ test("任务列表 1,000 行滚动：没有超过 50 ms 的长任务", async () 
     }, collectDiagnostics);
     if (result.diagnostics) diagnostics?.recordScroll(result.diagnostics);
     expect(result.controlMax, "帧间隔探针看不到人为的 120 ms 阻塞").toBeGreaterThan(100);
-    note("任务列表 1,000 行滚动", `帧间隔最大 ${result.worst.toFixed(0)} ms，超过 66 ms（约 4 帧）的有 ${result.longs.length} 次；可滚动高度 ${result.total}px；DOM 行数 ${result.rows}`);
+    note(
+      "任务列表 1,000 行滚动",
+      `帧间隔最大 ${result.worst.toFixed(0)} ms，超过 66 ms（约 4 帧）的有 ${result.longs.length} 次；可滚动高度 ${result.total}px；DOM 行数 ${result.rows}`,
+    );
     expect(result.total).toBeGreaterThan(0);
     // 目标：没有 >50 ms 的卡顿；帧间隔量化为 16.7 ms，>50 ms 即至少 4 帧（>66 ms）才会被算作一次卡顿
     if (STRICT) expect(result.longs).toEqual([]);
@@ -318,7 +410,12 @@ async function stopTerminalPerfCore(vault: string, runtime: string, coreStarted:
   if (!coreStarted && !existsSync(meta)) return;
   const { id: vaultId } = JSON.parse(readFileSync(meta, "utf8")) as { id: string };
   const machine = machineId();
-  const core = new HerdrCore({ bin: HERDR, vaultId, machineId: machine, runtimeDir: path.join(vault, ".huhu", "runtime", machine, "herdr") });
+  const core = new HerdrCore({
+    bin: HERDR,
+    vaultId,
+    machineId: machine,
+    runtimeDir: path.join(vault, ".huhu", "runtime", machine, "herdr"),
+  });
   const filename = path.basename(core.endpoint);
   const endpoint = path.join(runtime, filename);
   const socket = lstatSync(endpoint, { throwIfNoEntry: false });
@@ -326,7 +423,8 @@ async function stopTerminalPerfCore(vault: string, runtime: string, coreStarted:
   try {
     if (coreStarted && !socket) throw new Error("已连接的终端性能夹具缺少 Core socket，无法确认停止");
     if (socket) {
-      if (!socket.isSocket() || socket.uid !== process.getuid?.()) throw new Error("终端性能夹具的 Core socket 类型或所有者不符");
+      if (!socket.isSocket() || socket.uid !== process.getuid?.())
+        throw new Error("终端性能夹具的 Core socket 类型或所有者不符");
       const client = new HerdrClient({ endpoint });
       const deadline = AbortSignal.timeout(8_000);
       try {
@@ -334,8 +432,10 @@ async function stopTerminalPerfCore(vault: string, runtime: string, coreStarted:
         const status = await client.call<{ pid: number; holders: { pid: number }[] }>("server.status", {}, deadline);
         if (!Array.isArray(status.holders)) throw new Error("缺少终端性能夹具的 holder 身份");
         pids.push(status.pid, ...status.holders.map(({ pid }) => pid));
-        if (pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error("终端性能夹具返回无效的 Core 或 holder PID");
-        if (process.platform === "linux") expect(readlinkSync(`/proc/${status.pid}/exe`), "终端性能夹具的 Core 可执行文件").toBe(realpathSync(HERDR));
+        if (pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0))
+          throw new Error("终端性能夹具返回无效的 Core 或 holder PID");
+        if (process.platform === "linux")
+          expect(readlinkSync(`/proc/${status.pid}/exe`), "终端性能夹具的 Core 可执行文件").toBe(realpathSync(HERDR));
       } finally {
         client.close();
       }
@@ -364,7 +464,12 @@ type TerminalPerfCloseTiming = {
   engineDescriptorRemoved: boolean | null;
 };
 
-async function closeTerminalPerfDesktop(launch: Promise<ElectronApplication>, vault: string, timing: TerminalPerfCloseTiming, coreStarted: boolean) {
+async function closeTerminalPerfDesktop(
+  launch: Promise<ElectronApplication>,
+  vault: string,
+  timing: TerminalPerfCloseTiming,
+  coreStarted: boolean,
+) {
   let stoppedWaiting = false;
   // Give observer setup its own budget so it cannot use time reserved for close.
   await withFixtureDeadline(1_000, async () => {
@@ -388,7 +493,8 @@ async function closeTerminalPerfDesktop(launch: Promise<ElectronApplication>, va
           if (!pid) throw new Error("终端性能夹具缺少 Electron PID");
           if (coreStarted || existsSync(descriptor)) {
             const { pid: enginePid } = JSON.parse(readFileSync(descriptor, "utf8")) as { pid: number };
-            if (!Number.isSafeInteger(enginePid) || enginePid <= 0) throw new Error("终端性能夹具返回无效的 Engine PID");
+            if (!Number.isSafeInteger(enginePid) || enginePid <= 0)
+              throw new Error("终端性能夹具返回无效的 Engine PID");
             timing.enginePid = enginePid;
           }
           return pid;
@@ -407,13 +513,20 @@ async function closeTerminalPerfDesktop(launch: Promise<ElectronApplication>, va
             timing.closeSettledAt = at;
           } else {
             timing.closeLateSettledAt = at;
-            console.error("[huhu-task-quit] " + JSON.stringify({ event: "app.close-late-settled", at, closeError: lateError }));
+            console.error(
+              "[huhu-task-quit] " + JSON.stringify({ event: "app.close-late-settled", at, closeError: lateError }),
+            );
           }
         }
       }
     });
     const pids = timing.enginePid === null ? [desktopPid] : [desktopPid, timing.enginePid];
-    await expect.poll(() => pids.filter(fixtureProcessRunning), { timeout: 3_000, message: "终端性能夹具的 Electron 与 Engine 已退出" }).toEqual([]);
+    await expect
+      .poll(() => pids.filter(fixtureProcessRunning), {
+        timeout: 3_000,
+        message: "终端性能夹具的 Electron 与 Engine 已退出",
+      })
+      .toEqual([]);
     if (timing.enginePid !== null) {
       timing.engineDescriptorRemoved = !existsSync(descriptor);
       expect(timing.engineDescriptorRemoved, "Engine 应在正常停机时移除端点描述符").toBe(true);
@@ -509,7 +622,16 @@ const terminalPerfTest = test.extend<{ terminalPerf: TerminalPerfFixture }>({
           () =>
             withFixtureDeadline(2_000, () =>
               info.attach("terminal-flood-cleanup.json", {
-                body: JSON.stringify({ directory, testStatus: info.status, desktopLaunchAttempted: launch !== undefined, desktopClosed, coreStarted: fixture.coreStarted, coreStopped, directoryRemoved, ...closeTiming }),
+                body: JSON.stringify({
+                  directory,
+                  testStatus: info.status,
+                  desktopLaunchAttempted: launch !== undefined,
+                  desktopClosed,
+                  coreStarted: fixture.coreStarted,
+                  coreStopped,
+                  directoryRemoved,
+                  ...closeTiming,
+                }),
                 contentType: "application/json",
               }),
             ),
@@ -519,9 +641,12 @@ const terminalPerfTest = test.extend<{ terminalPerf: TerminalPerfFixture }>({
           async () => {
             const bridge = fixture.bridge?.finish();
             if (!bridge) return;
-            await withFixtureDeadline(2_000, () => info.attach("terminal-flood-bridge.json", { body: JSON.stringify(bridge), contentType: "application/json" })).catch(() =>
-              console.error("[perf-diagnostics] terminal bridge attachment incomplete"),
-            );
+            await withFixtureDeadline(2_000, () =>
+              info.attach("terminal-flood-bridge.json", {
+                body: JSON.stringify(bridge),
+                contentType: "application/json",
+              }),
+            ).catch(() => console.error("[perf-diagnostics] terminal bridge attachment incomplete"));
           },
         ],
       ]);
@@ -558,7 +683,9 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   terminalPerf.coreStarted = true;
   signal.throwIfAborted();
   await expectHomecliCoreConnected(page);
-  const sessionId = await terminal.evaluate((view) => view.closest("[data-session-id]")?.getAttribute("data-session-id") ?? null);
+  const sessionId = await terminal.evaluate(
+    (view) => view.closest("[data-session-id]")?.getAttribute("data-session-id") ?? null,
+  );
   expect(sessionId).toBeTruthy();
   terminalPerf.bridge?.select(sessionId);
   signal.throwIfAborted();
@@ -568,14 +695,45 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   await expect(search).toBeVisible();
   const gate = path.join(vault, ".huhu", "perf-flood-start");
   const quotedGate = `'${gate.replaceAll("'", "'\"'\"'")}'`;
-  type KeySample = { round: number; key: string; at: number; phase: "before" | "during" | "after"; valueBefore: number; inputAt?: number; valueAfter?: number; firstFrameAt?: number; latency?: number };
-  type RoundWindow = { round: number; releasedAt: number; deadline: number; signaledAt: number | null; firstOutputAt: number | null; tailAt: number | null; tailShown: boolean };
-  type RowObservation = { originalDetachedAt: number | null; replacements: number; firstReplacementAt: number | null; originalRowsAtSnapshot: boolean; visibleTailAtSnapshot: boolean };
+  type KeySample = {
+    round: number;
+    key: string;
+    at: number;
+    phase: "before" | "during" | "after";
+    valueBefore: number;
+    inputAt?: number;
+    valueAfter?: number;
+    firstFrameAt?: number;
+    latency?: number;
+  };
+  type RoundWindow = {
+    round: number;
+    releasedAt: number;
+    deadline: number;
+    signaledAt: number | null;
+    firstOutputAt: number | null;
+    tailAt: number | null;
+    tailShown: boolean;
+  };
+  type RowObservation = {
+    originalDetachedAt: number | null;
+    replacements: number;
+    firstReplacementAt: number | null;
+    originalRowsAtSnapshot: boolean;
+    visibleTailAtSnapshot: boolean;
+  };
   type FloodWindow = Window & {
     __huhuFloodDone: () => Promise<void>;
     __huhuFloodRound: (round: number, pattern: string, tail: string) => void;
     __huhuFinishFloodRows?: () => void;
-    __flood: { focusedAt: number; firstOutputAt: number | null; tailAt: number | null; pending: number; keys: KeySample[]; rows?: RowObservation };
+    __flood: {
+      focusedAt: number;
+      firstOutputAt: number | null;
+      tailAt: number | null;
+      pending: number;
+      keys: KeySample[];
+      rows?: RowObservation;
+    };
   };
   let signaledAt: number | undefined;
   const resetSignal = () => {
@@ -599,10 +757,17 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   signal.throwIfAborted();
   const focusedAt = await search.evaluate(
     (input, { diagnostics, sessionId }) => {
-      if (!(input instanceof HTMLInputElement) || input.type !== "search" || document.activeElement !== input) throw new Error("真实会话搜索框未获得焦点");
+      if (!(input instanceof HTMLInputElement) || input.type !== "search" || document.activeElement !== input)
+        throw new Error("真实会话搜索框未获得焦点");
       const w = window as unknown as FloodWindow;
       const now = () => performance.timeOrigin + performance.now();
-      const probe: FloodWindow["__flood"] = { focusedAt: now(), firstOutputAt: null, tailAt: null, pending: 0, keys: [] };
+      const probe: FloodWindow["__flood"] = {
+        focusedAt: now(),
+        firstOutputAt: null,
+        tailAt: null,
+        pending: 0,
+        keys: [],
+      };
       w.__flood = probe;
       let activeRound = 0;
       let outputObserver: MutationObserver | undefined;
@@ -624,7 +789,13 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
         observer.observe(rows, { subtree: true, childList: true, characterData: true });
         outputObserver = observer;
         if (round !== 1 || !diagnostics) return;
-        const state: RowObservation = { originalDetachedAt: null, replacements: 0, firstReplacementAt: null, originalRowsAtSnapshot: false, visibleTailAtSnapshot: false };
+        const state: RowObservation = {
+          originalDetachedAt: null,
+          replacements: 0,
+          firstReplacementAt: null,
+          originalRowsAtSnapshot: false,
+          visibleTailAtSnapshot: false,
+        };
         probe.rows = state;
         const scope = sessionId ? `[data-session-id="${CSS.escape(sessionId)}"] ` : "";
         const currentRows = () => document.querySelector(`${scope}[data-testid="terminal-view"] .xterm-rows`);
@@ -652,7 +823,13 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
           if (!event.isTrusted || event.target !== input || (event.key !== "a" && event.key !== "Backspace")) return;
           const start = performance.now();
           const phase = probe.tailAt !== null ? "after" : probe.firstOutputAt !== null ? "during" : "before";
-          const sample: KeySample = { round: activeRound, key: event.key, at: performance.timeOrigin + start, phase, valueBefore: input.value.length };
+          const sample: KeySample = {
+            round: activeRound,
+            key: event.key,
+            at: performance.timeOrigin + start,
+            phase,
+            valueBefore: input.value.length,
+          };
           probe.keys.push(sample);
           if (phase !== "during") return;
           probe.pending++;
@@ -689,7 +866,10 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   for (let round = 1; round <= 4; round++) {
     signal.throwIfAborted();
     const tail = tailOf(round);
-    await page.evaluate(({ round, pattern, tail }) => (window as unknown as FloodWindow).__huhuFloodRound(round, pattern, tail), { round, pattern: `R${round}23456789abcdef`, tail });
+    await page.evaluate(
+      ({ round, pattern, tail }) => (window as unknown as FloodWindow).__huhuFloodRound(round, pattern, tail),
+      { round, pattern: `R${round}23456789abcdef`, tail },
+    );
     signal.throwIfAborted();
     resetSignal();
     const releasedAt = Date.now();
@@ -705,7 +885,9 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
     }
     // 窗口结束后仍等待窗内按键的两帧回调，保留慢样本。
     signal.throwIfAborted();
-    await page.waitForFunction(() => (window as unknown as FloodWindow).__flood.pending === 0, null, { timeout: 10_000 });
+    await page.waitForFunction(() => (window as unknown as FloodWindow).__flood.pending === 0, null, {
+      timeout: 10_000,
+    });
     signal.throwIfAborted();
     const probe = await page.evaluate((round) => {
       const w = window as unknown as FloodWindow;
@@ -727,12 +909,28 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
       const webSocketSnapshotAt = Date.now();
       const sockets = traffic.finish(sessionId);
       const coreReadStartedAt = Date.now();
-      const core = sessionId === null ? { status: "no-session" } : await withFixtureDeadline(4_000, () => readTerminalFloodTail(page, sessionId, tail)).catch(() => ({ status: "unavailable" }));
+      const core =
+        sessionId === null
+          ? { status: "no-session" }
+          : await withFixtureDeadline(4_000, () => readTerminalFloodTail(page, sessionId, tail)).catch(() => ({
+              status: "unavailable",
+            }));
       signal.throwIfAborted();
       const coreReadFinishedAt = Date.now();
       await withFixtureDeadline(2_000, () =>
         test.info().attach("terminal-flood-stages.json", {
-          body: JSON.stringify({ sessionId, releasedAt, deadline, webSocketSnapshotAt, sockets, dom: probe.rows, coreReadStartedAt, coreReadFinishedAt, core, bridge: terminalPerf.bridge?.snapshot() }),
+          body: JSON.stringify({
+            sessionId,
+            releasedAt,
+            deadline,
+            webSocketSnapshotAt,
+            sockets,
+            dom: probe.rows,
+            coreReadStartedAt,
+            coreReadFinishedAt,
+            core,
+            bridge: terminalPerf.bridge?.snapshot(),
+          }),
           contentType: "application/json",
         }),
       ).catch(() => console.error("[perf-diagnostics] terminal stage attachment incomplete"));
@@ -772,28 +970,46 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
     expect(tailShown, `第 ${round} 轮必须显示实际洪流尾标`).toBe(true);
   }
   expect(
-    during.every(({ inputAt, valueBefore, valueAfter, key }) => typeof inputAt === "number" && valueAfter === (key === "a" ? valueBefore + 1 : Math.max(0, valueBefore - 1))),
+    during.every(
+      ({ inputAt, valueBefore, valueAfter, key }) =>
+        typeof inputAt === "number" && valueAfter === (key === "a" ? valueBefore + 1 : Math.max(0, valueBefore - 1)),
+    ),
     "窗内按键必须产生真实输入事件并修改搜索框内容",
   ).toBe(true);
   expect(during.length, `${windows.length} 轮洪流期间的按键样本仍太少`).toBeGreaterThanOrEqual(minimumSamples);
   const lat = during.map(({ latency }) => latency!);
   const v = p95(lat);
-  note("终端 10 MiB 输出期间输入响应", `p95 ${v.toFixed(1)} ms，最大 ${Math.max(...lat).toFixed(1)} ms，样本 ${lat.length}（目标 ≤ 100）`);
+  note(
+    "终端 10 MiB 输出期间输入响应",
+    `p95 ${v.toFixed(1)} ms，最大 ${Math.max(...lat).toFixed(1)} ms，样本 ${lat.length}（目标 ≤ 100）`,
+  );
   atMost(v, 100);
   await expect
-    .poll(async () => (await engineCall<{ id: string; state: string; exitCode: number | null }[]>(page, "homecli.sessions.list", {})).find((session) => session.id === sessionId), { timeout: 15_000 })
+    .poll(
+      async () =>
+        (
+          await engineCall<{ id: string; state: string; exitCode: number | null }[]>(page, "homecli.sessions.list", {})
+        ).find((session) => session.id === sessionId),
+      { timeout: 15_000 },
+    )
     .toMatchObject({ state: "exited", exitCode: 0 });
 });
 
 test("scale-vault（10,000 篇笔记 / 1,000 任务 / 1,000 档案）：打开到文件树可用 ≤ 6 s；索引在后台完成；Engine 内存 ≤ 600 MiB", async () => {
-  test.skip(process.platform === "win32", "在 Windows 上生成 10,000 个文件要十几分钟；规模性能只在 Linux / macOS 与专门的性能任务里测");
+  test.skip(
+    process.platform === "win32",
+    "在 Windows 上生成 10,000 个文件要十几分钟；规模性能只在 Linux / macOS 与专门的性能任务里测",
+  );
   test.setTimeout(600_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-scale-e2e-"));
   const tg = Date.now();
   const made = await createScaleVault(vault);
   note("scale-vault 生成", `${made.notes} 篇 / ${made.tasks} 任务 / ${made.archives} 档案，${Date.now() - tg} ms`);
   const t0 = Date.now();
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", USER_DATA_ARG],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 60_000 });
@@ -812,19 +1028,32 @@ test("scale-vault（10,000 篇笔记 / 1,000 任务 / 1,000 档案）：打开�
           const r = await fetch(`${e.baseUrl}/api/v1/call`, {
             method: "POST",
             headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-            body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+            body: JSON.stringify({
+              capability: cap,
+              input: inp,
+              requestId: crypto.randomUUID(),
+              idempotencyKey: crypto.randomUUID(),
+            }),
           });
           return r.json();
         },
         [ep, capability, input] as const,
       );
-    await expect.poll(async () => ((await call("vault.search", { query: "笔记9999" })) as any).data?.indexing, { timeout: 120_000 }).toBe(false);
+    await expect
+      .poll(async () => ((await call("vault.search", { query: "笔记9999" })) as any).data?.indexing, {
+        timeout: 120_000,
+      })
+      .toBe(false);
     note("scale-vault 索引完成（自启动起）", `${Date.now() - t0} ms`);
     const tasks = ((await call("tasks.list", { category: "all" })) as any).data as unknown[];
     expect(tasks.length).toBe(1000);
 
     const runtime = path.join(vault, ".huhu", "runtime");
-    const pid = Number(readFileSync(path.join(runtime, readdirSync(runtime).sort().at(-1) as string, "engine.json"), "utf8").match(/"pid":(\d+)/)?.[1]);
+    const pid = Number(
+      readFileSync(path.join(runtime, readdirSync(runtime).sort().at(-1) as string, "engine.json"), "utf8").match(
+        /"pid":(\d+)/,
+      )?.[1],
+    );
     if (process.platform !== "win32") {
       const rssKiB = Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim());
       note("scale-vault Engine 常驻内存", `${(rssKiB / 1024).toFixed(0)} MiB（目标 ≤ 600）`);
@@ -872,7 +1101,13 @@ for (const scenario of noteScenarios) {
         writeFileSync(fixture.file, fixture.original);
       }
       const { files, bytes, threads } = fixture;
-      const evidence = { scenario, fixture: { files, bytes, threads }, sampleCount: count, samples, percentiles: journeyPercentiles(samples.map(({ metrics }) => metrics)) };
+      const evidence = {
+        scenario,
+        fixture: { files, bytes, threads },
+        sampleCount: count,
+        samples,
+        percentiles: journeyPercentiles(samples.map(({ metrics }) => metrics)),
+      };
       const report = test.info().outputPath("note-journey.json");
       writeFileSync(report, JSON.stringify(evidence, null, 2));
       await test.info().attach("note-journey.json", { path: report, contentType: "application/json" });
@@ -897,12 +1132,24 @@ test("F09 Agent 历史分页与原记录预览", async () => {
     const jsonl = (...rows: object[]) => rows.map((row) => JSON.stringify(row) + "\n").join("");
     const writeCodex = (cwd: string, id: string, title: string) => {
       const file = path.join(rolls, `rollout-${id}.jsonl`);
-      writeFileSync(file, jsonl({ type: "session_meta", payload: { id, cwd } }, { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: title }] } }));
+      writeFileSync(
+        file,
+        jsonl(
+          { type: "session_meta", payload: { id, cwd } },
+          {
+            type: "response_item",
+            payload: { type: "message", role: "user", content: [{ type: "input_text", text: title }] },
+          },
+        ),
+      );
       return file;
     };
     const writePi = (cwd: string, id: string, title: string) => {
       const file = path.join(pi, `${id}.jsonl`);
-      writeFileSync(file, jsonl({ type: "session", version: 3, id, cwd }, { type: "message", message: { role: "user", content: title } }));
+      writeFileSync(
+        file,
+        jsonl({ type: "session", version: 3, id, cwd }, { type: "message", message: { role: "user", content: title } }),
+      );
       return file;
     };
     fixture = await openApp(
@@ -910,7 +1157,8 @@ test("F09 Agent 历史分页与原记录预览", async () => {
       withPluginChoices({ homecli: true }, (vault) => {
         const cwd = realpathSync(vault);
         const old = new Date("2026-09-01T00:00:00Z");
-        for (const file of [writeCodex(cwd, "f09-codex", "Codex 原有记录"), writePi(cwd, "f09-pi", "Pi 原有记录")]) utimesSync(file, old, old);
+        for (const file of [writeCodex(cwd, "f09-codex", "Codex 原有记录"), writePi(cwd, "f09-pi", "Pi 原有记录")])
+          utimesSync(file, old, old);
         for (let index = 0; index < 2_001; index++) {
           writeCodex(directory, `outside-${index}`, "异 Space");
           writePi(directory, `outside-${index}`, "异 Space");
@@ -925,7 +1173,11 @@ test("F09 Agent 历史分页与原记录预览", async () => {
     const measure = async <T>(stage: string, capability: string, input: object) => {
       const start = performance.now();
       const result = await engineCall<T>(page, capability, input);
-      samples.push({ stage, wallMs: performance.now() - start, responseBytes: Buffer.byteLength(JSON.stringify(result)) });
+      samples.push({
+        stage,
+        wallMs: performance.now() - start,
+        responseBytes: Buffer.byteLength(JSON.stringify(result)),
+      });
       return result;
     };
     type Entry = { provider: string; nativeSessionId: string; historyId: string; revision: string; title: string };
@@ -933,15 +1185,30 @@ test("F09 Agent 历史分页与原记录预览", async () => {
     const scope = { spaceId: space!.id };
     const first = await measure<History>("first-page", "homecli.history.local.list", { ...scope, limit: 50 });
     expect(first).toMatchObject({ total: 52, nextOffset: 50 });
-    expect(first.entries.map(({ title }) => title).sort()).toEqual(Array.from({ length: 50 }, (_, index) => `较新记录 ${index}`).sort());
-    const second = await measure<History>("second-page", "homecli.history.local.list", { ...scope, limit: 50, offset: 50 });
+    expect(first.entries.map(({ title }) => title).sort()).toEqual(
+      Array.from({ length: 50 }, (_, index) => `较新记录 ${index}`).sort(),
+    );
+    const second = await measure<History>("second-page", "homecli.history.local.list", {
+      ...scope,
+      limit: 50,
+      offset: 50,
+    });
     expect(second).toMatchObject({ total: 52, nextOffset: null });
     expect(second.entries.map(({ title }) => title).sort()).toEqual(["Codex 原有记录", "Pi 原有记录"]);
     for (const { provider, nativeSessionId, historyId, revision, title } of second.entries) {
-      const transcript = await measure(`${provider}-preview`, "homecli.history.local.read", { ...scope, provider, nativeSessionId, historyId, historyRevision: revision });
+      const transcript = await measure(`${provider}-preview`, "homecli.history.local.read", {
+        ...scope,
+        provider,
+        nativeSessionId,
+        historyId,
+        historyRevision: revision,
+      });
       expect(transcript).toMatchObject({ truncated: false, messages: [{ role: "user", text: title }] });
     }
-    await test.info().attach("f09-homecli-history", { body: JSON.stringify({ outside: 4_002, visible: 52, samples }), contentType: "application/json" });
+    await test.info().attach("f09-homecli-history", {
+      body: JSON.stringify({ outside: 4_002, visible: 52, samples }),
+      contentType: "application/json",
+    });
   }, [
     ["关闭历史测量桌面", () => fixture?.close()],
     ["清理独立历史目录", () => rmTree(directory)],
@@ -971,7 +1238,10 @@ test("F12 同一 MIME 邮件正文的首次读取和重复读取", async () => {
     "--f12-fixture--",
     "",
   ].join("\r\n");
-  const imap = await openImapFixture({ allowIdle: false, message: { uid: 1, uidValidity: 42, subject: title, source } });
+  const imap = await openImapFixture({
+    allowIdle: false,
+    message: { uid: 1, uidValidity: 42, subject: title, source },
+  });
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   await withFixtureCleanup(async () => {
     fixture = await openApp({}, withPluginChoices({ mail: true }));
@@ -979,10 +1249,21 @@ test("F12 同一 MIME 邮件正文的首次读取和重复读取", async () => {
     await engineReady(page);
     const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };
     const { setupId } = await engineCall<{ setupId: string }>(page, "mail.accounts.testConnection", {
-      settings: { provider: "custom_imap", email: "fixture@example.test", label: title, auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
+      settings: {
+        provider: "custom_imap",
+        email: "fixture@example.test",
+        label: title,
+        auth: "password",
+        imap: endpoint,
+        smtpEnabled: false,
+        smtp: endpoint,
+      },
       password: "f12-loopback-fixture",
     });
-    const { accountId } = await engineCall<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+    const { accountId } = await engineCall<{ accountId: string }>(page, "mail.accounts.save", {
+      setupId,
+      folders: ["INBOX"],
+    });
     const folder = { accountId, folder: "INBOX" };
     const { message } = await engineCall<{ message: { localMessageId: string } }>(page, "mail.sync.refresh", folder);
     const key = { ...folder, localMessageId: message.localMessageId };
@@ -991,17 +1272,36 @@ test("F12 同一 MIME 邮件正文的首次读取和重复读取", async () => {
     let digest: string | undefined;
     for (let n = 0; n < 6; n++) {
       const start = performance.now();
-      const result = await engineCall<{ state: string; sourceDigest: string; body: { text: string; untrustedHtml: string } }>(page, "mail.messages.loadBody", key);
+      const result = await engineCall<{
+        state: string;
+        sourceDigest: string;
+        body: { text: string; untrustedHtml: string };
+      }>(page, "mail.messages.loadBody", key);
       const wallMs = performance.now() - start;
-      expect(result).toMatchObject({ state: "ready", body: { untrustedHtml: expect.stringContaining("F12 known HTML") } });
+      expect(result).toMatchObject({
+        state: "ready",
+        body: { untrustedHtml: expect.stringContaining("F12 known HTML") },
+      });
       expect(result.body.text.replaceAll("\r\n", "\n").trim()).toBe(body.replaceAll("\r\n", "\n").trim());
       expect(result.sourceDigest).toEqual(expect.any(String));
       digest ??= result.sourceDigest;
       expect(result.sourceDigest).toBe(digest);
-      samples.push({ kind: n === 0 ? "first-body-read" : "repeat-body-read", wallMs, responseBytes: Buffer.byteLength(JSON.stringify(result)) });
+      samples.push({
+        kind: n === 0 ? "first-body-read" : "repeat-body-read",
+        wallMs,
+        responseBytes: Buffer.byteLength(JSON.stringify(result)),
+      });
     }
     expect(imap.fetchRequests).toHaveLength(fetches);
-    await test.info().attach("f12-mime-journey", { body: JSON.stringify({ fixtureMessages: 1, mimeBytes: Buffer.byteLength(source), samples, extraImapFetches: 0 }), contentType: "application/json" });
+    await test.info().attach("f12-mime-journey", {
+      body: JSON.stringify({
+        fixtureMessages: 1,
+        mimeBytes: Buffer.byteLength(source),
+        samples,
+        extraImapFetches: 0,
+      }),
+      contentType: "application/json",
+    });
   }, [
     ["关闭邮件测量桌面", () => fixture?.close()],
     ["关闭 IMAP 夹具", () => imap.close()],
@@ -1055,7 +1355,9 @@ test("F23 大库正文保存记录路径树 RPC、字节和交互耗时", async 
     await expect(editor).toContainText("原始正文");
     const mainThread = await page.evaluateHandle(() => {
       const samples: number[] = [];
-      const observer = PerformanceObserver.supportedEntryTypes.includes("longtask") ? new PerformanceObserver((entries) => samples.push(...entries.getEntries().map(({ duration }) => duration))) : null;
+      const observer = PerformanceObserver.supportedEntryTypes.includes("longtask")
+        ? new PerformanceObserver((entries) => samples.push(...entries.getEntries().map(({ duration }) => duration)))
+        : null;
       observer?.observe({ type: "longtask" });
       return {
         read: () => {
@@ -1088,7 +1390,10 @@ test("F23 大库正文保存记录路径树 RPC、字节和交互耗时", async 
     const bytes = (await Promise.all(responses)).reduce((sum, value) => sum + value, 0);
     const longTasksMs = await mainThread.evaluate((measure) => measure.read());
     await mainThread.dispose();
-    await testInfo.attach("f23-save-journey", { body: JSON.stringify({ fixtureNotes: 5001, indexCalls, bytes, journeyMs, longTasksMs, observationMs: 500 }), contentType: "application/json" });
+    await testInfo.attach("f23-save-journey", {
+      body: JSON.stringify({ fixtureNotes: 5001, indexCalls, bytes, journeyMs, longTasksMs, observationMs: 500 }),
+      contentType: "application/json",
+    });
     if (process.env["HUHU_F23_BASELINE"] !== "1") expect(indexCalls).toBe(0);
   } finally {
     try {

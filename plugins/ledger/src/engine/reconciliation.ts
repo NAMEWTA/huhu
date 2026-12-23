@@ -2,19 +2,38 @@ import { createHash, randomUUID } from "node:crypto";
 import { errors, LedgerOffsetGroup, LedgerRecord, type LedgerRecord as RecordRow } from "@huhu/contracts";
 import { canonicalJson } from "@huhu/kernel";
 import type { z } from "zod";
-import type { ConfirmMerge, MergeInput, MergePreview, OffsetGroupView, OffsetInput, OffsetPreview, UndoOffset } from "../shared/reconciliation.js";
+import type {
+  ConfirmMerge,
+  MergeInput,
+  MergePreview,
+  OffsetGroupView,
+  OffsetInput,
+  OffsetPreview,
+  UndoOffset,
+} from "../shared/reconciliation.js";
 import { monetaryShape } from "./reconciliation-matches.js";
 import { findRecord, recordTitle } from "./records.js";
 import { documentKey } from "./references.js";
 import type { BookState } from "./store.js";
 
 const distinct = <T>(values: T[]) => [...new Set(values)];
-const project = (state: BookState, records: RecordRow[]) => records.map((record) => ({ title: recordTitle(state, record), record }));
+const project = (state: BookState, records: RecordRow[]) =>
+  records.map((record) => ({ title: recordTitle(state, record), record }));
 
 function identity(mode: "merge" | "offset", input: MergeInput | OffsetInput) {
-  const members = input.members.map(({ recordId, recordRevision }) => [recordId, recordRevision]).sort(([a], [b]) => a!.localeCompare(b!));
+  const members = input.members
+    .map(({ recordId, recordRevision }) => [recordId, recordRevision])
+    .sort(([a], [b]) => a!.localeCompare(b!));
   return createHash("sha256")
-    .update(canonicalJson([mode, input.bookId, input.expectedRevision, members, "keepRecordId" in input ? input.keepRecordId : null]))
+    .update(
+      canonicalJson([
+        mode,
+        input.bookId,
+        input.expectedRevision,
+        members,
+        "keepRecordId" in input ? input.keepRecordId : null,
+      ]),
+    )
     .digest("hex");
 }
 
@@ -36,11 +55,21 @@ export function previewMerge(state: BookState, input: MergeInput): MergePreview 
   }
   const ids = new Set(records.map(({ id }) => id));
   const notes = distinct([
-    ...state.recordReferences.filter(({ kind, recordId }) => kind === "note" && ids.has(recordId)).map(({ targetId }) => targetId),
-    ...state.resourceReferences.flatMap(({ owner, resource }) => (owner.kind === "record" && ids.has(owner.id) ? [documentKey(resource)] : [])),
+    ...state.recordReferences
+      .filter(({ kind, recordId }) => kind === "note" && ids.has(recordId))
+      .map(({ targetId }) => targetId),
+    ...state.resourceReferences.flatMap(({ owner, resource }) =>
+      owner.kind === "record" && ids.has(owner.id) ? [documentKey(resource)] : [],
+    ),
   ]);
-  const occurrences = distinct(state.recordReferences.filter(({ kind, recordId }) => kind === "occurrence" && ids.has(recordId)).map(({ targetId }) => targetId));
-  const combined = distinct([keeper, ...records.filter((row) => row !== keeper)].map(({ memo }) => memo?.trim()).filter(Boolean)).join(" / ");
+  const occurrences = distinct(
+    state.recordReferences
+      .filter(({ kind, recordId }) => kind === "occurrence" && ids.has(recordId))
+      .map(({ targetId }) => targetId),
+  );
+  const combined = distinct(
+    [keeper, ...records.filter((row) => row !== keeper)].map(({ memo }) => memo?.trim()).filter(Boolean),
+  ).join(" / ");
   return {
     expectedRevision: input.expectedRevision,
     previewId: identity("merge", input),
@@ -107,7 +136,11 @@ export function merge(state: BookState, input: z.infer<typeof ConfirmMerge>) {
     }),
   );
   state.recordReferences = [...references.values()];
-  const keptResources = new Set(state.resourceReferences.flatMap(({ owner, resource }) => (owner.kind === "record" && owner.id === id ? [documentKey(resource)] : [])));
+  const keptResources = new Set(
+    state.resourceReferences.flatMap(({ owner, resource }) =>
+      owner.kind === "record" && owner.id === id ? [documentKey(resource)] : [],
+    ),
+  );
   state.resourceReferences = state.resourceReferences.flatMap((row) => {
     if (row.owner.kind !== "record" || !retired.has(row.owner.id)) return [row];
     const key = documentKey(row.resource);

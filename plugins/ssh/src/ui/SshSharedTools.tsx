@@ -1,5 +1,6 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, ToolAccessSnapshot } from "@huhu/contracts";
-import { formatVaultInstant, useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { useState } from "react";
 
@@ -85,8 +86,16 @@ export function SshSharedTools() {
     groups.set(category, tools);
   }
   const active = ssh.some(({ availability }) => availability === "active");
-  const recent = (audit.data ?? []).filter(({ capability }) => capability.startsWith("ssh.") || capability.startsWith("ssh_")).slice(0, 10);
-  const http = mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } } }, null, 2) : null;
+  const recent = (audit.data ?? [])
+    .filter(({ capability }) => capability.startsWith("ssh.") || capability.startsWith("ssh_"))
+    .slice(0, 10);
+  const http = mcp.url
+    ? JSON.stringify(
+        { mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } } },
+        null,
+        2,
+      )
+    : null;
 
   async function copy(text: string) {
     setCopied((await clipboard.copy(text)) === "copied");
@@ -106,7 +115,13 @@ export function SshSharedTools() {
       ) : (
         <p role="alert">公共工具策略不可读，外部工具已暂停。</p>
       )}
-      <p className="muted">{!active ? "SSH 插件当前不可用。" : !ssh.some(({ exposable }) => exposable) ? "当前没有可开放的 SSH 工具。" : "在「MCP 管理」的 Tools 目录调整工具开放范围。"}</p>
+      <p className="muted">
+        {!active
+          ? "SSH 插件当前不可用。"
+          : !ssh.some(({ exposable }) => exposable)
+            ? "当前没有可开放的 SSH 工具。"
+            : "在「MCP 管理」的 Tools 目录调整工具开放范围。"}
+      </p>
       <dl aria-label="MCP 服务状态" className="ssh-key-details">
         <dt>MCP Streamable HTTP</dt>
         <dd>{mcp.enabled ? "端点已启用，需要服务端令牌" : "端点已关闭"}</dd>
@@ -165,7 +180,8 @@ export function SshSharedTools() {
               {recent.map(({ at, capability, entry, code }, index) => (
                 <li key={`${at}:${capability}:${index}`}>
                   <div>
-                    <time dateTime={at}>{formatVaultInstant(at, zone, { seconds: true })}</time> · {entry} · <code>{capability}</code>
+                    <time dateTime={at}>{formatVaultInstant(at, zone, { seconds: true })}</time> · {entry} ·{" "}
+                    <code>{capability}</code>
                   </div>
                   <span className="muted">{code}</span>
                 </li>

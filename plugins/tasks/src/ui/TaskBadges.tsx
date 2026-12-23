@@ -51,7 +51,15 @@ export function taskFolderBadgeProps(task: Pick<TaskDto, "folderId">, badges: Ta
   return { folder, label: folder && (badges.labels.get(folder.id) ?? folder.name), onOpenFolder: badges.onOpenFolder };
 }
 
-export function TaskFolderBadge({ task, folder, label, onOpenFolder, compact = false }: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem">; compact?: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
+export function TaskFolderBadge({
+  task,
+  folder,
+  label,
+  onOpenFolder,
+  compact = false,
+}: { task: Pick<TaskDto, "folderId" | "folderPath" | "folderProblem">; compact?: boolean } & ReturnType<
+  typeof taskFolderBadgeProps
+>) {
   const id = task.folderId;
   const dot = <span className="tasks-chip-dot" style={taskColorStyle(folder?.colorSlot ?? null)} aria-hidden />;
   if (id !== null && !folder) {
@@ -64,7 +72,14 @@ export function TaskFolderBadge({ task, folder, label, onOpenFolder, compact = f
   }
   const path = folder?.path.join(" / ") ?? t.folderRoot;
   return (
-    <ContentButton variant={compact ? "compact-chip" : "chip"} data-testid="task-path" data-color-slot={folder?.colorSlot ?? undefined} title={path} aria-label={`定位分类 ${path}`} onClick={() => onOpenFolder(id)}>
+    <ContentButton
+      variant={compact ? "compact-chip" : "chip"}
+      data-testid="task-path"
+      data-color-slot={folder?.colorSlot ?? undefined}
+      title={path}
+      aria-label={`定位分类 ${path}`}
+      onClick={() => onOpenFolder(id)}
+    >
       {dot}
       <span>{label ?? "未分类"}</span>
     </ContentButton>
@@ -77,7 +92,13 @@ export function TaskTagBadges({ tags }: { tags: readonly string[] }) {
     for (const char of name) hash = (Math.imul(31, hash) + char.codePointAt(0)!) >>> 0;
     const slot = hash % 8;
     return (
-      <span className="tasks-chip" key={name} data-testid="task-tag-badge" data-color-slot={slot} style={taskColorStyle(slot)}>
+      <span
+        className="tasks-chip"
+        key={name}
+        data-testid="task-tag-badge"
+        data-color-slot={slot}
+        style={taskColorStyle(slot)}
+      >
         <span className="tasks-chip-dot" aria-hidden />
         <span>#{name}</span>
       </span>

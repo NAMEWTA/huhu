@@ -1,5 +1,6 @@
 import type { DialogPresentation } from "@huhu/ui";
-import { formatVaultInstant, Button, Dialog, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";
@@ -41,7 +42,11 @@ export function AuthenticationDialog({
     setError("");
     try {
       const { attemptId, hop, promptId } = prompt;
-      const result = await engine.call<{ applied: boolean }>("ssh.authentication.answer", { attemptId, hop, promptId, answers, ...(cancel && { cancel: true }) }, { write: true });
+      const result = await engine.call<{ applied: boolean }>(
+        "ssh.authentication.answer",
+        { attemptId, hop, promptId, answers, ...(cancel && { cancel: true }) },
+        { write: true },
+      );
       if (!result.applied) setError("此认证提示已失效。");
       await onAnswered();
     } catch (reason) {
@@ -86,7 +91,13 @@ export function AuthenticationDialog({
           <>
             <label className="hu-field">
               替代凭据
-              <Select value={alternate} disabled={busy} onChange={(event) => setAlternate(event.currentTarget.value === "password" ? "password" : "keyboard-interactive")}>
+              <Select
+                value={alternate}
+                disabled={busy}
+                onChange={(event) =>
+                  setAlternate(event.currentTarget.value === "password" ? "password" : "keyboard-interactive")
+                }
+              >
                 <option value="password">一次性密码</option>
                 <option value="keyboard-interactive">服务器交互认证</option>
               </Select>
@@ -94,7 +105,14 @@ export function AuthenticationDialog({
             {alternate === "password" && (
               <label className="hu-field">
                 一次性密码
-                <input name="password" type="password" autoComplete="current-password" maxLength={4096} required disabled={busy} />
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  maxLength={4096}
+                  required
+                  disabled={busy}
+                />
               </label>
             )}
           </>
@@ -105,7 +123,13 @@ export function AuthenticationDialog({
               <input
                 name={String(index)}
                 type={echo ? "text" : "password"}
-                autoComplete={prompt.method === "password" ? "current-password" : /\bOTP\b|验证码|动态口令/iu.test(text) ? "one-time-code" : "off"}
+                autoComplete={
+                  prompt.method === "password"
+                    ? "current-password"
+                    : /\bOTP\b|验证码|动态口令/iu.test(text)
+                      ? "one-time-code"
+                      : "off"
+                }
                 required={prompt.method === "password"}
                 maxLength={4096}
                 autoFocus={index === 0}

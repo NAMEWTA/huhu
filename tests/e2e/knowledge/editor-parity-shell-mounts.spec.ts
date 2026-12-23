@@ -210,7 +210,10 @@ test("上传被拒绝时可见编辑器提示且不插入附件", async () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     const menu = page.getByRole("listbox", { name: /斜杠命令|Slash commands/ });
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), menu.getByRole("option", { name: "文件", exact: true }).click()]);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      menu.getByRole("option", { name: "文件", exact: true }).click(),
+    ]);
     await chooser.setFiles({ name: "拒绝.exe", mimeType: "application/octet-stream", buffer: Buffer.from("fixture") });
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "不支持的附件类型：拒绝.exe" })).toBeVisible();
     await expect(editor(page).locator("a, [data-type='file']")).toHaveCount(0);

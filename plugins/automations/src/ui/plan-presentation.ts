@@ -1,6 +1,6 @@
 import type { AutomationPlanSummarySchema, PlanSchedule, PlanTrigger } from "@huhu/contracts";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { describeCron } from "../shared/schedule-summary.js";
 
 export const blockedLabel = {
@@ -13,7 +13,10 @@ export const blockedLabel = {
   "target-unavailable": "原目标不可用",
 };
 
-export function nextTriggerText(plan: Pick<z.infer<typeof AutomationPlanSummarySchema>, "state" | "nextAt">, zone: string | null) {
+export function nextTriggerText(
+  plan: Pick<z.infer<typeof AutomationPlanSummarySchema>, "state" | "nextAt">,
+  zone: string | null,
+) {
   if (plan.state === "paused") return "已暂停，恢复后重新排期";
   if (plan.state === "finished") return "已结束，不再触发";
   if (plan.state === "retired") return "计划已移除";
@@ -39,7 +42,13 @@ export function reminderSchedule(at: string, rule: ReminderRule, zone: string): 
   const part = (name: Intl.DateTimeFormatPartTypes) => parts.find(({ type }) => type === name)!.value;
   const startOn = [part("year"), part("month"), part("day")].join("-");
   const time = [part("hour"), part("minute")].join(":");
-  return { kind: "calendar", frequency: rule, startOn, time, ...(rule === "weekly" && { weekdays: [new Date(startOn).getUTCDay()] }) };
+  return {
+    kind: "calendar",
+    frequency: rule,
+    startOn,
+    time,
+    ...(rule === "weekly" && { weekdays: [new Date(startOn).getUTCDay()] }),
+  };
 }
 
 export const calendarFrequencyLabel = { daily: "每日", weekly: "每周", monthly: "每月" } as const;

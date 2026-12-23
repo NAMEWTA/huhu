@@ -19,7 +19,16 @@ const admin = { plugin: "kernel", scope: "admin" as const, exposable: false, def
 
 function previewManifest(manifest: PluginManifest): z.infer<typeof Manifest> {
   const { id, title, description, version, permissions, dependsOn, activation } = manifest;
-  return { id, title, description, version, permissions, dependsOn, defaultEnabled: desiredEnabled(manifest, { source: "default" }), activation };
+  return {
+    id,
+    title,
+    description,
+    version,
+    permissions,
+    dependsOn,
+    defaultEnabled: desiredEnabled(manifest, { source: "default" }),
+    activation,
+  };
 }
 
 const commandProxy = defineCapabilityDescriptor({
@@ -50,7 +59,10 @@ const commandProxy = defineCapabilityDescriptor({
 });
 
 /** 扩展管理与逐命令 Dispatcher 转发。 */
-export function registerExternalPluginCapabilities(registry: CapabilityRegistry, external: ExternalPlugins): () => void {
+export function registerExternalPluginCapabilities(
+  registry: CapabilityRegistry,
+  external: ExternalPlugins,
+): () => void {
   registry.declareDescriptors("kernel", [commandProxy]);
   const offs = [
     registry.register(
@@ -58,13 +70,20 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         name: "plugins.inspect",
         ...admin,
         input: z.object({ source: z.string() }),
-        output: z.object({ manifest: Manifest, permissions: z.array(Perm), publisher: z.string().optional(), contentDigest: z.string() }),
+        output: z.object({
+          manifest: Manifest,
+          permissions: z.array(Perm),
+          publisher: z.string().optional(),
+          contentDigest: z.string(),
+        }),
         handler: (_c, i) => {
           const info = external.inspect(i.source);
           try {
             return {
               manifest: previewManifest(info.manifest),
-              permissions: external.permissionInfo(info.manifest).map((p) => ({ name: p.name, capabilities: [...p.capabilities] })),
+              permissions: external
+                .permissionInfo(info.manifest)
+                .map((p) => ({ name: p.name, capabilities: [...p.capabilities] })),
               contentDigest: info.contentDigest,
               ...(info.publisher ? { publisher: info.publisher } : {}),
             };
@@ -78,7 +97,12 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
       defineCapability({
         name: "plugins.install",
         ...admin,
-        input: z.strictObject({ source: z.string(), grants: z.array(z.string()), enable: z.literal(true).optional(), expectedDigest: z.string().min(1).optional() }),
+        input: z.strictObject({
+          source: z.string(),
+          grants: z.array(z.string()),
+          enable: z.literal(true).optional(),
+          expectedDigest: z.string().min(1).optional(),
+        }),
         output: PluginStatusSchema,
         timeoutMs: 60_000,
         handler: (_c, i) => external.install(i.source, i.grants, i.enable === true, i.expectedDigest),
@@ -99,7 +123,16 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         ...admin,
         scope: "read",
         input: z.object({}),
-        output: z.array(z.object({ id: z.string(), manifest: Manifest, publisher: z.string(), tags: z.array(z.string()), installed: z.boolean(), source: z.string() })),
+        output: z.array(
+          z.object({
+            id: z.string(),
+            manifest: Manifest,
+            publisher: z.string(),
+            tags: z.array(z.string()),
+            installed: z.boolean(),
+            source: z.string(),
+          }),
+        ),
         handler: () =>
           external.examples().map((e) => ({
             id: e.id,
@@ -133,7 +166,11 @@ export function registerExternalPluginCapabilities(registry: CapabilityRegistry,
         },
       }),
     ),
-    registry.register(bindCapability(commandProxy, (context, input) => external.forwardCommand(context, input.pluginId, input.commandId, input.args))),
+    registry.register(
+      bindCapability(commandProxy, (context, input) =>
+        external.forwardCommand(context, input.pluginId, input.commandId, input.args),
+      ),
+    ),
   ];
   return () => offs.forEach((off) => off());
 }

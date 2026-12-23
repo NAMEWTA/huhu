@@ -18,10 +18,15 @@ test("比较首次打开任务时各日期分段读取格式选项的次数和�
     expect((await readUxMotionCounts(page)).tasks).toBe(1000);
     const win = await app.browserWindow(page);
     await win.evaluate((window) => window.setContentSize(1280, 800));
-    await call(page, "settings.update", { patch: { appearance: { theme: "apple", mode: "light", motion: "system", density: "default", fontSize: 14 } } });
+    await call(page, "settings.update", {
+      patch: { appearance: { theme: "apple", mode: "light", motion: "system", density: "default", fontSize: 14 } },
+    });
     await page.reload();
     await engineReady(page);
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
     await page.getByTestId("task-nav-next").click();
     const rows = page.getByTestId("task-row");
     await expect(rows).toHaveCount(1000);
@@ -52,7 +57,10 @@ test("比较首次打开任务时各日期分段读取格式选项的次数和�
       expect(calls).toBeGreaterThan(0);
       if (reuse) expect(calls).toBeLessThan(reads);
       else expect(calls).toBe(reads);
-      await clickMotion(page, page.getByTestId("detail-close"), { label: "close", feedback: { selector, absent: true } });
+      await clickMotion(page, page.getByTestId("detail-close"), {
+        label: "close",
+        feedback: { selector, absent: true },
+      });
       if (index >= 4) samples.push({ id, reuse, reads, calls, feedbackMs: open.feedbackMs });
     }
     console.log("DATE_SEGMENT_OPTIONS", JSON.stringify(samples));

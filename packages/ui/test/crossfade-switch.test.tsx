@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CrossfadeSwitch, MotionProvider, type CrossfadeMode } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -39,9 +41,15 @@ function Keep() {
 const names = ["a", "b", "c"] as const;
 const view = (key: string) => <input data-testid={`view-${key}`} aria-label={key} />;
 const paneOf = (key: string) => host.querySelector<HTMLElement>(`[data-pane="${key}"]`);
-const layers = () => Object.fromEntries([...host.querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
+const layers = () =>
+  Object.fromEntries(
+    [...host.querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]),
+  );
 
-async function show(active: string, options: { mode?: CrossfadeMode; preference?: "system" | "reduced" | "full"; retained?: boolean } = {}) {
+async function show(
+  active: string,
+  options: { mode?: CrossfadeMode; preference?: "system" | "reduced" | "full"; retained?: boolean } = {},
+) {
   const panes = [...(options.retained ? [{ key: "keep", node: <Keep /> }] : []), { key: active, node: view(active) }];
   await act(() =>
     root.render(
@@ -62,7 +70,13 @@ test("03 同级切换：新旧层同时 200ms 缓出淡入淡出，离场层立�
   expect(paneOf("a")!.hasAttribute("inert")).toBe(true);
   expect(paneOf("a")!.getAttribute("aria-hidden")).toBe("true");
   expect(paneOf("b")!.hasAttribute("inert")).toBe(false);
-  expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
+  expect(
+    animations.map((animation) => [
+      (animation.target as HTMLElement).dataset.pane,
+      animation.options.duration,
+      animation.options.easing,
+    ]),
+  ).toEqual([
     ["a", 200, "cubic-bezier(0.16, 1, 0.3, 1)"],
     ["b", 200, "cubic-bezier(0.16, 1, 0.3, 1)"],
   ]);

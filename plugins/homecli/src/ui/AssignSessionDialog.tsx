@@ -11,7 +11,13 @@ export function AssignSessionDialog({
   trigger,
   onClose,
   onAssigned,
-}: { agent: WorkbenchAgent; spaces: Space[]; trigger: RefObject<HTMLElement | null>; onClose(): void; onAssigned(space: Space): void } & { presentation?: DialogPresentation }) {
+}: {
+  agent: WorkbenchAgent;
+  spaces: Space[];
+  trigger: RefObject<HTMLElement | null>;
+  onClose(): void;
+  onAssigned(space: Space): void;
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const destinationId = useId();
   const [selected, setSelected] = useState("");
@@ -27,7 +33,11 @@ export function AssignSessionDialog({
     setBusy(true);
     setError(undefined);
     try {
-      const space = await engine.call<Space>("homecli.sessions.assignSpace", { agentId: agent.id, spaceId: target.id, spaceRevision: target.revision }, { write: true });
+      const space = await engine.call<Space>(
+        "homecli.sessions.assignSpace",
+        { agentId: agent.id, spaceId: target.id, spaceRevision: target.revision },
+        { write: true },
+      );
       onAssigned(space);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -61,7 +71,12 @@ export function AssignSessionDialog({
         {agent.title} · <code>{agent.address}</code>
       </p>
       <Field label="这台机器上的 Space" htmlFor={destinationId}>
-        <Select id={destinationId} value={selected} disabled={busy} onChange={(event) => setSelected(event.currentTarget.value)}>
+        <Select
+          id={destinationId}
+          value={selected}
+          disabled={busy}
+          onChange={(event) => setSelected(event.currentTarget.value)}
+        >
           <option value="">选择 Space</option>
           {spaces.map(({ id, name, root }) => (
             <option key={id} value={id}>

@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { errors, LedgerCurrency, LedgerMinorUnits, LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, ledgerSourceTime, type LedgerRecord as RecordRow } from "@huhu/contracts";
+import {
+  errors,
+  LedgerCurrency,
+  LedgerMinorUnits,
+  LedgerRecord,
+  ledgerBusinessDate,
+  ledgerDecimalToMinor,
+  ledgerSourceTime,
+  type LedgerRecord as RecordRow,
+} from "@huhu/contracts";
 import { z } from "zod";
 import type { BackupDecision, BackupIssue, BackupModule, InspectBackup } from "../../shared/backups.js";
 import { Budget } from "../../shared/budgets.js";
@@ -11,7 +20,11 @@ import type { PreparedBackup } from "./index.js";
 import { restoreHomibookCycles } from "./homibook-cycles.js";
 import { digest, validateBookRelations } from "./snapshot.js";
 
-const manifestSchema = z.object({ formatVersion: z.literal(1), scope: z.literal("full"), modules: z.array(z.string()).max(200) });
+const manifestSchema = z.object({
+  formatVersion: z.literal(1),
+  scope: z.literal("full"),
+  modules: z.array(z.string()).max(200),
+});
 const id = z.string().min(1).max(256);
 const instant = z.iso.datetime({ offset: true });
 const decimal = z.string().max(65);
@@ -44,7 +57,12 @@ const recordSchema = z.object({
 });
 const adjustmentSchema = z.object({ id, accountId: id, date: instant, balanceAfter: decimal });
 const dictionarySchema = z.object({ code: id, group: id, label: z.string().trim().min(1) });
-const attachmentSchema = z.object({ id, path: z.string().max(512), originalFilename: z.string(), recordIds: z.array(id).max(10_000) });
+const attachmentSchema = z.object({
+  id,
+  path: z.string().max(512),
+  originalFilename: z.string(),
+  recordIds: z.array(id).max(10_000),
+});
 const budgetSchema = z.object({
   id,
   accountBookId: id,
@@ -58,8 +76,25 @@ const budgetSchema = z.object({
   startDate: instant.nullish(),
   endDate: instant.nullish(),
 });
-const numericFields = new Set(["amount", "initialBalance", "balanceAfter", "loanTotalAmount", "loanInterestRate", "totalPayment", "principal", "interest", "remainingPrincipal"]);
-const kinds = { cash: "cash", bank: "bank", credit: "credit", wallet: "wallet", investment: "investment", credit_card: "credit" } as const;
+const numericFields = new Set([
+  "amount",
+  "initialBalance",
+  "balanceAfter",
+  "loanTotalAmount",
+  "loanInterestRate",
+  "totalPayment",
+  "principal",
+  "interest",
+  "remainingPrincipal",
+]);
+const kinds = {
+  cash: "cash",
+  bank: "bank",
+  credit: "credit",
+  wallet: "wallet",
+  investment: "investment",
+  credit_card: "credit",
+} as const;
 const summaryText = (value: string | null | undefined) => value?.trim().slice(0, 500) || null;
 
 function rows(files: ReadonlyMap<string, Uint8Array>, name: string, required = false): Record<string, unknown>[] {
@@ -82,7 +117,12 @@ function tags(value: string | undefined) {
   }
 }
 
-export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManifest: unknown, input: z.infer<typeof InspectBackup>, timeZone: string): PreparedBackup {
+export function inspectHomibook(
+  files: ReadonlyMap<string, Uint8Array>,
+  rawManifest: unknown,
+  input: z.infer<typeof InspectBackup>,
+  timeZone: string,
+): PreparedBackup {
   const sourceTimeZone = input.sourceTimeZone ?? timeZone;
   function sourceDates(row: Record<string, unknown>, ...fields: string[]) {
     const result = { ...row };
@@ -112,7 +152,19 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   const selected = input.sourceBookId ? sourceBooks.find(({ id }) => id === input.sourceBookId) : sourceBooks[0];
   if (!selected) throw errors.notFound("数据包中没有所选 HomiBook 账本");
   const bookId = randomUUID();
-  const state = stateSchema.parse({ book: { id: bookId, name: selected.name.slice(0, 100), status: "active", schemaVersion: 1, revision: randomUUID(), defaultCurrency: "CNY" }, accounts: [], bases: [], records: [] });
+  const state = stateSchema.parse({
+    book: {
+      id: bookId,
+      name: selected.name.slice(0, 100),
+      status: "active",
+      schemaVersion: 1,
+      revision: randomUUID(),
+      defaultCurrency: "CNY",
+    },
+    accounts: [],
+    bases: [],
+    records: [],
+  });
   const issues: BackupIssue[] = [];
   const flags = new Map<string, string>();
   const accountBySource = new Map<string, StoredBookState["accounts"][number]>();
@@ -163,15 +215,23 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
         status: row.deletedAt || (row.status && row.status !== "ACTIVE") ? ("archived" as const) : ("active" as const),
       };
       const openingMinor = ledgerDecimalToMinor(row.initialBalance, row.currency);
-      const date = row.createdAt || selected.createdAt ? ledgerBusinessDate(row.createdAt ?? selected.createdAt!, timeZone) : "0001-01-01";
+      const date =
+        row.createdAt || selected.createdAt
+          ? ledgerBusinessDate(row.createdAt ?? selected.createdAt!, timeZone)
+          : "0001-01-01";
       state.accounts.push(account);
       accountBySource.set(row.id, account);
       initial.set(account.id, { openingMinor, date });
     } catch (error) {
-      issue("accounts", String(raw.name ?? raw.id ?? "账户"), error instanceof Error ? error.message : "期初金额无法精确换算");
+      issue(
+        "accounts",
+        String(raw.name ?? raw.id ?? "账户"),
+        error instanceof Error ? error.message : "期初金额无法精确换算",
+      );
     }
   }
-  if (!state.accounts.some(({ currency }) => currency === "CNY") && state.accounts[0]) state.book.defaultCurrency = state.accounts[0].currency;
+  if (!state.accounts.some(({ currency }) => currency === "CNY") && state.accounts[0])
+    state.book.defaultCurrency = state.accounts[0].currency;
 
   const movements = new Map<string, { at: string; delta: bigint }[]>();
   const accumulate = (accountId: string, at: string, delta: bigint) => {
@@ -183,7 +243,9 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
     group.push({ at, delta });
     movements.set(key, group);
   };
-  for (const raw of (recordsIncluded ? rows(files, "record", true) : []).filter((row) => row.accountBookId === selected.id)) {
+  for (const raw of (recordsIncluded ? rows(files, "record", true) : []).filter(
+    (row) => row.accountBookId === selected.id,
+  )) {
     const label = String(raw.id ?? "流水");
     try {
       const row = recordSchema.parse(sourceDates(raw, "date", "offsetAt"));
@@ -209,8 +271,23 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
       };
       const record = LedgerRecord.parse(
         row.type === "TRANSFER" && target
-          ? { ...fields, type: "transfer", fromAccountId: account.id, toAccountId: target.id, fromCurrency: account.currency, toCurrency: target.currency, fromAmountMinor: amountMinor, toAmountMinor: amountMinor }
-          : { ...fields, type: row.type === "INCOME" ? "income" : "expense", accountId: account.id, currency: account.currency, amountMinor },
+          ? {
+              ...fields,
+              type: "transfer",
+              fromAccountId: account.id,
+              toAccountId: target.id,
+              fromCurrency: account.currency,
+              toCurrency: target.currency,
+              fromAmountMinor: amountMinor,
+              toAmountMinor: amountMinor,
+            }
+          : {
+              ...fields,
+              type: row.type === "INCOME" ? "income" : "expense",
+              accountId: account.id,
+              currency: account.currency,
+              amountMinor,
+            },
       );
       state.records.push(record);
       recordsBySource.set(row.id, record);
@@ -218,16 +295,28 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
       accumulate(account.id, occurredAt, BigInt(amountMinor) * (row.type === "INCOME" ? 1n : -1n));
       if (target) accumulate(target.id, occurredAt, BigInt(amountMinor));
       if (row.categoryCode && !category) issue("records", label, "原分类缺失，可保留流水并去除分类引用", ["drop-link"]);
-      if (row.offsetAt) flags.set(issue("records", label, "旧平账标记缺少组成员，可选择是否沿用报表排除", ["retain-offset", "clear-offset"]), record.id);
+      if (row.offsetAt)
+        flags.set(
+          issue("records", label, "旧平账标记缺少组成员，可选择是否沿用报表排除", ["retain-offset", "clear-offset"]),
+          record.id,
+        );
     } catch (error) {
       issue("records", label, error instanceof Error ? error.message : "流水无法迁入");
     }
   }
 
   for (const [accountId, { openingMinor, date }] of initial) {
-    state.bases.push({ bookId, accountId, effectiveBusinessDate: date, balanceMinor: openingMinor, revision: randomUUID() });
+    state.bases.push({
+      bookId,
+      accountId,
+      effectiveBusinessDate: date,
+      balanceMinor: openingMinor,
+      revision: randomUUID(),
+    });
   }
-  const adjustments = rows(files, "balanceAdjustment").filter((row) => typeof row.accountId === "string" && accountBySource.has(row.accountId));
+  const adjustments = rows(files, "balanceAdjustment").filter(
+    (row) => typeof row.accountId === "string" && accountBySource.has(row.accountId),
+  );
   adjustments.sort((a, b) => Date.parse(String(a.date)) - Date.parse(String(b.date)));
   for (const raw of adjustments) {
     try {
@@ -236,14 +325,25 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
       const at = new Date(row.date).toISOString();
       const day = ledgerBusinessDate(at, timeZone);
       const after = BigInt(ledgerDecimalToMinor(row.balanceAfter, account.currency));
-      const applied = (movements.get(account.id + ":" + day) ?? []).reduce((sum, item) => (item.at <= at ? sum + item.delta : sum), 0n);
-      state.bases.push({ bookId, accountId: account.id, effectiveBusinessDate: day, balanceMinor: LedgerMinorUnits.parse((after - applied).toString()), revision: randomUUID() });
+      const applied = (movements.get(account.id + ":" + day) ?? []).reduce(
+        (sum, item) => (item.at <= at ? sum + item.delta : sum),
+        0n,
+      );
+      state.bases.push({
+        bookId,
+        accountId: account.id,
+        effectiveBusinessDate: day,
+        balanceMinor: LedgerMinorUnits.parse((after - applied).toString()),
+        revision: randomUUID(),
+      });
     } catch (error) {
       issue("accounts", String(raw.id ?? "余额校准"), error instanceof Error ? error.message : "校准金额无法精确换算");
     }
   }
 
-  for (const raw of (budgetsIncluded ? rows(files, "budget", true) : []).filter((row) => row.accountBookId === selected.id)) {
+  for (const raw of (budgetsIncluded ? rows(files, "budget", true) : []).filter(
+    (row) => row.accountBookId === selected.id,
+  )) {
     try {
       const row = budgetSchema.parse(sourceDates(raw, "startDate", "endDate"));
       const currency = state.book.defaultCurrency;
@@ -252,9 +352,21 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
       if (row.type === "FIXED") {
         const category = row.categoryCode ? categories.get(row.categoryCode) : undefined;
         if (!category || !row.categoryCode) throw errors.invalidInput("固定预算缺少可确认的分类及方向");
-        definition = { ...base, type: "fixed", month: String(row.year).padStart(4, "0") + "-" + String(row.month).padStart(2, "0"), direction: category.direction, categoryIds: [addDictionary("category", row.categoryCode, category.label)] };
+        definition = {
+          ...base,
+          type: "fixed",
+          month: String(row.year).padStart(4, "0") + "-" + String(row.month).padStart(2, "0"),
+          direction: category.direction,
+          categoryIds: [addDictionary("category", row.categoryCode, category.label)],
+        };
       } else {
-        definition = { ...base, type: "free", tagIds: idsForTags(row.tags), ...(row.startDate && { from: ledgerBusinessDate(row.startDate, timeZone) }), ...(row.endDate && { to: ledgerBusinessDate(row.endDate, timeZone) }) };
+        definition = {
+          ...base,
+          type: "free",
+          tagIds: idsForTags(row.tags),
+          ...(row.startDate && { from: ledgerBusinessDate(row.startDate, timeZone) }),
+          ...(row.endDate && { to: ledgerBusinessDate(row.endDate, timeZone) }),
+        };
       }
       state.budgets.push(Budget.parse({ id: randomUUID(), bookId, revision: randomUUID(), definition }));
     } catch (error) {
@@ -267,7 +379,8 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
     if (!parsed.success) {
       if (Array.isArray(raw.recordIds))
         for (const id of raw.recordIds) {
-          if (typeof id === "string" && recordsBySource.has(id)) issue("attachments", id, "原凭证元数据损坏", ["drop-link"]);
+          if (typeof id === "string" && recordsBySource.has(id))
+            issue("attachments", id, "原凭证元数据损坏", ["drop-link"]);
         }
       continue;
     }
@@ -290,7 +403,8 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
           })
         : null;
     if (!data || !candidate?.success) {
-      for (const { sourceId } of linked) issue("attachments", sourceId, "缺少或无法迁入凭证 " + row.originalFilename, ["drop-link"]);
+      for (const { sourceId } of linked)
+        issue("attachments", sourceId, "缺少或无法迁入凭证 " + row.originalFilename, ["drop-link"]);
       continue;
     }
     const { id: attachmentId } = candidate.data;
@@ -320,7 +434,8 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
       issue,
     );
   if (mappingsIncluded) {
-    const normalize = (text: unknown) => (typeof text === "string" ? text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase() : "");
+    const normalize = (text: unknown) =>
+      typeof text === "string" ? text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase() : "";
     for (const [kind, table] of [
       ["account", "importAccountMapping"],
       ["category", "importCategoryMapping"],
@@ -329,8 +444,16 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
         const original = kind === "account" ? row.sourceAccountName : row.sourceCategory;
         const reference = kind === "account" ? row.targetAccountName : row.targetCategoryCode;
         const target = typeof reference === "string" && kind === "category" ? categories.get(reference) : undefined;
-        const accounts = kind === "account" && typeof reference === "string" ? state.accounts.filter(({ name, status }) => name === reference && status === "active") : [];
-        const targetId = target && typeof reference === "string" ? addDictionary("category", reference, target.label) : accounts.length === 1 ? accounts[0]!.id : undefined;
+        const accounts =
+          kind === "account" && typeof reference === "string"
+            ? state.accounts.filter(({ name, status }) => name === reference && status === "active")
+            : [];
+        const targetId =
+          target && typeof reference === "string"
+            ? addDictionary("category", reference, target.label)
+            : accounts.length === 1
+              ? accounts[0]!.id
+              : undefined;
         const result = ImportMapping.safeParse({
           source: row.source,
           kind,
@@ -352,7 +475,8 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
   if (cyclesIncluded) modules.push("cycles");
   if (mappingsIncluded) modules.push("mappings");
   const warnings: string[] = [];
-  if (sourceModules.includes("recurring") && !cyclesIncluded) warnings.push("周期规则需要对应流水模块，请在 HomiBook 补选流水后重新导出。");
+  if (sourceModules.includes("recurring") && !cyclesIncluded)
+    warnings.push("周期规则需要对应流水模块，请在 HomiBook 补选流水后重新导出。");
   if (state.recurring.length) warnings.push("固定收支恢复后可在账本页按需启用。");
   validateBookRelations(state);
   return {
@@ -364,7 +488,12 @@ export function inspectHomibook(files: ReadonlyMap<string, Uint8Array>, rawManif
     modules,
     sourceBooks: sourceBooks.map(({ id, name }) => ({ id, name })),
     resolve(decisions) {
-      return { ...state, legacyOffsetRecordIds: [...flags].flatMap(([issueId, recordId]) => (decisions[issueId] === "retain-offset" ? [recordId] : [])) };
+      return {
+        ...state,
+        legacyOffsetRecordIds: [...flags].flatMap(([issueId, recordId]) =>
+          decisions[issueId] === "retain-offset" ? [recordId] : [],
+        ),
+      };
     },
   };
 }

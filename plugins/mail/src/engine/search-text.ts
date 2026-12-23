@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, mailTextBreaks, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, mailTextBreaks, type MailHtmlNode } from "../shared/mail-html-tree.js";
 import { parseMessageBody } from "./message-body.js";
 
 export const searchWords = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
@@ -38,7 +38,9 @@ export function makeMailSearchText() {
     const body = await parseMessageBody(Buffer.from(source, "base64")).catch(() => null);
     signal.throwIfAborted();
     const variants = [body?.text, body?.untrustedHtml ? searchableHtml(body.untrustedHtml) : null];
-    const text = [...new Set(variants.flatMap((variant) => (variant ? [variant.replace(/\s+/g, " ").trim()] : [])))].filter(Boolean).join(" ");
+    const text = [...new Set(variants.flatMap((variant) => (variant ? [variant.replace(/\s+/g, " ").trim()] : [])))]
+      .filter(Boolean)
+      .join(" ");
     if (!remember || cache.has(key) || text.length > maxChars) return text;
     while (cache.size && (cache.size >= 512 || chars + text.length > maxChars)) {
       const oldest = cache.keys().next().value!;
@@ -51,7 +53,10 @@ export function makeMailSearchText() {
   }
   return {
     read,
-    usage: () => ({ entries: cache.size, bytes: [...cache.values()].reduce((total, value) => total + Buffer.byteLength(value), 0) }),
+    usage: () => ({
+      entries: cache.size,
+      bytes: [...cache.values()].reduce((total, value) => total + Buffer.byteLength(value), 0),
+    }),
     clear() {
       cache.clear();
       chars = 0;

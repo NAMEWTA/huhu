@@ -1,9 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import hostPath from "node:path";
 import path from "node:path/posix";
-import { archiveSegments, errors, isKnowledgeWikiPath, KINDS, managedKnowledgePropertyKeys, newId, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
+import {
+  archiveSegments,
+  errors,
+  isKnowledgeWikiPath,
+  KINDS,
+  managedKnowledgePropertyKeys,
+  newId,
+  type NoteIndexDelta,
+  type SystemDeletionResult,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
@@ -21,12 +41,26 @@ import {
   type VaultFiles,
   type VaultIndex,
 } from "@huhu/vault";
-import { ATTACH_DIR, hasProtectedSegment, isAllowedAttachment, MAX_ATTACH_BYTES, sanitizeAttachmentName, uniqueName } from "../shared/attachments.js";
+import {
+  ATTACH_DIR,
+  hasProtectedSegment,
+  isAllowedAttachment,
+  MAX_ATTACH_BYTES,
+  sanitizeAttachmentName,
+  uniqueName,
+} from "../shared/attachments.js";
 import { rewriteLinks } from "./links-rewrite.js";
 import type { NoteTemplate } from "@huhu/contracts";
 import { renderTemplate, validateName } from "../shared/templates.js";
 
-import { HTML_LIMIT, legacyTextEncodings, NO_EXT_TEXT_PROBE_LIMIT, textViewerLimit, unsupportedEncoding, type LegacyTextEncoding } from "../shared/text-encoding.js";
+import {
+  HTML_LIMIT,
+  legacyTextEncodings,
+  NO_EXT_TEXT_PROBE_LIMIT,
+  textViewerLimit,
+  unsupportedEncoding,
+  type LegacyTextEncoding,
+} from "../shared/text-encoding.js";
 import { assertUnlinkedPath } from "./vault-path.js";
 import { decodeUtf8, requireUtf8, textEncodingOf } from "./text-encoding.js";
 
@@ -62,7 +96,11 @@ const isLocalTemplate = (rel: string) => isTemplateSource(rel) && path.basename(
 const isTaskFile = (p: string) => p.startsWith(KINDS.task.dir + "/") && /\.md$/i.test(p);
 
 /** 改写文本里的双链；任务文件只改写正文部分，frontmatter 原样保留。 */
-function rewriteFile(p: string, text: string, ctx: Parameters<typeof rewriteLinks>[1]): ReturnType<typeof rewriteLinks> {
+function rewriteFile(
+  p: string,
+  text: string,
+  ctx: Parameters<typeof rewriteLinks>[1],
+): ReturnType<typeof rewriteLinks> {
   if (!isTaskFile(p)) return rewriteLinks(text, ctx);
   const doc = splitDocument(text);
   const head = text.slice(0, text.length - doc.body.length);
@@ -78,7 +116,12 @@ export interface MoveResult {
 
 /** 笔记与文件夹管理（modules/knowledge.md §3）。所有多文件改动走操作日志，可恢复。 */
 export class NotesService {
-  saveKnowledgePage?: (path: string, text: string, expectedVersion: string, beforeCommit?: () => void) => Promise<{ version: string } | undefined>;
+  saveKnowledgePage?: (
+    path: string,
+    text: string,
+    expectedVersion: string,
+    beforeCommit?: () => void,
+  ) => Promise<{ version: string } | undefined>;
   private readonly pendingCreations = new Set<string>();
   private duplicateQueue: Promise<unknown> = Promise.resolve();
 
@@ -139,7 +182,9 @@ export class NotesService {
   hiddenPaths(): string[] {
     try {
       const { hiddenPaths } = JSON.parse(readFileSync(this.preferencesFile(), "utf8")) as Partial<NotesPreferences>;
-      return Array.isArray(hiddenPaths) ? hiddenPaths.filter((entry): entry is string => typeof entry === "string") : [];
+      return Array.isArray(hiddenPaths)
+        ? hiddenPaths.filter((entry): entry is string => typeof entry === "string")
+        : [];
     } catch {
       return [];
     }
@@ -150,7 +195,11 @@ export class NotesService {
   }
   private hiddenStep(hiddenPaths: string[]): OpStep & { action: "write" } {
     const prefs: NotesPreferences = { hiddenPaths };
-    return { action: "write", path: this.relativeStatePath(this.preferencesFile()), bytes: Buffer.from(JSON.stringify(prefs, null, 2)) };
+    return {
+      action: "write",
+      path: this.relativeStatePath(this.preferencesFile()),
+      bytes: Buffer.from(JSON.stringify(prefs, null, 2)),
+    };
   }
   async setHiddenPaths(paths: readonly string[]): Promise<string[]> {
     this.d.files.assertWritable();
@@ -181,7 +230,9 @@ export class NotesService {
     mkdirSync(this.d.files.abs(norm), { recursive: true });
     const list = new Set(this.folders());
     list.add(norm);
-    await this.d.files.write(FOLDERS, Buffer.from(JSON.stringify([...list].sort(), null, 2)), { expectedVersion: this.d.files.currentVersion(FOLDERS) });
+    await this.d.files.write(FOLDERS, Buffer.from(JSON.stringify([...list].sort(), null, 2)), {
+      expectedVersion: this.d.files.currentVersion(FOLDERS),
+    });
   }
 
   // ---- 辅助 ----
@@ -206,7 +257,10 @@ export class NotesService {
   }
 
   /** 磁盘目录的真实后代，按相对路径列出，不跟随子目录链接。 */
-  private filesUnder(rel: string, options: { includeDirectories?: boolean; validate?: (child: string, symlink: boolean) => void } = {}): string[] {
+  private filesUnder(
+    rel: string,
+    options: { includeDirectories?: boolean; validate?: (child: string, symlink: boolean) => void } = {},
+  ): string[] {
     const abs = this.d.files.abs(rel);
     if (!existsSync(abs) || !statSync(abs).isDirectory()) return [];
     const out: string[] = [];
@@ -267,7 +321,11 @@ export class NotesService {
     return this.allFiles().filter(isLocalTemplate).sort();
   }
 
-  async importTemplate(sourcePath: string, expectedVersion?: string, assertDestination?: (path: string) => void): Promise<{ path: string }> {
+  async importTemplate(
+    sourcePath: string,
+    expectedVersion?: string,
+    assertDestination?: (path: string) => void,
+  ): Promise<{ path: string }> {
     const source = normalizeRelPath(sourcePath);
     const parent = path.dirname(source);
     if (path.basename(parent) === TEMPLATE_FOLDER) throw errors.invalidInput("这已经是模板文件");
@@ -292,7 +350,13 @@ export class NotesService {
     return { path: rel };
   }
 
-  async create(input: { name: string; folder?: string; template?: NoteTemplate; templatePath?: string; body?: string }): Promise<{ path: string; id: string }> {
+  async create(input: {
+    name: string;
+    folder?: string;
+    template?: NoteTemplate;
+    templatePath?: string;
+    body?: string;
+  }): Promise<{ path: string; id: string }> {
     const nameErr = validateName(input.name.replace(/\.md$/i, ""));
     if (nameErr) throw errors.invalidInput(nameErr);
     const base = input.name.replace(/\.md$/i, "").trim();
@@ -305,7 +369,8 @@ export class NotesService {
       throw errors.invalidInput("请选择一个内置模板或 Vault 本地模板");
     }
     const template = input.template ?? "blank";
-    let bytes = templatePath === undefined ? Buffer.from(renderTemplate(template, base)) : this.readTemplateSource(templatePath);
+    let bytes =
+      templatePath === undefined ? Buffer.from(renderTemplate(template, base)) : this.readTemplateSource(templatePath);
     if (input.body !== undefined && templatePath === undefined && template === "blank") bytes = Buffer.from(input.body);
     else if (input.body) bytes = Buffer.concat([bytes, Buffer.from(`\n\n${input.body}`)]);
     await this.writeNewNote(rel, bytes);
@@ -316,9 +381,15 @@ export class NotesService {
    * 写入附件：`notePath` 给定时落在该笔记旁的 `attachments/`（编辑器粘贴 / 拖入），`dir` 给定时直接落在该目录（文件树拖入）。
    * 同名同内容 → 复用并标记 deduped；同名不同内容 → `名-1.ext`。写入走 OperationLog（不覆盖第三方改动、可恢复）。
    */
-  async attach(input: { notePath?: string; dir?: string; name: string; bytes: Uint8Array }): Promise<{ path: string; size: number; deduped: boolean }> {
+  async attach(input: {
+    notePath?: string;
+    dir?: string;
+    name: string;
+    bytes: Uint8Array;
+  }): Promise<{ path: string; size: number; deduped: boolean }> {
     if (input.bytes.byteLength === 0) throw errors.invalidInput("附件是空文件");
-    if (input.bytes.byteLength > MAX_ATTACH_BYTES) throw errors.invalidInput(`附件超过 ${MAX_ATTACH_BYTES / 1024 / 1024} MiB 上限`);
+    if (input.bytes.byteLength > MAX_ATTACH_BYTES)
+      throw errors.invalidInput(`附件超过 ${MAX_ATTACH_BYTES / 1024 / 1024} MiB 上限`);
     const name = sanitizeAttachmentName(input.name);
     if (!isAllowedAttachment(name)) throw errors.invalidInput(`不支持的附件类型：${name}`);
     let dir: string;
@@ -333,10 +404,13 @@ export class NotesService {
     const wanted = at(name);
     this.assertUnprotectedDestination(wanted);
     const existing = this.findCaseInsensitive(wanted);
-    if (existing && this.d.files.currentVersion(existing) === versionOf(input.bytes)) return { path: existing, size: input.bytes.byteLength, deduped: true };
+    if (existing && this.d.files.currentVersion(existing) === versionOf(input.bytes))
+      return { path: existing, size: input.bytes.byteLength, deduped: true };
     const final = uniqueName(name, (n) => this.findCaseInsensitive(at(n)) !== null);
     const rel = at(final);
-    await this.d.ops.run(`attach-${randomUUID()}`, "attach", [{ action: "write", path: rel, bytes: input.bytes, expectedVersion: null }]);
+    await this.d.ops.run(`attach-${randomUUID()}`, "attach", [
+      { action: "write", path: rel, bytes: input.bytes, expectedVersion: null },
+    ]);
     this.d.index.refreshPaths([rel]);
     return { path: rel, size: input.bytes.byteLength, deduped: false };
   }
@@ -353,7 +427,10 @@ export class NotesService {
   }
 
   /** 在状态目录备妥字节，再由 OperationLog 将整棵树移入目标路径。 */
-  private async duplicateFolder(rel: string, validate?: (child: string) => void): Promise<{ path: string; id: string; paths: string[] }> {
+  private async duplicateFolder(
+    rel: string,
+    validate?: (child: string) => void,
+  ): Promise<{ path: string; id: string; paths: string[] }> {
     const dest = this.duplicateDestination(rel, "");
     const key = dest.toLowerCase();
     this.pendingCreations.add(key);
@@ -364,7 +441,11 @@ export class NotesService {
     }
   }
 
-  private async copyFolderTo(rel: string, dest: string, validate?: (child: string) => void): Promise<{ path: string; id: string; paths: string[] }> {
+  private async copyFolderTo(
+    rel: string,
+    dest: string,
+    validate?: (child: string) => void,
+  ): Promise<{ path: string; id: string; paths: string[] }> {
     const children = this.filesUnder(rel, validate && { validate });
     const copies = hostPath.join(this.d.stateDir, "notes", "copies");
     mkdirSync(copies, { recursive: true });
@@ -387,7 +468,10 @@ export class NotesService {
       }
       const list = new Set(this.folders());
       for (const dir of folders) if (!copied.some((file) => file.startsWith(`${dir}/`))) list.add(dir);
-      await this.d.ops.run(`copy-${randomUUID()}`, "duplicate-folder", [this.jsonStep(FOLDERS, [...list].sort()), { action: "rename", from: this.relativeStatePath(staging), path: dest }]);
+      await this.d.ops.run(`copy-${randomUUID()}`, "duplicate-folder", [
+        this.jsonStep(FOLDERS, [...list].sort()),
+        { action: "rename", from: this.relativeStatePath(staging), path: dest },
+      ]);
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
@@ -401,7 +485,10 @@ export class NotesService {
     return copy;
   }
 
-  private async duplicateEntry(rel: string, validate?: (child: string) => void): Promise<{ path: string; id: string; paths?: string[] }> {
+  private async duplicateEntry(
+    rel: string,
+    validate?: (child: string) => void,
+  ): Promise<{ path: string; id: string; paths?: string[] }> {
     this.d.files.assertWritable();
     const absolute = resolveReadableAsset(this.d.files.root, rel);
     if (statSync(absolute).isDirectory()) return this.duplicateFolder(rel, validate);
@@ -412,7 +499,10 @@ export class NotesService {
     const key = dest.toLowerCase();
     this.pendingCreations.add(key);
     try {
-      await this.d.ops.run(`copy-${randomUUID()}`, "duplicate-file", [{ action: "write", path: dest, bytes: src.bytes, expectedVersion: null }, this.jsonStep(IDENTITIES, { ...this.identities(), [dest]: id })]);
+      await this.d.ops.run(`copy-${randomUUID()}`, "duplicate-file", [
+        { action: "write", path: dest, bytes: src.bytes, expectedVersion: null },
+        this.jsonStep(IDENTITIES, { ...this.identities(), [dest]: id }),
+      ]);
       this.d.index.refreshPaths([dest]);
       return { path: dest, id };
     } finally {
@@ -466,9 +556,15 @@ export class NotesService {
       const expected = isDir && inside(source, oldTarget) ? newRoot + oldTarget.slice(source.length) : oldTarget;
       const oldLexical = hostPath.resolve(hostPath.dirname(entry), raw);
       const newLexical = hostPath.resolve(hostPath.dirname(childAfter), raw);
-      const expectedLexical = isDir && inside(this.d.files.abs(from), oldLexical) ? newRoot + oldLexical.slice(this.d.files.abs(from).length) : oldLexical;
+      const expectedLexical =
+        isDir && inside(this.d.files.abs(from), oldLexical)
+          ? newRoot + oldLexical.slice(this.d.files.abs(from).length)
+          : oldLexical;
       // Alias chains and paths with traversal through links cannot be verified by lexical comparison.
-      if (newLexical !== expectedLexical || (oldLexical !== oldTarget && (newLexical !== oldLexical || expected !== oldTarget))) {
+      if (
+        newLexical !== expectedLexical ||
+        (oldLexical !== oldTarget && (newLexical !== oldLexical || expected !== oldTarget))
+      ) {
         throw errors.invalidInput(`移动会改变相对或间接符号链接的指向：${child}`);
       }
     };
@@ -499,7 +595,13 @@ export class NotesService {
       const text = decodeUtf8(f.bytes);
       if (text === null) continue;
       const newPath = moves.get(p) ?? p;
-      const r = rewriteFile(p, text, { filePath: p, newFilePath: newPath, moves, allPaths: all, ...(folderMoves ? { folderMoves } : {}) });
+      const r = rewriteFile(p, text, {
+        filePath: p,
+        newFilePath: newPath,
+        moves,
+        allPaths: all,
+        ...(folderMoves ? { folderMoves } : {}),
+      });
       r.ambiguous.forEach((a) => ambiguous.add(a));
       if (r.changes > 0) {
         steps.push({ action: "write", path: p, bytes: Buffer.from(r.text), expectedVersion: f.version });
@@ -519,8 +621,14 @@ export class NotesService {
     if (hiddenStep) steps.push(hiddenStep);
     // 改写旧路径的双链并保留备份，再通过一次物理移动保留目录内的所有条目。
     steps.push({ action: "rename", from, path: to, ...(caseOnly ? { caseOnly: true as const } : {}) });
-    await this.d.ops.run(`mv-${randomUUID()}`, caseOnly ? "rename-case" : isDir ? "move-folder" : "move-file", dedupeWrites(steps));
-    const moved = isDir ? this.filesUnder(to, { includeDirectories: false }).map((p) => [from + p.slice(to.length), p] as const) : ([[from, to]] as const);
+    await this.d.ops.run(
+      `mv-${randomUUID()}`,
+      caseOnly ? "rename-case" : isDir ? "move-folder" : "move-file",
+      dedupeWrites(steps),
+    );
+    const moved = isDir
+      ? this.filesUnder(to, { includeDirectories: false }).map((p) => [from + p.slice(to.length), p] as const)
+      : ([[from, to]] as const);
     this.d.index.refreshPaths([...new Set([...moves.keys(), ...moved.flat(), ...rewritten])]);
     const remapped = Object.fromEntries(moved.length ? moved : [[from, to]]);
     await this.d.onMoved?.(remapped);
@@ -538,16 +646,25 @@ export class NotesService {
         const ids = this.identities();
         const removed = Object.keys(ids).filter((p) => subtree(p) && !this.d.files.exists(p));
         for (const path of removed) delete ids[path];
-        if (removed.length) await write(IDENTITIES, Buffer.from(JSON.stringify(ids, null, 2)), { expectedVersion: this.d.files.currentVersion(IDENTITIES) });
+        if (removed.length)
+          await write(IDENTITIES, Buffer.from(JSON.stringify(ids, null, 2)), {
+            expectedVersion: this.d.files.currentVersion(IDENTITIES),
+          });
         const folders = this.folders();
         const kept = folders.filter((p) => !subtree(p) || this.d.files.exists(p));
-        if (kept.length !== folders.length) await write(FOLDERS, Buffer.from(JSON.stringify(kept, null, 2)), { expectedVersion: this.d.files.currentVersion(FOLDERS) });
+        if (kept.length !== folders.length)
+          await write(FOLDERS, Buffer.from(JSON.stringify(kept, null, 2)), {
+            expectedVersion: this.d.files.currentVersion(FOLDERS),
+          });
       });
     }
     return result;
   }
 
-  private versionedStateStep(rel: string, value: unknown): Extract<OpStep, { action: "write" }> & { expectedVersion: string | null } {
+  private versionedStateStep(
+    rel: string,
+    value: unknown,
+  ): Extract<OpStep, { action: "write" }> & { expectedVersion: string | null } {
     return { ...this.jsonStep(rel, value), expectedVersion: this.d.files.currentVersion(rel) };
   }
 
@@ -561,7 +678,9 @@ export class NotesService {
     if (this.d.files.exists(rel)) return { path: rel, created: false };
     mkdirSync(this.d.files.abs("日记"), { recursive: true }); // 日记目录被删除时重建
     try {
-      await this.d.files.write(rel, Buffer.from(renderTemplate("daily", `${date} · 每日笔记`)), { expectedVersion: null });
+      await this.d.files.write(rel, Buffer.from(renderTemplate("daily", `${date} · 每日笔记`)), {
+        expectedVersion: null,
+      });
     } catch (error) {
       if ((error as { code?: string })?.code !== "NAME_CONFLICT" || !this.d.files.read(rel)) throw error;
       return { path: rel, created: false };
@@ -572,7 +691,12 @@ export class NotesService {
   }
 
   /** 编辑器保存：必须带 expectedVersion，冲突时返回 VERSION_CONFLICT。 */
-  async save(rel: string, text: string, expectedVersion: string, beforeCommit?: () => void): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
+  async save(
+    rel: string,
+    text: string,
+    expectedVersion: string,
+    beforeCommit?: () => void,
+  ): Promise<{ version: string; previous: { text: string; version: string }; noteIndex?: NoteIndexDelta }> {
     const norm = normalizeRelPath(rel);
     const file = this.d.files.read(norm);
     if (!file) throw errors.notFound(`文件不存在：${rel}`);
@@ -586,9 +710,14 @@ export class NotesService {
       }
     }
     if (file.bytes.includes(0)) throw errors.invalidInput("不能把二进制文件当作文本覆盖");
-    if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT) throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
-    const managed = locked.length ? await this.saveKnowledgePage?.(norm, text, expectedVersion, beforeCommit) : undefined;
-    const r = managed ?? (await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) }));
+    if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT)
+      throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
+    const managed = locked.length
+      ? await this.saveKnowledgePage?.(norm, text, expectedVersion, beforeCommit)
+      : undefined;
+    const r =
+      managed ??
+      (await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) }));
     const index = this.d.index;
     const before = index.treeRevision;
     const previousEntry = index.entry(norm);
@@ -598,11 +727,20 @@ export class NotesService {
     const revision = index.treeRevision;
     const updatedTags = index.tagsOf(norm);
     const noteIndex =
-      previousEntry?.type === "file" && entry?.type === "file" && revision <= before + 1 ? { before, revision, entry, tagsChanged: tags.length !== updatedTags.length || tags.some((tag, i) => tag !== updatedTags[i]) } : undefined;
+      previousEntry?.type === "file" && entry?.type === "file" && revision <= before + 1
+        ? {
+            before,
+            revision,
+            entry,
+            tagsChanged: tags.length !== updatedTags.length || tags.some((tag, i) => tag !== updatedTags[i]),
+          }
+        : undefined;
     return { ...r, previous, ...(noteIndex && { noteIndex }) };
   }
 
-  list(filter: "all" | "favorites" | "daily" | { tag: string | null }): { path: string; id: string | null; title: string; favorite?: boolean; tags?: string[] }[] {
+  list(
+    filter: "all" | "favorites" | "daily" | { tag: string | null },
+  ): { path: string; id: string | null; title: string; favorite?: boolean; tags?: string[] }[] {
     const ids = this.identities();
     const fav = new Set(this.favorites());
     return this.allFiles()
@@ -614,7 +752,13 @@ export class NotesService {
         const tags = this.d.index.tagsOf(p);
         return filter.tag === null ? tags.length > 0 : tags.includes(filter.tag);
       })
-      .map((p) => ({ path: p, id: ids[p] ?? null, title: folderNoteDir(p) !== null ? path.basename(folderNoteDir(p) as string) : path.basename(p, ".md"), favorite: fav.has(ids[p] ?? ""), tags: this.d.index.tagsOf(p) }));
+      .map((p) => ({
+        path: p,
+        id: ids[p] ?? null,
+        title: folderNoteDir(p) !== null ? path.basename(folderNoteDir(p) as string) : path.basename(p, ".md"),
+        favorite: fav.has(ids[p] ?? ""),
+        tags: this.d.index.tagsOf(p),
+      }));
   }
 
   read(rel: string): { path: string; text: string; version: string } {
@@ -632,7 +776,12 @@ export class NotesService {
     if (limit === null) throw errors.invalidInput("只能探测受支持的文本文件");
     const { bytes } = readAsset(this.d.files.root, rel, 0, limit, undefined, limit);
     const state = textEncodingOf(bytes);
-    const encodings = state === "encoding" ? legacyTextEncodings : state === "binary" && limit !== NO_EXT_TEXT_PROBE_LIMIT ? (["utf-16le", "utf-16be"] as const) : [];
+    const encodings =
+      state === "encoding"
+        ? legacyTextEncodings
+        : state === "binary" && limit !== NO_EXT_TEXT_PROBE_LIMIT
+          ? (["utf-16le", "utf-16be"] as const)
+          : [];
     return { bytes, state, encodings, version: versionOf(bytes), limit };
   }
 
@@ -644,9 +793,13 @@ export class NotesService {
   private decodedEncoding(rel: string, encoding: LegacyTextEncoding, expectedVersion: string) {
     const file = this.encodingFile(rel);
     if (file.version !== expectedVersion) throw errors.versionConflict(file.version);
-    if (!file.encodings.some((candidate) => candidate === encoding)) throw errors.invalidInput("此文件无需转换编码或不支持所选编码");
+    if (!file.encodings.some((candidate) => candidate === encoding))
+      throw errors.invalidInput("此文件无需转换编码或不支持所选编码");
     const [first, second] = file.bytes;
-    if ((first === 0xff && second === 0xfe && encoding !== "utf-16le") || (first === 0xfe && second === 0xff && encoding !== "utf-16be")) {
+    if (
+      (first === 0xff && second === 0xfe && encoding !== "utf-16le") ||
+      (first === 0xfe && second === 0xff && encoding !== "utf-16be")
+    ) {
       throw errors.invalidInput("所选编码与文件的 UTF-16 BOM 不符");
     }
     let text: string;
@@ -671,7 +824,11 @@ export class NotesService {
     return { text: text.slice(0, 4000), truncated: text.length > 4000 };
   }
 
-  async convertEncoding(rel: string, encoding: LegacyTextEncoding, expectedVersion: string): Promise<{ version: string }> {
+  async convertEncoding(
+    rel: string,
+    encoding: LegacyTextEncoding,
+    expectedVersion: string,
+  ): Promise<{ version: string }> {
     const norm = normalizeRelPath(rel);
     this.d.files.assertWritable();
     const { bytes, converted, limit } = this.decodedEncoding(norm, encoding, expectedVersion);

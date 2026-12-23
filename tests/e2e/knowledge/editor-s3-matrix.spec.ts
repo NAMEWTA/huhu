@@ -86,10 +86,19 @@ test("矩阵·Markdown 构造：按类型与内容逐项断言，无编辑打开
   const { page, vault, close } = await openApp();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  const results: Record<string, { bytesUnchanged: boolean; assertions: (typeof SAMPLE_RESULTS)[keyof typeof SAMPLES] }> = {};
+  const results: Record<
+    string,
+    { bytesUnchanged: boolean; assertions: (typeof SAMPLE_RESULTS)[keyof typeof SAMPLES] }
+  > = {};
   try {
     for (const [name, md] of Object.entries(SAMPLES)) writeFileSync(path.join(vault, `${name}.md`), md);
-    writeFileSync(path.join(vault, "img.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=", "base64"));
+    writeFileSync(
+      path.join(vault, "img.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
     await gotoNotes(page);
     for (const name of Object.keys(SAMPLES) as (keyof typeof SAMPLES)[]) {
       const md = SAMPLES[name];
@@ -106,15 +115,20 @@ test("矩阵·Markdown 构造：按类型与内容逐项断言，无编辑打开
       }
       if (name === "链接与图片") {
         const links = await documentNodes(prose(page));
-        const mark = (href: string) => expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href }) });
-        expect
-          .soft(links)
-          .toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({ text: "文字", marks: expect.arrayContaining([mark("https://example.com/a?b=1")]) }),
-              expect.objectContaining({ text: "https://example.com", marks: expect.arrayContaining([mark("https://example.com")]) }),
-            ]),
-          );
+        const mark = (href: string) =>
+          expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href }) });
+        expect.soft(links).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              text: "文字",
+              marks: expect.arrayContaining([mark("https://example.com/a?b=1")]),
+            }),
+            expect.objectContaining({
+              text: "https://example.com",
+              marks: expect.arrayContaining([mark("https://example.com")]),
+            }),
+          ]),
+        );
         await expect
           .poll(() =>
             prose(page)
@@ -126,7 +140,10 @@ test("矩阵·Markdown 构造：按类型与内容逐项断言，无编辑打开
       if (name === "前置属性") await expect(await openNoteProperties(page)).toContainText("count");
       results[name] = { bytesUnchanged: after === md, assertions };
     }
-    writeFileSync(test.info().outputPath("construct-matrix.json"), JSON.stringify({ constructs: results, constructErrors: errors }, null, 2));
+    writeFileSync(
+      test.info().outputPath("construct-matrix.json"),
+      JSON.stringify({ constructs: results, constructErrors: errors }, null, 2),
+    );
     for (const [name, r] of Object.entries(results)) {
       expect(r.bytesUnchanged, `${name} 无编辑打开不得改写文件`).toBe(true);
     }
@@ -169,9 +186,21 @@ const slashEffects: Record<string, object> = {
   heading1: { type: "heading", attrs: expect.objectContaining({ level: 1 }) },
   heading2: { type: "heading", attrs: expect.objectContaining({ level: 2 }) },
   heading3: { type: "heading", attrs: expect.objectContaining({ level: 3 }) },
-  bulletList: { type: "list", attrs: expect.objectContaining({ ordered: false }), content: [expect.objectContaining({ type: "listItem", attrs: expect.objectContaining({ checked: null }) })] },
-  orderedList: { type: "list", attrs: expect.objectContaining({ ordered: true, start: 1 }), content: [expect.objectContaining({ type: "listItem" })] },
-  taskList: { type: "list", attrs: expect.objectContaining({ ordered: false }), content: [expect.objectContaining({ type: "listItem", attrs: expect.objectContaining({ checked: false }) })] },
+  bulletList: {
+    type: "list",
+    attrs: expect.objectContaining({ ordered: false }),
+    content: [expect.objectContaining({ type: "listItem", attrs: expect.objectContaining({ checked: null }) })],
+  },
+  orderedList: {
+    type: "list",
+    attrs: expect.objectContaining({ ordered: true, start: 1 }),
+    content: [expect.objectContaining({ type: "listItem" })],
+  },
+  taskList: {
+    type: "list",
+    attrs: expect.objectContaining({ ordered: false }),
+    content: [expect.objectContaining({ type: "listItem", attrs: expect.objectContaining({ checked: false }) })],
+  },
   blockquote: { type: "blockquote", content: [expect.objectContaining({ type: "paragraph" })] },
   codeBlock: { type: "codeBlock", attrs: expect.objectContaining({ language: "js" }) },
   table: {
@@ -179,14 +208,19 @@ const slashEffects: Record<string, object> = {
     content: Array.from({ length: 3 }, (_, row) =>
       expect.objectContaining({
         type: "tableRow",
-        content: Array.from({ length: 3 }, () => expect.objectContaining({ type: row === 0 ? "tableHeader" : "tableCell" })),
+        content: Array.from({ length: 3 }, () =>
+          expect.objectContaining({ type: row === 0 ? "tableHeader" : "tableCell" }),
+        ),
       }),
     ),
   },
   separator: { type: "thematicBreak", attrs: expect.objectContaining({ sourceRaw: "---" }) },
   footnote: { type: "footnoteReference", attrs: expect.objectContaining({ identifier: "1" }) },
   inlineMath: { type: "mathInline" },
-  link: { type: "text", marks: [expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href: "" }) })] },
+  link: {
+    type: "text",
+    marks: [expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href: "" }) })],
+  },
 };
 
 const htmlStarters: Record<string, RegExp> = {
@@ -203,10 +237,17 @@ function slashEffect(command: string): object {
   if (command.startsWith("embed-starter-")) {
     const body = htmlStarters[command.slice("embed-starter-".length)];
     if (!body) throw new Error(`斜杠 HTML 模板缺少断言: ${command}`);
-    return { type: "codeBlock", attrs: expect.objectContaining({ language: "html", meta: "preview" }), content: [expect.objectContaining({ type: "text", text: expect.stringMatching(body) })] };
+    return {
+      type: "codeBlock",
+      attrs: expect.objectContaining({ language: "html", meta: "preview" }),
+      content: [expect.objectContaining({ type: "text", text: expect.stringMatching(body) })],
+    };
   }
   if (command.startsWith("component-")) {
-    return { type: "jsxComponent", attrs: expect.objectContaining({ componentName: command.slice("component-".length) }) };
+    return {
+      type: "jsxComponent",
+      attrs: expect.objectContaining({ componentName: command.slice("component-".length) }),
+    };
   }
   throw new Error(`斜杠命令缺少断言: ${command}`);
 }
@@ -257,7 +298,9 @@ test("矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证�
     await gotoNotes(page);
     const catalog = await openSlashFixture(page, 0);
     for (const category of ["基础块", "插入", "组件", "媒体", "嵌入预览"]) {
-      await expect(catalog.listbox.getByRole("group", { name: category, exact: true }).getByRole("option").first()).toBeVisible();
+      await expect(
+        catalog.listbox.getByRole("group", { name: category, exact: true }).getByRole("option").first(),
+      ).toBeVisible();
     }
     await expect(catalog.listbox.getByRole("group", { name: /^(Skills|技能)$/ })).toHaveCount(0);
     await expect(catalog.listbox.locator('[data-slash-command="component-Tag"]')).toHaveCount(0);
@@ -280,7 +323,10 @@ test("矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证�
           const [chooser] = await Promise.all([page.waitForEvent("filechooser"), option.click()]);
           const contents = Buffer.from("斜杠命令上传的文件\n");
           await chooser.setFiles({ name: "slash-matrix.txt", mimeType: "text/plain", buffer: contents });
-          await expect(editor.getByRole("link", { name: /^slash-matrix\.txt/ })).toHaveAttribute("href", /\/attachments\/slash-matrix\.txt$/);
+          await expect(editor.getByRole("link", { name: /^slash-matrix\.txt/ })).toHaveAttribute(
+            "href",
+            /\/attachments\/slash-matrix\.txt$/,
+          );
           expect(readFileSync(path.join(vault, "attachments", "slash-matrix.txt"))).toEqual(contents);
         } else if (command === "emoji") {
           await option.click();
@@ -297,10 +343,21 @@ test("矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证�
           await expect(editor).toBeFocused();
           await page.keyboard.press("Enter");
           const effect = slashEffect(command);
-          await expect.soft.poll(() => documentNodes(editor), { message: `${command} 的节点类型与属性` }).toEqual(expect.arrayContaining([expect.objectContaining(effect)]));
+          await expect.soft
+            .poll(() => documentNodes(editor), { message: `${command} 的节点类型与属性` })
+            .toEqual(expect.arrayContaining([expect.objectContaining(effect)]));
           if (command === "heading1") await expect(editor.locator("h1")).toHaveCount(2);
           if (command === "footnote") {
-            await expect.poll(() => documentNodes(editor)).toEqual(expect.arrayContaining([expect.objectContaining({ type: "footnoteDefinition", attrs: expect.objectContaining({ identifier: "1" }) })]));
+            await expect
+              .poll(() => documentNodes(editor))
+              .toEqual(
+                expect.arrayContaining([
+                  expect.objectContaining({
+                    type: "footnoteDefinition",
+                    attrs: expect.objectContaining({ identifier: "1" }),
+                  }),
+                ]),
+              );
           }
         }
         await expect(listbox).toBeHidden();
@@ -310,7 +367,10 @@ test("矩阵·`/` 菜单逐项：35 个选项各从独立文档触发并验证�
     }
     expect(Object.keys(results)).toEqual(labels);
     expect(errors).toEqual([]);
-    writeFileSync(test.info().outputPath("slash-matrix.json"), JSON.stringify({ slashItems: results, slashErrors: errors }, null, 2));
+    writeFileSync(
+      test.info().outputPath("slash-matrix.json"),
+      JSON.stringify({ slashItems: results, slashErrors: errors }, null, 2),
+    );
   } finally {
     await close();
   }

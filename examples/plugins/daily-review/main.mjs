@@ -8,8 +8,21 @@ export function activate(api) {
     const name = `每日回顾 ${today()}`;
     const created = await context.call("notes.create", { name, folder: "回顾" }, "create-note");
     const file = await context.call("notes.read", { path: created.path }, "read-note");
-    const lines = [`# ${name}`, "", `共有 ${notes.length} 篇笔记，${tasks.length} 项未完成任务。`, "", "## 未完成任务", "", ...(tasks.length ? tasks.slice(0, 20).map((t) => `- [ ] ${t.title}`) : ["- （没有）"]), ""];
-    await context.call("notes.save", { path: created.path, text: lines.join("\n"), expectedVersion: file.version }, "save-note");
+    const lines = [
+      `# ${name}`,
+      "",
+      `共有 ${notes.length} 篇笔记，${tasks.length} 项未完成任务。`,
+      "",
+      "## 未完成任务",
+      "",
+      ...(tasks.length ? tasks.slice(0, 20).map((t) => `- [ ] ${t.title}`) : ["- （没有）"]),
+      "",
+    ];
+    await context.call(
+      "notes.save",
+      { path: created.path, text: lines.join("\n"), expectedVersion: file.version },
+      "save-note",
+    );
     return { path: created.path, tasks: tasks.length, notes: notes.length };
   });
 }

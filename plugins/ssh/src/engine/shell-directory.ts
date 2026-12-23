@@ -8,7 +8,8 @@ const marker = "\x1b]633;Huhu;";
 // eslint-disable-next-line no-control-regex
 const frames = /\x1b\]633;Huhu;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[\?(47|1047|1049)([hl])/g;
 const maxFrame = 8192;
-const safeDirectory = (path: string) => path.startsWith("/") && Buffer.byteLength(path) <= 4096 && !/[\p{Cc}\p{Cf}\uFFFD]/u.test(path);
+const safeDirectory = (path: string) =>
+  path.startsWith("/") && Buffer.byteLength(path) <= 4096 && !/[\p{Cc}\p{Cf}\uFFFD]/u.test(path);
 const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
 
 export const shellDirectoryProbe = 'case "${SHELL##*/}" in bash|zsh) printf "%s\\n" "${SHELL##*/}";; esac';
@@ -50,7 +51,11 @@ function detectShell(client: Client): Promise<IntegratedShell | undefined> {
   return probe;
 }
 
-export async function openIntegratedShell(client: Client, pty: PseudoTtyOptions, signal?: AbortSignal): Promise<{ channel: ClientChannel; directory: ShellDirectory } | undefined> {
+export async function openIntegratedShell(
+  client: Client,
+  pty: PseudoTtyOptions,
+  signal?: AbortSignal,
+): Promise<{ channel: ClientChannel; directory: ShellDirectory } | undefined> {
   const detected = await detectShell(client);
   signal?.throwIfAborted();
   if (!detected) return undefined;
@@ -173,7 +178,8 @@ ${scripts}`;
     this.revision++;
     const text = data.toString("utf8");
     const submissions = text.match(/[\r\n]/g)?.length ?? 0;
-    if (submissions > 1 || data.some((byte) => byte === 127 || (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13))) this.ambiguous = true;
+    if (submissions > 1 || data.some((byte) => byte === 127 || (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)))
+      this.ambiguous = true;
     if (submissions) {
       const emptyEnter = previousIdle && !this.partial && /^[\r\n]$/.test(text);
       if (!emptyEnter) this.pending += submissions;
@@ -216,12 +222,20 @@ ${scripts}`;
     const esc = tail.lastIndexOf("\x1b");
     const start = esc < 0 ? "" : tail.slice(esc);
     if (start === "\x1b\\" && tail.includes(marker) && tail.length <= maxFrame) this.carry = tail;
-    else if (start.length <= maxFrame && (marker.startsWith(start) || start.startsWith(marker) || (start.startsWith("\x1b[?") && /^[0-9]*$/.test(start.slice(3))) || start === "\x1b[")) this.carry = start;
+    else if (
+      start.length <= maxFrame &&
+      (marker.startsWith(start) ||
+        start.startsWith(marker) ||
+        (start.startsWith("\x1b[?") && /^[0-9]*$/.test(start.slice(3))) ||
+        start === "\x1b[")
+    )
+      this.carry = start;
     else this.carry = "";
   }
 
   command(revision: number, path: string): Buffer | undefined {
-    if (!this.idle || this.alternate.size || revision !== this.revision || path === this.cwd || !safeDirectory(path)) return undefined;
+    if (!this.idle || this.alternate.size || revision !== this.revision || path === this.cwd || !safeDirectory(path))
+      return undefined;
     const command = Buffer.from(` builtin cd -- ${quote(path)}\r`);
     this.input(command);
     return command;

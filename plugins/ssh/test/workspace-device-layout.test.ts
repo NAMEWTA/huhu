@@ -1,10 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest";
 import type { ConnectionHop, ConnectionStatus } from "../src/shared/trust.js";
-import { paneCount, resizeSplit, splitPaneAt, workspaceTree, type SplitTree, type WorkspaceRunPane } from "../src/shared/workspace.js";
-import { connectionPanelLayout, deviceDefaults, fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, type DevicePreferences } from "../src/ui/device-preferences.js";
+import {
+  paneCount,
+  resizeSplit,
+  splitPaneAt,
+  workspaceTree,
+  type SplitTree,
+  type WorkspaceRunPane,
+} from "../src/shared/workspace.js";
+import {
+  connectionPanelLayout,
+  deviceDefaults,
+  fileColumnDefaults,
+  saveDevicePreferences,
+  saveFileColumnWidth,
+  type DevicePreferences,
+} from "../src/ui/device-preferences.js";
 import { groupWorkspaceTabs } from "../src/ui/workspace-tab-groups.js";
-import { defaultStartupPreferences, readStartupPreferences, restoredRuns, saveStartupPreferences } from "../src/ui/startup-preferences.js";
+import {
+  defaultStartupPreferences,
+  readStartupPreferences,
+  restoredRuns,
+  saveStartupPreferences,
+} from "../src/ui/startup-preferences.js";
 import type { WorkspaceRun } from "../src/shared/workspace.js";
 
 const preferenceKey = "huhu.ssh.device-preferences.v1";
@@ -65,7 +84,10 @@ test("a new split retains the existing layout around the chosen pane", () => {
 });
 
 test("旧设备记录保留已有偏好，新工具栏尺寸和顺序使用默认值", () => {
-  localStorage.setItem(preferenceKey, JSON.stringify({ paneTools: "bottom", tabs: "left", fontSize: 17, showPaneFiles: true }));
+  localStorage.setItem(
+    preferenceKey,
+    JSON.stringify({ paneTools: "bottom", tabs: "left", fontSize: 17, showPaneFiles: true }),
+  );
   const next = saveDevicePreferences({ groupVerticalTabs: true });
   expect(next).toMatchObject({
     paneTools: "bottom",
@@ -87,9 +109,24 @@ test("移动、隐藏和恢复工具栏不会覆盖标签及文件偏好", () =>
   saveDevicePreferences({ tabs: "left", groupVerticalTabs: true, fileSort: "size" });
   const moved = saveDevicePreferences({ paneTools: "bottom", paneToolOrder: "monitor-first", paneToolSize: "large" });
   expect(moved).toMatchObject({ paneTools: "bottom", paneToolOrder: "monitor-first", paneToolSize: "large" });
-  expect(saveDevicePreferences({ paneTools: "hidden" })).toMatchObject({ paneTools: "hidden", paneToolOrder: "monitor-first", paneToolSize: "large" });
-  const restored = saveDevicePreferences({ paneTools: deviceDefaults.paneTools, paneToolOrder: deviceDefaults.paneToolOrder, paneToolSize: deviceDefaults.paneToolSize });
-  expect(restored).toMatchObject({ paneTools: "top", paneToolOrder: "files-first", paneToolSize: "small", tabs: "left", groupVerticalTabs: true, fileSort: "size" });
+  expect(saveDevicePreferences({ paneTools: "hidden" })).toMatchObject({
+    paneTools: "hidden",
+    paneToolOrder: "monitor-first",
+    paneToolSize: "large",
+  });
+  const restored = saveDevicePreferences({
+    paneTools: deviceDefaults.paneTools,
+    paneToolOrder: deviceDefaults.paneToolOrder,
+    paneToolSize: deviceDefaults.paneToolSize,
+  });
+  expect(restored).toMatchObject({
+    paneTools: "top",
+    paneToolOrder: "files-first",
+    paneToolSize: "small",
+    tabs: "left",
+    groupVerticalTabs: true,
+    fileSort: "size",
+  });
 });
 
 test("无效工具栏位置、顺序或尺寸不会写入设备偏好", () => {
@@ -102,7 +139,12 @@ test("无效工具栏位置、顺序或尺寸不会写入设备偏好", () => {
 });
 
 test("终端显示选项写入设备偏好，校验失败保留上一次保存", () => {
-  const display = { terminalLineHeight: "roomy", terminalCursor: "underline", terminalCursorBlink: false, terminalScrollback: 10000 } as const;
+  const display = {
+    terminalLineHeight: "roomy",
+    terminalCursor: "underline",
+    terminalCursorBlink: false,
+    terminalScrollback: 10000,
+  } as const;
   expect(saveDevicePreferences(display)).toMatchObject(display);
   const before = localStorage.getItem(preferenceKey)!;
   expect(JSON.parse(before)).toMatchObject(display);
@@ -115,7 +157,10 @@ test("终端选词和链接设置使用本机存储并可恢复默认", () => {
   const changed = saveDevicePreferences({ terminalWordSeparator: " _", terminalLinkActivation: false });
   expect(changed).toMatchObject({ terminalWordSeparator: " _", terminalLinkActivation: false });
   expect(() => saveDevicePreferences({ terminalWordSeparator: "\n" })).toThrow();
-  const reset = saveDevicePreferences({ terminalWordSeparator: deviceDefaults.terminalWordSeparator, terminalLinkActivation: deviceDefaults.terminalLinkActivation });
+  const reset = saveDevicePreferences({
+    terminalWordSeparator: deviceDefaults.terminalWordSeparator,
+    terminalLinkActivation: deviceDefaults.terminalLinkActivation,
+  });
   expect(reset).toMatchObject({ terminalWordSeparator: " ()[]{}',\"`", terminalLinkActivation: true });
 });
 
@@ -131,7 +176,11 @@ test("关键词、复制和输入设置可保存，旧记录使用原来默认�
     terminalRightClickWord: false,
     terminalScrollOnInput: true,
   });
-  expect(() => saveDevicePreferences({ terminalHighlightRules: [{ ...next.terminalHighlightRules[0]!, pattern: "[", mode: "regex" }] })).toThrow();
+  expect(() =>
+    saveDevicePreferences({
+      terminalHighlightRules: [{ ...next.terminalHighlightRules[0]!, pattern: "[", mode: "regex" }],
+    }),
+  ).toThrow();
   expect(JSON.parse(localStorage.getItem(preferenceKey)!)).toEqual(next);
   expect(saveDevicePreferences({ terminalHighlightRules: [] }).terminalHighlightRules).toEqual([]);
 });
@@ -143,7 +192,11 @@ test("文件列宽按列保存，拒绝越界且恢复宽度不改变隐藏列�
   expect(() => saveFileColumnWidth("name", 12)).toThrow();
   expect(() => saveFileColumnWidth("size", 641)).toThrow();
   expect(JSON.parse(localStorage.getItem(preferenceKey)!).fileColumnWidths).toEqual({ name: 240, mtime: 250 });
-  expect(saveDevicePreferences({ fileColumnWidths: {} })).toMatchObject({ fileColumnWidths: {}, fileSort: "size", hiddenFileColumns: ["mode"] });
+  expect(saveDevicePreferences({ fileColumnWidths: {} })).toMatchObject({
+    fileColumnWidths: {},
+    fileSort: "size",
+    hiddenFileColumns: ["mode"],
+  });
 });
 
 const pane = (name: string, phase: WorkspaceRunPane["phase"] = "ready"): WorkspaceRunPane => ({
@@ -153,11 +206,35 @@ const pane = (name: string, phase: WorkspaceRunPane["phase"] = "ready"): Workspa
   phase,
   ...(phase === "ready" ? { sessionId: `shell-${name}` } : {}),
 });
-const hop = (id: string, host: string, user = "fixture", port = 22): ConnectionHop => ({ id, name: id, host, port, user, auth: "agent", stage: "connected", timeline: [] });
-const connected = (hostId: string, route: ConnectionHop[], source?: "external"): ConnectionStatus => ({ hostId, attemptId: `attempt-${hostId}`, state: "connected", route, source });
+const hop = (id: string, host: string, user = "fixture", port = 22): ConnectionHop => ({
+  id,
+  name: id,
+  host,
+  port,
+  user,
+  auth: "agent",
+  stage: "connected",
+  timeline: [],
+});
+const connected = (hostId: string, route: ConnectionHop[], source?: "external"): ConnectionStatus => ({
+  hostId,
+  attemptId: `attempt-${hostId}`,
+  state: "connected",
+  route,
+  source,
+});
 
 test("纵向分组按实际目标和完整链归并别名，保留分栏和会话身份", () => {
-  const panes = [pane("first"), pane("different-jump"), pane("same-target"), pane("different-user"), pane("different-port"), pane("pending", "connecting"), pane("external"), pane("unrelated")];
+  const panes = [
+    pane("first"),
+    pane("different-jump"),
+    pane("same-target"),
+    pane("different-user"),
+    pane("different-port"),
+    pane("pending", "connecting"),
+    pane("external"),
+    pane("unrelated"),
+  ];
   const jump = hop("jump", "proxy.invalid");
   const statuses = [
     connected("first", [jump, hop("first", "Target.Invalid.")]),
@@ -182,5 +259,14 @@ test("纵向分组按实际目标和完整链归并别名，保留分栏和会�
   expect(groups[0]?.label).toBe("fixture@target.invalid:22");
   expect(groups[0]?.panes[0]).toBe(panes[0]);
   expect(groups[0]?.panes[1]).toBe(panes[2]);
-  expect(panes.map(({ sessionId }) => sessionId)).toEqual(["shell-first", "shell-different-jump", "shell-same-target", "shell-different-user", "shell-different-port", undefined, "shell-external", "shell-unrelated"]);
+  expect(panes.map(({ sessionId }) => sessionId)).toEqual([
+    "shell-first",
+    "shell-different-jump",
+    "shell-same-target",
+    "shell-different-user",
+    "shell-different-port",
+    undefined,
+    "shell-external",
+    "shell-unrelated",
+  ]);
 });

@@ -30,7 +30,8 @@ function readCompanion(file: string): Buffer | undefined {
     const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
       const opened = fstatSync(fd, { bigint: true });
-      if (!opened.isFile() || opened.dev !== named.dev || opened.ino !== named.ino) certificateError("identity-certificate-unavailable");
+      if (!opened.isFile() || opened.dev !== named.dev || opened.ino !== named.ino)
+        certificateError("identity-certificate-unavailable");
       if (opened.size > BigInt(maxCertificateBytes)) certificateError("identity-certificate-too-large");
 
       const expected = Number(opened.size);
@@ -100,24 +101,39 @@ function matchingCertificate(bytes: Buffer, signerPublicKey: Buffer): string {
   fields.string(); // Reserved
   const authority = new SshFields(fields.string(), invalidFields);
   const authorityAlgorithm = readAlgorithm(authority);
-  if (authorityAlgorithm.endsWith("-cert-v01@openssh.com") || authority.done) certificateError("identity-certificate-invalid");
-  if (authorityAlgorithm === publicKeyAlgorithm && (authority.string().length !== ed25519PublicKeyBytes || !authority.done)) certificateError("identity-certificate-invalid");
+  if (authorityAlgorithm.endsWith("-cert-v01@openssh.com") || authority.done)
+    certificateError("identity-certificate-invalid");
+  if (
+    authorityAlgorithm === publicKeyAlgorithm &&
+    (authority.string().length !== ed25519PublicKeyBytes || !authority.done)
+  )
+    certificateError("identity-certificate-invalid");
   const signature = new SshFields(fields.string(), invalidFields);
   const signatureAlgorithm = readAlgorithm(signature);
   const signatureBytes = signature.string();
-  if (!signatureBytes.length || (signatureAlgorithm === publicKeyAlgorithm && signatureBytes.length !== 64) || !signature.done || !fields.done) {
+  if (
+    !signatureBytes.length ||
+    (signatureAlgorithm === publicKeyAlgorithm && signatureBytes.length !== 64) ||
+    !signature.done ||
+    !fields.done
+  ) {
     certificateError("identity-certificate-invalid");
   }
 
   if (kind !== userCertificate) certificateError("identity-certificate-not-user");
   const signer = new SshFields(signerPublicKey, invalidFields);
-  if (readAlgorithm(signer) !== publicKeyAlgorithm || !signer.string().equals(subject) || !signer.done) certificateError("identity-certificate-mismatch");
+  if (readAlgorithm(signer) !== publicKeyAlgorithm || !signer.string().equals(subject) || !signer.done)
+    certificateError("identity-certificate-mismatch");
   // Retain the exact wire blob. A file comment is not used for authentication.
   return `${certificateAlgorithm} ${encoded}`;
 }
 
 /** Load only the companion of an already-unlocked, locally selected identity. */
-export function readIdentityCertificate(identityFile: string, signerAlgorithm: string, signerPublicKey: Buffer): string | undefined {
+export function readIdentityCertificate(
+  identityFile: string,
+  signerAlgorithm: string,
+  signerPublicKey: Buffer,
+): string | undefined {
   const bytes = readCompanion(identityFile + "-cert.pub");
   if (bytes === undefined) return;
   if (signerAlgorithm !== publicKeyAlgorithm) certificateError("identity-certificate-unsupported");

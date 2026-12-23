@@ -32,7 +32,10 @@ function subscribeWindowChromeColors() {
 function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultChange(vault: VaultHostState): void }) {
   const [endpoint, setEndpointRaw] = useState<DesktopWorkbenchEndpoint | null>(null);
   // 同一端点重复到达时保持引用不变，避免重建连接
-  const setEndpoint = (e: DesktopWorkbenchEndpoint | null) => setEndpointRaw((cur) => (cur && e && cur.baseUrl === e.baseUrl && cur.host.token === e.host.token && cur.vaultId === e.vaultId ? cur : e));
+  const setEndpoint = (e: DesktopWorkbenchEndpoint | null) =>
+    setEndpointRaw((cur) =>
+      cur && e && cur.baseUrl === e.baseUrl && cur.host.token === e.host.token && cur.vaultId === e.vaultId ? cur : e,
+    );
   const [state, setState] = useState<EngineState>("starting");
   useEffect(() => {
     let generation = 0;
@@ -63,7 +66,14 @@ function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultCh
     };
   }, [vaultPath]);
 
-  return <WorkbenchApp endpoint={endpoint} state={state} onVaultChange={onVaultChange} onRestartEngine={() => void window.huhuHost.restartEngine()} />;
+  return (
+    <WorkbenchApp
+      endpoint={endpoint}
+      state={state}
+      onVaultChange={onVaultChange}
+      onRestartEngine={() => void window.huhuHost.restartEngine()}
+    />
+  );
 }
 
 function connectWindowExit(): () => void {
@@ -102,7 +112,8 @@ function connectWindowExit(): () => void {
     body.inert = true;
     attempt.restore = () => {
       body.inert = wasInert;
-      if (!wasInert && previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+      if (!wasInert && previousFocus instanceof HTMLElement && previousFocus.isConnected)
+        previousFocus.focus({ preventScroll: true });
     };
     report("flushing");
     const summary = await runFlushers();

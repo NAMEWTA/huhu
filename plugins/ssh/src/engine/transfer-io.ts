@@ -22,19 +22,26 @@ export interface TransferFile {
   remove(): Promise<void>;
 }
 
-const call = <T>(operation: (cb: (error?: Error | null, value?: T) => void) => void): Promise<T> => new Promise((resolve, reject) => operation((error, value) => (error ? reject(error) : resolve(value as T))));
+const call = <T>(operation: (cb: (error?: Error | null, value?: T) => void) => void): Promise<T> =>
+  new Promise((resolve, reject) => operation((error, value) => (error ? reject(error) : resolve(value as T))));
 const code = (error: unknown) => (error as { code?: string | number } | undefined)?.code;
-const bounds = (start?: number, end?: number) => ({ ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) });
+const bounds = (start?: number, end?: number) => ({
+  ...(start === undefined ? {} : { start }),
+  ...(end === undefined ? {} : { end }),
+});
 
 export function localTransferFile(input: string): TransferFile {
-  if (!path.isAbsolute(input) || input.includes("\0") || /^(?:\\\\|\/\/)/.test(input)) throw errors.invalidInput("请选择本机绝对文件路径");
+  if (!path.isAbsolute(input) || input.includes("\0") || /^(?:\\\\|\/\/)/.test(input))
+    throw errors.invalidInput("请选择本机绝对文件路径");
   const abs = path.resolve(input);
   const parts = abs.slice(path.parse(abs).root.length).split(path.sep);
   const leaf = parts.at(-1);
-  if (!leaf || parts.some((part) => /[<>:"|?*]|[ .]$|^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) throw errors.invalidInput("本机路径包含受保留的名称");
+  if (!leaf || parts.some((part) => /[<>:"|?*]|[ .]$|^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)))
+    throw errors.invalidInput("本机路径包含受保留的名称");
   const parent = path.dirname(abs);
   const guard = async () => {
-    if ((await realpath(parent)).toLowerCase() !== parent.toLowerCase()) throw errors.invalidInput("文件目录经过链接或已变更");
+    if ((await realpath(parent)).toLowerCase() !== parent.toLowerCase())
+      throw errors.invalidInput("文件目录经过链接或已变更");
   };
   const at = (file: string): TransferFile => ({
     path: file,
@@ -44,7 +51,12 @@ export function localTransferFile(input: string): TransferFile {
       try {
         const st = await lstat(file);
         if (!st.isFile() || st.isSymbolicLink()) throw errors.invalidInput("传输仅支持普通文件，链接和目录不得覆盖");
-        return { size: st.size, mtime: st.mtimeMs, mode: st.mode & 0o7777, identity: `${st.dev}:${st.ino}:${st.birthtimeMs}` };
+        return {
+          size: st.size,
+          mtime: st.mtimeMs,
+          mode: st.mode & 0o7777,
+          identity: `${st.dev}:${st.ino}:${st.birthtimeMs}`,
+        };
       } catch (error) {
         if (code(error) === "ENOENT") return null;
         throw error;
@@ -105,7 +117,9 @@ export function remoteTransferFile(channel: SFTPWrapper, input: string): Transfe
     async metadata(source, preserveRemoteMode) {
       await guard();
       const time = Math.floor(source.mtime / 1000);
-      await call<void>((cb) => channel.setstat(file, { atime: time, mtime: time, mode: preserveRemoteMode ? source.mode & 0o777 : 0o600 }, cb));
+      await call<void>((cb) =>
+        channel.setstat(file, { atime: time, mtime: time, mode: preserveRemoteMode ? source.mode & 0o777 : 0o600 }, cb),
+      );
     },
     take: (dest) => move(file, dest),
     install: (dest) => move(file, dest),
@@ -117,7 +131,8 @@ export function remoteTransferFile(channel: SFTPWrapper, input: string): Transfe
   return at(abs);
 }
 
-export const transferChanged = (which: string) => new HuhuError("VERSION_CONFLICT", `${which}已变更，原件已保留，请重新发起传输`);
+export const transferChanged = (which: string) =>
+  new HuhuError("VERSION_CONFLICT", `${which}已变更，原件已保留，请重新发起传输`);
 
 export async function fingerprint(file: TransferFile, signal: AbortSignal): Promise<Snapshot | null> {
   signal.throwIfAborted();
@@ -129,7 +144,11 @@ export async function fingerprint(file: TransferFile, signal: AbortSignal): Prom
   return { ...before, hash };
 }
 
-export async function digest(stream: Readable, maxLength: number, signal: AbortSignal): Promise<{ length: number; hash: string }> {
+export async function digest(
+  stream: Readable,
+  maxLength: number,
+  signal: AbortSignal,
+): Promise<{ length: number; hash: string }> {
   const hash = createHash("sha256");
   let length = 0;
   const stop = () => stream.destroy(new Error("传输已取消"));
@@ -148,7 +167,13 @@ export async function digest(stream: Readable, maxLength: number, signal: AbortS
 }
 
 export function sameSnapshot(a: Metadata | Snapshot | null, b: Metadata | Snapshot | null): boolean {
-  return a === null || b === null ? a === b : a.size === b.size && a.mtime === b.mtime && a.mode === b.mode && a.identity === b.identity && (!("hash" in a) || !("hash" in b) || a.hash === b.hash);
+  return a === null || b === null
+    ? a === b
+    : a.size === b.size &&
+        a.mtime === b.mtime &&
+        a.mode === b.mode &&
+        a.identity === b.identity &&
+        (!("hash" in a) || !("hash" in b) || a.hash === b.hash);
 }
 
 export async function removeTemp(file: TransferFile): Promise<void> {

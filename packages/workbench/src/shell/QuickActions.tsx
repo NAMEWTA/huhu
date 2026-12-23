@@ -3,7 +3,17 @@ import { useNewNoteName, NoteTemplateSelect } from "./NoteCreation.js";
 import { Field, FormDialog } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { FilePlus, ListTodo, Wallet, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CommandContribution, ContributionRegistry } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
@@ -36,7 +46,15 @@ export function useQuickActions() {
   return useContext(Actions);
 }
 
-export function QuickActionsProvider({ registry, ready, children }: { registry: ContributionRegistry; ready: boolean; children: ReactNode }) {
+export function QuickActionsProvider({
+  registry,
+  ready,
+  children,
+}: {
+  registry: ContributionRegistry;
+  ready: boolean;
+  children: ReactNode;
+}) {
   const snapshot = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const capabilities = useDiscoveredCapabilities();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
@@ -47,7 +65,11 @@ export function QuickActionsProvider({ registry, ready, children }: { registry: 
     const available: QuickAction[] = [];
     if (!writable || snapshot.pluginsPending) return available;
     for (const { id, label, icon, module, capability } of entries) {
-      if (!snapshot.modules.some((item) => item.id === module && item.plugin === module) || !capabilities.data?.some((item) => item.name === capability)) continue;
+      if (
+        !snapshot.modules.some((item) => item.id === module && item.plugin === module) ||
+        !capabilities.data?.some((item) => item.name === capability)
+      )
+        continue;
       const command = snapshot.commands.find((item) => item.id === id && item.plugin === module);
       if (!command) continue;
       const action: QuickAction = {
@@ -55,7 +77,12 @@ export function QuickActionsProvider({ registry, ready, children }: { registry: 
         label,
         icon,
         open(trigger, note) {
-          if (!current.current.includes(action) || registry.getSnapshot() !== snapshot || document.querySelector("dialog[open]")) return;
+          if (
+            !current.current.includes(action) ||
+            registry.getSnapshot() !== snapshot ||
+            document.querySelector("dialog[open]")
+          )
+            return;
           if (id === "notes.new" && note) {
             setRequest({ ...note, trigger: trigger ?? null });
           } else command.run();
@@ -98,7 +125,17 @@ export function QuickActionsProvider({ registry, ready, children }: { registry: 
   );
 }
 
-function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTemplate: NoteRequest["template"]; trigger: HTMLElement | null; enabled: boolean; onClosed(path: string | null): void }) {
+function NewNote({
+  initialTemplate,
+  trigger,
+  enabled,
+  onClosed,
+}: {
+  initialTemplate: NoteRequest["template"];
+  trigger: HTMLElement | null;
+  enabled: boolean;
+  onClosed(path: string | null): void;
+}) {
   const engine = useEngine();
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
@@ -117,7 +154,11 @@ function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTempl
     setBusy(true);
     setError(null);
     try {
-      const result = await engine.call<{ path: string }>("notes.create", { name: name.trim(), ...noteTemplateInput(template) }, { write: true });
+      const result = await engine.call<{ path: string }>(
+        "notes.create",
+        { name: name.trim(), ...noteTemplateInput(template) },
+        { write: true },
+      );
       saved.current = result.path;
       close();
     } catch (cause) {
@@ -169,7 +210,11 @@ function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTempl
                 setError(null);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.repeat || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+                if (
+                  event.key === "Enter" &&
+                  (event.repeat || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+                )
+                  event.preventDefault();
               }}
             />
           </Field>

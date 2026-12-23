@@ -2,7 +2,7 @@ import { Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useState } from "react";
 import type { MailAiReview } from "../engine/ai-settings.js";
-import { mailAiModeLabels } from "../mail-ai.js";
+import { mailAiModeLabels } from "../shared/mail-ai.js";
 
 export function MailAiApprovals({ readOnly }: { readOnly: boolean }) {
   const engine = useEngine();
@@ -13,7 +13,12 @@ export function MailAiApprovals({ readOnly }: { readOnly: boolean }) {
   const requests = pending.data?.requests ?? [];
   useEngineEvents((event) => {
     if (readOnly) return;
-    if (event.type === "entity.changed" && "kind" in event.payload && ["mail-ai-approval", "mail-account", "mail-cache", "tool-access"].includes(String(event.payload.kind))) void pending.refetch();
+    if (
+      event.type === "entity.changed" &&
+      "kind" in event.payload &&
+      ["mail-ai-approval", "mail-account", "mail-cache", "tool-access"].includes(String(event.payload.kind))
+    )
+      void pending.refetch();
   });
 
   function close() {

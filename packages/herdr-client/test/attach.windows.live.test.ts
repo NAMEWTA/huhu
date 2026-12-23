@@ -13,7 +13,14 @@ test.skipIf(process.platform !== "win32" || !bin)(
   async () => {
     using sandbox = mkdtempDisposableSync(path.join(tmpdir(), "huhu-p08-"));
     const id = randomUUID();
-    const core = new HerdrCore({ bin: bin!, isolated: true, runtimeDir: sandbox.path, vaultId: "vault-" + id, machineId: "test", socketName: "huhu-p08-" + id });
+    const core = new HerdrCore({
+      bin: bin!,
+      isolated: true,
+      runtimeDir: sandbox.path,
+      vaultId: "vault-" + id,
+      machineId: "test",
+      socketName: "huhu-p08-" + id,
+    });
     expect(core.ownership).toBe("owned");
     const child = path.join(sandbox.path, "output.cjs");
     const lines = Array.from({ length: 512 }, (_, i) => "P08-" + String(i).padStart(4, "0") + "-" + "x".repeat(20));
@@ -34,7 +41,10 @@ test.skipIf(process.platform !== "win32" || !bin)(
     const packets: { bytes: number; prior: number; remaining: number; frames: number[] }[] = [];
     const pending = new WeakMap<FrameDecoder, number>();
     const push = FrameDecoder.prototype.push;
-    const measure = vi.spyOn(FrameDecoder.prototype, "push").mockImplementation(function (this: FrameDecoder, chunk: Buffer) {
+    const measure = vi.spyOn(FrameDecoder.prototype, "push").mockImplementation(function (
+      this: FrameDecoder,
+      chunk: Buffer,
+    ) {
       const prior = pending.get(this) ?? 0;
       const frames = push.call(this, chunk);
       const remaining = prior + chunk.length - frames.reduce((sum, f) => sum + 9 + f.payload.length, 0);

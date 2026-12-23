@@ -14,7 +14,9 @@ const key = (vaultId: string) => `huhu.ssh.startup.v1.${vaultId}`;
 
 export function readStartupPreferences(vaultId: string): StartupPreferences {
   try {
-    return startup.safeParse(JSON.parse(localStorage.getItem(key(vaultId)) ?? "null")).data ?? defaultStartupPreferences;
+    return (
+      startup.safeParse(JSON.parse(localStorage.getItem(key(vaultId)) ?? "null")).data ?? defaultStartupPreferences
+    );
   } catch {
     return defaultStartupPreferences;
   }
@@ -27,7 +29,13 @@ export function saveStartupPreferences(vaultId: string, values: StartupPreferenc
 export function restoredRuns(policy: StartupPreferences["restore"], runs: readonly WorkspaceRun[], last: string) {
   let panes = 0;
   return runs.filter((run) => {
-    if (policy === "manual" || (policy === "last" && run.id !== last) || run.source === "external" || !run.panes.every(({ phase }) => phase === "reconnect")) return false;
+    if (
+      policy === "manual" ||
+      (policy === "last" && run.id !== last) ||
+      run.source === "external" ||
+      !run.panes.every(({ phase }) => phase === "reconnect")
+    )
+      return false;
     if (panes + run.panes.length > 12) return false;
     panes += run.panes.length;
     return true;

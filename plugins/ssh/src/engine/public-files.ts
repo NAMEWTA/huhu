@@ -44,8 +44,17 @@ export const DownloadBytes = TransferHandle.extend({
   limit: z.int().min(1).max(chunkLimit).default(chunkLimit),
   expectedRevision: TargetRevision.optional(),
 });
-const DownloadPageFields = z.strictObject({ dataBase64: z.base64(), size: z.int().min(0).max(chunkLimit), nextOffset: z.int().nonnegative(), revision: TargetRevision, sha256: TargetRevision });
-export const DownloadPage = z.discriminatedUnion("eof", [DownloadPageFields.extend({ eof: z.literal(false) }), DownloadPageFields.extend({ eof: z.literal(true), fileSha256: TargetRevision })]);
+const DownloadPageFields = z.strictObject({
+  dataBase64: z.base64(),
+  size: z.int().min(0).max(chunkLimit),
+  nextOffset: z.int().nonnegative(),
+  revision: TargetRevision,
+  sha256: TargetRevision,
+});
+export const DownloadPage = z.discriminatedUnion("eof", [
+  DownloadPageFields.extend({ eof: z.literal(false) }),
+  DownloadPageFields.extend({ eof: z.literal(true), fileSha256: TargetRevision }),
+]);
 const Size = z.strictObject({ size: z.int().nonnegative() });
 const Ok = z.strictObject({ ok: z.literal(true) });
 
@@ -87,14 +96,31 @@ export class PublicFileSessions {
       authorize: () => active().hostIds,
       run: async () => {
         const current = active();
-        if (this.bindings.size >= 64 || [...this.bindings.values()].filter((binding) => binding.owner === owner && !binding.closed).length >= 8) {
+        if (
+          this.bindings.size >= 64 ||
+          [...this.bindings.values()].filter((binding) => binding.owner === owner && !binding.closed).length >= 8
+        ) {
           throw errors.invalidInput("SSH 文件会话数量已达上限");
         }
-        const session = this.files.openOwned(shellId ? { ...current, origin: { ...current.origin, shellId }, directory: this.shells.bindDirectory(context, shellId, connection) } : current);
+        const session = this.files.openOwned(
+          shellId
+            ? {
+                ...current,
+                origin: { ...current.origin, shellId },
+                directory: this.shells.bindDirectory(context, shellId, connection),
+              }
+            : current,
+        );
         const id = session.fileSessionId;
         const close = () => this.closeWorkbench(id);
         current.signal.addEventListener("abort", close, { once: true });
-        this.bindings.set(id, { owner, connection, hostIds, usedRequestIds: new Set(), removeListener: () => current.signal.removeEventListener("abort", close) });
+        this.bindings.set(id, {
+          owner,
+          connection,
+          hostIds,
+          usedRequestIds: new Set(),
+          removeListener: () => current.signal.removeEventListener("abort", close),
+        });
         this.changed(id);
         return session;
       },
@@ -160,37 +186,68 @@ export class PublicFileSessions {
     }
   }
 
-  withSftp<T>(context: CapabilityContext, id: string, work: (channel: SFTPWrapper, signal: AbortSignal) => Promise<T>, request?: { kind: "transfer" | "search"; id: string; timeoutMs?: number }) {
+  withSftp<T>(
+    context: CapabilityContext,
+    id: string,
+    work: (channel: SFTPWrapper, signal: AbortSignal) => Promise<T>,
+    request?: { kind: "transfer" | "search"; id: string; timeoutMs?: number },
+  ) {
     if (request) {
       const generation = JSON.stringify([request.kind, request.id]);
       const key = JSON.stringify([id, generation]);
       return this.use(context, id, async (files) => {
         const { usedRequestIds } = this.require(context, id);
         if (usedRequestIds.has(generation)) throw errors.invalidInput("该 SSH 请求 ID 已使用");
-        if (usedRequestIds.size >= 4096 || this.activeRequests.size >= 16) throw errors.invalidInput("SSH 文件请求数量已达上限");
+        if (usedRequestIds.size >= 4096 || this.activeRequests.size >= 16)
+          throw errors.invalidInput("SSH 文件请求数量已达上限");
         usedRequestIds.add(generation);
         const controller = new AbortController();
         const signal = AbortSignal.any([context.signal, controller.signal]);
         this.activeRequests.set(key, controller);
         try {
-          return await this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, { signal, timeoutMs: request.timeoutMs ?? 30_000 });
+          return await this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, {
+            signal,
+            timeoutMs: request.timeoutMs ?? 30_000,
+          });
         } finally {
           this.activeRequests.delete(key);
         }
       });
     }
-    return this.use(context, id, (files) => this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, { signal: context.signal, timeoutMs: 30_000 }));
+    return this.use(context, id, (files) =>
+      this.manager.withSftp(files.source({ fileSessionId: id }), "external", "", work, {
+        signal: context.signal,
+        timeoutMs: 30_000,
+      }),
+    );
   }
 
-  download(context: CapabilityContext, { fileSessionId, remotePath, offset, limit, transferId, expectedRevision }: z.infer<typeof DownloadBytes>) {
-    return this.withSftp(context, fileSessionId, (channel, signal) => sftp.downloadChunk(channel, remotePath, offset, limit, signal, expectedRevision), { kind: "transfer", id: transferId, timeoutMs: 30 * 60_000 });
+  download(
+    context: CapabilityContext,
+    { fileSessionId, remotePath, offset, limit, transferId, expectedRevision }: z.infer<typeof DownloadBytes>,
+  ) {
+    return this.withSftp(
+      context,
+      fileSessionId,
+      (channel, signal) => sftp.downloadChunk(channel, remotePath, offset, limit, signal, expectedRevision),
+      { kind: "transfer", id: transferId, timeoutMs: 30 * 60_000 },
+    );
   }
 
-  cancelTransfer(context: CapabilityContext, { fileSessionId, transferId, intentKey }: z.infer<typeof TransferHandle> & { intentKey?: string | undefined }) {
+  cancelTransfer(
+    context: CapabilityContext,
+    { fileSessionId, transferId, intentKey }: z.infer<typeof TransferHandle> & { intentKey?: string | undefined },
+  ) {
     return this.cancelRequest(context, "ssh.sftp.cancel", { fileSessionId, intentKey }, "transfer", transferId);
   }
 
-  cancelRequest(context: CapabilityContext, capability: string, request: z.infer<typeof FileSessionId> & { intentKey?: string | undefined }, kind: "transfer" | "search", id: string) {
+  cancelRequest(
+    context: CapabilityContext,
+    capability: string,
+    request: z.infer<typeof FileSessionId> & { intentKey?: string | undefined },
+    kind: "transfer" | "search",
+    id: string,
+  ) {
     const key = JSON.stringify([request.fileSessionId, JSON.stringify([kind, id])]);
     return this.mutate(context, capability, request, { id }, z.strictObject({ cancelled: z.boolean() }), async () => {
       const pending = this.activeRequests.get(key);
@@ -208,28 +265,45 @@ export class PublicFileSessions {
   async write(
     context: CapabilityContext,
     capability: string,
-    { fileSessionId, intentKey, overwrite, expectedRevision, transferId }: z.infer<typeof FileSessionId> & { intentKey?: string | undefined; overwrite: boolean; expectedRevision?: string | undefined; transferId?: string },
+    {
+      fileSessionId,
+      intentKey,
+      overwrite,
+      expectedRevision,
+      transferId,
+    }: z.infer<typeof FileSessionId> & {
+      intentKey?: string | undefined;
+      overwrite: boolean;
+      expectedRevision?: string | undefined;
+      transferId?: string;
+    },
     remotePath: string,
     content: Buffer,
   ) {
     const request = { fileSessionId, intentKey };
     if (overwrite && !expectedRevision) throw errors.invalidInput("覆盖远端文件需要原文件修订");
     const digest = await this.seal(context, fileSessionId, capability, content.toString("base64"));
-    return this.mutate(context, capability, request, { remotePath, digest, overwrite, expectedRevision, transferId }, Size, (assertCurrent) =>
-      this.withSftp(
-        context,
-        fileSessionId,
-        (channel, signal) =>
-          sftp.writeAtomic(channel, remotePath, Readable.from(content), {
-            overwrite,
-            signal,
-            verifyTarget: async () => {
-              if (expectedRevision) await assertEntryRevision(channel, remotePath, expectedRevision);
-              assertCurrent();
-            },
-          }),
-        transferId ? { kind: "transfer", id: transferId } : undefined,
-      ),
+    return this.mutate(
+      context,
+      capability,
+      request,
+      { remotePath, digest, overwrite, expectedRevision, transferId },
+      Size,
+      (assertCurrent) =>
+        this.withSftp(
+          context,
+          fileSessionId,
+          (channel, signal) =>
+            sftp.writeAtomic(channel, remotePath, Readable.from(content), {
+              overwrite,
+              signal,
+              verifyTarget: async () => {
+                if (expectedRevision) await assertEntryRevision(channel, remotePath, expectedRevision);
+                assertCurrent();
+              },
+            }),
+          transferId ? { kind: "transfer", id: transferId } : undefined,
+        ),
     );
   }
 
@@ -255,10 +329,16 @@ export class PublicFileSessions {
         try {
           return await run(assertCurrent);
         } catch (error) {
-          if (error instanceof HuhuError && ["NOT_FOUND", "INVALID_INPUT", "NAME_CONFLICT", "VERSION_CONFLICT"].includes(error.code)) {
+          if (
+            error instanceof HuhuError &&
+            ["NOT_FOUND", "INVALID_INPUT", "NAME_CONFLICT", "VERSION_CONFLICT"].includes(error.code)
+          ) {
             throw new HuhuError(error.code, "SSH 文件操作未完成");
           }
-          throw new HuhuError("INTERNAL", "SSH 文件操作结果待核实", { retryable: false, details: { outcome: "unknown" } });
+          throw new HuhuError("INTERNAL", "SSH 文件操作结果待核实", {
+            retryable: false,
+            details: { outcome: "unknown" },
+          });
         }
       },
     });

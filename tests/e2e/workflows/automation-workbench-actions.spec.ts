@@ -30,7 +30,11 @@ test("固定提示词只启动原工作区的一次 HomeCLI 会话，历史链�
     );
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
     const { settings } = await call<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get");
-    await call("homecli.runtime.settings.update", { ...settings, expectedRevision: settings.revision, agents: { ...settings.agents, codex: { command: binary, enabled: true, args: [] } } });
+    await call("homecli.runtime.settings.update", {
+      ...settings,
+      expectedRevision: settings.revision,
+      agents: { ...settings.agents, codex: { command: binary, enabled: true, args: [] } },
+    });
     const saved = PlanMutationResultSchema.parse(
       await call("automations.plans.createUser", {
         actionId: "automations.agent.prompt",
@@ -46,11 +50,16 @@ test("固定提示词只启动原工作区的一次 HomeCLI 会话，历史链�
     const admitted = PlanMutationResultSchema.parse(await call("automations.plans.runNow", input));
     if (admitted.outcome !== "admitted") throw new Error(JSON.stringify(admitted));
     expect(await call("automations.plans.runNow", input)).toEqual(admitted);
-    const detail = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }));
+    const detail = async () =>
+      OccurrenceDetailSchema.parse(
+        await call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }),
+      );
     await expect.poll(async () => (await detail()).occurrence.state, { timeout: 25000 }).toBe("completed");
     const session = (await detail()).effects[0]!.domainRef!;
     expect(session.kind).toBe("homecli-session");
-    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual(expect.arrayContaining([expect.objectContaining({ id: session.id, spaceId: space!.id })]));
+    expect(await call("homecli.sessions.list", { spaceId: space!.id })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: session.id, spaceId: space!.id })]),
+    );
     expect(
       readFileSync(record, "utf8")
         .trim()
@@ -67,7 +76,9 @@ test("首页专注与中心共享修订，双效果提醒建立的任务可以�
   try {
     await engineReady(desktop.page);
     const call = caller(desktop.page);
-    const { plan } = await call<{ plan: { planId: string; revision: string } }>("home.focus.update", { action: "start" });
+    const { plan } = await call<{ plan: { planId: string; revision: string } }>("home.focus.update", {
+      action: "start",
+    });
     const rescheduled = PlanMutationResultSchema.parse(
       await call("automations.plans.update", {
         planId: plan.planId,
@@ -77,19 +88,50 @@ test("首页专注与中心共享修订，双效果提醒建立的任务可以�
       }),
     );
     if (rescheduled.outcome !== "completed") throw new Error(JSON.stringify(rescheduled));
-    expect(await call("home.focus.get")).toMatchObject({ plan: { planId: plan.planId, revision: rescheduled.plan.revision } });
-    await expect.poll(() => call("home.focus.get"), { timeout: 15000 }).toMatchObject({ completedToday: 1, running: false });
-    const directory = await call<{ plans: { owner: { vaultId: string } }[] }>("automations.plans.list", { actionId: "automations.focus.settle", limit: 1 });
+    expect(await call("home.focus.get")).toMatchObject({
+      plan: { planId: plan.planId, revision: rescheduled.plan.revision },
+    });
+    await expect
+      .poll(() => call("home.focus.get"), { timeout: 15000 })
+      .toMatchObject({ completedToday: 1, running: false });
+    const directory = await call<{ plans: { owner: { vaultId: string } }[] }>("automations.plans.list", {
+      actionId: "automations.focus.settle",
+      limit: 1,
+    });
     async function run(actionId: string, target: { kind: string; id: string }, params: object) {
-      const saved = PlanMutationResultSchema.parse(await call("automations.plans.createUser", { actionId, target, params, trigger: { kind: "interval", every: 24, unit: "hours" }, intent: "enabled", intentId: randomUUID() }));
+      const saved = PlanMutationResultSchema.parse(
+        await call("automations.plans.createUser", {
+          actionId,
+          target,
+          params,
+          trigger: { kind: "interval", every: 24, unit: "hours" },
+          intent: "enabled",
+          intentId: randomUUID(),
+        }),
+      );
       if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
-      const admitted = PlanMutationResultSchema.parse(await call("automations.plans.runNow", { planId: saved.plan.planId, expectedRevision: saved.plan.revision, intentId: randomUUID() }));
+      const admitted = PlanMutationResultSchema.parse(
+        await call("automations.plans.runNow", {
+          planId: saved.plan.planId,
+          expectedRevision: saved.plan.revision,
+          intentId: randomUUID(),
+        }),
+      );
       if (admitted.outcome !== "admitted") throw new Error(JSON.stringify(admitted));
-      const detail = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }));
-      await expect.poll(async () => (await detail()).occurrence.state).toBe(actionId === "tasks.observe.activity" ? "no-change" : "completed");
+      const detail = async () =>
+        OccurrenceDetailSchema.parse(
+          await call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }),
+        );
+      await expect
+        .poll(async () => (await detail()).occurrence.state)
+        .toBe(actionId === "tasks.observe.activity" ? "no-change" : "completed");
       return detail();
     }
-    const reminder = await run("automations.reminder.notify", { kind: "vault", id: directory.plans[0]!.owner.vaultId }, { mode: "both", text: "检查交付" });
+    const reminder = await run(
+      "automations.reminder.notify",
+      { kind: "vault", id: directory.plans[0]!.owner.vaultId },
+      { mode: "both", text: "检查交付" },
+    );
     const task = reminder.effects.find((effect) => effect.domainRef?.kind === "task")!.domainRef!;
     expect(reminder.effects).toHaveLength(2);
     expect(await call("tasks.read", { id: task.id })).toMatchObject({ title: "检查交付" });

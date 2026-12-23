@@ -184,7 +184,14 @@ async function holdFocusTimer(editor: Locator, releaseOn: "range" | "home" | "ma
         let pressedHome = false;
         const releaseAtStart = () => {
           const selection = window.getSelection();
-          if (runFocusTimer && pressedHome && selection?.isCollapsed && selection.anchorOffset === 0 && selection.anchorNode?.textContent === expected) probe.release();
+          if (
+            runFocusTimer &&
+            pressedHome &&
+            selection?.isCollapsed &&
+            selection.anchorOffset === 0 &&
+            selection.anchorNode?.textContent === expected
+          )
+            probe.release();
         };
         dom.addEventListener(
           "keydown",
@@ -209,12 +216,33 @@ test("B06：聚焦后 Home 保留折叠段首，接着 Shift+End 选中整段", 
     const probe = await holdFocusTimer(editor, "home");
     const { x, y } = await paragraphEnd(paragraph);
     await page.mouse.click(x, y);
-    await expect.poll(() => probe.evaluate((value) => value.readSelection())).toMatchObject({ offset: selected.length, from: end, to: end, focused: true });
+    await expect
+      .poll(() => probe.evaluate((value) => value.readSelection()))
+      .toMatchObject({ offset: selected.length, from: end, to: end, focused: true });
     await page.keyboard.press("Home");
-    await expect.poll(() => probe.evaluate((value) => value.before)).toMatchObject({ domNode: selected, offset: 0, collapsed: true, from: end, to: end, focused: true, cached: false });
-    expect(await probe.evaluate((value) => value.after)).toMatchObject({ domNode: selected, offset: 0, collapsed: true, from: start, to: start, focused: true });
+    await expect
+      .poll(() => probe.evaluate((value) => value.before))
+      .toMatchObject({
+        domNode: selected,
+        offset: 0,
+        collapsed: true,
+        from: end,
+        to: end,
+        focused: true,
+        cached: false,
+      });
+    expect(await probe.evaluate((value) => value.after)).toMatchObject({
+      domNode: selected,
+      offset: 0,
+      collapsed: true,
+      from: start,
+      to: start,
+      focused: true,
+    });
     await page.keyboard.press("Shift+End");
-    await expect.poll(() => probe.evaluate((value) => value.readSelection())).toMatchObject({ dom: selected, model: selected, from: start, to: end });
+    await expect
+      .poll(() => probe.evaluate((value) => value.readSelection()))
+      .toMatchObject({ dom: selected, model: selected, from: start, to: end });
     await expect(page.getByTestId("bubble-menu-bar")).toBeVisible();
   } finally {
     await close();
@@ -228,7 +256,12 @@ const documentStartCases = [
   { title: "无导航时，观察器把浏览器复位的光标恢复到首段末尾", key: null, timerFirst: false },
   { title: "浏览器先复位，Home 仍确认文档起点", key: "Home", timerFirst: false, resetFirst: true },
   { title: "浏览器先复位，Ctrl+Home 仍确认文档起点", key: "Control+Home", timerFirst: false, resetFirst: true },
-  { title: "回调已结束且浏览器先复位，Ctrl+Home 仍确认文档起点", key: "Control+Home", timerFirst: true, resetFirst: true },
+  {
+    title: "回调已结束且浏览器先复位，Ctrl+Home 仍确认文档起点",
+    key: "Control+Home",
+    timerFirst: true,
+    resetFirst: true,
+  },
 ] as const;
 
 for (const scenario of documentStartCases) {
@@ -258,9 +291,19 @@ for (const scenario of documentStartCases) {
       await page.clock.setFixedTime(refocusTime);
       const probe = await holdFocusTimer(editor, key && !timerFirst && !resetFirst ? "home" : "manual", prefix);
       await page.keyboard.press("Shift+Tab");
-      const atEnd = { domNode: prefix, offset: prefix.length, collapsed: true, from: firstEnd, to: firstEnd, focused: true };
+      const atEnd = {
+        domNode: prefix,
+        offset: prefix.length,
+        collapsed: true,
+        from: firstEnd,
+        to: firstEnd,
+        focused: true,
+      };
       const atStart = { ...atEnd, offset: 0, from: 1, to: 1 };
-      expect(await probe.evaluate((value) => ({ held: value.held, selection: value.readSelection() }))).toMatchObject({ held: true, selection: atEnd });
+      expect(await probe.evaluate((value) => ({ held: value.held, selection: value.readSelection() }))).toMatchObject({
+        held: true,
+        selection: atEnd,
+      });
       await page.clock.setFixedTime(refocusTime + (timerFirst ? 25 : 12));
 
       if (key === null) {
@@ -290,26 +333,36 @@ for (const scenario of documentStartCases) {
         expect(timing.before).toMatchObject(beforeFlush);
         expect(timing.before?.focusAge).toBeLessThan(200);
         expect(timing.before?.pointerAge).toBeGreaterThanOrEqual(300);
-        await test.info().attach("浏览器先复位后导航", { body: JSON.stringify(evidence), contentType: "application/json" });
+        await test
+          .info()
+          .attach("浏览器先复位后导航", { body: JSON.stringify(evidence), contentType: "application/json" });
         expect(timing.after, JSON.stringify(evidence)).toMatchObject(atStart);
       } else if (!timerFirst) {
-        await expect.poll(() => probe.evaluate((value) => value.before)).toMatchObject({ ...atEnd, offset: 0, cached: false });
+        await expect
+          .poll(() => probe.evaluate((value) => value.before))
+          .toMatchObject({ ...atEnd, offset: 0, cached: false });
         const timing = await probe.evaluate(({ before, after, flushes }) => ({ before, after, flushes }));
         expect(timing.before?.focusAge).toBeLessThan(200);
         expect(timing.before?.pointerAge).toBeGreaterThanOrEqual(300);
         expect(timing.after, JSON.stringify(timing)).toMatchObject(atStart);
         expect(timing.flushes).toBe(1);
-        await test.info().attach("聚焦回调与原生导航", { body: JSON.stringify(timing), contentType: "application/json" });
+        await test
+          .info()
+          .attach("聚焦回调与原生导航", { body: JSON.stringify(timing), contentType: "application/json" });
       }
       await expect.poll(() => probe.evaluate((value) => value.readSelection())).toMatchObject(atStart);
       if (timerFirst) {
         const observation = await probe.evaluate((value) => value.readSelection());
         expect(observation.focusAge).toBeLessThan(200);
         expect(observation.pointerAge).toBeGreaterThanOrEqual(300);
-        await test.info().attach("聚焦回调结束后的选区", { body: JSON.stringify(observation), contentType: "application/json" });
+        await test
+          .info()
+          .attach("聚焦回调结束后的选区", { body: JSON.stringify(observation), contentType: "application/json" });
       }
       await page.keyboard.press("Shift+End");
-      await expect.poll(() => probe.evaluate((value) => value.readSelection())).toMatchObject({ dom: prefix, model: prefix, from: 1, to: firstEnd });
+      await expect
+        .poll(() => probe.evaluate((value) => value.readSelection()))
+        .toMatchObject({ dom: prefix, model: prefix, from: 1, to: firstEnd });
     } finally {
       await close();
     }
@@ -341,8 +394,23 @@ test("B06：重新聚焦时，旧按键记录不影响原光标恢复", async ()
       value.release();
       return { before: value.before, after: value.after, flushes: value.flushes };
     });
-    expect(result.before).toMatchObject({ domNode: selected, offset: 0, collapsed: true, from: end, to: end, focused: true, cached: false });
-    expect(result.after).toMatchObject({ domNode: selected, offset: selected.length, collapsed: true, from: end, to: end, focused: true });
+    expect(result.before).toMatchObject({
+      domNode: selected,
+      offset: 0,
+      collapsed: true,
+      from: end,
+      to: end,
+      focused: true,
+      cached: false,
+    });
+    expect(result.after).toMatchObject({
+      domNode: selected,
+      offset: selected.length,
+      collapsed: true,
+      from: end,
+      to: end,
+      focused: true,
+    });
     expect(result.flushes).toBe(0);
   } finally {
     await close();
@@ -356,7 +424,9 @@ test("B06：IME 组合期间，聚焦回调不强制读取光标", async () => {
     const probe = await holdFocusTimer(editor, "manual");
     const { x, y } = await paragraphEnd(paragraph);
     await page.mouse.click(x, y);
-    await expect.poll(() => probe.evaluate((value) => value.readSelection())).toMatchObject({ offset: selected.length, from: end, to: end });
+    await expect
+      .poll(() => probe.evaluate((value) => value.readSelection()))
+      .toMatchObject({ offset: selected.length, from: end, to: end });
     await page.keyboard.press("Home");
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.imeSetComposition", { text: "ni", selectionStart: 2, selectionEnd: 2 });
@@ -420,7 +490,9 @@ for (const input of ["键盘扩选", "快速拖选"] as const) {
       }
 
       expect(await probe.evaluate((value) => value.held), "已捕获编辑器聚焦回调").toBe(true);
-      await expect.poll(() => probe.evaluate((value) => value.before), { message: "原生选区已形成，PM 尚未读取" }).toMatchObject({ dom: selected, empty: true, focused: true, cached: false });
+      await expect
+        .poll(() => probe.evaluate((value) => value.before), { message: "原生选区已形成，PM 尚未读取" })
+        .toMatchObject({ dom: selected, empty: true, focused: true, cached: false });
       const after = await probe.evaluate((value) => value.after);
       await expect(page.getByTestId("bubble-menu-bar"), `聚焦回调返回后的选区 ${JSON.stringify(after)}`).toBeVisible();
       await expect(page.getByTestId("footnote-bubble-button")).toBeVisible();

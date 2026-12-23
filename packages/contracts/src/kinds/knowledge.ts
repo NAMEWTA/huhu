@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { KnowledgeCoverage } from "../knowledge-read.js";
-import { KnowledgeHash, KnowledgeId, KnowledgeInstant, KnowledgeSequence, KnowledgeMemoryType, KnowledgeRef, KnowledgeScope, KnowledgeValidTimeFields } from "../knowledge.js";
+import {
+  KnowledgeHash,
+  KnowledgeId,
+  KnowledgeInstant,
+  KnowledgeSequence,
+  KnowledgeMemoryType,
+  KnowledgeRef,
+  KnowledgeScope,
+  KnowledgeValidTimeFields,
+} from "../knowledge.js";
 import { HuhuHeaderSchema } from "./common.js";
 
 const annotations = {

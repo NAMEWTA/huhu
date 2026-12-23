@@ -29,6 +29,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-ledger",
+    endpoint: { host: { kind: "desktop" } },
     call: async (capability: string, input: Record<string, unknown>, options?: unknown) => {
       harness.calls.push({ capability, input, options });
       if (capability === "ledger.imports.preview") {
@@ -42,8 +43,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         if (harness.cancelFailure) throw new Error("暂时无法取消预览");
         return { cancelled: true };
       }
-      if (capability === "ledger.recurring.editCalendar" && harness.calendarResponseLost) throw new Error("日历保存回执中断");
-      if (capability === "ledger.recurring.create" || capability === "ledger.recurring.editCalendar") return { plan: {} };
+      if (capability === "ledger.recurring.editCalendar" && harness.calendarResponseLost)
+        throw new Error("日历保存回执中断");
+      if (capability === "ledger.recurring.create" || capability === "ledger.recurring.editCalendar")
+        return { plan: {} };
       return null;
     },
   };
@@ -59,11 +62,25 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         { id: "summary", visible: false },
       ],
     },
-    "ledger.overview.activity": { budgetTotals: [], recurring: { rules: 0, enabled: 0, failedPeriods: 0 }, loans: { count: 0 } },
+    "ledger.overview.activity": {
+      budgetTotals: [],
+      recurring: { rules: 0, enabled: 0, failedPeriods: 0 },
+      loans: { count: 0 },
+    },
     get "ledger.accounts.list"() {
       return {
         book: { id: "b1" },
-        accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY", balanceMinor: "123450", type: "cash", labels: { accountTypeId: null, bankId: null } }],
+        accounts: [
+          {
+            id: harness.accountId,
+            name: "现金",
+            status: "active",
+            currency: "CNY",
+            balanceMinor: "123450",
+            type: "cash",
+            labels: { accountTypeId: null, bankId: null },
+          },
+        ],
         zone: "UTC",
         businessDate: "2026-12-02",
         dictionary: [],
@@ -80,8 +97,17 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useCapability: (capability: string, input: unknown, options?: { enabled?: boolean }) => {
       if (options?.enabled !== false) harness.reads.push(capability);
       if (capability === "ledger.records.list") harness.recordQueries.push(input);
-      const isPending = capability === "ledger.records.list" && harness.recordSearchPending && Boolean((input as { filters?: { query?: string } }).filters?.query);
-      return { data: capability === "ledger.records.list" ? (isPending ? undefined : harness.records) : cycles[capability], isPending, isError: false, error: null, refetch: async () => undefined };
+      const isPending =
+        capability === "ledger.records.list" &&
+        harness.recordSearchPending &&
+        Boolean((input as { filters?: { query?: string } }).filters?.query);
+      return {
+        data: capability === "ledger.records.list" ? (isPending ? undefined : harness.records) : cycles[capability],
+        isPending,
+        isError: false,
+        error: null,
+        refetch: async () => undefined,
+      };
     },
   };
 });
@@ -91,7 +117,9 @@ const { LedgerRecurringPage } = await import("../src/ui/Recurring.js");
 const { RecordsSection } = await import("../src/ui/Records.js");
 const { Overview, OverviewCardsDialog, overviewBalances } = await import("../src/ui/Overview.js");
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -164,7 +192,14 @@ beforeEach(() => {
     book: (view as { book: unknown }).book,
     total: 50,
     totals: [],
-    rows: [{ title: "午餐", businessDate: "2026-12-02", attachments: [], record: { id: "r1", type: "expense", accountId: "a1", currency: "CNY", amountMinor: "100" } }],
+    rows: [
+      {
+        title: "午餐",
+        businessDate: "2026-12-02",
+        attachments: [],
+        record: { id: "r1", type: "expense", accountId: "a1", currency: "CNY", amountMinor: "100" },
+      },
+    ],
   };
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -177,8 +212,15 @@ afterEach(async () => {
 });
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const click = (element: Element | null | undefined) => act(async () => void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-const button = (name: string) => Array.from(document.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === name || entry.getAttribute("aria-label") === name);
+const click = (element: Element | null | undefined) =>
+  act(
+    async () =>
+      void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+  );
+const button = (name: string) =>
+  Array.from(document.querySelectorAll("button")).find(
+    (entry) => entry.textContent?.trim() === name || entry.getAttribute("aria-label") === name,
+  );
 const panels = () => Array.from(document.querySelectorAll<HTMLElement>(".hu-step-flow-panel"));
 const activePanel = () => panels().find((panel) => panel.getAttribute("data-position") === "active");
 const mountWizard = (onClose = () => undefined) =>
@@ -195,7 +237,9 @@ async function chooseFile(file = new File(["日期,金额\n2026-12-01,12"], "bil
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
   await vi.waitFor(() => expect(button("预览账单") ?? button("更换来源并预览")).toBeDefined());
-  await vi.waitFor(() => expect((button("预览账单") ?? button("更换来源并预览"))?.hasAttribute("disabled")).toBe(false));
+  await vi.waitFor(() =>
+    expect((button("预览账单") ?? button("更换来源并预览"))?.hasAttribute("disabled")).toBe(false),
+  );
 }
 
 async function toReview() {
@@ -207,7 +251,12 @@ async function previewBill() {
   await chooseFile();
   await click(button("预览账单"));
   await act(async () => {
-    await vi.waitFor(() => expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bill.csv" } }));
+    await vi.waitFor(() =>
+      expect(harness.calls.at(-1)).toMatchObject({
+        capability: "ledger.imports.preview",
+        input: { fileName: "bill.csv" },
+      }),
+    );
   });
   await vi.waitFor(() => expect(activePanel()?.getAttribute("data-step")).toBe("review"));
 }
@@ -261,7 +310,11 @@ test("取消导入时撤销暂存的预览，不留半途导入；确认后只�
   await previewBill();
   await click(button("取消导入"));
   await settle();
-  expect(harness.calls.some(({ capability, input }) => capability === "ledger.imports.cancel" && input["previewId"] === "p1")).toBe(true);
+  expect(
+    harness.calls.some(
+      ({ capability, input }) => capability === "ledger.imports.cancel" && input["previewId"] === "p1",
+    ),
+  ).toBe(true);
   expect(onClose).toHaveBeenCalledTimes(1);
 
   harness.calls = [];
@@ -298,7 +351,9 @@ const cycleHost = (onSection?: string) => (
 
 test("固定收支与贷款用滑动分类：点击与方向键走同一条选择路径，选中项与面板一致", async () => {
   await act(() => root.render(cycleHost()));
-  expect(document.querySelector(".hu-page-body > .hu-stack > .hu-swipe-categories")?.getAttribute("data-panel-layout")).toBe("content");
+  expect(
+    document.querySelector(".hu-page-body > .hu-stack > .hu-swipe-categories")?.getAttribute("data-panel-layout"),
+  ).toBe("content");
   const tabs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
   expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
     ["固定收支", "true"],
@@ -308,14 +363,25 @@ test("固定收支与贷款用滑动分类：点击与方向键走同一条选�
   await click(tabs()[1]);
   expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
   expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain("贷款面板");
-  await act(async () => void tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })));
+  await act(
+    async () =>
+      void tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })),
+  );
   expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
 });
 
 test("折叠已生成回执不隐藏失败业务日与重试操作", async () => {
   harness.recurring = [
     {
-      rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
+      rule: {
+        id: "rent",
+        planId: "plan",
+        title: "房租",
+        amountMinor: "1250",
+        currency: "CNY",
+        startOn: "2026-12-02",
+        frequency: "monthly",
+      },
       plan: { planId: "plan", intent: "enabled", state: "scheduled" },
       periods: [
         { periodId: "one", date: "2026-12-02", state: "generated", recordId: "paid" },
@@ -335,7 +401,10 @@ test("折叠已生成回执不隐藏失败业务日与重试操作", async () =>
   expect(retry.closest("[hidden]")).toBeNull();
   expect(retry.closest('[role="alert"]')?.textContent).toContain("2027-01-02 · 账户已停用");
   await click(retry);
-  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.recurring.retry", input: { ruleId: "rent", periodId: "two" } });
+  expect(harness.calls.at(-1)).toMatchObject({
+    capability: "ledger.recurring.retry",
+    input: { ruleId: "rent", periodId: "two" },
+  });
 });
 
 test("报表披露关联可聚焦的具名数据表，保留精确结余、期间和评分规则", async () => {
@@ -345,7 +414,21 @@ test("报表披露关联可聚焦的具名数据表，保留精确结余、期�
     act(() =>
       root.render(
         <MotionProvider preference="reduced">
-          <MonthlyTrend id="months" currency="CNY" months={[{ ...period, count: 1, incomeMinor: "0", expenseMinor: "9007199254740993", transferInMinor: "0", transferOutMinor: "0" }]} open={drill} />
+          <MonthlyTrend
+            id="months"
+            currency="CNY"
+            months={[
+              {
+                ...period,
+                count: 1,
+                incomeMinor: "0",
+                expenseMinor: "9007199254740993",
+                transferInMinor: "0",
+                transferOutMinor: "0",
+              },
+            ]}
+            open={drill}
+          />
           <HealthChart id="score" title="财务健康" metrics={[{ label: "储蓄", score: 50, rule: "按储蓄率计分" }]} />
         </MotionProvider>,
       ),
@@ -371,7 +454,15 @@ test("报表披露关联可聚焦的具名数据表，保留精确结余、期�
 test("从固定收支条目保存日历时携带原条目和当前计划修订", async () => {
   harness.recurring = [
     {
-      rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
+      rule: {
+        id: "rent",
+        planId: "plan",
+        title: "房租",
+        amountMinor: "1250",
+        currency: "CNY",
+        startOn: "2026-12-02",
+        frequency: "monthly",
+      },
       plan: { planId: "plan", revision: "calendar-revision", intent: "paused", state: "paused" },
       periods: [],
     },
@@ -416,7 +507,11 @@ test("普通 HTTP 可从固定收支页面提交通用 UUID v4 草稿", async ()
   expect(harness.calls).toMatchObject([
     {
       capability: "ledger.recurring.create",
-      input: { bookId: "b1", expectedRevision: "r1", rule: { id: "a5a5a5a5-a5a5-45a5-a5a5-a5a5a5a5a5a5", title: "房租" } },
+      input: {
+        bookId: "b1",
+        expectedRevision: "r1",
+        rule: { id: "a5a5a5a5-a5a5-45a5-a5a5-a5a5a5a5a5a5", title: "房租" },
+      },
     },
   ]);
   expect(host.textContent).toContain("固定收支已创建，计划为暂停状态。");
@@ -424,7 +519,14 @@ test("普通 HTTP 可从固定收支页面提交通用 UUID v4 草稿", async ()
 
 test("只读和归档账本能查账户，禁止新增或记账。仅余额布局不拉月报与流水", async () => {
   for (const readOnly of [true, false]) {
-    const book = { id: "b1", name: "个人账本", schemaVersion: 1 as const, revision: "1", status: readOnly ? ("active" as const) : ("archived" as const), defaultCurrency: "CNY" as const };
+    const book = {
+      id: "b1",
+      name: "个人账本",
+      schemaVersion: 1 as const,
+      revision: "1",
+      status: readOnly ? ("active" as const) : ("archived" as const),
+      defaultCurrency: "CNY" as const,
+    };
     await act(() =>
       root.render(
         <MotionProvider preference="reduced">
@@ -462,7 +564,15 @@ test("单月收支直接显示精确金额，点击仍按该月和方向查明�
     act(() =>
       root.render(
         <MotionProvider preference="reduced">
-          <MonthlyTrend id="months" currency="CNY" months={[{ ...period, count: 1, incomeMinor: "0", expenseMinor, transferInMinor: "100", transferOutMinor: "100" }]} open={drill} compact />
+          <MonthlyTrend
+            id="months"
+            currency="CNY"
+            months={[
+              { ...period, count: 1, incomeMinor: "0", expenseMinor, transferInMinor: "100", transferOutMinor: "100" },
+            ]}
+            open={drill}
+            compact
+          />
         </MotionProvider>,
       ),
     );
@@ -500,7 +610,8 @@ test("总览卡片排序：上/下移按钮改写草稿顺序，取消还原由�
       ),
     );
   await render();
-  const order = () => Array.from(document.querySelectorAll(".hu-sortable-item label")).map((label) => label.textContent?.trim());
+  const order = () =>
+    Array.from(document.querySelectorAll(".hu-sortable-item label")).map((label) => label.textContent?.trim());
   expect(order()).toEqual(["本月汇总", "最近流水", "账户余额"]);
   await click(button("上移账户余额"));
   expect(order()).toEqual(["本月汇总", "账户余额", "最近流水"]);
@@ -531,7 +642,11 @@ test("更换文件来源前可以返回核对，取消失败保留预览，重�
   harness.cancelFailure = false;
   await click(button("取消导入"));
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel").map(({ input }) => input.previewId)).toEqual(["p1", "p1"]);
+  expect(
+    harness.calls
+      .filter(({ capability }) => capability === "ledger.imports.cancel")
+      .map(({ input }) => input.previewId),
+  ).toEqual(["p1", "p1"]);
 });
 
 test("更换为无法解析的文件后仍可返回核对并提交原账单", async () => {
@@ -543,7 +658,11 @@ test("更换为无法解析的文件后仍可返回核对并提交原账单", as
   await click(boxes()[1]);
   await click(button("处理第 2 行"));
   await click(host.querySelector('input[name="skip"]'));
-  harness.preview = { ...original, previewId: "p2", rows: [{ ...original.rows[0], state: "skipped" }, original.rows[1], third] };
+  harness.preview = {
+    ...original,
+    previewId: "p2",
+    rows: [{ ...original.rows[0], state: "skipped" }, original.rows[1], third],
+  };
   await click(button("应用处理"));
   expect(boxes().map((box) => box.checked)).toEqual([false, false, true]);
 
@@ -552,11 +671,18 @@ test("更换为无法解析的文件后仍可返回核对并提交原账单", as
   harness.previewError = new Error("账单缺少必要的列");
   await click(button("更换来源并预览"));
   await act(async () => {
-    await vi.waitFor(() => expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bad.csv" } }));
+    await vi.waitFor(() =>
+      expect(harness.calls.at(-1)).toMatchObject({
+        capability: "ledger.imports.preview",
+        input: { fileName: "bad.csv" },
+      }),
+    );
   });
   expect(activePanel()?.getAttribute("data-step")).toBe("source");
   expect(host.querySelector("dialog [role=alert]")?.textContent).toContain("账单缺少必要的列");
-  const back = [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === "返回核对" && !node.closest("[inert]"));
+  const back = [...host.querySelectorAll("button")].find(
+    (node) => node.textContent?.trim() === "返回核对" && !node.closest("[inert]"),
+  );
   expect(back).toBeDefined();
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
 
@@ -566,7 +692,10 @@ test("更换为无法解析的文件后仍可返回核对并提交原账单", as
   expect(boxes()[0]?.disabled).toBe(true);
   expect(boxes().map((box) => box.checked)).toEqual([false, false, true]);
   await click(button("确认导入"));
-  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.confirm", input: { previewId: "p2", selectedRowIds: ["r3"] } });
+  expect(harness.calls.at(-1)).toMatchObject({
+    capability: "ledger.imports.confirm",
+    input: { previewId: "p2", selectedRowIds: ["r3"] },
+  });
 });
 
 test.each([false, true])("新来源解析后才释放原预览并切换核对（释放失败：%s）", async (cancelFailure) => {
@@ -588,7 +717,10 @@ test.each([false, true])("新来源解析后才释放原预览并切换核对（
   expect(activePanel()?.textContent).toContain("早餐");
   expect(host.querySelector("dialog [role=alert]")).toBeNull();
   await click(button("确认导入"));
-  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.confirm", input: { previewId: "p2", selectedRowIds: ["r3"] } });
+  expect(harness.calls.at(-1)).toMatchObject({
+    capability: "ledger.imports.confirm",
+    input: { previewId: "p2", selectedRowIds: ["r3"] },
+  });
 });
 
 test("保存映射并重建核对结果后保留已核对行与手动勾选", async () => {
@@ -692,7 +824,9 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
   const typeTrigger = button("按类型筛选")!;
   await click(typeTrigger);
   const picker = host.querySelector<HTMLElement>('[role="dialog"][aria-label="按类型筛选"]')!;
-  await click([...picker.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === "收入")?.querySelector("input"));
+  await click(
+    [...picker.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === "收入")?.querySelector("input"),
+  );
   expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { types: ["income"] } });
   await click([...picker.querySelectorAll("button")].find((element) => element.textContent === "完成"));
   expect(document.activeElement).toBe(typeTrigger);
@@ -703,7 +837,10 @@ test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释�
     setValue.call(min, "12.50");
     min.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect(harness.recordQueries.at(-1)).toMatchObject({ page: 1, filters: { types: ["income"], currency: "CNY", minMinor: "1250" } });
+  expect(harness.recordQueries.at(-1)).toMatchObject({
+    page: 1,
+    filters: { types: ["income"], currency: "CNY", minMinor: "1250" },
+  });
   await act(() => void host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })));
   expect(host.querySelector("dialog[open]")).toBeNull();
   expect(host.querySelector<HTMLInputElement>('input[aria-label="选择第 1 行"]')?.checked).toBe(false);
@@ -755,12 +892,17 @@ test("搜索换请求期间保留同一笔流水的菜单，复制使用最新�
 
     harness.recordSearchPending = false;
     const previous = harness.records as { rows: { record: object }[] };
-    harness.records = { ...previous, rows: previous.rows.map((row) => ({ ...row, record: { ...row.record, revision: "最新修订" } })) };
+    harness.records = {
+      ...previous,
+      rows: previous.rows.map((row) => ({ ...row, record: { ...row.record, revision: "最新修订" } })),
+    };
     await mount();
     expect(button("午餐的更多操作")).toBe(trigger);
     expect(menu?.isConnected).toBe(true);
     await click(menu?.querySelector('[data-menu-action="clone"]'));
-    expect(harness.calls.filter(({ capability }) => capability === "ledger.records.clone")).toMatchObject([{ input: { recordId: "r1", recordRevision: "最新修订" } }]);
+    expect(harness.calls.filter(({ capability }) => capability === "ledger.records.clone")).toMatchObject([
+      { input: { recordId: "r1", recordRevision: "最新修订" } },
+    ]);
   } finally {
     vi.useRealTimers();
   }
@@ -774,7 +916,11 @@ test("业务日历逐日使用共享触控区域，翻月与流水选择相互�
   expect(today.getAttribute("aria-pressed")).toBe("true");
   expect(table.querySelectorAll("thead th")).toHaveLength(7);
   expect(dates().length).toBeGreaterThanOrEqual(28);
-  expect([...dates(), button("上个月"), button("下个月"), button("本月")].every((entry) => entry?.hasAttribute("data-control-hit-box"))).toBe(true);
+  expect(
+    [...dates(), button("上个月"), button("下个月"), button("本月")].every((entry) =>
+      entry?.hasAttribute("data-control-hit-box"),
+    ),
+  ).toBe(true);
   await click(button("下个月"));
   expect(table.querySelector('[aria-current="date"]')).toBeNull();
   const [first, second] = dates();
@@ -784,9 +930,13 @@ test("业务日历逐日使用共享触控区域，翻月与流水选择相互�
   expect(second!.getAttribute("aria-pressed")).toBe("true");
   const date = second!.getAttribute("aria-label");
   expect(host.textContent).toContain(`${date} 流水`);
-  expect(harness.recordQueries).toContainEqual(expect.objectContaining({ filters: expect.objectContaining({ from: date, to: date }) }));
+  expect(harness.recordQueries).toContainEqual(
+    expect.objectContaining({ filters: expect.objectContaining({ from: date, to: date }) }),
+  );
   await click(button("本月"));
-  expect(table.querySelector('button[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(today.getAttribute("aria-label"));
+  expect(table.querySelector('button[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(
+    today.getAttribute("aria-label"),
+  );
 });
 
 test("打开和关闭明细不会重新渲染其所属报表", async () => {
@@ -833,7 +983,15 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
     act(() =>
       root.render(
         <MotionProvider preference={reduced ? "reduced" : "full"}>
-          <LedgerMoneySummary label={label} currency="CNY" balanceMinor="900719925474099301" incomeMinor="0" expenseMinor="120" netMinor={net} onOpen={open} />
+          <LedgerMoneySummary
+            label={label}
+            currency="CNY"
+            balanceMinor="900719925474099301"
+            incomeMinor="0"
+            expenseMinor="120"
+            netMinor={net}
+            onOpen={open}
+          />
         </MotionProvider>,
       ),
     );
@@ -848,7 +1006,13 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
   });
   await render("-1", "2026-11 ");
   expect(animations.map((animate) => animate.mock.calls.length)).toEqual([0, 0, 0, 1]);
-  expect(animations[3]).toHaveBeenCalledWith([expect.objectContaining({ transform: "translateY(6px)" }), expect.objectContaining({ transform: "translateY(0)" })], expect.anything());
+  expect(animations[3]).toHaveBeenCalledWith(
+    [
+      expect.objectContaining({ transform: "translateY(6px)" }),
+      expect.objectContaining({ transform: "translateY(0)" }),
+    ],
+    expect.anything(),
+  );
   expect(digits[3]?.textContent).toBe("-0.01");
   const action = host.querySelector<HTMLButtonElement>('[data-summary="net"] button')!;
   expect(action.type).toBe("button");

@@ -15,9 +15,9 @@
 - `PlainTextEditor` 切换只读状态采用 CodeMirror `Compartment` 保留撤销栈。
 
 ## 验收
-- [ ] 在实时预览、阅读、源码三视图与只读资料库中打开内联查找（`Mod+F`），均可精确高亮并上下跳转（含 CRLF 与多行）；阅读与只读态替换控件禁用，可写态替换正常写回；旧强制跳源码搜索模态已移除；由 `packages/editor` 与 `plugins/notes` 单测及拟新增 E2E spec 验证。
-- [ ] 纯文本视图遇到不支持编码（如 GB18030）与混合换行（CRLF+LF）展示截然不同的明确提示与修复操作，支持 `Mod+S` 与未确认写回执恢复横幅；只读库下新建文件夹按钮按 `canCreate` 禁用；由单测验证。
-- [ ] `DocumentSession` 编辑事务同步生效、撤回与断流冲突检测回归全绿；`@` 引用菜单方向键切换不整树 `replaceChildren()` 且具备 `aria-activedescendant`；`comments.ts` 与全局 `hashchange`/`readOnlyOwners`/`mermaid.initialize` 单例清理有回归单测通过。
+- [x] 在实时预览、阅读、源码三视图与只读资料库中打开内联查找（`Mod+F`），均可精确高亮并上下跳转（含 CRLF 与多行）；阅读与只读态替换控件禁用，可写态替换正常写回；旧强制跳源码搜索模态已移除；由 `packages/editor` 与 `plugins/notes` 单测及拟新增 E2E spec 验证。
+- [x] 纯文本视图遇到不支持编码（如 GB18030）与混合换行（CRLF+LF）展示截然不同的明确提示与修复操作，支持 `Mod+S` 与未确认写回执恢复横幅；只读库下新建文件夹按钮按 `canCreate` 禁用；由单测验证。
+- [x] `DocumentSession` 编辑事务同步生效、撤回与断流冲突检测回归全绿；`@` 引用菜单方向键切换不整树 `replaceChildren()` 且具备 `aria-activedescendant`；`comments.ts` 与全局 `hashchange`/`readOnlyOwners`/`mermaid.initialize` 单例清理有回归单测通过。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run packages/editor/test/<文件>` 与 `pnpm exec vitest run plugins/notes/test/<文件>`；记录 E2E spec 交 Lead 串行执行。

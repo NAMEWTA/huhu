@@ -10,9 +10,11 @@ import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../pa
 import { openApp, root, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+const openTasks = (page: Page) =>
+  page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
 const activeView = (page: Page) => page.locator('.tasks-views > [data-layer="active"]');
-const activeList = (page: Page) => activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
+const activeList = (page: Page) =>
+  activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
 
 type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][] };
 type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
@@ -33,7 +35,11 @@ test("完成前置立即进入接下来，重开前置恢复等待", async () =>
     const row = (task: TaskDto) => activeList(page).locator(`[data-task-id="${task.id}"]`);
     await expect(row(before)).toBeVisible();
     await expect(row(after)).toHaveCount(0);
-    const done = await call<TaskDto>(page, "tasks.setStatus", { id: before.id, expectedVersion: before.version, status: "completed" });
+    const done = await call<TaskDto>(page, "tasks.setStatus", {
+      id: before.id,
+      expectedVersion: before.version,
+      status: "completed",
+    });
     await expect(row(after)).toBeVisible();
     await expect(row(before)).toHaveCount(0);
     await call(page, "tasks.setStatus", { id: done.id, expectedVersion: done.version, status: "open" });
@@ -49,7 +55,8 @@ test("接下来、快速收集与完成历史", async () => {
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
-    const folder = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "发布" })).folder;
+    const folder = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "发布" }))
+      .folder;
     const created = await call<TaskDto>(page, "tasks.create", { title: "核对发布说明" });
     await call(page, "tasks.create", { title: "已逾期任务", due: "2020-01-01" });
     await call(page, "tasks.create", { title: "远期任务", due: "2099-01-01" });
@@ -115,7 +122,10 @@ test("接下来、快速收集与完成历史", async () => {
     await doneRow.getByTestId("task-status").click();
     await expect.poll(async () => (await read()).status).toBe("open");
     await page.getByTestId("task-nav-next").click();
-    await expect(list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-status")).toHaveAttribute("data-status", "open");
+    await expect(list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-status")).toHaveAttribute(
+      "data-status",
+      "open",
+    );
 
     // 点标题打开右侧详情，圆圈状态与列表一致；Esc 关闭，焦点回到该行标题。
     await list.locator(`[data-task-id="${created.id}"]`).getByTestId("task-open").click();
@@ -263,7 +273,9 @@ test("U05 详细新建带前置和提醒，提醒结果不明只核对原提醒"
     expect(reminders).toHaveLength(2);
     expect(reminders[0]).toBeTruthy();
     expect(reminders[1]).toBe(reminders[0]);
-    const matches = (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter((row) => row.title === title);
+    const matches = (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter(
+      (row) => row.title === title,
+    );
     expect(matches).toHaveLength(1);
     expect(matches[0]!.prerequisiteIds).toEqual([before.id]);
     await detail.getByTestId("task-status").click();
@@ -293,7 +305,10 @@ test("分类轨道与关系图共用依赖", async () => {
         const fetch = net.fetch.bind(net);
         const requested = new Set<string>();
         const loaded = new Set<string>();
-        (net as typeof net & GraphAssetProbe).readGraphAssets = () => ({ requested: [...requested], loaded: [...loaded] });
+        (net as typeof net & GraphAssetProbe).readGraphAssets = () => ({
+          requested: [...requested],
+          loaded: [...loaded],
+        });
         net.fetch = async (input, init) => {
           const url = typeof input === "string" ? input : input.url;
           const asset = url.startsWith(directory) ? `/${decodeURIComponent(url.slice(directory.length))}` : null;
@@ -313,16 +328,30 @@ test("分类轨道与关系图共用依赖", async () => {
       const NativeWorker = window.Worker;
       window.Worker = class extends NativeWorker {
         constructor(...args: ConstructorParameters<typeof Worker>) {
-          const attempt: GraphWorkerAttempt = { url: new URL(args[0], document.baseURI).href, failures: [], layouts: [] };
+          const attempt: GraphWorkerAttempt = {
+            url: new URL(args[0], document.baseURI).href,
+            failures: [],
+            layouts: [],
+          };
           attempts.push(attempt);
           super(...args);
           this.addEventListener("error", (event) => attempt.failures.push(event.message || "worker error"));
           this.addEventListener("messageerror", () => attempt.failures.push("worker messageerror"));
           this.addEventListener("message", ({ data: response }) => {
             // ELK sends { id, data } for both registration and layout. A layout returns the positioned input graph.
-            const graph = response?.data as { id?: string; width?: number; height?: number; children?: { id: string; x: number; y: number }[] } | undefined;
-            if (graph?.id !== "root" || !Number.isFinite(graph.width) || !Number.isFinite(graph.height) || !Array.isArray(graph.children)) return;
-            if (graph.children.every(({ id, x, y }) => typeof id === "string" && Number.isFinite(x) && Number.isFinite(y))) {
+            const graph = response?.data as
+              | { id?: string; width?: number; height?: number; children?: { id: string; x: number; y: number }[] }
+              | undefined;
+            if (
+              graph?.id !== "root" ||
+              !Number.isFinite(graph.width) ||
+              !Number.isFinite(graph.height) ||
+              !Array.isArray(graph.children)
+            )
+              return;
+            if (
+              graph.children.every(({ id, x, y }) => typeof id === "string" && Number.isFinite(x) && Number.isFinite(y))
+            ) {
               attempt.layouts.push(graph.children.map(({ id }) => id).sort());
             }
           });
@@ -334,11 +363,23 @@ test("分类轨道与关系图共用依赖", async () => {
     const readWorkers = () => page.evaluate(() => (window as GraphProbeWindow).tasksGraphWorkers);
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
-    const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" })).folder;
-    const make = (title: string, order?: number) => call<TaskDto>(page, "tasks.create", { title, folderId: site.id, ...(order === undefined ? {} : { order }) });
-    const [draft, review, publish, extra] = [await make("写文案"), await make("评审文案"), await make("发布上线"), await make("补充素材")];
+    const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" }))
+      .folder;
+    const make = (title: string, order?: number) =>
+      call<TaskDto>(page, "tasks.create", { title, folderId: site.id, ...(order === undefined ? {} : { order }) });
+    const [draft, review, publish, extra] = [
+      await make("写文案"),
+      await make("评审文案"),
+      await make("发布上线"),
+      await make("补充素材"),
+    ];
     const read = (id: string) => call<TaskDto>(page, "tasks.read", { id });
-    const link = async (before: TaskDto, after: TaskDto) => call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: after.id, expectedGraphVersion: (await read(before.id)).graphVersion });
+    const link = async (before: TaskDto, after: TaskDto) =>
+      call(page, "tasks.dependencies.add", {
+        beforeId: before.id,
+        afterId: after.id,
+        expectedGraphVersion: (await read(before.id)).graphVersion,
+      });
     await link(draft, review);
     await link(review, publish);
     await link(draft, publish); // 被 写文案→评审文案→发布上线 隐含的冗余边
@@ -369,8 +410,12 @@ test("分类轨道与关系图共用依赖", async () => {
         );
       });
     await expect.poll(railAligned).toBe(true);
-    await expect(rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]))).resolves.toEqual(expect.arrayContaining([draft.id, review.id, publish.id]));
-    const order = await rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]));
+    await expect(
+      rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"])),
+    ).resolves.toEqual(expect.arrayContaining([draft.id, review.id, publish.id]));
+    const order = await rail
+      .getByTestId("task-row")
+      .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]));
     expect(order.indexOf(draft.id)).toBeLessThan(order.indexOf(review.id));
     expect(order.indexOf(review.id)).toBeLessThan(order.indexOf(publish.id));
 
@@ -400,11 +445,15 @@ test("分类轨道与关系图共用依赖", async () => {
     const graph = activeView(page).locator('.tasks-folder-views > [data-layer="active"]').getByTestId("task-graph");
     await expect(graph).toBeVisible({ timeout: 15_000 });
     await expect(segment).toBeFocused();
-    await expect.poll(async () => (await readAssets()).loaded).toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
+    await expect
+      .poll(async () => (await readAssets()).loaded)
+      .toEqual(expect.arrayContaining(graphAssets.flat().map(({ path }) => path)));
     const ids = [draft.id, review.id, publish.id, extra.id].sort();
     await expect.poll(async () => (await readWorkers()).flatMap(({ layouts }) => layouts)).toContainEqual(ids);
     const attempts = await readWorkers();
-    const layoutWorker = attempts.find(({ layouts }) => layouts.some((nodes) => nodes.length === ids.length && nodes.every((id, index) => id === ids[index])))!;
+    const layoutWorker = attempts.find(({ layouts }) =>
+      layouts.some((nodes) => nodes.length === ids.length && nodes.every((id, index) => id === ids[index])),
+    )!;
     await expect.poll(() => workers).toContain(layoutWorker.url);
     // Node's URL.origin is opaque for Electron's custom huhu-app scheme. Match its scheme and authority.
     const workerUrl = new URL(layoutWorker.url);
@@ -413,7 +462,13 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph).toHaveAttribute("data-direction", "across");
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
     expect(attempts.flatMap(({ failures }) => failures)).toEqual([]);
-    expect(failedRequests.filter((url) => graphAssets.flat().some(({ path }) => path === new URL(url).pathname) || attempts.some((attempt) => attempt.url === url))).toEqual([]);
+    expect(
+      failedRequests.filter(
+        (url) =>
+          graphAssets.flat().some(({ path }) => path === new URL(url).pathname) ||
+          attempts.some((attempt) => attempt.url === url),
+      ),
+    ).toEqual([]);
     await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
     const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
     const relations = graph.getByTestId("graph-relations");
@@ -442,7 +497,8 @@ test("分类轨道与关系图共用依赖", async () => {
     // 选节点 = 打开同一个右侧详情；详情里仍能看到全部显式前置。
     await node(publish).press("Enter");
     const detail = page.getByTestId("task-detail");
-    const relation = (task: TaskDto) => detail.getByTestId("task-dependencies").getByRole("button", { name: task.title, exact: true });
+    const relation = (task: TaskDto) =>
+      detail.getByTestId("task-dependencies").getByRole("button", { name: task.title, exact: true });
     await expect(detail).toBeVisible();
     await expect(node(publish)).toHaveAttribute("aria-current", "true");
     await expect(relation(draft)).toBeVisible();
@@ -486,7 +542,12 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(confirm).toBeHidden();
 
     const picker = keys.getByTestId("graph-key-before-select");
-    const optionIndex = await picker.locator("option").evaluateAll((options, id) => options.findIndex((option) => (option as HTMLOptionElement).value === id), extra.id);
+    const optionIndex = await picker
+      .locator("option")
+      .evaluateAll(
+        (options, id) => options.findIndex((option) => (option as HTMLOptionElement).value === id),
+        extra.id,
+      );
     expect(optionIndex).toBeGreaterThan(0);
     await picker.press("Space");
     await page.keyboard.press("Home");
@@ -501,7 +562,11 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(detail).toHaveCount(0);
 
     // 显隐已完成项；窄屏竖排。
-    await call(page, "tasks.setStatus", { id: draft.id, status: "completed", expectedVersion: (await read(draft.id)).version });
+    await call(page, "tasks.setStatus", {
+      id: draft.id,
+      status: "completed",
+      expectedVersion: (await read(draft.id)).version,
+    });
     await expect(graph.getByTestId("graph-node")).toHaveCount(4);
     await graph.getByTestId("graph-done-toggle").click();
     await expect(graph.getByTestId("graph-node")).toHaveCount(3);
@@ -532,7 +597,11 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
     await engineReady(page);
     const task = await call<TaskDto>(page, "tasks.create", { title: "磁盘失败时保持未完成" });
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
-    const agent = await call<TaskDto>(page, "tasks.create", { title: "等待自动派遣", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
+    const agent = await call<TaskDto>(page, "tasks.create", {
+      title: "等待自动派遣",
+      type: "agent",
+      execution: { spaceId: space!.id, provider: "codex" },
+    });
     const list = activeList(page);
     await openTasks(page);
     const completion = list.locator(`[data-task-id="${agent.id}"]`).getByTestId("task-status");
@@ -549,7 +618,10 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
     await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
     await expect(page.getByText("任务状态保存失败：模拟磁盘拒写", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(row.getByTestId("task-status")).toHaveAttribute("data-status", "open");
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ status: "open", version: task.version });
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({
+      status: "open",
+      version: task.version,
+    });
   } finally {
     await close();
   }
@@ -579,7 +651,10 @@ test("Agent 未选 CLI 时点击空白收起详情，切换工作台后可继续
     await open();
     await expect(detail.getByTestId("task-agent-fields")).toBeVisible();
     await expect(detail).toContainText("Agent 执行需要选择 CLI");
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ type: "human", version: task.version });
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({
+      type: "human",
+      version: task.version,
+    });
   } finally {
     await close();
   }
@@ -647,16 +722,22 @@ for (const zoom of [1, 1.25]) {
     try {
       await engineReady(page);
       const spaces = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
-      const workspace = spaces.find((item) => item.root === vault) ?? (await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "键盘创建工作区", root: vault }));
+      const workspace =
+        spaces.find((item) => item.root === vault) ??
+        (await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "键盘创建工作区", root: vault }));
       await app.evaluate(({ BrowserWindow }, factor) => {
         const window = BrowserWindow.getAllWindows()[0]!;
         window.setContentSize(1280, 800);
         window.webContents.setZoomFactor(factor);
       }, zoom);
-      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(zoom);
+      await expect
+        .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor()))
+        .toBe(zoom);
       await page.route("**/api/v1/call", async (route) => {
         if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
-        return route.fulfill({ json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] } });
+        return route.fulfill({
+          json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] },
+        });
       });
       await openTasks(page);
       const trigger = page.getByTestId("task-new");
@@ -668,10 +749,17 @@ for (const zoom of [1, 1.25]) {
         editor.locator(".hu-form-primary").evaluate((main) => {
           const form = main.getBoundingClientRect();
           // React Aria 的隐藏日期输入位于表单列内，但其固定定位不占字段行。
-          const fields = [...main.children].filter((field) => field.getAttribute("aria-hidden") !== "true" || getComputedStyle(field).position !== "fixed").map((field) => field.getBoundingClientRect());
+          const fields = [...main.children]
+            .filter(
+              (field) => field.getAttribute("aria-hidden") !== "true" || getComputedStyle(field).position !== "fixed",
+            )
+            .map((field) => field.getBoundingClientRect());
           const body = main.closest(".hu-modal-body")!;
           return {
-            stacked: fields.every((field, index) => Math.abs(field.left - form.left) < 2 && (index === 0 || field.top >= fields[index - 1]!.bottom - 1)),
+            stacked: fields.every(
+              (field, index) =>
+                Math.abs(field.left - form.left) < 2 && (index === 0 || field.top >= fields[index - 1]!.bottom - 1),
+            ),
             narrow: main.closest("dialog")!.getBoundingClientRect().width <= 426,
             fitsInline: body.scrollWidth <= body.clientWidth + 1,
           };
@@ -740,7 +828,12 @@ for (const zoom of [1, 1.25]) {
         .toEqual(
           expect.arrayContaining([
             expect.objectContaining({ title: "键盘个人待办", type: "human" }),
-            expect.objectContaining({ title: "键盘 Agent 任务", type: "agent", status: "open", execution: expect.objectContaining({ provider: "codex" }) }),
+            expect.objectContaining({
+              title: "键盘 Agent 任务",
+              type: "agent",
+              status: "open",
+              execution: expect.objectContaining({ provider: "codex" }),
+            }),
           ]),
         );
     } finally {
@@ -769,7 +862,11 @@ test("U04 创建写入失败保留表单，重试只创建一次", async () => {
     await expect(name).toHaveValue("保留未保存的名称");
     await name.press("Enter");
     await expect(editor).toBeHidden();
-    expect((await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter((task) => task.title === "保留未保存的名称")).toHaveLength(1);
+    expect(
+      (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter(
+        (task) => task.title === "保留未保存的名称",
+      ),
+    ).toHaveLength(1);
   } finally {
     await close();
   }
@@ -783,7 +880,8 @@ test("P03 键盘完成与只读行", async () => {
     const external = await call<TaskDto>(page, "tasks.create", { title: "只读来源任务" });
     let writes = 0;
     page.on("request", (request) => {
-      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.setStatus") writes += 1;
+      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.setStatus")
+        writes += 1;
     });
     await call(page, "tasks.comments.add", { taskId: external.id, body: "只读任务原有评论" });
     const externalPath = join(vault, external.path);
@@ -815,7 +913,9 @@ test("P03 键盘完成与只读行", async () => {
     await status.press("Enter");
     await expect(status).toHaveAttribute("data-status", "completed");
     expect(writes).toBe(0);
-    await expect.poll(async () => (await call<TaskDto>(page, "tasks.read", { id: personal.id })).status, { timeout: 10_000 }).toBe("completed");
+    await expect
+      .poll(async () => (await call<TaskDto>(page, "tasks.read", { id: personal.id })).status, { timeout: 10_000 })
+      .toBe("completed");
     expect(writes).toBe(1);
 
     // 只读行：鼠标和键盘都不提交。
@@ -854,15 +954,27 @@ test("只读 Vault 的根任务可浏览评论，快捷键、状态和排期均�
     await call(page, "tasks.comments.add", { taskId: task.id, body: "交接评论保留在原任务" });
     const before = await call<TaskDto>(page, "tasks.read", { id: task.id });
     const contents = readFileSync(join(vault, before.path));
-    expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+    expect(
+      await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault),
+    ).toMatchObject({ ok: true });
     await page.reload();
     await engineReady(page);
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ readOnly: true, folderId: null, version: before.version });
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({
+      readOnly: true,
+      folderId: null,
+      version: before.version,
+    });
     const writes: string[] = [];
     page.on("request", (request) => {
       if (!request.url().endsWith("/api/v1/call")) return;
       const name = request.postDataJSON()?.capability;
-      if (typeof name === "string" && /^(tasks\.(comments\.add|setStatus|update)|automations\.plans\.(createUser|update|delete|pause|resume|runNow))$/.test(name)) writes.push(name);
+      if (
+        typeof name === "string" &&
+        /^(tasks\.(comments\.add|setStatus|update)|automations\.plans\.(createUser|update|delete|pause|resume|runNow))$/.test(
+          name,
+        )
+      )
+        writes.push(name);
     });
     await openTasks(page);
     const row = activeList(page).locator(`[data-task-id="${task.id}"]`);
@@ -877,7 +989,11 @@ test("只读 Vault 的根任务可浏览评论，快捷键、状态和排期均�
     await status.press("Control+Enter");
     await status.click({ force: true });
     await expect(status).toHaveAttribute("data-status", "open");
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: before.version, status: "open", comments: before.comments });
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({
+      version: before.version,
+      status: "open",
+      comments: before.comments,
+    });
     expect(readFileSync(join(vault, before.path))).toEqual(contents);
     expect(writes).toEqual([]);
   } finally {
@@ -926,7 +1042,10 @@ test("分类色号自动分配，前八项取主题色且第九项使用扩展�
     await openTasks(page);
     await folderLink(8).click();
     await expect(glyph(8)).toHaveAttribute("data-color-slot", "8");
-    const extendedBadge = activeList(page).getByTestId("task-row").filter({ hasText: "色样任务 8" }).getByTestId("task-path");
+    const extendedBadge = activeList(page)
+      .getByTestId("task-row")
+      .filter({ hasText: "色样任务 8" })
+      .getByTestId("task-path");
     await expect(extendedBadge).toHaveAttribute("data-color-slot", "8");
   } finally {
     await close();
@@ -939,7 +1058,8 @@ test("共享归属徽标、窄屏标签和三种任务创建入口", async () =>
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     await openTasks(page);
-    const createFolder = async (name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+    const createFolder = async (name: string, parentId: string | null = null) =>
+      (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
     const a = await createFolder("A");
     const b = await createFolder("B");
     const a1 = await createFolder("a1", a.id);
@@ -954,7 +1074,11 @@ test("共享归属徽标、窄屏标签和三种任务创建入口", async () =>
     const t2 = await call<TaskDto>(page, "tasks.create", { title: "核对各类文案", folderId: a1.id, tags, due: today });
     const t5 = await call<TaskDto>(page, "tasks.create", { title: "其他分支文案", folderId: b1.id, due: today });
     const rootTask = await call<TaskDto>(page, "tasks.create", { title: "未分类文案" });
-    const finished = await call<TaskDto>(page, "tasks.create", { title: "已审核文案", folderId: a1.id, tags: ["待审"] });
+    const finished = await call<TaskDto>(page, "tasks.create", {
+      title: "已审核文案",
+      folderId: a1.id,
+      tags: ["待审"],
+    });
     await call(page, "tasks.setStatus", { id: finished.id, expectedVersion: finished.version, status: "completed" });
     await expect(row(t2).getByTestId("task-path")).toHaveText("A / a1");
     await expect(row(t5).getByTestId("task-path")).toHaveText("B / a1");
@@ -981,7 +1105,8 @@ test("共享归属徽标、窄屏标签和三种任务创建入口", async () =>
     const editor = page.getByTestId("task-editor");
     const formTitle = editor.getByRole("textbox", { name: "任务名称" });
     const list = () => call<TaskDto[]>(page, "tasks.list", { category: "all" });
-    const countCreated = async (title: string) => (await list()).filter((task) => task.title === title && task.folderId === a1.id).length;
+    const countCreated = async (title: string) =>
+      (await list()).filter((task) => task.title === title && task.folderId === a1.id).length;
     await expect(plus).toHaveAccessibleName("新建任务");
     await expect(plus).toHaveAttribute("title", "新建任务");
     await quick.fill("  详细新建  ");
@@ -1038,7 +1163,8 @@ test("父分类聚合与批选", async () => {
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
-    const create = async (name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+    const create = async (name: string, parentId: string | null = null) =>
+      (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
     const a = await create("A");
     const a1 = await create("a1", a.id);
     const deep = await create("deep", a1.id);
@@ -1048,10 +1174,21 @@ test("父分类聚合与批选", async () => {
     const b1 = await create("a1", b.id);
     const c = await create("C");
     const make = (title: string, folderId: string | null) => call<TaskDto>(page, "tasks.create", { title, folderId });
-    const [t1, t2, t3, t4, t5, t6] = [await make("T1", a.id), await make("T2", a1.id), await make("T3", deep.id), await make("T4", a2.id), await make("T5", b1.id), await make("T6", null)];
+    const [t1, t2, t3, t4, t5, t6] = [
+      await make("T1", a.id),
+      await make("T2", a1.id),
+      await make("T3", deep.id),
+      await make("T4", a2.id),
+      await make("T5", b1.id),
+      await make("T6", null),
+    ];
     const read = ({ id }: TaskDto) => call<TaskDto>(page, "tasks.read", { id });
     for (const before of [t3, t5]) {
-      await call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: t4.id, expectedGraphVersion: (await read(before)).graphVersion });
+      await call(page, "tasks.dependencies.add", {
+        beforeId: before.id,
+        afterId: t4.id,
+        expectedGraphVersion: (await read(before)).graphVersion,
+      });
     }
     await call(page, "tasks.setStatus", { id: t3.id, status: "completed", expectedVersion: (await read(t3)).version });
 
@@ -1062,7 +1199,11 @@ test("父分类聚合与批选", async () => {
     const rows = list.locator('[data-testid="task-row"]:visible');
     const expectRows = async (tasks: TaskDto[]) => {
       await expect(rows).toHaveCount(tasks.length);
-      await expect.poll(() => rows.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-task-id")).sort())).toEqual(tasks.map(({ id }) => id).sort());
+      await expect
+        .poll(() =>
+          rows.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-task-id")).sort()),
+        )
+        .toEqual(tasks.map(({ id }) => id).sort());
     };
     const group = (id: string) => list.locator(`[data-group="ended-${id}"]`).getByRole("button", { name: /已完成/ });
     const count = (id: string) => folderLink(id).locator(".tasks-count");
@@ -1130,7 +1271,11 @@ test("父分类聚合与批选", async () => {
     await move.getByRole("button", { name: "确认", exact: true }).click();
     await expect.poll(async () => (await read(t2)).folderId).toBe(c.id);
     await expect(count(a.id)).toHaveText("2");
-    expect(await read(t4)).toMatchObject({ version: beforeT4.version, folderId: a2.id, prerequisiteIds: expect.arrayContaining([t3.id, t5.id]) });
+    expect(await read(t4)).toMatchObject({
+      version: beforeT4.version,
+      folderId: a2.id,
+      prerequisiteIds: expect.arrayContaining([t3.id, t5.id]),
+    });
     expect(await read(t5)).toMatchObject({ version: beforeT5.version, folderId: b1.id });
 
     await folderLink(a1.id).click({ button: "right" });
@@ -1152,7 +1297,9 @@ test("父分类聚合与批选", async () => {
     await parent.selectOption(c.id);
     await save.click();
     await expect(editor).toBeHidden();
-    await expect.poll(async () => (await tree()).folders.find(({ id }) => id === a1.id)).toMatchObject({ parentId: c.id, colorSlot: a1.colorSlot });
+    await expect
+      .poll(async () => (await tree()).folders.find(({ id }) => id === a1.id))
+      .toMatchObject({ parentId: c.id, colorSlot: a1.colorSlot });
     await expect.poll(async () => (await read(t3)).folderPath).toEqual(["C", "a1", "deep"]);
     await folderLink(c.id).click();
     await expect(count(c.id)).toHaveText("1");
@@ -1167,12 +1314,17 @@ test("多级分类与任务移动", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    const createFolder = async (parentId: string | null, name: string) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder;
+    const createFolder = async (parentId: string | null, name: string) =>
+      (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder;
     const work = await createFolder(null, "工作");
     await createFolder(null, "资料库");
     const site = await createFolder(work.id, "网站");
     const draft = await createFolder(site.id, "草稿");
-    const task = await call<TaskDto>(page, "tasks.create", { title: "核对网站预览", folderId: site.id, tags: ["本周"] });
+    const task = await call<TaskDto>(page, "tasks.create", {
+      title: "核对网站预览",
+      folderId: site.id,
+      tags: ["本周"],
+    });
     const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
     await openTasks(page);
     const nav = page.getByTestId("task-nav");
@@ -1192,7 +1344,13 @@ test("多级分类与任务移动", async () => {
 
     await row.getByRole("button", { name: "打开任务 核对网站预览" }).click();
     await page.getByTestId("task-folder").selectOption({ label: "工作 / 网站 / 草稿" });
-    await expect.poll(read).toMatchObject({ id: task.id, path: task.path, folderId: draft.id, inputRevision: task.inputRevision, inputHash: task.inputHash });
+    await expect.poll(read).toMatchObject({
+      id: task.id,
+      path: task.path,
+      folderId: draft.id,
+      inputRevision: task.inputRevision,
+      inputHash: task.inputHash,
+    });
     await expect(row.getByRole("button", { name: "定位分类 工作 / 网站 / 草稿", exact: true })).toBeVisible();
     const detail = page.getByTestId("task-detail");
     await expect(detail.getByTestId("task-folder")).toHaveValue(draft.id);
@@ -1204,7 +1362,10 @@ test("多级分类与任务移动", async () => {
     await folderLink("工作").hover();
     await expect(workActions).toHaveCSS("opacity", "1");
     await workActions.getByRole("button", { name: "文件夹操作 工作", exact: true }).click();
-    await page.getByRole("menu", { name: "文件夹操作 · 工作", exact: true }).getByRole("menuitem", { name: "改名与外观", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "文件夹操作 · 工作", exact: true })
+      .getByRole("menuitem", { name: "改名与外观", exact: true })
+      .click();
     const edit = page.getByRole("dialog", { name: "编辑分类" });
     await edit.getByLabel("分类名称").fill("团队");
     await expect(edit.getByLabel("颜色", { exact: true })).toHaveCount(0);
@@ -1224,13 +1385,21 @@ test("多级分类与任务移动", async () => {
     await expect(siteMenu).toBeFocused();
     await expect(siteActions).toHaveCSS("opacity", "1");
     await page.keyboard.press("Enter");
-    await page.getByRole("menu", { name: "文件夹操作 · 团队 / 网站", exact: true }).getByRole("menuitem", { name: "移到另一父分类", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "文件夹操作 · 团队 / 网站", exact: true })
+      .getByRole("menuitem", { name: "移到另一父分类", exact: true })
+      .click();
     const move = page.getByRole("dialog", { name: "移动分类" });
     await move.getByLabel("父级分类").selectOption({ label: "资料库" });
     await move.getByRole("button", { name: "保存分类" }).click();
     await expect(row.getByRole("button", { name: "定位分类 资料库 / 网站 / 草稿", exact: true })).toBeVisible();
     const tree = await call<TaskFolderTree>(page, "tasks.folders.list", {});
-    expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({ name: "团队", colorSlot: work.colorSlot, icon: "briefcase", openCount: 0 });
+    expect(tree.folders.find(({ id }) => id === work.id)).toMatchObject({
+      name: "团队",
+      colorSlot: work.colorSlot,
+      icon: "briefcase",
+      openCount: 0,
+    });
     expect(tree.folders.find(({ id }) => id === draft.id)).toMatchObject({ directOpenCount: 1, openCount: 1 });
     expect(await read()).toMatchObject({ id: task.id, path: task.path, folderPath: ["资料库", "网站", "草稿"] });
 
@@ -1245,7 +1414,10 @@ test("多级分类与任务移动", async () => {
       await expect(teamActions).toHaveCSS("opacity", "1");
       await teamMenu.scrollIntoViewIfNeeded();
       const { x, y, width, height } = (await teamMenu.boundingBox())!;
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+      });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page.getByRole("menu", { name: "文件夹操作 · 团队", exact: true })).toBeVisible();
     } finally {
@@ -1264,14 +1436,18 @@ test("T2 详情正文失焦自动保存，改期进入中心后保持已保存�
     await page.reload();
     await engineReady(page);
     const task = await call<TaskDto>(page, "tasks.create", { title: "T2 核对交付", body: "原正文" });
-    const { plan } = await call<{ plan: { planId: string; revision: string; title: string } }>(page, "automations.plans.createUser", {
-      actionId: "tasks.todo.remind",
-      target: { kind: "task", id: task.id },
-      trigger: { kind: "once", at: "2099-12-16T09:30:00.000Z" },
-      params: {},
-      intent: "enabled",
-      intentId: randomUUID(),
-    });
+    const { plan } = await call<{ plan: { planId: string; revision: string; title: string } }>(
+      page,
+      "automations.plans.createUser",
+      {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at: "2099-12-16T09:30:00.000Z" },
+        params: {},
+        intent: "enabled",
+        intentId: randomUUID(),
+      },
+    );
     await openTasks(page);
     await page.getByRole("button", { name: "打开任务 T2 核对交付" }).click();
     const detail = page.getByTestId("task-detail");
@@ -1288,14 +1464,18 @@ test("T2 详情正文失焦自动保存，改期进入中心后保持已保存�
     await reminder.getByRole("button", { name: "编辑提醒" }).click();
     await fillDate(reminder, "2099-12-17T09:30");
     await reminder.getByRole("button", { name: "应用更改" }).click();
-    const read = () => call<{ revision: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
+    const read = () =>
+      call<{ revision: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
     await expect.poll(read).toMatchObject({ nextAt: "2099-12-17T09:30:00.000Z" });
     const changed = await read();
     expect(changed.revision).not.toBe(plan.revision);
     await expect(body).toHaveText(updated);
     await reminder.getByRole("button", { name: "在自动化中查看" }).click();
     await expect(page.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
-    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"] time`)).toHaveAttribute("datetime", changed.nextAt!);
+    await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"] time`)).toHaveAttribute(
+      "datetime",
+      changed.nextAt!,
+    );
     expect(await read()).toMatchObject({ revision: changed.revision, nextAt: changed.nextAt });
     expect(await readBody()).toMatchObject({ version: saved.version, body: updated });
   } finally {

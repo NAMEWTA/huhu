@@ -14,7 +14,8 @@ const deliveryFiles = [
   "knip.json",
 ];
 const allocator = /^(?:@[^/]+\/)?(?:node-pty|pty\.js|ptyw\.js|conpty|node-conpty|rust-pty)(?:-|$)/;
-const marker = /HUHU_AGENT_PTY_HOST|HUHU_PROTECTED_LAUNCH_HELPER|huhu-agent-pty|native\/agent-pty|agent-pty\/|protected-launch-helper|protected-launch\/helper|NativePtyBroker|CreatePseudoConsole|creack\/pty|pty\.Open\(/;
+const marker =
+  /HUHU_AGENT_PTY_HOST|HUHU_PROTECTED_LAUNCH_HELPER|huhu-agent-pty|native\/agent-pty|agent-pty\/|protected-launch-helper|protected-launch\/helper|NativePtyBroker|CreatePseudoConsole|creack\/pty|pty\.Open\(/;
 const generated = new Set(["node_modules", "dist", "out", "coverage", ".git"]);
 
 function* files(root, directory) {
@@ -34,7 +35,12 @@ export function checkHomecliTerminalBoundary(root = process.cwd()) {
   if (existsSync(path.join(root, "native/agent-pty"))) failures.push("native/agent-pty");
   for (const directory of ["native", "plugins/homecli"]) {
     for (const file of files(root, directory)) {
-      if (/^(?:huhu-agent-pty(?:\.exe)?|protected-launch-helper\.cjs|native-pty\..+|protected-launch\..+)$/.test(path.posix.basename(file))) failures.push(file);
+      if (
+        /^(?:huhu-agent-pty(?:\.exe)?|protected-launch-helper\.cjs|native-pty\..+|protected-launch\..+)$/.test(
+          path.posix.basename(file),
+        )
+      )
+        failures.push(file);
       if (file.startsWith("plugins/homecli/src/") && /\.[cm]?[jt]sx?$/.test(file)) inputs.add(file);
     }
   }
@@ -49,12 +55,21 @@ export function checkHomecliTerminalBoundary(root = process.cwd()) {
         if (match) failures.push(`${file}:${index + 1} ${match[0]}`);
       });
   }
-  for (const dir of ["", "plugins/homecli", "packages/herdr-client", "apps/engine", "apps/desktop", "apps/server", "apps/cli"]) {
+  for (const dir of [
+    "",
+    "plugins/homecli",
+    "packages/herdr-client",
+    "apps/engine",
+    "apps/desktop",
+    "apps/server",
+    "apps/cli",
+  ]) {
     const file = path.posix.join(dir, "package.json");
     if (!existsSync(path.join(root, file))) continue;
     const manifest = JSON.parse(readFileSync(path.join(root, file), "utf8"));
     for (const group of ["dependencies", "optionalDependencies", "devDependencies"]) {
-      for (const name of Object.keys(manifest[group] ?? {})) if (allocator.test(name)) failures.push(`${file}: ${name}`);
+      for (const name of Object.keys(manifest[group] ?? {}))
+        if (allocator.test(name)) failures.push(`${file}: ${name}`);
     }
   }
   return failures.sort();

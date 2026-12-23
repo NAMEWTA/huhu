@@ -43,7 +43,8 @@ export async function loopbackSmtp(password: string, acceptOAuth?: (email: strin
           void Promise.resolve(beforeReply?.(message)).then(
             () => {
               if (completed === "lose-reply") socket.destroy();
-              else if (!socket.destroyed) reply(completed === "reject-data" ? "554 5.6.0 fixture rejected DATA" : "250 2.0.0 fixture queued");
+              else if (!socket.destroyed)
+                reply(completed === "reject-data" ? "554 5.6.0 fixture rejected DATA" : "250 2.0.0 fixture queued");
             },
             () => socket.destroy(),
           );
@@ -52,7 +53,14 @@ export async function loopbackSmtp(password: string, acceptOAuth?: (email: strin
         } else if (line.startsWith("AUTH XOAUTH2 ")) {
           const decoded = Buffer.from(line.slice("AUTH XOAUTH2 ".length), "base64").toString("utf8");
           const [user, authorization, tail] = decoded.split("\x01", 3);
-          if (!user?.startsWith("user=") || !authorization?.startsWith("auth=Bearer ") || tail !== "" || !decoded.endsWith("\x01\x01") || !acceptOAuth?.(user.slice(5), authorization.slice(12))) reply("535 invalid fixture credentials");
+          if (
+            !user?.startsWith("user=") ||
+            !authorization?.startsWith("auth=Bearer ") ||
+            tail !== "" ||
+            !decoded.endsWith("\x01\x01") ||
+            !acceptOAuth?.(user.slice(5), authorization.slice(12))
+          )
+            reply("535 invalid fixture credentials");
           else {
             counts.authenticated++;
             reply("235 authentication successful");
@@ -69,7 +77,8 @@ export async function loopbackSmtp(password: string, acceptOAuth?: (email: strin
           reply("250 sender OK");
         } else if (line.startsWith("RCPT TO:")) {
           const address = line.match(/<([^>]+)>/)?.[1] ?? "";
-          if (mode === "reject-rcpt" || (mode === "partial" && address.startsWith("refused@"))) reply("550 5.1.1 recipient refused");
+          if (mode === "reject-rcpt" || (mode === "partial" && address.startsWith("refused@")))
+            reply("550 5.1.1 recipient refused");
           else {
             recipients.push(address);
             reply("250 recipient OK");

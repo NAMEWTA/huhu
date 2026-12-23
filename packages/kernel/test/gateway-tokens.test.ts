@@ -1,4 +1,13 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { stablePrincipal } from "@huhu/contracts";
@@ -88,7 +97,11 @@ test("两种 Key 只持久化哈希和元数据，真实 Vault 重开后按用�
   const listener = sessionStore.openGeneration("listener");
   const remoteAddress = "192.0.2.1";
   const origin = "http://127.0.0.1:4180";
-  expect(listener.login({ origin, webKey: tool.token, remoteAddress })).toEqual({ ok: false, status: 401, reason: "invalid-key" });
+  expect(listener.login({ origin, webKey: tool.token, remoteAddress })).toEqual({
+    ok: false,
+    status: 401,
+    reason: "invalid-key",
+  });
   const login = listener.login({ origin, webKey: web.token, remoteAddress });
   if (!login.ok) throw new Error("Expected a Web Key to open a session");
   expect(listener.authenticate(login.token)).toBe(login.principal);
@@ -99,7 +112,10 @@ test("两种 Key 只持久化哈希和元数据，真实 Vault 重开后按用�
   caller!.signal.addEventListener("abort", toolAtAbort);
 
   expect(current.keys.revoke(web.id)).toBe(true);
-  expect(webAtAbort).toHaveReturnedWith({ format: 2, tokens: [{ ...metadata[1], hash: TokenTable.hashHex(tool.token) }] });
+  expect(webAtAbort).toHaveReturnedWith({
+    format: 2,
+    tokens: [{ ...metadata[1], hash: TokenTable.hashHex(tool.token) }],
+  });
   expect(caller!.signal.aborted).toBe(false);
   expect(listener.authenticate(login.token)).toBeNull();
   expect(current.keys.authenticateKey(web.token)).toBeNull();
@@ -124,8 +140,20 @@ test("创建必须显式传有效用途和名称，错误请求不初始化文�
 
 const toolBearer = "tool-format-fixture";
 const webBearer = "web-format-fixture";
-const toolEntry = { id: "tok-formattool", name: "Tool Fixture", purpose: "tool", hash: TokenTable.hashHex(toolBearer), createdAt };
-const webEntry = { id: "tok-formatweb", name: "Web Fixture", purpose: "web", hash: TokenTable.hashHex(webBearer), createdAt };
+const toolEntry = {
+  id: "tok-formattool",
+  name: "Tool Fixture",
+  purpose: "tool",
+  hash: TokenTable.hashHex(toolBearer),
+  createdAt,
+};
+const webEntry = {
+  id: "tok-formatweb",
+  name: "Web Fixture",
+  purpose: "web",
+  hash: TokenTable.hashHex(webBearer),
+  createdAt,
+};
 const valid = { format: 2, tokens: [toolEntry, webEntry] };
 const persistedMcp = { enabled: true, generation: "7707a84e-dc27-4888-a49d-fdb42f110892" };
 const oldEntry = { id: toolEntry.id, name: toolEntry.name, hash: toolEntry.hash, createdAt };
@@ -210,32 +238,35 @@ test("MCP 代次首次启用产生，重开与无变化设置复用，实际启�
   expect(live.mcpRecoveryGeneration()).not.toBe(generation);
 });
 
-test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("真实目录拒写时不登记、不撤销、不旋转", async () => {
-  const f = await open();
-  const { keys, table } = f.runtime();
-  const web = keys.create({ name: "Web", purpose: "web" });
-  const tool = keys.create({ name: "Tool", purpose: "tool" });
-  keys.setMcp(true);
-  const before = readFileSync(f.file);
-  const directory = path.dirname(f.file);
-  const mode = statSync(directory).mode & 0o777;
-  const mcp = keys.mcpSignal();
-  const toolSignal = table.principal(tool.token)!.signal;
-  const webSignal = keys.authenticateKey(web.token)!.signal;
-  const addHash = vi.spyOn(table, "addHash");
-  try {
-    chmodSync(directory, 0o500);
-    expect(() => keys.create({ name: "新增 Tool", purpose: "tool" })).toThrow("无法保存 gateways.json");
-    expect(() => keys.create({ name: "新增 Web", purpose: "web" })).toThrow("无法保存 gateways.json");
-    expect(() => keys.revoke(tool.id)).toThrow("无法保存 gateways.json");
-    expect(() => keys.revoke(web.id)).toThrow("无法保存 gateways.json");
-    expect(() => keys.setMcp(false)).toThrow("无法保存 gateways.json");
-    expect(addHash).not.toHaveBeenCalled();
-    expect([mcp, toolSignal, webSignal].map(({ aborted }) => aborted)).toEqual([false, false, false]);
-    expect(keys.list().map(({ id }) => id)).toEqual([web.id, tool.id]);
-    expect(readFileSync(f.file)).toEqual(before);
-  } finally {
-    chmodSync(directory, mode);
-    addHash.mockRestore();
-  }
-});
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "真实目录拒写时不登记、不撤销、不旋转",
+  async () => {
+    const f = await open();
+    const { keys, table } = f.runtime();
+    const web = keys.create({ name: "Web", purpose: "web" });
+    const tool = keys.create({ name: "Tool", purpose: "tool" });
+    keys.setMcp(true);
+    const before = readFileSync(f.file);
+    const directory = path.dirname(f.file);
+    const mode = statSync(directory).mode & 0o777;
+    const mcp = keys.mcpSignal();
+    const toolSignal = table.principal(tool.token)!.signal;
+    const webSignal = keys.authenticateKey(web.token)!.signal;
+    const addHash = vi.spyOn(table, "addHash");
+    try {
+      chmodSync(directory, 0o500);
+      expect(() => keys.create({ name: "新增 Tool", purpose: "tool" })).toThrow("无法保存 gateways.json");
+      expect(() => keys.create({ name: "新增 Web", purpose: "web" })).toThrow("无法保存 gateways.json");
+      expect(() => keys.revoke(tool.id)).toThrow("无法保存 gateways.json");
+      expect(() => keys.revoke(web.id)).toThrow("无法保存 gateways.json");
+      expect(() => keys.setMcp(false)).toThrow("无法保存 gateways.json");
+      expect(addHash).not.toHaveBeenCalled();
+      expect([mcp, toolSignal, webSignal].map(({ aborted }) => aborted)).toEqual([false, false, false]);
+      expect(keys.list().map(({ id }) => id)).toEqual([web.id, tool.id]);
+      expect(readFileSync(f.file)).toEqual(before);
+    } finally {
+      chmodSync(directory, mode);
+      addHash.mockRestore();
+    }
+  },
+);

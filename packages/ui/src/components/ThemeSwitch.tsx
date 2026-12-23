@@ -15,7 +15,8 @@ for (let y = -6; y <= 6; y++) {
   for (let x = -6; x <= 6; x++) {
     const a = Math.abs(x);
     const b = Math.abs(y);
-    if (Math.hypot(x, y) < 2.65 || (a === b && a >= 3 && a <= 4) || (a * b === 0 && a + b >= 4 && a + b <= 5)) sun.push([x, y]);
+    if (Math.hypot(x, y) < 2.65 || (a === b && a >= 3 && a <= 4) || (a * b === 0 && a + b >= 4 && a + b <= 5))
+      sun.push([x, y]);
     if (Math.hypot(x + 0.5, y) < 5.25 && Math.hypot(x - 2, y + 2) > 4.6) moon.push([x, y]);
   }
 }
@@ -86,5 +87,16 @@ export function ThemeSwitch({ dark, onChange, ...props }: ThemeSwitchProps) {
     return () => cancelAnimationFrame(request);
   }, [reduced, target]);
 
-  return <IconButton {...props} ref={button} icon={ThemeIcon} label="切换明暗主题" title={dark ? "切换到浅色" : "切换到深色"} aria-pressed={dark} data-theme-toggle={reduced ? "still" : "animated"} onClick={() => onChange(!dark)} />;
+  return (
+    <IconButton
+      {...props}
+      ref={button}
+      icon={ThemeIcon}
+      label="切换明暗主题"
+      title={dark ? "切换到浅色" : "切换到深色"}
+      aria-pressed={dark}
+      data-theme-toggle={reduced ? "still" : "animated"}
+      onClick={() => onChange(!dark)}
+    />
+  );
 }

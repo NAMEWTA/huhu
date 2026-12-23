@@ -15,10 +15,10 @@
 - 发信响应丢失时 UI 保留草稿并禁用盲目重发，经原 `draftId + revision` 查询 `mail.outbox.list` → `mail.outbox.status` 区分 `committed`、`partial`（仅展示未送达收件人）、`not_sent`（解锁重试）与仍 `unknown`。
 
 ## 验收
-- [ ] 发送含粗体、自定义 `href` 超链接、Bcc 与附件的邮件，单测证实 SMTP 与 Graph 双通道均同时包含转义安全 HTML 轨与含可见 URL 的纯文本轨，不丢失 `href` 且阻断非法协议；由 `plugins/mail` 定向单测验证。
-- [ ] 同步遇到未缓存或尺寸变化、未删除且 >2 MiB 邮件时，列表出现占位条目并可按需下载/失败重试，不静默跳过；自发自收与多本机账号归组正常且回扫不触发假未读；由 `plugins/mail` 单测验证。
-- [ ] 模拟发信已受理但响应丢失，按原 `draftId + revision` 经 `mail.outbox.list`/`status` 找回 `operationId`：已确认投递不重复发送，部分成功仅展示未达者，证实未投递才允许重试；由单测及拟新增 Playwright spec 验证（E2E 由 Lead 执行）。
-- [ ] 保持草稿与分栏宽同时未决时的离开守卫取消后原状不丢，修复错域 `useWorkbenchFeedback("reminders")`。
+- [x] 发送含粗体、自定义 `href` 超链接、Bcc 与附件的邮件，单测证实 SMTP 与 Graph 双通道均同时包含转义安全 HTML 轨与含可见 URL 的纯文本轨，不丢失 `href` 且阻断非法协议；由 `plugins/mail` 定向单测验证。
+- [x] 同步遇到未缓存或尺寸变化、未删除且 >2 MiB 邮件时，列表出现占位条目并可按需下载/失败重试，不静默跳过；自发自收与多本机账号归组正常且回扫不触发假未读；由 `plugins/mail` 单测验证。
+- [x] 模拟发信已受理但响应丢失，按原 `draftId + revision` 经 `mail.outbox.list`/`status` 找回 `operationId`：已确认投递不重复发送，部分成功仅展示未达者，证实未投递才允许重试；由单测及拟新增 Playwright spec 验证（E2E 由 Lead 执行）。
+- [x] 保持草稿与分栏宽同时未决时的离开守卫取消后原状不丢，修复错域 `useWorkbenchFeedback("reminders")`。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run plugins/mail/test/<测试文件>`；编写对应 E2E spec 并在回执中列名供 Lead 串行执行 `pnpm e2e <spec> -g '<用例>'`。

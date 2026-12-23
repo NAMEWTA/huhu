@@ -1,15 +1,28 @@
 import { errors } from "@huhu/contracts";
-import { gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
+import { gitHistoryRequest, gitHistoryResponse } from "@huhu/contracts/git-history";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { machineTerminalId, machineTerminalView, targetPaneTerminal } from "../shared/machines.js";
 import { SpaceSchema } from "../shared/space.js";
 import { RegisteredSpaceSchema, WorktreeListingSchema, WorktreeLocationSchema } from "./project-worktrees.js";
-import { LaunchArgumentsSchema, LaunchDisplayNameSchema, ManagedLaunchReceiptSchema, SpaceLayoutSchema, WorkspaceTargetSchema, WorkspaceViewSchema } from "../shared/workspace-layout.js";
+import {
+  LaunchArgumentsSchema,
+  LaunchDisplayNameSchema,
+  ManagedLaunchReceiptSchema,
+  SpaceLayoutSchema,
+  WorkspaceTargetSchema,
+  WorkspaceViewSchema,
+} from "../shared/workspace-layout.js";
 import { TargetProvider, type TargetWorkspaces } from "./target-workspaces.js";
 
 import { workbenchGitSummarySchema } from "./workbench-changes.js";
-import { closeInput, closePreview, closePreviewOutput, placementInput, workspaceCloseOutput } from "./workspace-layout.js";
+import {
+  closeInput,
+  closePreview,
+  closePreviewOutput,
+  placementInput,
+  workspaceCloseOutput,
+} from "./workspace-layout.js";
 
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, desktopOnly: true } as const;
 const read = { ...base, scope: "read", risk: "normal" } as const;
@@ -25,17 +38,38 @@ const layoutBasis = selection.extend({ baseVersion: z.int().nonnegative() });
 const checkoutSelection = selection.extend({ checkoutRoot: path.optional() });
 const gitChange = z.object({ path: z.string(), state: z.string() });
 const terminalContext = machineTerminalView.extend({ cwd: z.string().optional(), generation: z.string() });
-const removePreview = z.object({ root: z.string(), dirty: z.array(z.string()), unpushed: z.array(z.string()), revision: z.string() });
-const file = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) })]);
+const removePreview = z.object({
+  root: z.string(),
+  dirty: z.array(z.string()),
+  unpushed: z.array(z.string()),
+  revision: z.string(),
+});
+const file = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("text"), text: z.string() }),
+  z.object({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) }),
+]);
 
 export const targetWorkspaceDescriptors = {
-  list: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.list", title: "目标工作区", description: "列出已保存的 HC 工作区。", input: z.strictObject({ machineId: identifier.optional() }), output: z.array(SpaceSchema) }),
+  list: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.list",
+    title: "目标工作区",
+    description: "列出已保存的 HC 工作区。",
+    input: z.strictObject({ machineId: identifier.optional() }),
+    output: z.array(SpaceSchema),
+  }),
   save: defineCapabilityDescriptor({
     ...write,
     name: "homecli.workspaces.save",
     title: "绑定目标工作区",
     description: "在选定机器核对目录并保存绑定。",
-    input: z.strictObject({ id: identifier.optional(), revision: z.int().positive().optional(), name: z.string().trim().min(1).max(128), directory: path, machineId: identifier }),
+    input: z.strictObject({
+      id: identifier.optional(),
+      revision: z.int().positive().optional(),
+      name: z.string().trim().min(1).max(128),
+      directory: path,
+      machineId: identifier,
+    }),
     output: RegisteredSpaceSchema,
   }),
   delete: defineCapabilityDescriptor({
@@ -68,12 +102,32 @@ export const targetWorkspaceDescriptors = {
         name: LaunchDisplayNameSchema.optional(),
         template: identifier.optional(),
         target: WorkspaceTargetSchema,
-        options: z.strictObject({ model: z.string().max(128).optional(), effort: z.string().max(32).optional(), fast: z.boolean().optional(), prompt: z.string().max(16_384).optional(), args: LaunchArgumentsSchema.optional() }).optional(),
+        options: z
+          .strictObject({
+            model: z.string().max(128).optional(),
+            effort: z.string().max(32).optional(),
+            fast: z.boolean().optional(),
+            prompt: z.string().max(16_384).optional(),
+            args: LaunchArgumentsSchema.optional(),
+          })
+          .optional(),
       })
       .refine(({ provider, template }) => (provider === "template") === Boolean(template), "请选择 HC 模板"),
-    output: z.object({ terminal: machineTerminalView, receipt: ManagedLaunchReceiptSchema, workspace: WorkspaceViewSchema, live: z.boolean() }),
+    output: z.object({
+      terminal: machineTerminalView,
+      receipt: ManagedLaunchReceiptSchema,
+      workspace: WorkspaceViewSchema,
+      live: z.boolean(),
+    }),
   }),
-  layout: defineCapabilityDescriptor({ ...read, name: "homecli.layout.get", title: "读取目标布局", description: "读取当前 Core 的布局或已接受的断线快照。", input: selection, output: WorkspaceViewSchema }),
+  layout: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.layout.get",
+    title: "读取目标布局",
+    description: "读取当前 Core 的布局或已接受的断线快照。",
+    input: selection,
+    output: WorkspaceViewSchema,
+  }),
   saveLayout: defineCapabilityDescriptor({
     ...write,
     name: "homecli.layout.save",
@@ -114,11 +168,21 @@ export const targetWorkspaceDescriptors = {
     input: selection.extend({
       sessionId: machineTerminalId,
       controlId: identifier,
-      operation: z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("interrupt") }), z.strictObject({ kind: z.literal("rename"), name: z.string().trim().min(1).max(128) })]),
+      operation: z.discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("interrupt") }),
+        z.strictObject({ kind: z.literal("rename"), name: z.string().trim().min(1).max(128) }),
+      ]),
     }),
     output: z.object({ ok: z.literal(true) }),
   }),
-  parked: defineCapabilityDescriptor({ ...read, name: "homecli.layout.parked", title: "读取已收起的目标终端", description: "核对同一目标工作区内可放回的原进程。", input: selection, output: z.array(terminalContext) }),
+  parked: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.layout.parked",
+    title: "读取已收起的目标终端",
+    description: "核对同一目标工作区内可放回的原进程。",
+    input: selection,
+    output: z.array(terminalContext),
+  }),
   place: defineCapabilityDescriptor({
     ...write,
     name: "homecli.layout.place",
@@ -133,10 +197,28 @@ export const targetWorkspaceDescriptors = {
     title: "读取目标文件目录",
     description: "从选定机器列出工作目录。",
     input: checkoutSelection.extend({ directory: path.or(z.literal("")) }),
-    output: z.object({ directory: z.string(), entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })), truncated: z.boolean() }),
+    output: z.object({
+      directory: z.string(),
+      entries: z.array(z.object({ path: z.string(), name: z.string(), directory: z.boolean() })),
+      truncated: z.boolean(),
+    }),
   }),
-  file: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.file", title: "预览目标文件", description: "用 HC 的 file.read 预览有界文本。", input: checkoutSelection.extend({ path }), output: file }),
-  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.gitSummary", title: "读取目标分支", description: "读取目标机的分支、上游差异和 worktree 类型。", input: checkoutSelection, output: workbenchGitSummarySchema }),
+  file: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.file",
+    title: "预览目标文件",
+    description: "用 HC 的 file.read 预览有界文本。",
+    input: checkoutSelection.extend({ path }),
+    output: file,
+  }),
+  summary: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.gitSummary",
+    title: "读取目标分支",
+    description: "读取目标机的分支、上游差异和 worktree 类型。",
+    input: checkoutSelection,
+    output: workbenchGitSummarySchema,
+  }),
   history: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.gitHistory",
@@ -166,10 +248,21 @@ export const targetWorkspaceDescriptors = {
     name: "homecli.workspaces.commit",
     title: "提交所选文件",
     description: "在原目标仓库仅提交已选择的文件。",
-    input: checkoutSelection.extend({ paths: z.array(path).min(1).max(500), message: z.string().trim().min(1).max(2048), revision: z.string() }),
+    input: checkoutSelection.extend({
+      paths: z.array(path).min(1).max(500),
+      message: z.string().trim().min(1).max(2048),
+      revision: z.string(),
+    }),
     output: z.object({ commit: z.string() }),
   }),
-  worktrees: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.worktrees", title: "列出目标 worktree", description: "从选定仓库读取 worktree。", input: selection, output: WorktreeListingSchema }),
+  worktrees: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.worktrees",
+    title: "列出目标 worktree",
+    description: "从选定仓库读取 worktree。",
+    input: selection,
+    output: WorktreeListingSchema,
+  }),
   openTree: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.worktree.open",
@@ -214,32 +307,53 @@ export function registerTargetWorkspaces(
 ) {
   const d = targetWorkspaceDescriptors;
   api.defineCapability(bindCapability(d.list, (_c, input) => workspaces.list(input.machineId)));
-  api.defineCapability(bindCapability(d.save, ({ signal }, { id, revision, ...input }) => workspaces.save({ ...input, ...(id && { id }), ...(revision !== undefined && { revision }) }, signal)));
+  api.defineCapability(
+    bindCapability(d.save, ({ signal }, { id, revision, ...input }) =>
+      workspaces.save({ ...input, ...(id && { id }), ...(revision !== undefined && { revision }) }, signal),
+    ),
+  );
   api.defineCapability(
     bindCapability(d.delete, async ({ signal }, input) => {
-      if (await options.hasActiveSpace?.(input.spaceId, signal)) throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
+      if (await options.hasActiveSpace?.(input.spaceId, signal))
+        throw errors.invalidInput("这个 Space 还有运行中或待核实的会话，请先核对再删除");
       return workspaces.delete(input, signal);
     }),
   );
   api.defineCapability(bindCapability(d.cli, ({ signal }, input) => workspaces.cli(input, signal)));
   api.defineCapability(bindCapability(d.launch, ({ signal }, input) => workspaces.launch(input, signal)));
   api.defineCapability(bindCapability(d.layout, ({ signal }, input) => workspaces.layout(input, signal)));
-  api.defineCapability(bindCapability(d.saveLayout, ({ signal }, input) => workspaces.writeLayout(input, input.baseVersion, input.layout, signal)));
+  api.defineCapability(
+    bindCapability(d.saveLayout, ({ signal }, input) =>
+      workspaces.writeLayout(input, input.baseVersion, input.layout, signal),
+    ),
+  );
   api.defineCapability(bindCapability(d.previewClose, ({ signal }, input) => workspaces.previewClose(input, signal)));
   api.defineCapability(bindCapability(d.close, ({ signal }, input) => workspaces.close(input, signal)));
   api.defineCapability(bindCapability(d.terminals, ({ signal }, input) => workspaces.terminals(input, signal)));
   api.defineCapability(bindCapability(d.paneAction, ({ signal }, input) => workspaces.paneAction(input, signal)));
   api.defineCapability(bindCapability(d.parked, ({ signal }, input) => workspaces.parked(input, signal)));
   api.defineCapability(bindCapability(d.place, ({ signal }, input) => workspaces.place(input, signal)));
-  api.defineCapability(bindCapability(d.files, ({ signal }, input) => workspaces.filesList(input, input.directory, signal)));
+  api.defineCapability(
+    bindCapability(d.files, ({ signal }, input) => workspaces.filesList(input, input.directory, signal)),
+  );
   api.defineCapability(bindCapability(d.file, ({ signal }, input) => workspaces.file(input, input.path, signal)));
   api.defineCapability(bindCapability(d.summary, ({ signal }, input) => workspaces.gitSummary(input, signal)));
-  api.defineCapability(bindCapability(d.history, ({ signal }, input) => workspaces.gitHistory(input, input.request, signal)));
+  api.defineCapability(
+    bindCapability(d.history, ({ signal }, input) => workspaces.gitHistory(input, input.request, signal)),
+  );
   api.defineCapability(bindCapability(d.changes, ({ signal }, input) => workspaces.changes(input, signal)));
-  api.defineCapability(bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, input.revision, signal)));
-  api.defineCapability(bindCapability(d.commit, ({ signal }, input) => workspaces.commit(input, input.paths, input.message, input.revision, signal)));
+  api.defineCapability(
+    bindCapability(d.diff, ({ signal }, input) => workspaces.diff(input, input.path, input.revision, signal)),
+  );
+  api.defineCapability(
+    bindCapability(d.commit, ({ signal }, input) =>
+      workspaces.commit(input, input.paths, input.message, input.revision, signal),
+    ),
+  );
   api.defineCapability(bindCapability(d.worktrees, ({ signal }, input) => workspaces.worktrees(input, signal)));
-  api.defineCapability(bindCapability(d.openTree, ({ signal }, input) => workspaces.openWorktree(input, input.root, signal)));
+  api.defineCapability(
+    bindCapability(d.openTree, ({ signal }, input) => workspaces.openWorktree(input, input.root, signal)),
+  );
   api.defineCapability(
     bindCapability(d.createTree, async ({ signal }, input) => {
       const result = await workspaces.createWorktree(input, input.root, input.branch, signal);
@@ -247,7 +361,9 @@ export function registerTargetWorkspaces(
       return result;
     }),
   );
-  api.defineCapability(bindCapability(d.previewRemove, ({ signal }, input) => workspaces.removePreview(input, input.root, signal)));
+  api.defineCapability(
+    bindCapability(d.previewRemove, ({ signal }, input) => workspaces.removePreview(input, input.root, signal)),
+  );
   api.defineCapability(
     bindCapability(d.removeTree, async ({ signal }, input) => {
       const result = await workspaces.removeWorktree(input, input.root, input.revision, signal);

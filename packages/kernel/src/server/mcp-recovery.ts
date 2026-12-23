@@ -1,5 +1,16 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -38,9 +49,15 @@ export class McpRecoveryStore {
     const file = openSync(this.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
       const opened = fstatSync(file);
-      if (!opened.isFile() || (process.getuid && (opened.uid !== process.getuid() || (opened.mode & 0o077) !== 0))) throw new Error("MCP recovery store is not private");
+      if (!opened.isFile() || (process.getuid && (opened.uid !== process.getuid() || (opened.mode & 0o077) !== 0)))
+        throw new Error("MCP recovery store is not private");
       const now = Date.now();
-      return RecoveryRecords.parse(JSON.parse(readFileSync(file, "utf8"))).filter((entry) => entry.expiresAt > now && entry.vaultInstance === binding.vaultInstance && entry.generation === binding.generation);
+      return RecoveryRecords.parse(JSON.parse(readFileSync(file, "utf8"))).filter(
+        (entry) =>
+          entry.expiresAt > now &&
+          entry.vaultInstance === binding.vaultInstance &&
+          entry.generation === binding.generation,
+      );
     } finally {
       closeSync(file);
     }
@@ -71,10 +88,18 @@ export class McpRecoveryStore {
 
   issue(binding: RecoveryBinding, clientSessionId: string, previous?: RecoveryRecord): string {
     const entries = this.load(binding);
-    const index = entries.findIndex((entry) => entry.clientSessionId === clientSessionId && entry.credentialId === binding.credentialId);
-    if (previous ? entries[index]?.digest !== previous.digest : index >= 0) throw new Error("MCP recovery state changed");
+    const index = entries.findIndex(
+      (entry) => entry.clientSessionId === clientSessionId && entry.credentialId === binding.credentialId,
+    );
+    if (previous ? entries[index]?.digest !== previous.digest : index >= 0)
+      throw new Error("MCP recovery state changed");
     const proof = randomBytes(32).toString("base64url");
-    const record = { ...binding, clientSessionId, digest: hash(proof), expiresAt: previous?.expiresAt ?? Date.now() + recoveryAgeMs };
+    const record = {
+      ...binding,
+      clientSessionId,
+      digest: hash(proof),
+      expiresAt: previous?.expiresAt ?? Date.now() + recoveryAgeMs,
+    };
     if (index >= 0) entries[index] = record;
     else entries.push(record);
     this.save(entries);
@@ -83,7 +108,9 @@ export class McpRecoveryStore {
 
   revoke(binding: RecoveryBinding, clientSessionId: string): void {
     const entries = this.load(binding);
-    const remaining = entries.filter((entry) => entry.clientSessionId !== clientSessionId || entry.credentialId !== binding.credentialId);
+    const remaining = entries.filter(
+      (entry) => entry.clientSessionId !== clientSessionId || entry.credentialId !== binding.credentialId,
+    );
     if (remaining.length < entries.length) this.save(remaining);
   }
 }

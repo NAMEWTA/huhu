@@ -13,7 +13,10 @@ const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
 const { extractFile, listPackage } = libraryRequire("@electron/asar");
 const entries = listPackage(archive).map((name) => name.replaceAll("\\", "/"));
 const excluded = entries.filter(
-  (name) => /\.(?:test|spec|test-helpers?)\.[^/]+$/i.test(name) || /\/(?:__tests__|__fixtures__|test-utils|test-results|test|tests)(?:\/|$)/.test(name) || /\/open-knowledge\/(?:[^/]+\/)*fixtures(?:\/|$)/.test(name),
+  (name) =>
+    /\.(?:test|spec|test-helpers?)\.[^/]+$/i.test(name) ||
+    /\/(?:__tests__|__fixtures__|test-utils|test-results|test|tests)(?:\/|$)/.test(name) ||
+    /\/open-knowledge\/(?:[^/]+\/)*fixtures(?:\/|$)/.test(name),
 );
 if (excluded.length > 0) {
   console.error(excluded.join("\n"));
@@ -25,7 +28,9 @@ if (excluded.length > 0) {
     if (manifest.name !== "@huhu/desktop" || build.version !== manifest.version || !build.commit) {
       throw new Error("应用名、版本或提交标识无效");
     }
-    console.log(`${entries.length} ASAR entries checked for ${build.version} (${build.commit}). No test sources, helpers, results, or fixtures found.`);
+    console.log(
+      `${entries.length} ASAR entries checked for ${build.version} (${build.commit}). No test sources, helpers, results, or fixtures found.`,
+    );
   } catch {
     console.error("无法读取 Huhu ASAR 的应用清单或构建标识，请检查归档内容。");
     process.exitCode = 1;

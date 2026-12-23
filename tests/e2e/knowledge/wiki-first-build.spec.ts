@@ -38,7 +38,12 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
         ),
       );
     }
-    await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+    await call(page, "knowledge.model.configure", {
+      endpoint: provider.endpoint,
+      model: "wiki-fixture",
+      enabled: true,
+      expectedRevision: null,
+    });
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const notes = page.getByTestId("notes-module");
@@ -69,8 +74,12 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
       .click();
     const sidebar = page.getByRole("dialog", { name: "引用来源" });
     await expect(sidebar.getByText("铜湾目前开放。", { exact: true })).toBeVisible();
-    const original = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: "铜湾.md" });
-    expect(original.sources).toMatchObject([{ sourceId: sources[0]!.sourceId, sourceRevision: expect.stringMatching(/^r-/) }]);
+    const original = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {
+      path: "铜湾.md",
+    });
+    expect(original.sources).toMatchObject([
+      { sourceId: sources[0]!.sourceId, sourceRevision: expect.stringMatching(/^r-/) },
+    ]);
     await expect(sidebar.getByText(`引用修订 ${original.sources[0]!.sourceRevision}`, { exact: true })).toBeVisible();
     await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
     const fullText = sidebar.locator("pre");
@@ -91,12 +100,22 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
 
     const read = await call<{ version: string }>(page, "notes.read", { path: "铜湾.md" });
-    await call(page, "notes.save", { path: "铜湾.md", expectedVersion: read.version, text: body.replace("目前开放", "已经关闭") });
-    const search = (query: string) => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "auto", query });
+    await call(page, "notes.save", {
+      path: "铜湾.md",
+      expectedVersion: read.version,
+      text: body.replace("目前开放", "已经关闭"),
+    });
+    const search = (query: string) =>
+      call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "auto", query });
     expect((await search("铜湾")).hits).toEqual([]);
     const independent = await search("南港");
-    expect(independent).toMatchObject({ hits: [{ title: "南港", freshness: { state: "current" } }], coverage: { state: "partial", reason: "pending_sources" } });
-    expect(await call(page, "knowledge.read", { ref: independent.hits[0]!.ref })).toMatchObject({ content: expect.stringContaining("南港目前开放。") });
+    expect(independent).toMatchObject({
+      hits: [{ title: "南港", freshness: { state: "current" } }],
+      coverage: { state: "partial", reason: "pending_sources" },
+    });
+    expect(await call(page, "knowledge.read", { ref: independent.hits[0]!.ref })).toMatchObject({
+      content: expect.stringContaining("南港目前开放。"),
+    });
     const scope = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {});
     const source = scope.sources.find((row) => row.sourceId === sources[0]!.sourceId)!;
     await call(
@@ -109,7 +128,12 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
       },
       "m09a-source-regrant",
     );
-    const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>(page, "wiki.compile", {}, "m09a-after-source-change");
+    const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>(
+      page,
+      "wiki.compile",
+      {},
+      "m09a-after-source-change",
+    );
     await waitForWikiBuild(page, 3, receipt);
     expect(readFileSync(path.join(vault, rel), "utf8")).toContain("铜湾已经关闭。");
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();

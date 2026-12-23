@@ -1,7 +1,16 @@
 // Standalone pre-cutover measurement. The root lint entry remains owned by the cutover ticket.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,7 +22,9 @@ import { checkUiAuthors, readAuthorSources } from "./check-ui-authors.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const files = uiAuthorFixtures.map(({ file }) => file);
-const expected = uiAuthorFixtures.flatMap(({ file, diagnostics }) => diagnostics.map(([line, boundary, alternative]) => ({ file, line, boundary, alternative })));
+const expected = uiAuthorFixtures.flatMap(({ file, diagnostics }) =>
+  diagnostics.map(([line, boundary, alternative]) => ({ file, line, boundary, alternative })),
+);
 
 test("作者指南的笔记表单可提交，写错控件或样式时报告原位置和替代入口", (t) => {
   const guide = readFileSync(path.join(root, "skills/huhu-dev/references/builtin-plugins.md"), "utf8");
@@ -49,7 +60,13 @@ test("作者指南的笔记表单可提交，写错控件或样式时报告原�
     symlinkSync(realpathSync(path.join(dependencies, name)), path.join(sandbox, "node_modules", name), "junction");
   }
   write("package.json", '{"type":"module"}');
-  write("tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx" }, include: ["plugins/**/*.tsx", path.join(root, "packages/ui/src/**/*")] }));
+  write(
+    "tsconfig.json",
+    JSON.stringify({
+      compilerOptions: { jsx: "react-jsx" },
+      include: ["plugins/**/*.tsx", path.join(root, "packages/ui/src/**/*")],
+    }),
+  );
   const requireUi = createRequire(path.join(root, "packages/ui/package.json"));
   const rendererEntries = Object.fromEntries(
     ["@xterm/xterm", "@xterm/addon-fit"].map((name) => {
@@ -98,7 +115,10 @@ window.close();
   );
   node(["--import", pathToFileURL(requireUi.resolve("tsx")).href, "verify.mjs"], 0);
 
-  const nativeForm = form.replace('<Button type="submit" variant="primary" loading={pending}>收集</Button>', '<button type="submit">收集</button>');
+  const nativeForm = form.replace(
+    '<Button type="submit" variant="primary" loading={pending}>收集</Button>',
+    '<button type="submit">收集</button>',
+  );
   const nativeLine = nativeForm.split("\n").findIndex((line) => line.includes("<button "));
   assert.ok(nativeLine >= 0, "反例必须替换正常的提交控件");
   const override = ".notes-create-actions .hu-btn { border-radius: 0; }";
@@ -124,7 +144,8 @@ test("UI08 切换前：生产规则对正反夹具的逐文件、逐行诊断", 
   run("git", ["init", "--quiet"], 0);
   for (const { file, source, diagnostics } of uiAuthorFixtures) {
     assert.ok(readFileSync(path.join(root, file)).length, file);
-    for (const [line, boundary, alternative] of diagnostics) assert.ok(source.split("\n")[line - 1]?.trim() && boundary && alternative, file);
+    for (const [line, boundary, alternative] of diagnostics)
+      assert.ok(source.split("\n")[line - 1]?.trim() && boundary && alternative, file);
     const destination = path.join(sandbox, file);
     mkdirSync(path.dirname(destination), { recursive: true });
     writeFileSync(destination, source + "\n");
@@ -144,7 +165,11 @@ test("UI08 切换前：生产规则对正反夹具的逐文件、逐行诊断", 
     assert.equal(severity.toLowerCase(), "error");
     return [normalize(filename), labels[0].span.line, code];
   });
-  const styles = await stylelint.lint({ cwd: sandbox, files: css, configFile: path.join(sandbox, ".stylelintrc.json") });
+  const styles = await stylelint.lint({
+    cwd: sandbox,
+    files: css,
+    configFile: path.join(sandbox, ".stylelintrc.json"),
+  });
   assert.deepEqual(styles.results.map(({ source }) => normalize(source)).sort(), [...css].sort());
   for (const result of styles.results) {
     for (const warning of result.warnings) hits.push([normalize(result.source), warning.line, warning.rule]);
@@ -153,7 +178,8 @@ test("UI08 切换前：生产规则对正反夹具的逐文件、逐行诊断", 
   const colorRows = [...colors.stderr.matchAll(/^(.+?):(\d+): (.+)$/gm)];
   assert.equal(colorRows.length, 2, colors.stderr);
   for (const [, file, line] of colorRows) hits.push([normalize(file), Number(line), "check-ui-colors"]);
-  for (const script of ["check-css-layers.mjs", "check-css-ownership.mjs"]) run(process.execPath, [path.join(root, "scripts", script)], 0);
+  for (const script of ["check-css-layers.mjs", "check-css-ownership.mjs"])
+    run(process.execPath, [path.join(root, "scripts", script)], 0);
 
   // Separate observed production coverage from the diagnostics required at cutover.
   assert.deepEqual(
@@ -183,15 +209,22 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
     write(file, readFileSync(path.join(root, file)));
   }
   for (const { file, source } of uiAuthorFixtures) write(file, source + "\n");
-  for (const pkg of ["plugins/tasks", "plugins/mail", "plugins/ledger", "packages/ui", "packages/workbench-app"]) copy(pkg + "/package.json");
+  for (const pkg of ["plugins/tasks", "plugins/mail", "plugins/ledger", "packages/ui", "packages/workbench-app"])
+    copy(pkg + "/package.json");
   for (const plugin of ["tasks", "mail", "ledger", "notes"]) copy(`plugins/${plugin}/huhu-plugin.json`);
   for (const name of ["tokens.css", "themes.generated.css"]) copy(`packages/ui/src/styles/${name}`);
   write("apps/web/src/main.tsx", 'import "@huhu/workbench-app";');
   write("apps/desktop/src/renderer/main.tsx", 'import "@huhu/workbench-app";\nimport "@huhu/plugin-mail/ui";');
-  write("packages/workbench-app/src/workbench.tsx", 'import "@huhu/ui/styles.css";\nimport "@huhu/plugin-tasks/ui";\nimport "@huhu/plugin-ledger/ui";');
+  write(
+    "packages/workbench-app/src/workbench.tsx",
+    'import "@huhu/ui/styles.css";\nimport "@huhu/plugin-tasks/ui";\nimport "@huhu/plugin-ledger/ui";',
+  );
   write("plugins/mail/src/ui/index.tsx", 'export const loadGeometry = () => import("./MailPaneSeparator.js");');
   write("plugins/ledger/src/ui/index.tsx", 'export * from "./LedgerChart.js";');
-  write("packages/ui/src/styles/index.css", '@import "./tokens.css" layer(tokens);\n@import "./themes.generated.css";\n@import "./components/btn.css" layer(components);');
+  write(
+    "packages/ui/src/styles/index.css",
+    '@import "./tokens.css" layer(tokens);\n@import "./themes.generated.css";\n@import "./components/btn.css" layer(components);',
+  );
 
   const unreachable = "plugins/tasks/src/ui/Unreachable.tsx";
   write(unreachable, "export const Tool = () => <button>孤立草稿</button>;");
@@ -207,7 +240,9 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
   const diagnostics = checkUiAuthors(sandbox);
   assert.equal(diagnostics.length, expected.length, JSON.stringify(diagnostics, null, 2));
   for (const row of expected) {
-    const matches = diagnostics.filter(({ file, line, boundary }) => file === row.file && line === row.line && boundary === row.boundary);
+    const matches = diagnostics.filter(
+      ({ file, line, boundary }) => file === row.file && line === row.line && boundary === row.boundary,
+    );
     assert.equal(matches.length, 1, `${row.file}:${row.line} ${row.boundary}`);
     const hit = matches[0];
     assert.ok(Number.isInteger(hit.column) && hit.column > 0, JSON.stringify(hit));
@@ -238,13 +273,28 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
       'export const Toolbar = () => <div role="toolbar" style={{ color: "var(--accent)" }} />;',
     ].join("\n"),
   );
-  write(unregistered, ['import type { ECharts as LedgerSurface } from "echarts";', "export function renderOutside(chart: LedgerSurface, accent: string) { chart.setOption({ color: [accent] }); }"].join("\n"));
+  write(
+    unregistered,
+    [
+      'import type { ECharts as LedgerSurface } from "echarts";',
+      "export function renderOutside(chart: LedgerSurface, accent: string) { chart.setOption({ color: [accent] }); }",
+    ].join("\n"),
+  );
   const reverse = "packages/ui/src/styles/components/btn.css";
   const append = (file, lines) => write(file, readFileSync(path.join(sandbox, file), "utf8") + lines.join("\n") + "\n");
-  append("packages/workbench-app/src/workbench.tsx", ['\nexport const Segment = ({ selected }) => <button className={selected ? "active" : ""} />;', 'export const Row = () => <div className="row" />;']);
-  append("plugins/tasks/src/ui/index.tsx", ['export const Widget = () => <aside className="hu-private-widget row active" />;']);
+  append("packages/workbench-app/src/workbench.tsx", [
+    '\nexport const Segment = ({ selected }) => <button className={selected ? "active" : ""} />;',
+    'export const Row = () => <div className="row" />;',
+  ]);
+  append("plugins/tasks/src/ui/index.tsx", [
+    'export const Widget = () => <aside className="hu-private-widget row active" />;',
+  ]);
   const taskStyles = "plugins/tasks/src/ui/tasks.css";
-  append(taskStyles, [".tasks-grid .row.active { display: flex; }", ".tasks-grid > span:not(.hu-badge) { text-overflow: ellipsis; }", ".tasks-grid:has(.hu-btn) { display: grid; }"]);
+  append(taskStyles, [
+    ".tasks-grid .row.active { display: flex; }",
+    ".tasks-grid > span:not(.hu-badge) { text-overflow: ellipsis; }",
+    ".tasks-grid:has(.hu-btn) { display: grid; }",
+  ]);
   append(reverse, [
     "\n@layer components { .ledger-chart { :is(.hu-btn, .hu-icon-btn) { color: var(--accent); } } }",
     ".hu-segmented-alt > button.active, .row > .hu-btn { color: var(--text); }",
@@ -363,7 +413,10 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
   );
   assert.deepEqual(
     checkUiAuthors(sandbox, [file]).map(({ file, line, boundary }) => [file, line, boundary]),
-    [...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]), ...[3, 4, 6, 7, 10, 11, 12].map((line) => [file, line, "inline-visual"])],
+    [
+      ...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]),
+      ...[3, 4, 6, 7, 10, 11, 12].map((line) => [file, line, "inline-visual"]),
+    ],
   );
 });
 
@@ -464,6 +517,12 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
   write(neighbor, [".wrapper:hover, .payload:active { background: var(--panel); }"]);
   assert.deepEqual(
     checkUiAuthors(sandbox, [file, neighbor]),
-    invalid.map((line, index) => ({ file: styles, line: index + 1, column: line.lastIndexOf("{ ") + 3, boundary: "shared-control-override", alternative: "@huhu/ui/controls Button" })),
+    invalid.map((line, index) => ({
+      file: styles,
+      line: index + 1,
+      column: line.lastIndexOf("{ ") + 3,
+      boundary: "shared-control-override",
+      alternative: "@huhu/ui/controls Button",
+    })),
   );
 });

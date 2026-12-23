@@ -23,7 +23,11 @@ function put(file: string, contents: string) {
 }
 
 function line(pid: number, ppid: number, session: number, start: number, ticks: number, threads = 1) {
-  return pid + " (fixed ) marker) " + ["S", ppid, pid, session, 0, 0, 0, 0, 0, 0, 0, ticks - 1, 1, 999, 999, 0, 0, threads, 0, start, 0, 0].join(" ");
+  return (
+    pid +
+    " (fixed ) marker) " +
+    ["S", ppid, pid, session, 0, 0, 0, 0, 0, 0, 0, ticks - 1, 1, 999, 999, 0, 0, threads, 0, start, 0, 0].join(" ")
+  );
 }
 
 function thread(dir: string, tid: number, start: number, bytes: number) {
@@ -33,7 +37,16 @@ function thread(dir: string, tid: number, start: number, bytes: number) {
   put(path + "/sched", "nr_switches    : 9\nse.statistics.nr_wakeups  : 6\n");
 }
 
-function member(proc: string, pid: number, ppid: number, session: number, start: number, ticks: number, pss: number, exe = "node") {
+function member(
+  proc: string,
+  pid: number,
+  ppid: number,
+  session: number,
+  start: number,
+  ticks: number,
+  pss: number,
+  exe = "node",
+) {
   const dir = proc + "/" + pid;
   put(dir + "/stat", line(pid, ppid, session, start, ticks));
   put(dir + "/smaps_rollup", "Pss_Anon: 3000 kB\nPss:    " + pss + " kB\n");
@@ -151,7 +164,11 @@ if (process.platform !== "linux") {
       assert.equal(host(proc).network, null);
       put(proc + "/meminfo", "MemTotal: 100 kB\nMemAvailable: 45 kB\n");
       put(proc + "/net/dev", "lo: 4 0 0 0 0 0 0 0 5\neth0: 20 0 0 0 0 0 0 0 21\n");
-      assert.deepEqual(host(proc), { availableKiB: 45, unavailableKiB: 55, network: { loopRx: 4, loopTx: 5, otherRx: 20, otherTx: 21 } });
+      assert.deepEqual(host(proc), {
+        availableKiB: 45,
+        unavailableKiB: 55,
+        network: { loopRx: 4, loopTx: 5, otherRx: 20, otherTx: 21 },
+      });
     }));
 
   test("直接包装命令保留退出码、信号和启动失败，输出不收录命令行或环境", () =>

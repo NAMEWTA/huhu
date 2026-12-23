@@ -2,7 +2,11 @@ import { errors } from "@huhu/contracts";
 import type { HerdrCore } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { LaunchDisplayNameSchema, WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
+import {
+  LaunchDisplayNameSchema,
+  WorkspaceLaunchViewSchema,
+  WorkspaceTargetSchema,
+} from "../shared/workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
 import { selectTargetMachine, TargetMachine } from "./target-machine.js";
 import type { WorkspaceLayoutService } from "./workspace-layout.js";
@@ -14,7 +18,16 @@ export async function targetTemplates(target: TargetMachine, cwd: string) {
   return listing.parse(JSON.parse(await target.expect(["hc", "templates", "--json"], cwd))).templates;
 }
 const base = { plugin: "homecli", desktopOnly: true, exposable: false, defaultExposed: false } as const;
-const list = defineCapabilityDescriptor({ ...base, scope: "read", risk: "normal", name: "homecli.sessions.templates", title: "目标机模板", description: "读取所选 Core 上的官方 HC 模板。", input: scope, output: z.array(template) });
+const list = defineCapabilityDescriptor({
+  ...base,
+  scope: "read",
+  risk: "normal",
+  name: "homecli.sessions.templates",
+  title: "目标机模板",
+  description: "读取所选 Core 上的官方 HC 模板。",
+  input: scope,
+  output: z.array(template),
+});
 const launch = defineCapabilityDescriptor({
   ...base,
   scope: "execute",
@@ -36,7 +49,12 @@ const launch = defineCapabilityDescriptor({
 
 export const workbenchTemplateDescriptors = [list, launch];
 
-export function registerWorkbenchTemplates(api: HuhuApi, spaces: SpaceStore, core: HerdrCore, workspaceLayout: WorkspaceLayoutService) {
+export function registerWorkbenchTemplates(
+  api: HuhuApi,
+  spaces: SpaceStore,
+  core: HerdrCore,
+  workspaceLayout: WorkspaceLayoutService,
+) {
   async function remote(input: z.infer<typeof scope>, signal: AbortSignal) {
     const space = spaces.remote(input.spaceId, input.spaceRevision);
     const binding = await selectTargetMachine(core, space.machineId, signal);

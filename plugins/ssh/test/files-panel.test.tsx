@@ -7,7 +7,9 @@ import type { FileSession } from "../src/shared/files.js";
 import { FilesPanel } from "../src/ui/FilesPanel.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -73,41 +75,84 @@ async function render(props: Partial<Parameters<typeof FilesPanel>[0]> = {}) {
   return container.querySelector<HTMLElement>("[data-testid='files-panel']")!;
 }
 /** 条目文字不含 aria-hidden 的勾选标记。 */
-const itemLabel = (node: Element) => node.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent ?? node.textContent;
-const labels = (nodes: Iterable<Element>) => [...nodes].map((node) => node.getAttribute("aria-label") ?? node.textContent);
+const itemLabel = (node: Element) =>
+  node.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent ?? node.textContent;
+const labels = (nodes: Iterable<Element>) =>
+  [...nodes].map((node) => node.getAttribute("aria-label") ?? node.textContent);
 
 const menuByName = (name: string) => document.querySelector<HTMLElement>(`[role="menu"][aria-label="${name}"]`)!;
-const toggleMenu = (surface: Element, name: string) => act(async () => surface.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${name}"]`)!.click());
+const toggleMenu = (surface: Element, name: string) =>
+  act(async () =>
+    surface.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${name}"]`)!.click(),
+  );
 
 test("抽屉默认态：地址栏与单行操作栏之下就是文件列表，没有裸 details 和按钮墙", async () => {
   const panel = await render();
   expect(panel.querySelector("details")).toBeNull();
   const toolbar = panel.querySelector("[role='toolbar'][aria-label='远端文件操作']")!;
-  expect(labels(toolbar.querySelectorAll(":scope > button, :scope > button[aria-haspopup='menu']"))).toEqual(["上传", "新建文件夹", "搜索", "书签", "更多"]);
+  expect(labels(toolbar.querySelectorAll(":scope > button, :scope > button[aria-haspopup='menu']"))).toEqual([
+    "上传",
+    "新建文件夹",
+    "搜索",
+    "书签",
+    "更多",
+  ]);
   for (const control of toolbar.querySelectorAll(":scope > button")) {
     expect(control.getAttribute("aria-label")).toBe(control.getAttribute("title"));
   }
   expect(panel.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/test");
   expect(panel.querySelector("[role='search']")).toBeNull();
   expect(panel.querySelector(".ssh-files-notices")).toBeNull();
-  expect([...panel.querySelectorAll("[data-testid='files-open']")].map((node) => node.textContent)).toEqual(["docs", ".hidden", "notes.txt"]);
+  expect([...panel.querySelectorAll("[data-testid='files-open']")].map((node) => node.textContent)).toEqual([
+    "docs",
+    ".hidden",
+    "notes.txt",
+  ]);
   expect(panel.querySelector("table")?.closest(".ssh-file-list")).not.toBeNull();
   expect(panel.querySelector('td[data-file-column="mtime"]')?.textContent).toContain("11月15日 06:13");
 });
 
 test("更多菜单按三组排列，勾选项以 aria-checked 呈现状态；桌面端才有 ZIP 与文件后端", async () => {
-  const web = await render({ openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} } });
+  const web = await render({
+    openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} },
+  });
   await toggleMenu(web, "更多");
   const menu = menuByName("更多");
-  const entries = () => [...menu.children].map((node) => (node.tagName === "HR" ? "—" : node.getAttribute("role") + ":" + itemLabel(node) + (node.hasAttribute("aria-checked") ? `=${node.getAttribute("aria-checked")}` : "")));
-  expect(entries()).toEqual(["menuitem:新建文件", "menuitem:新建符号链接", "menuitem:回到登录目录", "—", "menuitemcheckbox:显示隐藏文件=true", "menuitemcheckbox:终端与目录跟随=mixed", "—", "menuitem:在新页签打开独立文件视图"]);
+  const entries = () =>
+    [...menu.children].map((node) =>
+      node.tagName === "HR"
+        ? "—"
+        : node.getAttribute("role") +
+          ":" +
+          itemLabel(node) +
+          (node.hasAttribute("aria-checked") ? `=${node.getAttribute("aria-checked")}` : ""),
+    );
+  expect(entries()).toEqual([
+    "menuitem:新建文件",
+    "menuitem:新建符号链接",
+    "menuitem:回到登录目录",
+    "—",
+    "menuitemcheckbox:显示隐藏文件=true",
+    "menuitemcheckbox:终端与目录跟随=mixed",
+    "—",
+    "menuitem:在新页签打开独立文件视图",
+  ]);
   // 默认偏好只开了「Shell → 文件」一个方向：菜单显示混合态而不是未勾选；没有活动 Shell 时整项禁用。
   expect(menu.querySelector("[role='menuitemcheckbox'][aria-checked='mixed']")?.hasAttribute("disabled")).toBe(true);
 
   Object.assign(globalThis, { huhuHost: { pickOpenPath: async () => null, pickSavePath: async () => null } });
   await render({ openStandalone: { label: "在新页签打开独立文件视图", busy: false, disabled: false, run() {} } });
   const desktopMenu = menuByName("更多");
-  expect([...desktopMenu.querySelectorAll("[role^='menuitem']")].map(itemLabel)).toEqual(["新建文件", "新建符号链接", "回到登录目录", "显示隐藏文件", "终端与目录跟随", "远端 ZIP 归档…", "文件后端与权限…", "在新页签打开独立文件视图"]);
+  expect([...desktopMenu.querySelectorAll("[role^='menuitem']")].map(itemLabel)).toEqual([
+    "新建文件",
+    "新建符号链接",
+    "回到登录目录",
+    "显示隐藏文件",
+    "终端与目录跟随",
+    "远端 ZIP 归档…",
+    "文件后端与权限…",
+    "在新页签打开独立文件视图",
+  ]);
 });
 
 test("勾选文件后在列表原位出现批量栏，清除后收起；属性、重命名、删除在行末菜单", async () => {
@@ -124,7 +169,9 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(batch.textContent).toContain("已选 3 项");
   expect(selectAll.checked).toBe(true);
   expect(selectAll.indeterminate).toBe(false);
-  expect(batch.compareDocumentPosition(panel.querySelector(".ssh-file-list")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(
+    batch.compareDocumentPosition(panel.querySelector(".ssh-file-list")!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   await act(async () => batch.querySelector<HTMLButtonElement>("button[aria-label='清除选择']")!.click());
   expect(panel.querySelector("[aria-label='已选文件']")).toBeNull();
   expect(selectAll.checked).toBe(false);
@@ -134,11 +181,24 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(operation.getAttribute("data-row-action")).toBe("on-interaction");
   await toggleMenu(panel, "操作 notes.txt");
   const rowMenu = menuByName("操作 notes.txt");
-  expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["编辑", "下载", "—", "属性", "重命名", "—", "删除"]);
+  expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual([
+    "编辑",
+    "下载",
+    "—",
+    "属性",
+    "重命名",
+    "—",
+    "删除",
+  ]);
   await toggleMenu(panel, "操作 notes.txt");
   await toggleMenu(panel, "操作 docs");
   const folderMenu = menuByName("操作 docs");
-  expect([...folderMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual(["属性", "重命名", "—", "删除"]);
+  expect([...folderMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual([
+    "属性",
+    "重命名",
+    "—",
+    "删除",
+  ]);
 });
 
 test("搜索在工具栏下方展开一行：递归关闭时即时筛选当前目录，取消后恢复列表", async () => {
@@ -158,7 +218,9 @@ test("搜索在工具栏下方展开一行：递归关闭时即时筛选当前�
     setter.call(input, "note");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  expect([...panel.querySelectorAll("[data-testid='files-open']")].map((node) => node.textContent)).toEqual(["notes.txt"]);
+  expect([...panel.querySelectorAll("[data-testid='files-open']")].map((node) => node.textContent)).toEqual([
+    "notes.txt",
+  ]);
   await act(async () => form.querySelector<HTMLButtonElement>("button[aria-label='取消搜索']")!.click());
   expect(panel.querySelector("[role='search']")).toBeNull();
   expect(panel.querySelectorAll("[data-testid='files-open']")).toHaveLength(3);
@@ -168,10 +230,17 @@ test("终端与目录跟随：已连接抽屉传入活动 Shell 后可用，单�
   Object.assign(globalThis, { huhuHost: { pickOpenPath: async () => null, pickSavePath: async () => null } });
   const key = "huhu.ssh.device-preferences.v1";
   const store = new Map<string, string>();
-  vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => store.get(name) ?? null,
+    setItem: (name: string, value: string) => void store.set(name, value),
+    removeItem: (name: string) => void store.delete(name),
+  });
   const panel = await render({ session: { ...session, shellId: "shell" }, followDirectory: true });
   expect(panel.querySelector(".ssh-files-notices")).toBeNull();
-  const follow = () => [...menuByName("更多").querySelectorAll<HTMLButtonElement>("[role='menuitemcheckbox']")].find((item) => itemLabel(item) === "终端与目录跟随")!;
+  const follow = () =>
+    [...menuByName("更多").querySelectorAll<HTMLButtonElement>("[role='menuitemcheckbox']")].find(
+      (item) => itemLabel(item) === "终端与目录跟随",
+    )!;
   const more = panel.querySelector<HTMLButtonElement>("button[aria-label='更多']")!;
   await act(async () => more.click());
   // 默认偏好只有「Shell → 文件」一个方向，菜单显示混合态而不是未勾选。

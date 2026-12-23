@@ -1,6 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { PLUGIN_PREFERENCES_FILE, PluginPreferencesFileSchema } from "../../../../packages/kernel/src/plugin-preferences.js";
+import {
+  PLUGIN_PREFERENCES_FILE,
+  PluginPreferencesFileSchema,
+} from "../../../../packages/kernel/src/plugin-preferences.js";
 
 /** 为尚未打开的测试 Vault 写入用例指定的插件选择。 */
 export function seedPluginPreferences(vaultRoot: string, choices: Readonly<Record<string, boolean>>): void {

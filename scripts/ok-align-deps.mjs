@@ -11,7 +11,9 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OK = process.env.OK_SRC ?? join(ROOT, "temp/sources/open-knowledge");
 const pjPath = join(ROOT, "packages/editor/package.json");
 const pj = JSON.parse(readFileSync(pjPath, "utf8"));
-const base = JSON.parse(execFileSync("git", ["show", "9b57d8f:packages/editor/package.json"], { cwd: ROOT }).toString());
+const base = JSON.parse(
+  execFileSync("git", ["show", "9b57d8f:packages/editor/package.json"], { cwd: ROOT }).toString(),
+);
 const lock = readFileSync(join(OK, "pnpm-lock.yaml"), "utf8");
 
 function importerVersions(importer) {
@@ -28,7 +30,8 @@ function importerVersions(importer) {
 const resolved = { ...importerVersions("packages/core"), ...importerVersions("packages/app") };
 // 有意偏离上游锁文件的依赖（理由见 vendor/open-knowledge/PATCHES.md P-D-01 / ledger R-52）：
 //   pdfjs-dist 统一到 notes 查看器的 6.3.289（带 ORCA 局部渲染补丁），katex 取上游 0.16.47
-const KEEP = new Set(["pdfjs-dist"]);
+//   lucide-react 跟随工作台共享 UI，文件树使用 1.70.0 的 __iconData.node（P-S5-18）。
+const KEEP = new Set(["pdfjs-dist", "lucide-react"]);
 const changed = [];
 for (const name of Object.keys(pj.dependencies)) {
   if (base.dependencies?.[name] || KEEP.has(name)) continue;

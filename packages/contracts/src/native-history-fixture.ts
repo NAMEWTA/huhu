@@ -24,9 +24,12 @@ export function createNativeHistoryConsumerFixture() {
   const reader: NativeHistoryReader = {
     async read({ source, cursor }, authorize, signal): Promise<NativeHistoryWindow> {
       signal?.throwIfAborted();
-      if (!(await authorize(source)) || !allowed.has(source.sourceId)) throw errors.permissionDenied("原生历史来源授权已撤销");
+      if (!(await authorize(source)) || !allowed.has(source.sourceId))
+        throw errors.permissionDenied("原生历史来源授权已撤销");
       signal?.throwIfAborted();
-      const index = sources.findIndex((item) => Object.entries(item).every(([key, value]) => source[key as keyof NativeHistorySource] === value));
+      const index = sources.findIndex((item) =>
+        Object.entries(item).every(([key, value]) => source[key as keyof NativeHistorySource] === value),
+      );
       const blank = { source, cursor: null, fragments: [], omissions: [] };
       if (index < 0) return { ...blank, state: "missing" };
       const nextCursor = `${source.sourceId}.128.0`;

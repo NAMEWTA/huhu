@@ -1,6 +1,16 @@
 import { fork, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -49,8 +59,21 @@ const keep = (purpose: string): CredentialAction => ({ purpose, action: "keep" }
 const clear = (purpose: string): CredentialAction => ({ purpose, action: "clear" });
 const replace = (purpose: string, value: string): CredentialAction => ({ purpose, action: "replace", value });
 
-function save(credentials: Credentials, expectedRevision: string | null, actions: CredentialAction[], entityId = "host", host = definition.host, signal?: AbortSignal) {
-  return credentials.save({ entityId, expectedRevision, definition: { ...definition, host }, actions, ...(signal && { signal }) });
+function save(
+  credentials: Credentials,
+  expectedRevision: string | null,
+  actions: CredentialAction[],
+  entityId = "host",
+  host = definition.host,
+  signal?: AbortSignal,
+) {
+  return credentials.save({
+    entityId,
+    expectedRevision,
+    definition: { ...definition, host },
+    actions,
+    ...(signal && { signal }),
+  });
 }
 
 function auth(credentials: Credentials, expected: string, entityId = "host", purpose = "password") {
@@ -67,7 +90,8 @@ function copyDefinitions(base: string, root: string, portable: string[]): string
   const copyRoot = path.join(base, "copy");
   mkdirSync(path.join(copyRoot, ".huhu", "module-credentials"), { recursive: true });
   copyFileSync(path.join(root, ".huhu", "vault.json"), path.join(copyRoot, ".huhu", "vault.json"));
-  for (const file of portable) copyFileSync(file, path.join(copyRoot, ".huhu", "module-credentials", path.basename(file)));
+  for (const file of portable)
+    copyFileSync(file, path.join(copyRoot, ".huhu", "module-credentials", path.basename(file)));
   return copyRoot;
 }
 
@@ -80,7 +104,9 @@ test("keeps a pre-existing system key after a failed create and recovery", async
     writeFileSync(occupied, old, { flag: "wx" });
     throw Object.assign(new Error("existing exact key"), { code: "EEXIST" });
   });
-  await expect(save(credentials, null, [replace("password", "synthetic-collision"), keep("passphrase")])).rejects.toMatchObject({ code: "unavailable" });
+  await expect(
+    save(credentials, null, [replace("password", "synthetic-collision"), keep("passphrase")]),
+  ).rejects.toMatchObject({ code: "unavailable" });
   expect(await credentials.list()).toEqual([]);
   expect(readFileSync(occupied)).toEqual(old);
   collision.mockRestore();
@@ -96,7 +122,10 @@ test("publishes portable definitions independently of four credential dimensions
   const view = path.join(base, "private");
   const secret = "synthetic-password-A";
   const passphrase = "synthetic-passphrase-A";
-  const [first, other] = await Promise.all([save(credentials, null, [replace("password", secret), replace("passphrase", passphrase)]), save(credentials, null, [replace("password", "synthetic-neighbor"), keep("passphrase")], "neighbor")]);
+  const [first, other] = await Promise.all([
+    save(credentials, null, [replace("password", secret), replace("passphrase", passphrase)]),
+    save(credentials, null, [replace("password", "synthetic-neighbor"), keep("passphrase")], "neighbor"),
+  ]);
   const plugin = owner(vault, base, undefined, "test.mail", backend);
   await save(plugin, null, [replace("password", "synthetic-other-plugin"), keep("passphrase")]);
   expect(backend.keys()).toHaveLength(2);
@@ -113,18 +142,29 @@ test("publishes portable definitions independently of four credential dimensions
     expect(readFileSync(file).includes(passphrase)).toBe(false);
   }
   for (const file of portable) {
-    expect(Object.keys(JSON.parse(readFileSync(file, "utf8")).entries[0]).sort()).toEqual(["configured", "definition", "entityId", "revision"]);
+    expect(Object.keys(JSON.parse(readFileSync(file, "utf8")).entries[0]).sort()).toEqual([
+      "configured",
+      "definition",
+      "entityId",
+      "revision",
+    ]);
   }
   const copyRoot = copyDefinitions(base, root, portable);
   const copy = await open(copyRoot);
   expect(copy.id).toBe(vault.id);
   const copyOwner = owner(copy, base, "instance-b", undefined, backend);
-  expect((await copyOwner.list())[0]?.authState).toEqual({ password: "needs-reconfiguration", passphrase: "needs-reconfiguration" });
+  expect((await copyOwner.list())[0]?.authState).toEqual({
+    password: "needs-reconfiguration",
+    passphrase: "needs-reconfiguration",
+  });
   await expect(auth(copyOwner, secret)).rejects.toMatchObject({ code: "unbound" });
   await save(copyOwner, first.revision, [replace("password", "synthetic-other-vault"), clear("passphrase")]);
   expect(backend.keys()).toHaveLength(3);
 
-  const changed = await save(credentials, first.revision, [replace("password", "synthetic-replacement"), keep("passphrase")]);
+  const changed = await save(credentials, first.revision, [
+    replace("password", "synthetic-replacement"),
+    keep("passphrase"),
+  ]);
   expect(changed.revision).not.toBe(first.revision);
   await close(vault);
   const reopenedVault = await open();
@@ -167,7 +207,9 @@ test("reclaims a copied entity's local material while its neighbor remains unbou
   const reopened = owner(await open(copyRoot), base, "instance-b");
   const cleared = await save(reopened, rebound.revision, [clear("password"), keep("passphrase")]);
   expect(cleared.authState.password).toBe("unconfigured");
-  expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe("needs-reconfiguration");
+  expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe(
+    "needs-reconfiguration",
+  );
   const afterClear = { ciphertexts: files(localRoot, ".bin").length, keys: backend.keys().length };
   expect({ ...afterClear, recovered: await reopened.recover() }).toEqual({ ciphertexts: 2, keys: 1, recovered: true });
   expect(await auth(credentials, "source-first")).toBe(true);
@@ -183,7 +225,12 @@ test.each([
   async ({ phase, exit }) => {
     const { base, root, backend, open, close, credentials } = await setup();
     const first = await save(credentials, null, [replace("password", "source-first"), keep("passphrase")]);
-    const neighbor = await save(credentials, null, [replace("password", "source-neighbor"), keep("passphrase")], "neighbor");
+    const neighbor = await save(
+      credentials,
+      null,
+      [replace("password", "source-neighbor"), keep("passphrase")],
+      "neighbor",
+    );
     const portable = files(path.join(root, ".huhu", "module-credentials"), ".json");
     const copyRoot = copyDefinitions(base, root, portable);
     const copiedFile = path.join(copyRoot, ".huhu", "module-credentials", path.basename(portable[0]!));
@@ -191,7 +238,10 @@ test.each([
     const localRoot = path.join(base, "private");
     const scope = identityHash("huhu/module-credentials/v1", "instance-b", "test.ssh");
     const canonical = path.join(localRoot, scope);
-    const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, first.revision], { encoding: "utf8", timeout: 10_000 });
+    const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, first.revision], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     expect(child.status, child.stderr).toBe(exit);
     expect(readFileSync(copiedFile)).toEqual(before);
     expect(files(localRoot, ".bin")).toHaveLength(2);
@@ -206,9 +256,16 @@ test.each([
     expect(await auth(reopened, "copy-first")).toBe(true);
     const cleared = await save(reopened, rebound.revision, [clear("password"), keep("passphrase")]);
     expect(cleared.authState.password).toBe("unconfigured");
-    expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe("needs-reconfiguration");
+    expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe(
+      "needs-reconfiguration",
+    );
     const afterClear = { ciphertexts: files(localRoot, ".bin").length, keys: backend.keys().length };
-    expect({ ...afterClear, recovered: await reopened.recover(), publishedBeforeRetry }).toEqual({ ciphertexts: 2, keys: 1, recovered: true, publishedBeforeRetry: false });
+    expect({ ...afterClear, recovered: await reopened.recover(), publishedBeforeRetry }).toEqual({
+      ciphertexts: 2,
+      keys: 1,
+      recovered: true,
+      publishedBeforeRetry: false,
+    });
     expect(JSON.parse(readFileSync(path.join(canonical, "initially-unbound.json"), "utf8"))).toEqual({
       format: 1,
       scope,
@@ -250,7 +307,10 @@ test("defers collection when the local proof for copied revisions is invalid", a
 
 test("rejects a ciphertext transplant between purposes using the same local key", async () => {
   const { base, credentials, backend } = await setup();
-  await save(credentials, null, [replace("password", "synthetic password"), replace("passphrase", "synthetic passphrase")]);
+  await save(credentials, null, [
+    replace("password", "synthetic password"),
+    replace("passphrase", "synthetic passphrase"),
+  ]);
   expect(backend.keys()).toHaveLength(1);
   const [left, right] = files(path.join(base, "private"), ".bin");
   const leftBytes = readFileSync(left!);
@@ -281,7 +341,10 @@ test("serializes equal revisions and preserves the snapshot held by a suspended 
     return saved.host === definition.host && values.get("password") === "old";
   });
   await entered;
-  const results = await Promise.allSettled([save(credentials, first.revision, [replace("password", "new"), keep("passphrase")], "host", "other.invalid"), save(secondHandle, first.revision, [clear("password"), keep("passphrase")])]);
+  const results = await Promise.allSettled([
+    save(credentials, first.revision, [replace("password", "new"), keep("passphrase")], "host", "other.invalid"),
+    save(secondHandle, first.revision, [clear("password"), keep("passphrase")]),
+  ]);
   const held = files(path.join(base, "private"), ".bin");
   release();
   expect(held).toHaveLength(2);
@@ -299,11 +362,17 @@ test("keeps the committed revision on cancellation, read-only access, and write 
   const config = files(path.join(vault.root, ".huhu", "module-credentials"), ".json")[0]!;
   const before = readFileSync(config);
   const readOnly = owner(await open(vault.root, true), base);
-  await expect(save(readOnly, first.revision, [clear("password"), keep("passphrase")])).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  await expect(save(readOnly, first.revision, [clear("password"), keep("passphrase")])).rejects.toMatchObject({
+    code: "READ_ONLY_VAULT",
+  });
   await expect(auth(readOnly, "old")).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
-  expect(await readOnly.list()).toEqual([{ ...first, definition, authState: { password: "temporarily-unavailable", passphrase: "unconfigured" } }]);
+  expect(await readOnly.list()).toEqual([
+    { ...first, definition, authState: { password: "temporarily-unavailable", passphrase: "unconfigured" } },
+  ]);
   const write = vi.spyOn(vault.files, "write").mockRejectedValueOnce(new Error("synthetic writer failure"));
-  await expect(save(credentials, first.revision, [replace("password", "new"), keep("passphrase")])).rejects.toMatchObject({ code: "storage-failed" });
+  await expect(
+    save(credentials, first.revision, [replace("password", "new"), keep("passphrase")]),
+  ).rejects.toMatchObject({ code: "storage-failed" });
   write.mockRestore();
   const controller = new AbortController();
   const realRead = backend.read.bind(backend);
@@ -311,20 +380,43 @@ test("keeps the committed revision on cancellation, read-only access, and write 
     controller.abort();
     return realRead(id);
   });
-  await expect(save(credentials, first.revision, [replace("password", "new"), keep("passphrase")], "host", definition.host, controller.signal)).rejects.toMatchObject({ code: "cancelled" });
+  await expect(
+    save(
+      credentials,
+      first.revision,
+      [replace("password", "new"), keep("passphrase")],
+      "host",
+      definition.host,
+      controller.signal,
+    ),
+  ).rejects.toMatchObject({ code: "cancelled" });
   expect(readFileSync(config)).toEqual(before);
   expect(await auth(credentials, "old")).toBe(true);
   expect(files(path.join(base, "private"), ".bin")).toHaveLength(1);
-  await expect(save(credentials, first.revision, [replace("password", ""), keep("passphrase")])).rejects.toMatchObject({ code: "invalid-input" });
-  const retargeted = await save(credentials, first.revision, [keep("password"), keep("passphrase")], "host", "other.invalid");
+  await expect(save(credentials, first.revision, [replace("password", ""), keep("passphrase")])).rejects.toMatchObject({
+    code: "invalid-input",
+  });
+  const retargeted = await save(
+    credentials,
+    first.revision,
+    [keep("password"), keep("passphrase")],
+    "host",
+    "other.invalid",
+  );
   expect(retargeted.authState.password).toBe("needs-reconfiguration");
   await expect(auth(credentials, "old")).rejects.toMatchObject({ code: "unbound" });
 });
 
 test("rejects read-only subprocess use before opening local materials while the writer clears them", async () => {
   const { base, backend, credentials } = await setup();
-  const first = await save(credentials, null, [replace("password", "old"), replace("passphrase", "synthetic second purpose")]);
-  const child = fork(readOnlyFixture, [base], { execArgv: ["--import", pathToFileURL(vaultRequire.resolve("tsx")).href], stdio: ["ignore", "ignore", "inherit", "ipc"] });
+  const first = await save(credentials, null, [
+    replace("password", "old"),
+    replace("passphrase", "synthetic second purpose"),
+  ]);
+  const child = fork(readOnlyFixture, [base], {
+    execArgv: ["--import", pathToFileURL(vaultRequire.resolve("tsx")).href],
+    stdio: ["ignore", "ignore", "inherit", "ipc"],
+  });
   const exited = once(child, "exit");
   cleanup.push(async () => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -363,16 +455,23 @@ test("distinguishes lock, denial, absence and corrupt material without replacing
     backend.unavailable = reason;
     expect((await credentials.list())[0]?.authState.password).toBe("temporarily-unavailable");
     await expect(auth(credentials, "old")).rejects.toMatchObject({ code: reason });
-    await expect(save(credentials, initial.revision, [replace("password", "new"), keep("passphrase")])).rejects.toMatchObject({ code: reason });
+    await expect(
+      save(credentials, initial.revision, [replace("password", "new"), keep("passphrase")]),
+    ).rejects.toMatchObject({ code: reason });
   }
   backend.unavailable = undefined;
   rmSync(keyFile);
   expect((await credentials.list())[0]?.authState.password).toBe("needs-reconfiguration");
   await expect(auth(credentials, "old")).rejects.toMatchObject({ code: "missing-key" });
-  await expect(save(credentials, initial.revision, [replace("password", "new"), keep("passphrase")])).rejects.toMatchObject({ code: "missing-key" });
+  await expect(
+    save(credentials, initial.revision, [replace("password", "new"), keep("passphrase")]),
+  ).rejects.toMatchObject({ code: "missing-key" });
   expect(backend.keys()).toEqual([]);
   for (const [file, bytes] of before) expect(readFileSync(file)).toEqual(bytes);
-  await save(credentials, initial.revision, [{ purpose: "password", action: "replace", value: "new", reconfigure: true }, keep("passphrase")]);
+  await save(credentials, initial.revision, [
+    { purpose: "password", action: "replace", value: "new", reconfigure: true },
+    keep("passphrase"),
+  ]);
   expect(await auth(credentials, "new")).toBe(true);
   expect(backend.keys()).toHaveLength(1);
   await expect(auth(credentials, "neighbor", "neighbor")).rejects.toMatchObject({ code: "missing-key" });
@@ -393,9 +492,15 @@ test.each([
   "recovers after subprocess exits during $phase",
   async ({ phase, exit, password, before }) => {
     const { base, vault, backend, open, close, credentials } = await setup();
-    const initial = phase === "key-create" ? undefined : await save(credentials, null, [replace("password", "old"), keep("passphrase")]);
+    const initial =
+      phase === "key-create"
+        ? undefined
+        : await save(credentials, null, [replace("password", "old"), keep("passphrase")]);
     await close(vault);
-    const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, initial?.revision ?? "none"], { encoding: "utf8", timeout: 10_000 });
+    const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, initial?.revision ?? "none"], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     expect(child.status, child.stderr).toBe(exit);
     const privateRoot = path.join(base, "private");
     expect(files(privateRoot, ".bin")).toHaveLength(before);
@@ -403,7 +508,9 @@ test.each([
     const restarted = owner(await open(), base);
     expect(await restarted.recover()).toBe(true);
     if (password === null) {
-      await expect(auth(restarted, "old")).rejects.toMatchObject({ code: phase === "cleanup" ? "unconfigured" : "not-found" });
+      await expect(auth(restarted, "old")).rejects.toMatchObject({
+        code: phase === "cleanup" ? "unconfigured" : "not-found",
+      });
       expect(backend.keys()).toHaveLength(0);
     } else {
       expect(await auth(restarted, password)).toBe(true);

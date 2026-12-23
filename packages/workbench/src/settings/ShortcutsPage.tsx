@@ -19,7 +19,9 @@ export function ShortcutsPage() {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const needle = query.trim().toLowerCase();
-  const rows = SHORTCUTS.filter((s) => [s.action, displayKeys(s.keys, platform), s.scope].some((text) => text.toLowerCase().includes(needle)));
+  const rows = SHORTCUTS.filter((s) =>
+    [s.action, displayKeys(s.keys, platform), s.scope].some((text) => text.toLowerCase().includes(needle)),
+  );
   return (
     <div data-testid="settings-shortcuts">
       <SettingsGroup title={c.title} description={c.note}>

@@ -5,8 +5,11 @@ import { cpus, networkInterfaces, release, totalmem } from "node:os";
 
 export function lanDevice() {
   const peer = process.env.HUHU_LAN_PEER!;
-  const [nic, ...others] = Object.values(networkInterfaces()).flatMap((entries) => entries?.filter((entry) => entry.family === "IPv4" && !entry.internal) ?? []);
-  if (!nic || others.length || !isIPv4(peer) || peer.startsWith("127.") || peer === nic.address) throw new Error("需要独立网桥上的 Host 和另一客户端");
+  const [nic, ...others] = Object.values(networkInterfaces()).flatMap(
+    (entries) => entries?.filter((entry) => entry.family === "IPv4" && !entry.internal) ?? [],
+  );
+  if (!nic || others.length || !isIPv4(peer) || peer.startsWith("127.") || peer === nic.address)
+    throw new Error("需要独立网桥上的 Host 和另一客户端");
   const namespace = readlinkSync("/proc/self/ns/net");
   const clientNamespace = process.env.HUHU_LAN_NAMESPACE;
   expect(clientNamespace).toMatch(/^net:\[\d+\]$/);
@@ -41,7 +44,14 @@ export async function lanMetrics(web: Page) {
   };
   const totals = { receivedHttpBytes: 0, requestBodyBytes: 0, receivedWsPayloadBytes: 0 };
   cdp.on("Network.loadingFinished", ({ encodedDataLength }) => (totals.receivedHttpBytes += encodedDataLength));
-  cdp.on("Network.webSocketFrameReceived", ({ response }) => (totals.receivedWsPayloadBytes += Buffer.byteLength(response.payloadData, response.opcode === 1 ? "utf8" : "base64")));
+  cdp.on(
+    "Network.webSocketFrameReceived",
+    ({ response }) =>
+      (totals.receivedWsPayloadBytes += Buffer.byteLength(
+        response.payloadData,
+        response.opcode === 1 ? "utf8" : "base64",
+      )),
+  );
   const rpc: string[] = [];
   web.on("request", (request) => {
     const pathname = new URL(request.url()).pathname;
@@ -53,7 +63,12 @@ export async function lanMetrics(web: Page) {
   web.on("response", (response) => status.set(response.request(), response.status()));
   web.on("requestfinished", (request) => {
     const timing = request.timing();
-    responses.push({ status: status.get(request) ?? 0, startMs: timing.startTime, firstByteMs: timing.responseStart, endMs: timing.responseEnd });
+    responses.push({
+      status: status.get(request) ?? 0,
+      startMs: timing.startTime,
+      firstByteMs: timing.responseStart,
+      endMs: timing.responseEnd,
+    });
   });
 
   const phases: Record<string, object> = {};
@@ -100,19 +115,30 @@ export async function lanMetrics(web: Page) {
 
 export async function observeTaskEvents(web: Page) {
   let active: { client: WebSocketRoute; server: WebSocketRoute } | undefined;
-  const connections: { lastSeq: string | null; epoch: string | null; hello?: string; seq?: number; updates: { id: string; seq: number; atMs: number }[] }[] = [];
+  const connections: {
+    lastSeq: string | null;
+    epoch: string | null;
+    hello?: string;
+    seq?: number;
+    updates: { id: string; seq: number; atMs: number }[];
+  }[] = [];
   await web.routeWebSocket(/\/ws\/events(?:\?|$)/, (socket) => {
     const server = socket.connectToServer();
     active = { client: socket, server };
     const params = new URL(socket.url()).searchParams;
-    const entry: (typeof connections)[number] = { lastSeq: params.get("lastSeq"), epoch: params.get("epoch"), updates: [] };
+    const entry: (typeof connections)[number] = {
+      lastSeq: params.get("lastSeq"),
+      epoch: params.get("epoch"),
+      updates: [],
+    };
     connections.push(entry);
     server.onMessage((message) => {
       if (active?.client !== socket) return;
       const frame = JSON.parse(message.toString());
       if (frame.type === "hello") entry.hello = frame.epoch;
       entry.seq = frame.seq;
-      if (frame.type === "entity.changed" && frame.payload.kind === "task" && frame.payload.op === "updated") entry.updates.push({ id: frame.payload.id, seq: frame.seq, atMs: performance.now() });
+      if (frame.type === "entity.changed" && frame.payload.kind === "task" && frame.payload.op === "updated")
+        entry.updates.push({ id: frame.payload.id, seq: frame.seq, atMs: performance.now() });
       socket.send(message);
     });
   });

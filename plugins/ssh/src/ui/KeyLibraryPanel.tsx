@@ -1,11 +1,28 @@
-import { FileInput, DialogPresence, type DialogPresentation, useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import {
+  FileInput,
+  DialogPresence,
+  type DialogPresentation,
+  useTextCopy,
+  SwipeActionRow,
+  Button,
+  Dialog,
+  EmptyState,
+  PageHead,
+} from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRemovedRows } from "./useRemovedRows.js";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
 
-function AddKeyDialog({ presentation, action, onClose, save }: { action: AddSshKey["action"]; onClose(): void; save(input: AddSshKey): Promise<void> } & { presentation?: DialogPresentation }) {
+function AddKeyDialog({
+  presentation,
+  action,
+  onClose,
+  save,
+}: { action: AddSshKey["action"]; onClose(): void; save(input: AddSshKey): Promise<void> } & {
+  presentation?: DialogPresentation;
+}) {
   const formId = useId();
   const [privateKey, setPrivateKey] = useState("");
   const [error, setError] = useState("");
@@ -77,11 +94,23 @@ function AddKeyDialog({ presentation, action, onClose, save }: { action: AddSshK
           <>
             <label className="hu-field">
               选择私钥文件
-              <FileInput disabled={busy || reading} onChange={(event) => void importFile(event.currentTarget.files?.[0])} />
+              <FileInput
+                disabled={busy || reading}
+                onChange={(event) => void importFile(event.currentTarget.files?.[0])}
+              />
             </label>
             <label className="hu-field">
               私钥内容
-              <textarea name="privateKey" required maxLength={1024 * 1024} rows={5} spellCheck={false} value={privateKey} disabled={busy || reading} onChange={(event) => setPrivateKey(event.currentTarget.value)} />
+              <textarea
+                name="privateKey"
+                required
+                maxLength={1024 * 1024}
+                rows={5}
+                spellCheck={false}
+                value={privateKey}
+                disabled={busy || reading}
+                onChange={(event) => setPrivateKey(event.currentTarget.value)}
+              />
             </label>
           </>
         )}
@@ -143,7 +172,13 @@ export function KeyLibraryPanel() {
       <p role="status">{status}</p>
       {(keys.error || (error && !remove)) && <p role="alert">{error || keys.error?.message}</p>}
       {keys.isPending && <p role="status">正在读取已保存的 SSH 密钥…</p>}
-      {keys.data && removingRows.rows.length === 0 && <EmptyState icon={KeyRound} title="尚无已保存的 SSH 密钥" hint="导入已有私钥或生成新的 Ed25519 密钥后，可以在主机配置的认证方式里选择。" />}
+      {keys.data && removingRows.rows.length === 0 && (
+        <EmptyState
+          icon={KeyRound}
+          title="尚无已保存的 SSH 密钥"
+          hint="导入已有私钥或生成新的 Ed25519 密钥后，可以在主机配置的认证方式里选择。"
+        />
+      )}
       <ul className="hu-stack">
         {removingRows.rows.map((key) => (
           <li key={key.id}>

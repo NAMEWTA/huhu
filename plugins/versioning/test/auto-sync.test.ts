@@ -6,7 +6,9 @@ import { SyncAuthFailure, type VersioningAuth } from "../src/engine/remote-auth.
 function setup() {
   const config: AutoSyncConfig = { mode: "full", pullIntervalSec: 30, pushIntervalSec: 60 };
   const state = { target: "https://fixture.invalid/a.git", conflict: false, now: 0 };
-  const run = vi.fn(async (_mode: RunMode, current: () => boolean, _signal: AbortSignal, _repair?: VersioningAuth) => current());
+  const run = vi.fn(async (_mode: RunMode, current: () => boolean, _signal: AbortSignal, _repair?: VersioningAuth) =>
+    current(),
+  );
   const wake = vi.fn();
   const auto = new AutoSync({
     config: () => config,

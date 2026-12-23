@@ -1,6 +1,10 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
-import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -10,8 +14,16 @@ import path from "node:path";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { ModuleCredentials } from "../../../packages/kernel/src/credentials/module-credentials.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../../../plugins/mail/src/engine/account-definition.js";
-import { createMailOAuth, oauthMailEndpoints, type SealedOAuthToken } from "../../../plugins/mail/src/engine/oauth-provider.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../../../plugins/mail/src/engine/account-definition.js";
+import {
+  createMailOAuth,
+  oauthMailEndpoints,
+  type SealedOAuthToken,
+} from "../../../plugins/mail/src/engine/oauth-provider.js";
 import { operationIdFor, OutboxStorage } from "../../../plugins/mail/src/engine/outbox-storage.js";
 import { createMailArchive } from "../../../plugins/mail/src/engine/subset-archive.js";
 import { graphFixture, graphScopes } from "../../../plugins/mail/test/fixtures/graph.js";
@@ -34,18 +46,39 @@ async function desktopMailCalls(page: Page) {
 
 // Layout and account-management fixtures exercise explicit refreshes only.
 async function pauseMailSchedules(call: Awaited<ReturnType<typeof desktopMailCalls>>) {
-  const { accounts } = await call<{ accounts: { plan: { planId: string; revision: string; intent: string } }[] }>("mail.sync.settings");
+  const { accounts } = await call<{ accounts: { plan: { planId: string; revision: string; intent: string } }[] }>(
+    "mail.sync.settings",
+  );
   expect(accounts.length).toBeGreaterThan(0);
   for (const { plan } of accounts) {
     if (plan.intent === "paused") continue;
-    expect(await call("automations.plans.pause", { planId: plan.planId, expectedRevision: plan.revision, intentId: crypto.randomUUID() })).toMatchObject({ outcome: "completed" });
+    expect(
+      await call("automations.plans.pause", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        intentId: crypto.randomUUID(),
+      }),
+    ).toMatchObject({ outcome: "completed" });
   }
 }
 
-async function createDesktopFixtureAccount(call: Awaited<ReturnType<typeof desktopMailCalls>>, name: string, label: string, port: number) {
+async function createDesktopFixtureAccount(
+  call: Awaited<ReturnType<typeof desktopMailCalls>>,
+  name: string,
+  label: string,
+  port: number,
+) {
   const endpoint = { host: "127.0.0.1", port, security: "none" };
   const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-    settings: { provider: "custom_imap", email: `${name}@example.test`, label, auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
+    settings: {
+      provider: "custom_imap",
+      email: `${name}@example.test`,
+      label,
+      auth: "password",
+      imap: endpoint,
+      smtpEnabled: false,
+      smtp: endpoint,
+    },
     password: "synthetic-loopback-password",
   });
   const account = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
@@ -88,7 +121,11 @@ async function openGraphWorkbench() {
         const fields = new URLSearchParams(body);
         const scope = fields.get("scope") ?? "";
         renewals.push(scope);
-        if (fields.get("client_id") !== clientId || fields.get("grant_type") !== "refresh_token" || fields.get("refresh_token") !== "graph-workbench-refresh") {
+        if (
+          fields.get("client_id") !== clientId ||
+          fields.get("grant_type") !== "refresh_token" ||
+          fields.get("refresh_token") !== "graph-workbench-refresh"
+        ) {
           res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "invalid_grant" }));
         } else if (scope.split(" ").includes("https://graph.microsoft.com/Mail.Send")) {
           res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "invalid_scope" }));
@@ -140,7 +177,10 @@ async function openGraphWorkbench() {
     const address = issuer.address();
     if (!address || typeof address === "string") throw new Error("Graph fixture has no loopback port");
     const base = `http://127.0.0.1:${address.port}`;
-    const runtime = createMailOAuth({ microsoft: { clientId } }, { hostLabel: "Graph workbench fixture", openBrowser: async () => undefined });
+    const runtime = createMailOAuth(
+      { microsoft: { clientId } },
+      { hostLabel: "Graph workbench fixture", openBrowser: async () => undefined },
+    );
     runtime.issuers.outlook = {
       ...runtime.issuers.outlook!,
       authorize: `${base}/authorize`,
@@ -172,7 +212,12 @@ async function openGraphWorkbench() {
       definition: mailAccountDefinitionSchema,
       targets: ({ settings, oauth }) => accountTargets(settings, oauth),
     });
-    const seedAccount = async (address: string, label: string, send: boolean, replacement?: { accountId: string; revision: string }) => {
+    const seedAccount = async (
+      address: string,
+      label: string,
+      send: boolean,
+      replacement?: { accountId: string; revision: string },
+    ) => {
       const id = replacement?.accountId ?? randomUUID();
       const credential: SealedOAuthToken = {
         access: originalAccess,
@@ -188,11 +233,25 @@ async function openGraphWorkbench() {
         expectedRevision: replacement?.revision ?? null,
         definition: {
           format: 1,
-          settings: { provider: "outlook", auth: "oauth2", email: address, label, smtpEnabled: send, ...oauthMailEndpoints("outlook", address, false) },
+          settings: {
+            provider: "outlook",
+            auth: "oauth2",
+            email: address,
+            label,
+            smtpEnabled: send,
+            ...oauthMailEndpoints("outlook", address, false),
+          },
           oauth: { clientId, subject: id, route: "graph", graphSend: send },
           folders: [{ path: "INBOX", name: "INBOX", delimiter: null, specialUse: null, flags: [] }],
         },
-        actions: [{ purpose: accountPasswordPurpose, action: "replace", value: JSON.stringify(credential), ...(replacement && { reconfigure: true as const }) }],
+        actions: [
+          {
+            purpose: accountPasswordPurpose,
+            action: "replace",
+            value: JSON.stringify(credential),
+            ...(replacement && { reconfigure: true as const }),
+          },
+        ],
       });
       return id;
     };
@@ -200,7 +259,12 @@ async function openGraphWorkbench() {
     await seedAccount("other-graph@example.test", secondLabel, false);
     const mailbox = { accountId, folder: "INBOX" };
     const call = async <T>(capability: string, input: unknown = {}) => {
-      const result = await running.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await running.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!result.ok) throw new Error(`${capability} failed: ${JSON.stringify(result.error)}`);
       return result.data as T;
     };
@@ -233,7 +297,8 @@ async function openGraphWorkbench() {
         now += 100_000;
       },
       holdDelta: () => (held = deltaGate()),
-      expectCached: (nativeId: string) => expect.poll(() => call("mail.messages.latest", mailbox)).toMatchObject({ message: { nativeId } }),
+      expectCached: (nativeId: string) =>
+        expect.poll(() => call("mail.messages.latest", mailbox)).toMatchObject({ message: { nativeId } }),
       seedMixedDelivery: async () => {
         const draftId = randomUUID();
         const revision = randomUUID();
@@ -257,14 +322,24 @@ async function openGraphWorkbench() {
             smtp: oauthMailEndpoints("outlook", email, false).smtp,
             draft: { accountId, to, cc: [], bcc, subject, body: { type: "doc" } },
             text: "投递结果测试。",
-            result: { stage: "data", graphStatus: 202, finishedAt: at, recipients: [...to, ...bcc].map((address, index) => ({ address, state: states[index]! })) },
+            result: {
+              stage: "data",
+              graphStatus: 202,
+              finishedAt: at,
+              recipients: [...to, ...bcc].map((address, index) => ({ address, state: states[index]! })),
+            },
           },
           null,
         );
         return { messageId, subject, to, blind: bcc[0]! };
       },
       restoreSending: async () => {
-        const account = ModuleCredentials.readPortableDefinition(running.vault.files, "mail", mailAccountDefinitionSchema, accountId);
+        const account = ModuleCredentials.readPortableDefinition(
+          running.vault.files,
+          "mail",
+          mailAccountDefinitionSchema,
+          accountId,
+        );
         if (!account) throw new Error("Graph fixture account is missing");
         await seedAccount(email, firstLabel, true, { accountId, revision: account.revision });
         running.events.publish("entity.changed", { kind: "mail-account", id: accountId, op: "updated" });
@@ -291,16 +366,179 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
     await expect(contacts).not.toContainText(to[2]!);
     await page.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: subject, exact: true }).click();
     const results = page.getByRole("list", { name: "收件人投递结果" });
-    await expect(results.getByRole("listitem")).toHaveText([`${to[0]} · 服务端已接受`, `${to[1]} · 明确未投递`, `${to[2]} · 待核实`]);
+    await expect(results.getByRole("listitem")).toHaveText([
+      `${to[0]} · 服务端已接受`,
+      `${to[1]} · 明确未投递`,
+      `${to[2]} · 待核实`,
+    ]);
     await expect(results).not.toContainText(blind);
     await page.getByRole("button", { name: "在发件箱核对投递", exact: true }).click();
-    const delivery = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
+    const outbox = page.getByRole("dialog", { name: "发件箱" });
+    const delivery = outbox
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
     await expect(delivery).toContainText("尚未确认邮件服务商是否接收");
     await expect(delivery).not.toContainText(messageId);
     await expect(delivery.getByRole("list", { name: "收件人投递结果" })).toContainText(to[2]! + " · 待核实");
     await expect(delivery.getByRole("checkbox", { name: to[2]!, exact: true })).toHaveCount(0);
   } finally {
     await workbench.close();
+  }
+});
+
+test("富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次", async () => {
+  const workbench = await openGraphWorkbench();
+  const { page, accountId, sentMail, call } = workbench;
+  const releaseStatus = Promise.withResolvers<void>();
+  try {
+    await page.getByRole("button", { name: "写信", exact: true }).click();
+    const composer = page.getByRole("form", { name: "写信" });
+    await composer.getByLabel("发件人").selectOption(accountId);
+    await composer.getByLabel("收件人", { exact: true }).fill("receipt@example.test");
+    await composer.getByLabel("主题", { exact: true }).fill("Lost response");
+    const body = composer.getByRole("textbox", { name: "正文" });
+    await body.fill("Read guide");
+    await body.selectText();
+    await composer.getByRole("button", { name: "粗体" }).click();
+    await body.selectText();
+    await composer.getByRole("button", { name: "添加链接" }).click();
+    await composer.getByLabel("链接地址").fill("https://example.test/guide");
+    await composer.getByRole("button", { name: "插入链接" }).click();
+    let offline = true;
+    let submits = 0;
+    let operationId = "";
+    let original = { draftId: "", expectedRevision: "" };
+    let listed = false;
+    let verifying = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request.capability === "mail.outbox.submit") {
+        submits++;
+        expect(request).not.toHaveProperty("intentKey");
+        original = request.input;
+        const accepted = await route.fetch();
+        operationId = (await accepted.json()).data.operationId;
+        return route.abort("failed");
+      }
+      if (operationId && request.capability === "mail.outbox.list") {
+        if (offline) return route.abort("failed");
+        listed = true;
+      }
+      if (
+        !offline &&
+        operationId &&
+        request.capability === "mail.outbox.status" &&
+        request.input.operationId === operationId &&
+        !verifying
+      ) {
+        expect(listed).toBe(true);
+        verifying = true;
+        await releaseStatus.promise;
+      }
+      return route.continue();
+    });
+    const send = composer.getByRole("button", { name: "发送邮件", exact: true });
+    await send.click();
+    await page.getByRole("button", { name: "确认发送" }).click();
+    const check = composer.getByRole("button", { name: "回查投递状态" });
+    await expect(check).toBeEnabled();
+    await expect(send).toBeDisabled();
+    await expect(body).toContainText("Read guide");
+    await expect
+      .poll(() => call("mail.outbox.status", { operationId }))
+      .toMatchObject({ state: "accepted", draftId: original.draftId, revision: original.expectedRevision });
+    offline = false;
+    await check.click();
+    await expect.poll(() => verifying).toBe(true);
+    await expect(composer).toBeVisible();
+    await expect(send).toBeDisabled();
+    await expect(check).toBeDisabled();
+    expect(submits).toBe(1);
+    releaseStatus.resolve();
+    await expect(composer).toBeHidden();
+    const outbox = page.getByRole("dialog", { name: "发件箱" });
+    await expect(outbox.getByRole("button", { name: /Lost response/ })).toHaveAttribute("aria-pressed", "true");
+    const delivery = outbox
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { name: "Lost response", exact: true }) });
+    await expect(delivery.getByRole("list", { name: "收件人投递结果" }).getByRole("listitem")).toHaveText([
+      "receipt@example.test · 服务端已接受",
+    ]);
+    expect(submits).toBe(1);
+    expect(sentMail).toHaveLength(1);
+    const mime = sentMail[0]!.replace(/=\r?\n/g, "").replaceAll("=3D", "=");
+    expect(mime).toContain("Read guide <https://example.test/guide>");
+    expect(mime).toContain('<a href="https://example.test/guide"><strong>Read guide</strong></a>');
+  } finally {
+    releaseStatus.resolve();
+    await workbench.close();
+  }
+});
+
+test("IMAP 大信仅缓存摘要，断网保留占位并可重试下载完整正文", async () => {
+  let offline = true;
+  const message = {
+    uidValidity: 63,
+    uid: 1,
+    subject: "Large fixture",
+    source: [
+      "From: Sender <sender@example.test>",
+      "To: fixture@example.test",
+      "Subject: Large fixture",
+      "Content-Type: multipart/mixed; boundary=fixture",
+      "",
+      "--fixture",
+      "Content-Type: text/plain",
+      "",
+      "Complete body",
+      "--fixture",
+      "Content-Type: application/octet-stream",
+      "Content-Disposition: attachment; filename=large.bin",
+      "Content-Transfer-Encoding: base64",
+      "",
+      "YWFh".repeat(19).concat("\r\n").repeat(29_000),
+      "--fixture--",
+      "",
+    ].join("\r\n"),
+  };
+  const imap = await openImapFixture({
+    windows: { INBOX: { uidValidity: 63, messages: [message] } },
+    beforeSource: async () => {
+      if (offline) throw new Error("offline");
+    },
+  });
+  try {
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
+    try {
+      const call = await desktopMailCalls(page);
+      const { accountId } = await createDesktopFixtureAccount(call, "fixture", "大信测试", imap.port);
+      const folder = { accountId, folder: "INBOX" };
+      const { message: summary } = await call<{ message: { localMessageId: string } }>("mail.sync.refresh", folder);
+      await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+      const timeline = page.getByRole("region", { name: "往来邮件", exact: true });
+      await timeline.getByRole("button", { name: "待下载 · Large fixture", exact: true }).click();
+      const reader = page.getByRole("region", { name: "邮件阅读", exact: true });
+      await reader.scrollIntoViewIfNeeded();
+      await expect(reader).toContainText("离线");
+      const downloads = () => imap.fetchRequests.filter((line) => /BODY\.PEEK/i.test(line));
+      expect(downloads()).toHaveLength(0);
+      await reader.getByRole("button", { name: "按需下载正文" }).click();
+      await expect(reader).toContainText("下载失败");
+      offline = false;
+      await reader.getByRole("button", { name: "重试下载正文" }).click();
+      await expect(reader.getByRole("region", { name: "正文", exact: true })).toContainText("Complete body");
+      await expect(reader).toContainText("large.bin");
+      const { source } = await call<{ source: string }>("mail.messages.loadSource", {
+        ...folder,
+        localMessageId: summary.localMessageId,
+      });
+      expect(Buffer.from(source, "base64").toString()).toBe(message.source);
+      expect(downloads()).toHaveLength(2);
+    } finally {
+      await close();
+    }
+  } finally {
+    await imap.close();
   }
 });
 
@@ -336,7 +574,8 @@ test("工作台手动同步触发 Graph 降权后继续读取并停用该邮箱�
     const refresh = page.getByRole("button", { name: "同步目录", exact: true });
     let refreshes = 0;
     page.on("request", (request) => {
-      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "mail.sync.refresh") refreshes++;
+      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "mail.sync.refresh")
+        refreshes++;
     });
     await refresh.click();
     await expect.poll(() => delta.arrived).toBe(true);
@@ -448,11 +687,21 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     const { revision } = await call<{ revision: string }>("mail.drafts.save", {
       draftId,
       expectedRevision: null,
-      draft: { accountId, to: [recipient, otherRecipient], cc: [], bcc: [], subject, body: { type: "doc", content: [{ type: "paragraph" }] } },
+      draft: {
+        accountId,
+        to: [recipient, otherRecipient],
+        cc: [],
+        bcc: [],
+        subject,
+        body: { type: "doc", content: [{ type: "paragraph" }] },
+      },
     });
     // The claim still sees sending enabled. Credential renewal during delivery returns a read-only grant.
     workbench.expireSoon();
-    const { operationId, messageId } = await call<{ operationId: string; messageId: string }>("mail.outbox.submit", { draftId, expectedRevision: revision });
+    const { operationId, messageId } = await call<{ operationId: string; messageId: string }>("mail.outbox.submit", {
+      draftId,
+      expectedRevision: revision,
+    });
     await expect
       .poll(() => call("mail.outbox.status", { operationId }))
       .toMatchObject({
@@ -544,16 +793,25 @@ test("工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱�
       deliveries: [],
       readOverrides: index === 0 ? [] : [marker],
     }));
-    const buffer = await createMailArchive(readFileSync(path.join(vault, ".huhu/vault.json")), { format: "huhu-mail-subset", version: 1, accounts, attachments: {} }, AbortSignal.timeout(10_000));
+    const buffer = await createMailArchive(
+      readFileSync(path.join(vault, ".huhu/vault.json")),
+      { format: "huhu-mail-subset", version: 1, accounts, attachments: {} },
+      AbortSignal.timeout(10_000),
+    );
     const overridePath = path.join(vault, ".huhu/mail/read-overrides", `${secondId}.json`);
     const list = () => call<{ accounts: { accountId: string; revision: string }[] }>("mail.accounts.list");
     const preflight = async () => {
       await page.getByRole("button", { name: "邮件", exact: true }).first().click();
       await page.getByRole("button", { name: "邮件设置", exact: true }).click();
-      await page.getByRole("dialog", { name: "邮件设置", exact: true }).getByText("邮件备份和恢复", { exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "邮件设置", exact: true })
+        .getByText("邮件备份和恢复", { exact: true })
+        .click();
       await page.getByRole("button", { name: "预检并恢复" }).click();
       const dialog = page.getByRole("dialog", { name: "预检邮件备份" });
-      await dialog.getByLabel("邮件备份 ZIP（必填）").setInputFiles({ name: "original.zip", mimeType: "application/zip", buffer });
+      await dialog
+        .getByLabel("邮件备份 ZIP（必填）")
+        .setInputFiles({ name: "original.zip", mimeType: "application/zip", buffer });
       await dialog.getByRole("button", { name: "运行预检" }).click();
       await expect(dialog.getByRole("heading", { name: "预检结果" })).toBeFocused();
       return dialog;
@@ -619,7 +877,10 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
     });
     expect(await app.evaluate(() => process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"] !== undefined)).toBe(false);
     expect(await call("mail.oauth.availability")).toMatchObject({ gmail: true, outlook: false });
-    const setup = await call<{ sessionId: string; phase: string }>("mail.oauth.begin", { provider: "gmail", email: "fixture@example.test" });
+    const setup = await call<{ sessionId: string; phase: string }>("mail.oauth.begin", {
+      provider: "gmail",
+      email: "fixture@example.test",
+    });
     expect(setup.phase).toBe("waiting");
     const address = await app.evaluate(() => (globalThis as HostProbe).mailAuthorization);
     expect(address).toBeTruthy();
@@ -646,7 +907,10 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
 });
 
 test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒绝则停止", async () => {
-  const { app, page, close } = await openApp({ HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-late-ack", HUHU_MAIL_MICROSOFT_CLIENT_ID: "" }, withPluginChoices({ mail: true }));
+  const { app, page, close } = await openApp(
+    { HUHU_MAIL_GOOGLE_CLIENT_ID: "synthetic-late-ack", HUHU_MAIL_MICROSOFT_CLIENT_ID: "" },
+    withPluginChoices({ mail: true }),
+  );
   try {
     const call = await desktopMailCalls(page);
     type Probe = typeof globalThis & { mailBrowserProbe?: { url: string; finished: boolean } };
@@ -658,9 +922,14 @@ test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒�
         probe.finished = true;
       };
     });
-    const first = await call<{ sessionId: string; phase: string }>("mail.oauth.begin", { provider: "gmail", email: "late@example.test" });
+    const first = await call<{ sessionId: string; phase: string }>("mail.oauth.begin", {
+      provider: "gmail",
+      email: "late@example.test",
+    });
     expect(first.phase).toBe("waiting");
-    await expect.poll(() => app.evaluate(() => (globalThis as Probe).mailBrowserProbe?.finished), { timeout: 10_000 }).toBe(true);
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as Probe).mailBrowserProbe?.finished), { timeout: 10_000 })
+      .toBe(true);
     const authorization = await app.evaluate(() => (globalThis as Probe).mailBrowserProbe?.url);
     const listener = new URL(authorization!).searchParams.get("redirect_uri")!;
     expect(await call("mail.oauth.status", { sessionId: first.sessionId })).toMatchObject({ phase: "waiting" });
@@ -671,8 +940,13 @@ test("桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒�
         throw new Error("synthetic browser refusal");
       };
     });
-    const second = await call<{ sessionId: string }>("mail.oauth.begin", { provider: "gmail", email: "refused@example.test" });
-    await expect.poll(() => call("mail.oauth.status", { sessionId: second.sessionId })).toMatchObject({ phase: "failed", reason: "browser-unavailable" });
+    const second = await call<{ sessionId: string }>("mail.oauth.begin", {
+      provider: "gmail",
+      email: "refused@example.test",
+    });
+    await expect
+      .poll(() => call("mail.oauth.status", { sessionId: second.sessionId }))
+      .toMatchObject({ phase: "failed", reason: "browser-unavailable" });
   } finally {
     await close();
   }
@@ -702,7 +976,9 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
     await expect(empty.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
     await expect(sidebar).toHaveCount(0);
     await expect(conversations).toHaveCount(0);
-    await expect(mail.getByRole("heading", { name: "还没有可阅读的邮件", exact: true, includeHidden: true })).toHaveCount(0);
+    await expect(
+      mail.getByRole("heading", { name: "还没有可阅读的邮件", exact: true, includeHidden: true }),
+    ).toHaveCount(0);
     const first = empty.getByRole("button", { name: "添加第一个邮箱", exact: true });
     await expect(first).toBeEnabled();
     await first.click();
@@ -718,9 +994,15 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
 
     let rejected = false;
     await page.route("**/api/v1/call", (route) => {
-      if (rejected || route.request().postDataJSON()?.capability !== "mail.accounts.testConnection") return route.continue();
+      if (rejected || route.request().postDataJSON()?.capability !== "mail.accounts.testConnection")
+        return route.continue();
       rejected = true;
-      return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "夹具认证失败", details: { reason: "authentication" } } } });
+      return route.fulfill({
+        json: {
+          ok: false,
+          error: { code: "INTERNAL", message: "夹具认证失败", details: { reason: "authentication" } },
+        },
+      });
     });
     const step = add.locator('[aria-current="step"]');
     await expect(step).toHaveText("1/3 账户信息");
@@ -742,7 +1024,9 @@ test("邮件无账户时显示单一空态，认证失败保留输入，首个 I
     await expect(empty).toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "first@example.test", exact: true })).toBeVisible();
     await pauseMailSchedules(call);
-    await expect(sidebar.getByRole("navigation", { name: "邮箱文件夹" }).getByRole("button", { name: "INBOX" })).toBeVisible();
+    await expect(
+      sidebar.getByRole("navigation", { name: "邮箱文件夹" }).getByRole("button", { name: "INBOX" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "同步目录" }).click();
     await expect(conversations).toContainText(subject);
     const search = page.getByRole("button", { name: "搜索邮件", exact: true });
@@ -861,7 +1145,9 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       const sidebar = page.getByRole("complementary", { name: "邮箱账号" });
       const firstButton = sidebar.getByRole("button", { name: "第一个邮箱", exact: true });
       const secondButton = sidebar.getByRole("button", { name: "第二个邮箱", exact: true });
-      const secondRow = sidebar.getByTestId("mail-account-row").filter({ has: page.getByRole("button", { name: "第二个邮箱", exact: true }) });
+      const secondRow = sidebar
+        .getByTestId("mail-account-row")
+        .filter({ has: page.getByRole("button", { name: "第二个邮箱", exact: true }) });
       await expect(secondButton).toHaveAttribute("data-mail-account", b.accountId);
       await expect(firstButton).toHaveAccessibleDescription(/1 封未读.*已同步/);
       await expect(secondButton).toHaveAccessibleDescription(/0 封未读.*等待首次同步/);
@@ -948,7 +1234,9 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
 
       const workspace = page.getByTestId("mail-workspace");
       const mailPane = page.getByTestId("mail-pane");
-      const readingMessage = mailPane.locator("[data-mail-timeline-message]").filter({ hasText: "first-account message" });
+      const readingMessage = mailPane
+        .locator("[data-mail-timeline-message]")
+        .filter({ hasText: "first-account message" });
       const resizeMail = async (width: number) => {
         const measure = () => workspace.evaluate((element) => element.getBoundingClientRect().width);
         // 跨过外壳图标栏断点时，视口与邮件容器之间的宽度差也会变。
@@ -1032,7 +1320,12 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
 test("缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮箱可修复认证", async () => {
   const outside = mkdtempSync(path.join(tmpdir(), "huhu-e2e-mail-cache-outside-"));
   const imap = await openImapFixture({
-    message: { uidValidity: 42, subject: "Healthy message", source: "From: sender@example.test\r\nTo: healthy@example.test\r\nSubject: Healthy message\r\n\r\nHealthy cached body\r\n" },
+    message: {
+      uidValidity: 42,
+      subject: "Healthy message",
+      source:
+        "From: sender@example.test\r\nTo: healthy@example.test\r\nSubject: Healthy message\r\n\r\nHealthy cached body\r\n",
+    },
   });
   try {
     const { page, vault, close } = await openApp({}, withPluginChoices({ mail: true }));
@@ -1134,7 +1427,10 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
         await second.close();
       }
 
-      const reopened = await electron.launch({ args: [desktopRoot, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: first.vault } });
+      const reopened = await electron.launch({
+        args: [desktopRoot, "--no-sandbox", USER_DATA_ARG],
+        env: { ...process.env, HUHU_VAULT: first.vault },
+      });
       try {
         const page = await reopened.firstWindow();
         await desktopMailCalls(page);
@@ -1167,7 +1463,10 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
       let reads = 0;
       const writes: Array<{ accountWidth?: number; contactWidth?: number }> = [];
       await page.route("**/api/v1/call", async (route) => {
-        const { capability, input } = route.request().postDataJSON() as { capability: string; input: { patch?: { mail?: (typeof writes)[number] } } };
+        const { capability, input } = route.request().postDataJSON() as {
+          capability: string;
+          input: { patch?: { mail?: (typeof writes)[number] } };
+        };
         if (capability === "vault.info") await releaseAccess.promise;
         if (capability === "settings.get" && writes.length === 0) {
           reads++;
@@ -1246,10 +1545,17 @@ test("邮件分栏写入失败保留原值供重试，关闭资料库等重试�
       const contact = page.getByRole("separator", { name: "调整联系人栏宽度" });
       const writes: Array<{ accountWidth?: number; contactWidth?: number }> = [];
       await page.route("**/api/v1/call", async (route) => {
-        const { capability, input } = route.request().postDataJSON() as { capability: string; input: { patch?: { mail?: (typeof writes)[number] } } };
+        const { capability, input } = route.request().postDataJSON() as {
+          capability: string;
+          input: { patch?: { mail?: (typeof writes)[number] } };
+        };
         if (capability !== "settings.update" || !input.patch?.mail) return route.continue();
         writes.push(input.patch.mail);
-        if (writes.length === 1) return route.fulfill({ status: 200, json: { ok: false, error: { code: "INTERNAL", message: "测试分栏写入失败", retryable: false } } });
+        if (writes.length === 1)
+          return route.fulfill({
+            status: 200,
+            json: { ok: false, error: { code: "INTERNAL", message: "测试分栏写入失败", retryable: false } },
+          });
         if (writes.length === 2) await releaseRetry.promise;
         return route.continue();
       });
@@ -1280,7 +1586,9 @@ test("邮件分栏写入失败保留原值供重试，关闭资料库等重试�
       releaseRetry.resolve();
       await expect(launch).toBeVisible({ timeout: 20_000 });
       expect(writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }, { contactWidth: 360 }]);
-      expect(JSON.parse(readFileSync(path.join(vault, ".huhu", "settings.json"), "utf8"))).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
+      expect(JSON.parse(readFileSync(path.join(vault, ".huhu", "settings.json"), "utf8"))).toMatchObject({
+        mail: { accountWidth: 440, contactWidth: 360 },
+      });
     } finally {
       releaseRetry.resolve();
       await close();
@@ -1305,13 +1613,23 @@ test("新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
       const call = await desktopMailCalls(page);
       const connection = { host: "127.0.0.1", port: imap.port, security: "none" };
       const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-        settings: { provider: "custom_imap", email: "fixture@example.test", label: "通知测试", auth: "password", imap: connection, smtpEnabled: false, smtp: connection },
+        settings: {
+          provider: "custom_imap",
+          email: "fixture@example.test",
+          label: "通知测试",
+          auth: "password",
+          imap: connection,
+          smtpEnabled: false,
+          smtp: connection,
+        },
         password: "synthetic-loopback-password",
       });
       const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
       const folder = { accountId, folder: "INBOX" };
       await call("mail.sync.refresh", folder);
-      expect(await call<Array<{ module: string }>>("notifications.list")).not.toContainEqual(expect.objectContaining({ module: "mail" }));
+      expect(await call<Array<{ module: string }>>("notifications.list")).not.toContainEqual(
+        expect.objectContaining({ module: "mail" }),
+      );
 
       messages.push(message(2, "原邮件主题"));
       await call("mail.sync.refresh", folder);
@@ -1341,7 +1659,10 @@ test("工作台命令从首页打开邮件缓存搜索并交接焦点", async ()
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("搜索模块、命令和内容").fill("搜索已缓存邮件");
-    await page.getByRole("listbox", { name: "搜索结果", exact: true }).getByRole("option", { name: "搜索已缓存邮件", exact: true }).click();
+    await page
+      .getByRole("listbox", { name: "搜索结果", exact: true })
+      .getByRole("option", { name: "搜索已缓存邮件", exact: true })
+      .click();
     const search = page.getByRole("dialog", { name: "搜索已缓存邮件" });
     await expect(search).toBeVisible();
     await expect(search.getByRole("combobox", { name: "主题、联系人或正文" })).toBeFocused();
@@ -1374,7 +1695,10 @@ test("邮件草稿保存失败时保留工作区，重试后可切换并继续�
       const { capability } = route.request().postDataJSON() as { capability: string };
       if (capability !== "mail.drafts.save" || rejected > 0) return route.continue();
       rejected++;
-      await route.fulfill({ status: 200, json: { ok: false, error: { code: "INTERNAL", message: "测试草稿写入失败", retryable: false } } });
+      await route.fulfill({
+        status: 200,
+        json: { ok: false, error: { code: "INTERNAL", message: "测试草稿写入失败", retryable: false } },
+      });
     });
     await tasks.evaluate((button) => (button as HTMLButtonElement).click());
     await expect(editor).toContainText("测试草稿写入失败");
@@ -1416,7 +1740,13 @@ test("桌面邮件用原生选择结果导入受管附件，重开草稿后可�
     }, file);
     const malformed = await page.evaluate(async () => {
       const { vaultId } = await window.huhuHost.engine();
-      const input = { operationId: crypto.randomUUID(), draftId: crypto.randomUUID(), expectedRevision: crypto.randomUUID(), vaultId, path: "untrusted-renderer-path" };
+      const input = {
+        operationId: crypto.randomUUID(),
+        draftId: crypto.randomUUID(),
+        expectedRevision: crypto.randomUUID(),
+        vaultId,
+        path: "untrusted-renderer-path",
+      };
       return window.huhuHost.mailDraftAttachments.selectAndAdd(input);
     });
     expect(malformed).toEqual({ status: "failed", reason: "unavailable" });
@@ -1456,7 +1786,16 @@ test("桌面邮件用原生选择结果导入受管附件，重开草稿后可�
 });
 
 test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消", async () => {
-  const edge = process.platform === "win32" ? path.join(process.env["ProgramFiles(x86)"] ?? "C:/Program Files (x86)", "Microsoft", "Edge", "Application", "msedge.exe") : "";
+  const edge =
+    process.platform === "win32"
+      ? path.join(
+          process.env["ProgramFiles(x86)"] ?? "C:/Program Files (x86)",
+          "Microsoft",
+          "Edge",
+          "Application",
+          "msedge.exe",
+        )
+      : "";
   const executablePath = [chromium.executablePath(), edge].find((file) => file && existsSync(file));
   if (!executablePath) {
     test.skip(true, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
@@ -1477,7 +1816,10 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     await composer.getByLabel("主题").fill(subject);
     const bytes = Buffer.alloc(9 * 1024 * 1024, 0x7a);
     const digest = createHash("sha256").update(bytes).digest("hex");
-    const [chooser] = await Promise.all([web.waitForEvent("filechooser"), composer.getByRole("button", { name: "添加附件" }).click()]);
+    const [chooser] = await Promise.all([
+      web.waitForEvent("filechooser"),
+      composer.getByRole("button", { name: "添加附件" }).click(),
+    ]);
     await chooser.setFiles({ name: "web-fixture.bin", mimeType: "application/octet-stream", buffer: bytes });
     await expect(composer.getByRole("list", { name: "已有附件" })).toContainText("web-fixture.bin");
     await expect(composer.getByText("附件已保存。", { exact: true })).toBeVisible();
@@ -1500,7 +1842,9 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
       await route.abort().catch(() => undefined);
     });
     try {
-      await composer.locator('input[type="file"]').setInputFiles({ name: "cancelled.txt", mimeType: "text/plain", buffer: Buffer.from("synthetic cancel") });
+      await composer
+        .locator('input[type="file"]')
+        .setInputFiles({ name: "cancelled.txt", mimeType: "text/plain", buffer: Buffer.from("synthetic cancel") });
       await requested.promise;
       await composer.getByRole("button", { name: "取消上传" }).click();
       await expect(composer.getByText("附件上传已取消。", { exact: true })).toBeVisible();
@@ -1539,7 +1883,15 @@ test("邮件阅读按单封放行图片，原文和切换邮件保持默认屏�
     const call = await desktopMailCalls(page);
     const connection = { host: "127.0.0.1", port: imap.port, security: "none" };
     const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-      settings: { provider: "custom_imap", email: "fixture@example.test", label: "图片测试", auth: "password", imap: connection, smtpEnabled: false, smtp: connection },
+      settings: {
+        provider: "custom_imap",
+        email: "fixture@example.test",
+        label: "图片测试",
+        auth: "password",
+        imap: connection,
+        smtpEnabled: false,
+        smtp: connection,
+      },
       password: "synthetic-loopback-password",
     });
     const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
@@ -1554,7 +1906,19 @@ test("邮件阅读按单封放行图片，原文和切换邮件保持默认屏�
       if (route.request().postDataJSON()?.capability !== "mail.messages.loadRemoteImages") return route.continue();
       approvals++;
       return route.fulfill({
-        json: { ok: true, data: { images: [{ url: "https://images.example.invalid/0.png", mediaType: "image/gif", base64: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" }], failed: 0 } },
+        json: {
+          ok: true,
+          data: {
+            images: [
+              {
+                url: "https://images.example.invalid/0.png",
+                mediaType: "image/gif",
+                base64: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+              },
+            ],
+            failed: 0,
+          },
+        },
       });
     });
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();

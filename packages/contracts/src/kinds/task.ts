@@ -42,7 +42,11 @@ export const TaskExecutionSchema = z.object({
     .discriminatedUnion("mode", [
       z.strictObject({ mode: z.literal("new") }),
       z.strictObject({ mode: z.literal("existing"), sessionId: z.string().trim().min(1) }),
-      z.strictObject({ mode: z.literal("resume"), nativeSessionId: z.string().trim().min(1).max(256), history: TaskHistorySelectionSchema.optional() }),
+      z.strictObject({
+        mode: z.literal("resume"),
+        nativeSessionId: z.string().trim().min(1).max(256),
+        history: TaskHistorySelectionSchema.optional(),
+      }),
     ])
     .optional(),
 });
@@ -69,8 +73,12 @@ export const TaskOriginSchema = z.discriminatedUnion("kind", [
 ]);
 export type TaskOrigin = z.infer<typeof TaskOriginSchema>;
 
-export const taskCompletionMatches = ({ status, completedAt }: { status: TaskStatus; completedAt: string | null }) => (status === "completed") === (completedAt !== null);
-export const taskCompletionIssue = { path: ["completedAt"], message: "已完成的任务必须有完成时间，未完成的任务完成时间必须为 null" };
+export const taskCompletionMatches = ({ status, completedAt }: { status: TaskStatus; completedAt: string | null }) =>
+  (status === "completed") === (completedAt !== null);
+export const taskCompletionIssue = {
+  path: ["completedAt"],
+  message: "已完成的任务必须有完成时间，未完成的任务完成时间必须为 null",
+};
 
 const TaskHeaderSchema = z.object({
   kind: z.literal("task"),
@@ -102,8 +110,14 @@ export const TaskFrontmatterSchema = z
   })
   .refine(taskCompletionMatches, taskCompletionIssue)
   .refine((data) => !Object.hasOwn(data, "startAt"), { path: ["startAt"], message: "任务文件包含已移除的时间字段" })
-  .refine((data) => !Object.hasOwn(data, "project"), { path: ["project"], message: "任务文件包含已移除的分类字段 project" })
-  .refine((data) => !Object.hasOwn(data, "reminders"), { path: ["reminders"], message: "任务文件包含已移除的提醒字段 reminders" });
+  .refine((data) => !Object.hasOwn(data, "project"), {
+    path: ["project"],
+    message: "任务文件包含已移除的分类字段 project",
+  })
+  .refine((data) => !Object.hasOwn(data, "reminders"), {
+    path: ["reminders"],
+    message: "任务文件包含已移除的提醒字段 reminders",
+  });
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;
 
 export const TaskAttentionSchema = z.object({

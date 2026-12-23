@@ -4,7 +4,12 @@ import type { TargetMachine } from "./target-machine.js";
 import { LinuxNativeChoiceSha256, LinuxVersion } from "./codex-dispatch.js";
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/u);
-const version = z.object({ home: z.string(), command: z.string(), binaryStamp: digest, configStamp: digest.nullable() });
+const version = z.object({
+  home: z.string(),
+  command: z.string(),
+  binaryStamp: digest,
+  configStamp: digest.nullable(),
+});
 
 // Run a fixed helper with RPC stdin. User text is data and is never an argv or shell fragment.
 const helper = String.raw`
@@ -121,11 +126,26 @@ export function remoteSignature(secret: string, name: string, data: unknown) {
 }
 
 export function validRemoteSignature(secret: string, name: string, data: unknown, mac: unknown) {
-  return typeof mac === "string" && digest.safeParse(mac).success && timingSafeEqual(Buffer.from(mac, "hex"), Buffer.from(remoteSignature(secret, name, data), "hex"));
+  return (
+    typeof mac === "string" &&
+    digest.safeParse(mac).success &&
+    timingSafeEqual(Buffer.from(mac, "hex"), Buffer.from(remoteSignature(secret, name, data), "hex"))
+  );
 }
 
-export async function remoteCodexCall(target: TargetMachine, cwd: string, op: "probe" | "setup" | "read" | "submit", namespace: string, stdin = {}) {
-  const result = await target.run(["node", "-e", helper, op, namespace, LinuxVersion, LinuxNativeChoiceSha256], cwd, 7, JSON.stringify(stdin));
+export async function remoteCodexCall(
+  target: TargetMachine,
+  cwd: string,
+  op: "probe" | "setup" | "read" | "submit",
+  namespace: string,
+  stdin = {},
+) {
+  const result = await target.run(
+    ["node", "-e", helper, op, namespace, LinuxVersion, LinuxNativeChoiceSha256],
+    cwd,
+    7,
+    JSON.stringify(stdin),
+  );
   if (result.code !== 0) return undefined;
   return JSON.parse(result.stdout) as unknown;
 }

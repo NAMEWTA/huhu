@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { errors, HuhuError, LedgerAccount, LedgerBalanceBase, LedgerBook, LedgerOffsetGroup, LedgerRecord, ledgerBusinessDate } from "@huhu/contracts";
+import {
+  errors,
+  HuhuError,
+  LedgerAccount,
+  LedgerBalanceBase,
+  LedgerBook,
+  LedgerOffsetGroup,
+  LedgerRecord,
+  ledgerBusinessDate,
+} from "@huhu/contracts";
 import type { CapabilityContext, EventBus } from "@huhu/kernel";
 import { OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
@@ -18,7 +27,8 @@ const directory = ledgerDirectory;
 export const indexPath = directory + "/books.json";
 export const bookDirectory = (id: string) => directory + "/books/" + BookId.parse(id);
 export const bookPath = (id: string) => bookDirectory(id) + "/state.json";
-export const attachmentPath = (bookId: string, id: string) => bookDirectory(bookId) + "/attachments/" + EntryId.parse(id);
+export const attachmentPath = (bookId: string, id: string) =>
+  bookDirectory(bookId) + "/attachments/" + EntryId.parse(id);
 const restoreReceipt = z.strictObject({ bookId: BookId, owner: z.string(), fingerprint: z.string() });
 export const indexSchema = z.strictObject({
   format: z.literal(1),
@@ -59,7 +69,20 @@ type Versioned<T> = { data: T; version: string };
 type IndexSnapshot = { data: BookIndex; version: string | null };
 type Context = Pick<CapabilityContext, "signal" | "assertCapabilityCurrent">;
 const bytes = (data: unknown) => Buffer.from(JSON.stringify(data) + "\n");
-const write = (path: string, data: unknown, expectedVersion: string | null): OpStep => ({ action: "write", path, bytes: bytes(data), expectedVersion });
+const write = (path: string, data: unknown, expectedVersion: string | null): OpStep => ({
+  action: "write",
+  path,
+  bytes: bytes(data),
+  expectedVersion,
+});
+
+// Facts shared by readers must never become a writable draft. change() clones the
+// previous snapshot before applying an operation.
+function freezeFacts(value: unknown) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return;
+  for (const child of Object.values(value)) freezeFacts(child);
+  Object.freeze(value);
+}
 
 const tails = new WeakMap<VaultFiles, Promise<void>>();
 
@@ -83,6 +106,8 @@ export class LedgerStore {
   private readonly operations: OperationLog;
   private pending?: { index: IndexSnapshot; bookId: string; state: Versioned<StoredBookState> | null };
   private recoveryRequired = false;
+  private cachedIndex?: IndexSnapshot;
+  private readonly books = new Map<string, Versioned<StoredBookState>>();
 
   constructor(
     readonly files: VaultFiles,
@@ -104,7 +129,9 @@ export class LedgerStore {
   }
 
   private inspectRecovery() {
-    this.recoveryRequired = this.operations.list().some(({ state }) => state === "prepared" || state === "needs_attention");
+    this.recoveryRequired = this.operations
+      .list()
+      .some(({ state }) => state === "prepared" || state === "needs_attention");
   }
 
   private requireReady() {
@@ -129,7 +156,14 @@ export class LedgerStore {
     this.requireReady();
     if (this.pending) return this.pending.index;
     const current = this.files.read(indexPath);
-    return current ? { data: indexSchema.parse(JSON.parse(current.bytes.toString("utf8"))), version: current.version } : { data: { format: 1, ids: [], activeBookId: null, restores: {} }, version: null };
+    const version = current?.version ?? null;
+    if (this.cachedIndex?.version === version) return this.cachedIndex;
+    const data: BookIndex = current
+      ? indexSchema.parse(JSON.parse(current.bytes.toString("utf8")))
+      : { format: 1, ids: [], activeBookId: null, restores: {} };
+    for (const id of this.books.keys()) if (!data.ids.includes(id)) this.books.delete(id);
+    this.cachedIndex = { data, version };
+    return this.cachedIndex;
   }
 
   private state(bookId: string): Versioned<StoredBookState> {
@@ -137,13 +171,23 @@ export class LedgerStore {
     if (this.pending?.bookId === bookId && this.pending.state) return this.pending.state;
     const saved = this.files.read(bookPath(bookId));
     if (!saved) throw new HuhuError("WRITE_PARTIAL", "缺少账本事实文件");
+    const cached = this.books.get(bookId);
+    if (cached?.version === saved.version) return cached;
     const state = stateSchema.parse(JSON.parse(saved.bytes.toString("utf8")));
     if (state.book.id !== bookId) throw new HuhuError("WRITE_PARTIAL", "账本文件与索引不一致");
-    return { data: state, version: saved.version };
+    freezeFacts(state);
+    const entry = { data: state, version: saved.version };
+    this.books.set(bookId, entry);
+    return entry;
+  }
+
+  readModel(bookId: string) {
+    const { data, version } = this.state(bookId);
+    return { state: { ...data, zone: this.zone() }, sourceVersion: version };
   }
 
   snapshot(bookId: string): BookState {
-    return { ...this.state(bookId).data, zone: this.zone() };
+    return this.readModel(bookId).state;
   }
 
   businessDate(zone: string): string {
@@ -152,14 +196,23 @@ export class LedgerStore {
 
   list(): BookList {
     const { data } = this.index();
-    return { books: data.ids.map((id) => this.snapshot(id).book), activeBookId: data.activeBookId, readOnly: this.files.readOnly };
+    return {
+      books: data.ids.map((id) => this.snapshot(id).book),
+      activeBookId: data.activeBookId,
+      readOnly: this.files.readOnly,
+    };
   }
 
   private emit(id: string, op: "created" | "updated" | "deleted") {
     this.events.publish("entity.changed", { kind: "ledger", id, op });
   }
 
-  private async transaction(context: Context, kind: string, steps: OpStep[], prior: NonNullable<LedgerStore["pending"]>) {
+  private async transaction(
+    context: Context,
+    kind: string,
+    steps: OpStep[],
+    prior: NonNullable<LedgerStore["pending"]>,
+  ) {
     this.pending = prior;
     const verify = () => this.requireWrite(context);
     try {
@@ -178,7 +231,8 @@ export class LedgerStore {
 
   private ensureName(name: string, except?: string) {
     const key = (value: string) => value.normalize("NFKC").toLowerCase();
-    if (this.list().books.some((book) => book.id !== except && key(book.name) === key(name))) throw errors.nameConflict(name);
+    if (this.list().books.some((book) => book.id !== except && key(book.name) === key(name)))
+      throw errors.nameConflict(name);
   }
 
   create(context: Context, input: z.infer<typeof CreateBook>): Promise<Book> {
@@ -186,8 +240,22 @@ export class LedgerStore {
       const index = this.index();
       this.ensureName(input.name);
       const { defaultCurrency, name, firstAccount } = input;
-      const book: Book = { id: randomUUID(), name, defaultCurrency, status: "active", schemaVersion: 1, revision: randomUUID() };
-      const account = LedgerAccount.parse({ id: randomUUID(), bookId: book.id, name: firstAccount.name, type: firstAccount.type, currency: defaultCurrency, status: "active" });
+      const book: Book = {
+        id: randomUUID(),
+        name,
+        defaultCurrency,
+        status: "active",
+        schemaVersion: 1,
+        revision: randomUUID(),
+      };
+      const account = LedgerAccount.parse({
+        id: randomUUID(),
+        bookId: book.id,
+        name: firstAccount.name,
+        type: firstAccount.type,
+        currency: defaultCurrency,
+        status: "active",
+      });
       const base = LedgerBalanceBase.parse({
         bookId: book.id,
         accountId: account.id,
@@ -197,7 +265,12 @@ export class LedgerStore {
       });
       const state = stateSchema.parse({ book, accounts: [account], bases: [base], records: [] });
       const next: BookIndex = { ...index.data, ids: [...index.data.ids, book.id], activeBookId: book.id };
-      await this.transaction(context, "ledger-book-create", [write(bookPath(book.id), state, null), write(indexPath, next, index.version)], { index, bookId: book.id, state: null });
+      await this.transaction(
+        context,
+        "ledger-book-create",
+        [write(bookPath(book.id), state, null), write(indexPath, next, index.version)],
+        { index, bookId: book.id, state: null },
+      );
       this.emit(book.id, "created");
       return book;
     });
@@ -209,7 +282,11 @@ export class LedgerStore {
     return receipt?.owner === owner && index.ids.includes(receipt.bookId) ? this.snapshot(receipt.bookId).book : null;
   }
 
-  restore(context: Context, input: { previewId: string; owner: string; fingerprint: string; name: string }, prepare: () => { state: StoredBookState; attachments: ReadonlyMap<string, Uint8Array> }): Promise<Book> {
+  restore(
+    context: Context,
+    input: { previewId: string; owner: string; fingerprint: string; name: string },
+    prepare: () => { state: StoredBookState; attachments: ReadonlyMap<string, Uint8Array> },
+  ): Promise<Book> {
     return this.enqueue(context, async () => {
       const index = this.index();
       const received = index.data.restores[input.previewId];
@@ -226,10 +303,23 @@ export class LedgerStore {
         ...index.data,
         ids: [...index.data.ids, book.id],
         activeBookId: book.id,
-        restores: { ...index.data.restores, [input.previewId]: { bookId: book.id, owner: input.owner, fingerprint: input.fingerprint } },
+        restores: {
+          ...index.data.restores,
+          [input.previewId]: { bookId: book.id, owner: input.owner, fingerprint: input.fingerprint },
+        },
       };
-      const steps: OpStep[] = [...attachments].map(([id, data]) => ({ action: "write", path: attachmentPath(book.id, id), bytes: Buffer.from(data), expectedVersion: null }));
-      await this.transaction(context, "ledger-restore", [...steps, write(bookPath(book.id), state, null), write(indexPath, next, index.version)], { index, bookId: book.id, state: null });
+      const steps: OpStep[] = [...attachments].map(([id, data]) => ({
+        action: "write",
+        path: attachmentPath(book.id, id),
+        bytes: Buffer.from(data),
+        expectedVersion: null,
+      }));
+      await this.transaction(
+        context,
+        "ledger-restore",
+        [...steps, write(bookPath(book.id), state, null), write(indexPath, next, index.version)],
+        { index, bookId: book.id, state: null },
+      );
       this.emit(book.id, "created");
       return book;
     });
@@ -241,14 +331,22 @@ export class LedgerStore {
       const book = this.snapshot(bookId).book;
       if (bookId !== index.data.activeBookId) {
         const next = { ...index.data, activeBookId: bookId };
-        await this.files.write(indexPath, bytes(next), { expectedVersion: index.version, beforeCommit: () => this.requireWrite(context) });
+        await this.files.write(indexPath, bytes(next), {
+          expectedVersion: index.version,
+          beforeCommit: () => this.requireWrite(context),
+        });
         this.emit(bookId, "updated");
       }
       return book;
     });
   }
 
-  change<T>(context: Context, bookId: string, expectedRevision: string, update: (state: BookState, steps: OpStep[]) => T): Promise<T> {
+  change<T>(
+    context: Context,
+    bookId: string,
+    expectedRevision: string,
+    update: (state: BookState, steps: OpStep[]) => T,
+  ): Promise<T> {
     return this.enqueue(context, async () => {
       const prior = this.state(bookId);
       this.assertRevision(prior.data.book, expectedRevision);
@@ -259,9 +357,17 @@ export class LedgerStore {
       const { zone: _zone, ...facts } = draft;
       const state = stateSchema.parse(facts);
       if (steps.length > 0) {
-        await this.transaction(context, "ledger-book-change", [...steps, write(bookPath(bookId), state, prior.version)], { index: this.index(), bookId, state: prior });
+        await this.transaction(
+          context,
+          "ledger-book-change",
+          [...steps, write(bookPath(bookId), state, prior.version)],
+          { index: this.index(), bookId, state: prior },
+        );
       } else {
-        await this.files.write(bookPath(bookId), bytes(state), { expectedVersion: prior.version, beforeCommit: () => this.requireWrite(context) });
+        await this.files.write(bookPath(bookId), bytes(state), {
+          expectedVersion: prior.version,
+          beforeCommit: () => this.requireWrite(context),
+        });
       }
       this.emit(bookId, "updated");
       return result;
@@ -306,11 +412,20 @@ export class LedgerStore {
         const expectedVersion = this.files.currentVersion(target);
         return expectedVersion === null ? [] : [{ action: "delete", path: target, expectedVersion }];
       });
-      await this.transaction(context, "ledger-book-remove", [{ action: "delete", path: bookPath(bookId), expectedVersion: state.version }, write(indexPath, { ...index.data, ids, activeBookId }, index.version), ...attachments], {
-        index,
-        bookId,
-        state,
-      });
+      await this.transaction(
+        context,
+        "ledger-book-remove",
+        [
+          { action: "delete", path: bookPath(bookId), expectedVersion: state.version },
+          write(indexPath, { ...index.data, ids, activeBookId }, index.version),
+          ...attachments,
+        ],
+        {
+          index,
+          bookId,
+          state,
+        },
+      );
       this.emit(bookId, "deleted");
       return { ok: true as const };
     });

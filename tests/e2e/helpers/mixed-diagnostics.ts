@@ -27,7 +27,14 @@ const watched = new Set([
 // Driver timestamps only. Keep pending and background calls, but never retain
 // request bodies, headers, URLs, response contents or transport error strings.
 export function observeMixedCalls(page: Page, elapsed: () => number) {
-  type Sample = { capability: string; start: number; headers?: number; status?: number; end?: number; outcome: "pending" | "finished" | "failed" };
+  type Sample = {
+    capability: string;
+    start: number;
+    headers?: number;
+    status?: number;
+    end?: number;
+    outcome: "pending" | "finished" | "failed";
+  };
   const active = new WeakMap<Request, Sample>();
   const samples: Sample[] = [];
   function start(request: Request) {
@@ -94,7 +101,16 @@ const reasons = new Set([
   "action-unavailable",
 ]);
 
-export function occurrenceStatus({ plan, occurrenceId, timing, actualAt, phase, state, reason, operationRef }: Occurrence) {
+export function occurrenceStatus({
+  plan,
+  occurrenceId,
+  timing,
+  actualAt,
+  phase,
+  state,
+  reason,
+  operationRef,
+}: Occurrence) {
   return {
     planId: plan.planId,
     revision: plan.revision,
@@ -126,23 +142,46 @@ export async function diagnoseReminder(page: Page, reminder: Reminder, record: (
     return value;
   }
   const plan = await observe("plan", async () => {
-    const row = await call<OwnedAutomationPlan["detail"] | null>(page, "automations.plans.read", { planId }, undefined, 60_000);
+    const row = await call<OwnedAutomationPlan["detail"] | null>(
+      page,
+      "automations.plans.read",
+      { planId },
+      undefined,
+      60_000,
+    );
     if (!row) return null;
     const { revision, intent, state, availability, nextAt, lastOccurrence } = row;
     return { revision, intent, state, availability, nextAt, lastOccurrence };
   });
   const history = await observe("history", async () => {
-    const result = await call<{ occurrences: Occurrence[]; nextCursor: string | null }>(page, "automations.plans.history", { planId, limit: 2 }, undefined, 60_000);
+    const result = await call<{ occurrences: Occurrence[]; nextCursor: string | null }>(
+      page,
+      "automations.plans.history",
+      { planId, limit: 2 },
+      undefined,
+      60_000,
+    );
     return { rows: result.occurrences.map(occurrenceStatus), more: result.nextCursor !== null };
   });
   const occurrenceId = history?.rows[0]?.occurrenceId ?? plan?.lastOccurrence?.occurrenceId;
   if (!occurrenceId) return;
   await observe("occurrence", async () => {
-    const detail = await call<{ occurrence: Occurrence; effects: Effect[] } | null>(page, "automations.plans.readOccurrence", { occurrenceId }, undefined, 60_000);
+    const detail = await call<{ occurrence: Occurrence; effects: Effect[] } | null>(
+      page,
+      "automations.plans.readOccurrence",
+      { occurrenceId },
+      undefined,
+      60_000,
+    );
     if (!detail) return null;
     return {
       occurrence: occurrenceStatus(detail.occurrence),
-      effects: detail.effects.map(({ occurrenceId, operationRef, state, domainRef }) => ({ occurrenceId, operationRef, state, notification: domainRef?.kind === "notification" })),
+      effects: detail.effects.map(({ occurrenceId, operationRef, state, domainRef }) => ({
+        occurrenceId,
+        operationRef,
+        state,
+        notification: domainRef?.kind === "notification",
+      })),
     };
   });
 }

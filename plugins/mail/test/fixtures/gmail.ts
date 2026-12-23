@@ -25,7 +25,12 @@ export function gmailFixture(email: string, access: () => string | undefined) {
     state,
     add(id: string, order: number, labels = ["INBOX", "UNREAD"]) {
       const mime = `From: Fixture User <reader@example.invalid>\r\nTo: ${email}\r\nBcc: blind@example.invalid\r\nMessage-ID: <${id}@example.invalid>\r\nSubject: Gmail ${id}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nmail-body-${id}!\r\n`;
-      const message = { id, labelIds: labels, internalDate: String(Date.UTC(2026, 10, 21) + order * 1000), raw: Buffer.from(mime).toString("base64url") };
+      const message = {
+        id,
+        labelIds: labels,
+        internalDate: String(Date.UTC(2026, 10, 21) + order * 1000),
+        raw: Buffer.from(mime).toString("base64url"),
+      };
       messages.set(id, message);
       return message;
     },
@@ -52,8 +57,15 @@ export function gmailFixture(email: string, access: () => string | undefined) {
         const limit = Number(query.get("maxResults"));
         expect(limit).toBe(25);
         const offset = Number(page ?? 0);
-        const ids = [...messages.values()].filter(({ labelIds }) => labelIds.includes("INBOX") && !labelIds.includes("TRASH") && !labelIds.includes("SPAM")).sort((a, b) => b.internalDate.localeCompare(a.internalDate));
-        return json(200, { messages: ids.slice(offset, offset + limit).map(({ id }) => ({ id })), ...(offset + limit < ids.length && { nextPageToken: String(offset + limit) }) });
+        const ids = [...messages.values()]
+          .filter(
+            ({ labelIds }) => labelIds.includes("INBOX") && !labelIds.includes("TRASH") && !labelIds.includes("SPAM"),
+          )
+          .sort((a, b) => b.internalDate.localeCompare(a.internalDate));
+        return json(200, {
+          messages: ids.slice(offset, offset + limit).map(({ id }) => ({ id })),
+          ...(offset + limit < ids.length && { nextPageToken: String(offset + limit) }),
+        });
       }
       if (route === "history") {
         if (page && state.failPage === page) return json(503, {});

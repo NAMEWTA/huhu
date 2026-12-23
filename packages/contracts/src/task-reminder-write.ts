@@ -8,7 +8,8 @@ export function uncertainPlanWriteOutcome(code: string, outcome: unknown): boole
   return outcome === "unknown" || ["INTERNAL", "UNAUTHENTICATED", "WRITE_PARTIAL"].includes(code);
 }
 
-export const futureReminderTime = (scheduledFor: string | null) => scheduledFor !== null && Date.parse(scheduledFor) > Date.now();
+export const futureReminderTime = (scheduledFor: string | null) =>
+  scheduledFor !== null && Date.parse(scheduledFor) > Date.now();
 
 type TaskReminderDraft = { taskId: string; scheduledFor: string; startPaused?: true };
 type TaskReminderIntent = TaskReminderDraft & { intentId: string };
@@ -17,7 +18,10 @@ type Call = <T>(capability: string, input: unknown, options?: { write: true; ide
 type CapabilityFailure = Error & { code: string; details?: Record<string, unknown> | undefined };
 
 /** One reminder creation intent, shared by the task detail and the automation center. */
-export function createTaskReminderWrite(newIntent: () => string, CapabilityError: abstract new (...args: never[]) => CapabilityFailure) {
+export function createTaskReminderWrite(
+  newIntent: () => string,
+  CapabilityError: abstract new (...args: never[]) => CapabilityFailure,
+) {
   let state: ReminderWriteState = { pending: null, error: "", busy: false };
   const listeners = new Set<() => void>();
   const update = (patch: Partial<ReminderWriteState>) => {
@@ -57,13 +61,23 @@ export function createTaskReminderWrite(newIntent: () => string, CapabilityError
         );
         if (result.outcome !== "completed") {
           const error = result.outcome === "not-accepted" ? result.error : null;
-          update({ pending: null, error: error?.kind === "field-validation" ? error.fields.map((f) => f.message).join("；") : "原提醒未创建，请检查任务、时间和权限。" });
+          update({
+            pending: null,
+            error:
+              error?.kind === "field-validation"
+                ? error.fields.map((f) => f.message).join("；")
+                : "原提醒未创建，请检查任务、时间和权限。",
+          });
           return null;
         }
         update({ pending: null });
         return result.plan;
       } catch (failure) {
-        if (failure instanceof CapabilityError && !uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"])) update({ pending: null });
+        if (
+          failure instanceof CapabilityError &&
+          !uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"])
+        )
+          update({ pending: null });
         update({ error: failure instanceof Error ? failure.message : "暂时无法确认提醒是否已保存。" });
         return null;
       } finally {

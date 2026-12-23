@@ -23,7 +23,13 @@ describe("分词", () => {
 describe("全文检索", () => {
   function build() {
     const ix = new SearchIndex();
-    ix.upsert({ path: "n/研究摘要.md", kind: "note", title: "研究摘要", body: "整理本周的研究进展与实验结果", tags: "工作" });
+    ix.upsert({
+      path: "n/研究摘要.md",
+      kind: "note",
+      title: "研究摘要",
+      body: "整理本周的研究进展与实验结果",
+      tags: "工作",
+    });
     ix.upsert({ path: "n/readme.md", kind: "note", title: "Readme", body: "Hello world project overview", tags: "" });
     ix.upsert({ path: "Tasks/整理--task-1.md", kind: "task", title: "整理文档", body: "", tags: "" });
     return ix;
@@ -63,7 +69,8 @@ describe("全文检索", () => {
       }
       const allowed = new Set(visible.map(({ path }) => path));
       const allow = (path: string) => allowed.has(path);
-      const query = (index: SearchIndex, filter?: typeof allow) => index.query("研究 主题 不存在", { kind: "note", limit: 2, relaxed: true, ...(filter && { allow: filter }) });
+      const query = (index: SearchIndex, filter?: typeof allow) =>
+        index.query("研究 主题 不存在", { kind: "note", limit: 2, relaxed: true, ...(filter && { allow: filter }) });
       const initial = query(expected);
       expect(initial.map(({ path }) => path)).toEqual(["z.md", "a.md"]);
       expect(query(ix, allow)).toEqual(initial);

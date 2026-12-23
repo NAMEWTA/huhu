@@ -1,7 +1,7 @@
 import { Disclosure } from "@huhu/ui/controls";
 import { createElement, Fragment, type ReactNode } from "react";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../shared/mail-html-tree.js";
 
 const containers = new Set([
   "a",
@@ -45,13 +45,19 @@ function externalLink(value: string | undefined) {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return ["https:", "http:", "mailto:"].includes(url.protocol) && !url.username && !url.password ? url.href : undefined;
+    return ["https:", "http:", "mailto:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function prepareMailHtml(html: string, link: (href: string, children: ReactNode) => ReactNode, images?: ReadonlyMap<string, string>) {
+export function prepareMailHtml(
+  html: string,
+  link: (href: string, children: ReactNode) => ReactNode,
+  images?: ReadonlyMap<string, string>,
+) {
   // This parser builds a data tree without a browser document or any resource loading.
   const fragment = parseFragment(html);
   const text: string[] = [];

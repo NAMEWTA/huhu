@@ -20,8 +20,22 @@ export function modelInputCost(messages: readonly ModelMessage[]) {
   return messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 12, 8);
 }
 export type KnowledgeModelDefinition = { endpoint: string; model: string };
-export type KnowledgeModelBudget = { maxInputTokens: number; maxOutputTokens: number; maxTotalTokens: number; maxCalls: number; maxRetries: number; maxMs: number; timeoutMs: number; maxResponseBytes: number };
-export type ModelFailure = Exclude<ModelTransportResult, { ok: true }>["reason"] | "budget" | "configuration" | "schema" | "finish";
+export type KnowledgeModelBudget = {
+  maxInputTokens: number;
+  maxOutputTokens: number;
+  maxTotalTokens: number;
+  maxCalls: number;
+  maxRetries: number;
+  maxMs: number;
+  timeoutMs: number;
+  maxResponseBytes: number;
+};
+export type ModelFailure =
+  | Exclude<ModelTransportResult, { ok: true }>["reason"]
+  | "budget"
+  | "configuration"
+  | "schema"
+  | "finish";
 
 export class KnowledgeModelError extends Error {
   constructor(readonly reason: ModelFailure) {
@@ -53,7 +67,12 @@ export class KnowledgeModel {
     if (!endpoint || (endpoint.startsWith("https:") && !this.key)) throw new KnowledgeModelError("configuration");
     for (let retry = 0; ; retry++) {
       if (this.lifetime.aborted) throw new KnowledgeModelError(this.signal.aborted ? "cancelled" : "timeout");
-      if (input > this.budget.maxInputTokens || output > this.budget.maxOutputTokens || this.attempts >= this.budget.maxCalls || this.charged + this.reserved + input + output > this.budget.maxTotalTokens) {
+      if (
+        input > this.budget.maxInputTokens ||
+        output > this.budget.maxOutputTokens ||
+        this.attempts >= this.budget.maxCalls ||
+        this.charged + this.reserved + input + output > this.budget.maxTotalTokens
+      ) {
         throw new KnowledgeModelError("budget");
       }
       const remaining = this.deadline - this.now();
@@ -85,7 +104,11 @@ export class KnowledgeModel {
 
   private reconcile(usage: Usage, request: { input: number; output: number; reservation: number }) {
     const completion = usage.completion_tokens;
-    if (usage.prompt_tokens > request.input || completion > request.output || usage.total_tokens !== usage.prompt_tokens + completion) {
+    if (
+      usage.prompt_tokens > request.input ||
+      completion > request.output ||
+      usage.total_tokens !== usage.prompt_tokens + completion
+    ) {
       throw new KnowledgeModelError("budget");
     }
     this.charged -= request.reservation - usage.total_tokens;
@@ -97,14 +120,25 @@ export class KnowledgeModel {
 
   async complete<T>(messages: ModelMessage[], schema: z.ZodType<T>, output = this.budget.maxOutputTokens): Promise<T> {
     const input = modelInputCost(messages);
-    const request = await this.request({ model: this.config.model, messages, stream: false, max_tokens: output, response_format: { type: "json_object" } }, input, output);
+    const request = await this.request(
+      {
+        model: this.config.model,
+        messages,
+        stream: false,
+        max_tokens: output,
+        response_format: { type: "json_object" },
+      },
+      input,
+      output,
+    );
     const parsed = completion.safeParse(request.value);
     if (!parsed.success) throw new KnowledgeModelError("schema");
     this.reconcile(parsed.data.usage, request);
     const { finish_reason, message } = parsed.data.choices[0];
     if (finish_reason !== "stop" || message.refusal) throw new KnowledgeModelError("finish");
     if (Buffer.byteLength(message.content) > request.output) throw new KnowledgeModelError("budget");
-    if (!safeKnowledgeText(message.content) || (this.key && message.content.includes(this.key))) throw new KnowledgeModelError("schema");
+    if (!safeKnowledgeText(message.content) || (this.key && message.content.includes(this.key)))
+      throw new KnowledgeModelError("schema");
     try {
       return schema.parse(JSON.parse(message.content));
     } catch {

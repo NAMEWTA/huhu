@@ -33,7 +33,10 @@ export function SudoFiles({ session }: { session: FileSession }) {
     () => () => {
       active.current?.abort();
       const id = authenticated.current;
-      if (id) void engine.call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId: id }, { write: true }).catch(() => undefined);
+      if (id)
+        void engine
+          .call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId: id }, { write: true })
+          .catch(() => undefined);
     },
     [engine, fileSessionId],
   );
@@ -44,7 +47,11 @@ export function SudoFiles({ session }: { session: FileSession }) {
     setError("");
     setBusy(true);
     try {
-      const { available } = await engine.call<{ available: boolean }>("ssh.fileSessions.sudo.probe", { fileSessionId: session.fileSessionId }, { signal: pending.signal });
+      const { available } = await engine.call<{ available: boolean }>(
+        "ssh.fileSessions.sudo.probe",
+        { fileSessionId: session.fileSessionId },
+        { signal: pending.signal },
+      );
       if (!available) {
         setShowPassword(true);
         setError("无法免口令启动系统 sftp-server。若此主机要求 sudo 口令，可在此输入一次。");
@@ -70,9 +77,15 @@ export function SudoFiles({ session }: { session: FileSession }) {
     setBusy(true);
     setError("");
     try {
-      const { sudoSessionId } = await engine.call<{ sudoSessionId: string }>("ssh.fileSessions.sudo.authenticate", { fileSessionId, password }, { write: true, signal: pending.signal });
+      const { sudoSessionId } = await engine.call<{ sudoSessionId: string }>(
+        "ssh.fileSessions.sudo.authenticate",
+        { fileSessionId, password },
+        { write: true, signal: pending.signal },
+      );
       if (pending.signal.aborted) {
-        void engine.call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId }, { write: true }).catch(() => undefined);
+        void engine
+          .call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId }, { write: true })
+          .catch(() => undefined);
         return;
       }
       authenticated.current = sudoSessionId;
@@ -94,7 +107,10 @@ export function SudoFiles({ session }: { session: FileSession }) {
     authenticated.current = undefined;
     setSudoSessionId(undefined);
     setShowPassword(false);
-    if (id) void engine.call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId: id }, { write: true }).catch(() => undefined);
+    if (id)
+      void engine
+        .call("ssh.fileSessions.sudo.close", { fileSessionId, sudoSessionId: id }, { write: true })
+        .catch(() => undefined);
     setPath("");
     setDirectory(undefined);
     setEditing(undefined);
@@ -139,7 +155,13 @@ export function SudoFiles({ session }: { session: FileSession }) {
     try {
       const root = await bridge?.pickOpenPath("directory");
       if (!root || scope.signal.aborted) return;
-      setLocal(await engine.call<FileDirectory>("ssh.fileSessions.localList", { fileSessionId: session.fileSessionId, parts: [], root }, { signal: scope.signal }));
+      setLocal(
+        await engine.call<FileDirectory>(
+          "ssh.fileSessions.localList",
+          { fileSessionId: session.fileSessionId, parts: [], root },
+          { signal: scope.signal },
+        ),
+      );
       setSelectedLocal([]);
     } catch (error) {
       setError(error instanceof Error ? error.message : "无法读取本机目录");
@@ -176,7 +198,13 @@ export function SudoFiles({ session }: { session: FileSession }) {
     setError("");
     setBusy(true);
     try {
-      setDeleting(await engine.call<FileProperties>("ssh.fileSessions.sudo.properties", { ...bound, path: target }, { signal: scope.signal }));
+      setDeleting(
+        await engine.call<FileProperties>(
+          "ssh.fileSessions.sudo.properties",
+          { ...bound, path: target },
+          { signal: scope.signal },
+        ),
+      );
     } catch (error) {
       setError(error instanceof Error ? error.message : "无法检查删除目标");
     } finally {
@@ -189,7 +217,11 @@ export function SudoFiles({ session }: { session: FileSession }) {
     setError("");
     setBusy(true);
     try {
-      await engine.call("ssh.fileSessions.sudo.delete", { ...bound, path: deleting.path, expectedRevision: deleting.revision }, { write: true, signal: scope.signal });
+      await engine.call(
+        "ssh.fileSessions.sudo.delete",
+        { ...bound, path: deleting.path, expectedRevision: deleting.revision },
+        { write: true, signal: scope.signal },
+      );
       setDeleting(undefined);
       if (directory) void open(directory.path, "directory");
     } catch (error) {
@@ -199,7 +231,8 @@ export function SudoFiles({ session }: { session: FileSession }) {
     }
   }
 
-  const updateSelection = (current: string[], name: string, checked: boolean) => (checked ? [...current, name] : current.filter((item) => item !== name));
+  const updateSelection = (current: string[], name: string, checked: boolean) =>
+    checked ? [...current, name] : current.filter((item) => item !== name);
   return (
     <section aria-label="sudo 文件操作" className="hu-stack">
       {scope ? (
@@ -259,7 +292,9 @@ export function SudoFiles({ session }: { session: FileSession }) {
                         type="checkbox"
                         disabled={busy || (selectedLocal.length >= 32 && !selectedLocal.includes(name))}
                         checked={selectedLocal.includes(name)}
-                        onChange={(event) => setSelectedLocal(updateSelection(selectedLocal, name, event.currentTarget.checked))}
+                        onChange={(event) =>
+                          setSelectedLocal(updateSelection(selectedLocal, name, event.currentTarget.checked))
+                        }
                       />
                     </label>
                   ))}
@@ -278,7 +313,9 @@ export function SudoFiles({ session }: { session: FileSession }) {
                         type="checkbox"
                         disabled={busy || (selectedRemote.length >= 32 && !selectedRemote.includes(name))}
                         checked={selectedRemote.includes(name)}
-                        onChange={(event) => setSelectedRemote(updateSelection(selectedRemote, name, event.currentTarget.checked))}
+                        onChange={(event) =>
+                          setSelectedRemote(updateSelection(selectedRemote, name, event.currentTarget.checked))
+                        }
                       />
                     </label>
                   ))}
@@ -334,13 +371,32 @@ export function SudoFiles({ session }: { session: FileSession }) {
             }
           </DialogPresence>
           <DialogPresence>
-            {(presentation) => editing && <RemoteTextEditor presentation={presentation} session={session} initial={editing} sudoSignal={scope.signal} sudoSessionId={sudoSessionId} onClose={() => setEditing(undefined)} />}
+            {(presentation) =>
+              editing && (
+                <RemoteTextEditor
+                  presentation={presentation}
+                  session={session}
+                  initial={editing}
+                  sudoSignal={scope.signal}
+                  sudoSessionId={sudoSessionId}
+                  onClose={() => setEditing(undefined)}
+                />
+              )
+            }
           </DialogPresence>
         </>
       ) : showPassword ? (
         <form className="ssh-workspace-controls" onSubmit={(event) => void authenticate(event)}>
           <label htmlFor={passwordId}>原主机 sudo 口令</label>
-          <input id={passwordId} name="password" type="password" autoComplete="off" maxLength={4096} required disabled={busy} />
+          <input
+            id={passwordId}
+            name="password"
+            type="password"
+            autoComplete="off"
+            maxLength={4096}
+            required
+            disabled={busy}
+          />
           <Button type="submit" loading={busy}>
             一次性认证
           </Button>

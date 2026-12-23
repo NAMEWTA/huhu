@@ -1,13 +1,34 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  utimesSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, type FileChange } from "../src/index.js";
+import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, VaultIndex, type FileChange } from "../src/index.js";
+
+const coarse = vi.hoisted(() => new Set<string>());
 
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
-  return { ...fs, readFileSync: vi.fn(fs.readFileSync) };
+  return {
+    ...fs,
+    readFileSync: vi.fn(fs.readFileSync),
+    lstatSync: (...args: Parameters<typeof fs.lstatSync>) => {
+      const st = fs.lstatSync(...args);
+      if (st && coarse.has(String(args[0])) && "mtimeNs" in st)
+        Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      return st;
+    },
+  };
 });
 
 const dirs: string[] = [];
@@ -22,7 +43,15 @@ async function setup(opts: { forcePolling?: boolean } = {}) {
   const receipts = new ReceiptLog();
   const seen: FileChange[] = [];
   const degraded: string[] = [];
-  const w = new VaultWatcher({ root, receipts, batchMs: 50, pollMs: 100000, ...opts, onChanges: (c) => seen.push(...c), onDegraded: (r) => degraded.push(r) });
+  const w = new VaultWatcher({
+    root,
+    receipts,
+    batchMs: 50,
+    pollMs: 100000,
+    ...opts,
+    onChanges: (c) => seen.push(...c),
+    onDegraded: (r) => degraded.push(r),
+  });
   watchers.push(w);
   await w.start();
   return { root, receipts, seen, degraded, w };
@@ -60,7 +89,10 @@ test.each(["native", "polling"] as const)("系统回收站立即还原同一文�
     renameSync(files.abs(original), saved);
     return true;
   });
-  expect(await deletion.remove(relative, { owner: "desktop" })).toMatchObject({ status: "removed", disposition: "trash" });
+  expect(await deletion.remove(relative, { owner: "desktop" })).toMatchObject({
+    status: "removed",
+    disposition: "trash",
+  });
   renameSync(saved, files.abs(relative));
   if (mode === "polling") w.poll();
   else await until(() => seen.length > 0);
@@ -80,7 +112,13 @@ describe("目录变化（A05）", () => {
     const backend = vi.spyOn(parcelWatcher, "subscribe");
     backend.mockResolvedValueOnce({ unsubscribe: async () => {} });
     try {
-      const w = new VaultWatcher({ root, receipts: new ReceiptLog(), batchMs: 5, onChanges: (changes) => received.push(...changes), onDirChanges: (paths) => dirChanges.push(...paths) });
+      const w = new VaultWatcher({
+        root,
+        receipts: new ReceiptLog(),
+        batchMs: 5,
+        onChanges: (changes) => received.push(...changes),
+        onDirChanges: (paths) => dirChanges.push(...paths),
+      });
       watchers.push(w);
       await w.start();
       expect(backend.mock.calls[0]?.[2]?.backend).toBe(process.platform === "win32" ? "windows" : undefined);
@@ -99,7 +137,14 @@ describe("目录变化（A05）", () => {
     dirs.push(root);
     const dirChanges: string[] = [];
     const files: FileChange[] = [];
-    const w = new VaultWatcher({ root, receipts: new ReceiptLog(), batchMs: 50, pollMs: 100000, onChanges: (c) => files.push(...c), onDirChanges: (p) => dirChanges.push(...p) });
+    const w = new VaultWatcher({
+      root,
+      receipts: new ReceiptLog(),
+      batchMs: 50,
+      pollMs: 100000,
+      onChanges: (c) => files.push(...c),
+      onDirChanges: (p) => dirChanges.push(...p),
+    });
     watchers.push(w);
     await w.start();
     mkdirSync(path.join(root, "新目录"));
@@ -116,7 +161,10 @@ describe("原生监听", () => {
   test("原生监听已被内核移除时仍能关闭，且重复关闭不会再次退订", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "huhu-wt-"));
     dirs.push(root);
-    const unsubscribe = vi.fn<() => Promise<void>>().mockResolvedValue(undefined).mockRejectedValueOnce(new Error("Unable to remove watcher: Invalid argument"));
+    const unsubscribe = vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValue(undefined)
+      .mockRejectedValueOnce(new Error("Unable to remove watcher: Invalid argument"));
     const backend = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe });
     try {
       const w = new VaultWatcher({ root, receipts: new ReceiptLog(), onChanges: () => {} });
@@ -248,6 +296,136 @@ describe("原生监听", () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(seen.map((c) => c.path)).toEqual(["visible.md"]);
   });
+});
+
+test("原生订阅先于单次枚举，首建中的同尺寸同时间写、删除和改名均补齐", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-wt-"));
+  dirs.push(root);
+  const file = path.join(root, "a.md");
+  const before = path.join(root, "before.md");
+  const after = path.join(root, "after.md");
+  const stamp = new Date(1700000000000);
+  writeFileSync(file, "old");
+  utimesSync(file, stamp, stamp);
+  writeFileSync(before, "move");
+  const seen: FileChange[] = [];
+  let send!: Parameters<typeof parcelWatcher.subscribe>[1];
+  const unsubscribe = vi.fn(async () => {});
+  const backend = vi.spyOn(parcelWatcher, "subscribe").mockImplementationOnce(async (_, cb) => {
+    send = cb;
+    writeFileSync(path.join(root, "early.md"), "early");
+    cb(null, [{ type: "create", path: path.join(realpathSync(root), "early.md") }]);
+    return { unsubscribe };
+  });
+  const w = new VaultWatcher({ root, receipts: new ReceiptLog(), onChanges: (changes) => seen.push(...changes) });
+  watchers.push(w);
+  try {
+    vi.mocked(readFileSync).mockClear();
+    await w.start(async (snap) => {
+      expect(snap.has("early.md")).toBe(true);
+      if (snap.get("a.md")?.identity) expect(vi.mocked(readFileSync).mock.calls.some(([p]) => p === file)).toBe(false);
+      writeFileSync(file, "new");
+      utimesSync(file, stamp, stamp);
+      renameSync(before, after);
+      const real = realpathSync(root);
+      send(null, [
+        { type: "update", path: path.join(real, "a.md") },
+        { type: "delete", path: path.join(real, "before.md") },
+        { type: "create", path: path.join(real, "after.md") },
+      ]);
+      expect(seen).toEqual([]);
+      return true;
+    });
+    expect(seen).toEqual(
+      expect.arrayContaining([
+        { change: "modified", path: "a.md" },
+        { change: "renamed", path: "after.md", from: "before.md" },
+        { change: "created", path: "early.md" },
+      ]),
+    );
+  } finally {
+    backend.mockRestore();
+    await w.close();
+  }
+  expect(unsubscribe).toHaveBeenCalledOnce();
+});
+
+test("原生订阅失败后轮询检出恢复原时间的同尺寸改写", async () => {
+  const backend = vi.spyOn(parcelWatcher, "subscribe").mockRejectedValueOnce(new Error("no watches"));
+  try {
+    const { root, w, seen } = await setup();
+    expect(w.mode).toBe("polling");
+    const file = path.join(root, "a.md");
+    const stamp = new Date(1700000000000);
+    writeFileSync(file, "old");
+    utimesSync(file, stamp, stamp);
+    w.poll();
+    await new Promise((r) => setTimeout(r, 20));
+    writeFileSync(file, "new");
+    utimesSync(file, stamp, stamp);
+    w.poll();
+    expect(seen.map((c) => c.change)).toEqual(["created", "modified"]);
+  } finally {
+    backend.mockRestore();
+  }
+});
+
+test.each([true, false])("无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 %s", async (forcePolling) => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-gap-"));
+  dirs.push(root);
+  const file = path.join(root, "a.md");
+  writeFileSync(file, "oldword");
+  coarse.add(file);
+  const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
+  const ix = new VaultIndex(root);
+  const seen: FileChange[] = [];
+  const w = new VaultWatcher({
+    root,
+    forcePolling,
+    receipts: new ReceiptLog(),
+    onChanges: (changes) => {
+      seen.push(...changes);
+      ix.applyChanges(changes);
+    },
+  });
+  try {
+    await w.start((snap) => ix.build(undefined, snap));
+    expect(ix.query("oldword").hits).toHaveLength(1);
+    writeFileSync(file, "newword");
+    w.poll();
+    w.poll();
+    expect(seen).toEqual([{ path: "a.md", change: "modified" }]);
+    expect(ix.query("oldword").hits).toHaveLength(0);
+    expect(ix.query("newword").hits).toMatchObject([{ path: "a.md" }]);
+  } finally {
+    native.mockRestore();
+    coarse.delete(file);
+    await w.close();
+    await ix.close();
+  }
+});
+
+test("首建和退订同时失败保留原始原因，关闭不二次退订", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-dual-"));
+  dirs.push(root);
+  const primary = new Error("build"),
+    cleanup = new Error("unsubscribe");
+  const unsubscribe = vi.fn(async () => {
+    throw cleanup;
+  });
+  const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe });
+  const w = new VaultWatcher({ root, receipts: new ReceiptLog(), onChanges: () => {} });
+  try {
+    await expect(
+      w.start(async () => {
+        throw primary;
+      }),
+    ).rejects.toMatchObject({ cause: primary, errors: [primary, cleanup] });
+    await w.close();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  } finally {
+    native.mockRestore();
+  }
 });
 
 describe("轮询回退", () => {

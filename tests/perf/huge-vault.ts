@@ -17,7 +17,10 @@ export interface HugeVaultInfo {
   notes: number;
 }
 
-export function createHugeVault(root: string, o: { sections?: number; perSection?: number; flat?: number } = {}): HugeVaultInfo {
+export function createHugeVault(
+  root: string,
+  o: { sections?: number; perSection?: number; flat?: number } = {},
+): HugeVaultInfo {
   const sections = o.sections ?? 100;
   const perSection = o.perSection ?? 800;
   const flat = o.flat ?? 25_000;

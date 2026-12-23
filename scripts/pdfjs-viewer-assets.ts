@@ -80,7 +80,10 @@ export function createPdfjsViewerAssetsPlugin(workspaceRoot: string): Plugin {
         }
         response.statusCode = 200;
         response.setHeader("Content-Length", size);
-        response.setHeader("Content-Type", extname(filePath) === ".wasm" ? "application/wasm" : "application/octet-stream");
+        response.setHeader(
+          "Content-Type",
+          extname(filePath) === ".wasm" ? "application/wasm" : "application/octet-stream",
+        );
         if (request.method === "HEAD") {
           response.end();
           return;

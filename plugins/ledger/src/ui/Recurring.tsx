@@ -1,11 +1,32 @@
-import { ledgerBusinessDate, ledgerDecimalToMinor, PlanMutationResultSchema, type PlanOperationInput } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
+import {
+  ledgerBusinessDate,
+  ledgerDecimalToMinor,
+  PlanMutationResultSchema,
+  type PlanOperationInput,
+} from "@huhu/contracts";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  CalendarDateField,
+  DataTable,
+  Dialog,
+  Select,
+  SwipeCategoryBar,
+} from "@huhu/ui";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
-import { RecurringInput, recurringLabels, type RecurringList, type RecurringPeriod, type RecurringPreview } from "../shared/recurring.js";
+import {
+  RecurringInput,
+  recurringLabels,
+  type RecurringList,
+  type RecurringPeriod,
+  type RecurringPreview,
+} from "../shared/recurring.js";
 import { LedgerLayout } from "./LedgerLayout.js";
 import type { CycleTarget } from "./OverviewActivity.js";
 import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
@@ -13,7 +34,15 @@ import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primit
 type PlanSummary = NonNullable<RecurringList["rows"][number]["plan"]>;
 type PlanWrite = PlanOperationInput & { operation: "delete" | "pause" | "resume" };
 
-function PeriodReceipts({ periods, busy, onRetry }: { periods: RecurringPeriod[]; busy: boolean; onRetry: ((id: string) => void) | undefined }) {
+function PeriodReceipts({
+  periods,
+  busy,
+  onRetry,
+}: {
+  periods: RecurringPeriod[];
+  busy: boolean;
+  onRetry: ((id: string) => void) | undefined;
+}) {
   const failed = periods.filter((period) => period.state === "failed");
   const generated = periods.filter((period) => period.state === "generated");
   return (
@@ -38,7 +67,8 @@ function PeriodReceipts({ periods, busy, onRetry }: { periods: RecurringPeriod[]
           <ul>
             {generated.map((period) => (
               <li key={period.periodId}>
-                <time dateTime={period.date}>{period.date}</time> · 已生成 {period.recordId && <code>{period.recordId}</code>}
+                <time dateTime={period.date}>{period.date}</time> · 已生成{" "}
+                {period.recordId && <code>{period.recordId}</code>}
               </li>
             ))}
           </ul>
@@ -137,17 +167,28 @@ export function LedgerRecurringPage({
     const reply = await action.run<typeof PlanMutationResultSchema._output>(`automations.plans.${operation}`, input);
     if (!reply) return;
     setPending(null);
-    if (reply.outcome === "not-accepted") action.setError(reply.error.kind === "revision-conflict" ? "计划已变化，请重新核对。" : "当前计划无法执行此操作。");
+    if (reply.outcome === "not-accepted")
+      action.setError(
+        reply.error.kind === "revision-conflict" ? "计划已变化，请重新核对。" : "当前计划无法执行此操作。",
+      );
     if (reply.outcome === "completed") {
       setDeleting(undefined);
-      setFeedback(operation === "resume" ? "原计划已启用。" : operation === "delete" ? "原计划已删除。" : "原计划已暂停。");
+      setFeedback(
+        operation === "resume" ? "原计划已启用。" : operation === "delete" ? "原计划已删除。" : "原计划已暂停。",
+      );
     }
   }
 
   async function retry(ruleId: string, periodId: string) {
     if (!result.data) return;
-    const period = await action.run<RecurringPeriod>("ledger.recurring.retry", { bookId: book.id, ruleId, periodId, expectedRevision: result.data.revision });
-    if (period) setFeedback(period.state === "generated" ? `${period.date} 期次已生成` : (period.error ?? "期次仍无法生成"));
+    const period = await action.run<RecurringPeriod>("ledger.recurring.retry", {
+      bookId: book.id,
+      ruleId,
+      periodId,
+      expectedRevision: result.data.revision,
+    });
+    if (period)
+      setFeedback(period.state === "generated" ? `${period.date} 期次已生成` : (period.error ?? "期次仍无法生成"));
   }
 
   const fixedCycles = (
@@ -157,7 +198,9 @@ export function LedgerRecurringPage({
       </h2>
       {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
       {result.isPending ? <Banner tone="blue">正在读取固定收支…</Banner> : null}
-      {result.error || (!draft && !deleting && action.error) ? <Banner tone="danger">{result.error?.message ?? action.error}</Banner> : null}
+      {result.error || (!draft && !deleting && action.error) ? (
+        <Banner tone="danger">{result.error?.message ?? action.error}</Banner>
+      ) : null}
       {pending && !deleting ? (
         <Button disabled={action.working} onClick={() => void writePlan(pending)}>
           核对原计划操作
@@ -177,12 +220,21 @@ export function LedgerRecurringPage({
               id: "title",
               header: "名称",
               cell: ({ rule }) => (
-                <h3 ref={rule.id === linkedRow ? linkedHeading : undefined} tabIndex={rule.id === linkedRow ? -1 : undefined}>
+                <h3
+                  ref={rule.id === linkedRow ? linkedHeading : undefined}
+                  tabIndex={rule.id === linkedRow ? -1 : undefined}
+                >
                   {rule.title}
                 </h3>
               ),
             },
-            { id: "amount", header: "金额", compact: true, format: "amount", cell: ({ rule }) => displayMoney(rule.amountMinor, rule.currency) },
+            {
+              id: "amount",
+              header: "金额",
+              compact: true,
+              format: "amount",
+              cell: ({ rule }) => displayMoney(rule.amountMinor, rule.currency),
+            },
             {
               id: "frequency",
               header: "频率",
@@ -192,8 +244,29 @@ export function LedgerRecurringPage({
                 </>
               ),
             },
-            { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : "时间暂不可用"}` : "暂无下次") },
-            { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.state === "retired" ? "已删除" : plan?.intent === "enabled" ? "已启用" : plan ? "已暂停" : "计划待核对"}</Badge> },
+            {
+              id: "next",
+              header: "下次日期",
+              cell: ({ plan }) =>
+                plan?.nextAt
+                  ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : "时间暂不可用"}`
+                  : "暂无下次",
+            },
+            {
+              id: "state",
+              header: "状态",
+              cell: ({ plan }) => (
+                <Badge>
+                  {plan?.state === "retired"
+                    ? "已删除"
+                    : plan?.intent === "enabled"
+                      ? "已启用"
+                      : plan
+                        ? "已暂停"
+                        : "计划待核对"}
+                </Badge>
+              ),
+            },
           ]}
           rowActions={({ rule, plan, periods }) => (
             <div className="ledger-recurring-actions">
@@ -209,9 +282,14 @@ export function LedgerRecurringPage({
                     修改日历
                   </Button>
                 ) : null}
-                {plan && onNavigate && plan.state !== "retired" ? <Button onClick={() => center(plan)}>在自动化中心管理计划</Button> : null}
+                {plan && onNavigate && plan.state !== "retired" ? (
+                  <Button onClick={() => center(plan)}>在自动化中心管理计划</Button>
+                ) : null}
                 {writable && !plan ? (
-                  <Button disabled={action.working} onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}>
+                  <Button
+                    disabled={action.working}
+                    onClick={() => void action.run("ledger.recurring.ensurePlan", { bookId: book.id, ruleId: rule.id })}
+                  >
                     核对并补全原计划
                   </Button>
                 ) : null}
@@ -242,7 +320,11 @@ export function LedgerRecurringPage({
                   </Button>
                 ) : null}
               </div>
-              <PeriodReceipts periods={periods} busy={action.working} onRetry={writable && plan?.intent === "enabled" ? (id) => void retry(rule.id, id) : undefined} />
+              <PeriodReceipts
+                periods={periods}
+                busy={action.working}
+                onRetry={writable && plan?.intent === "enabled" ? (id) => void retry(rule.id, id) : undefined}
+              />
             </div>
           )}
         />
@@ -305,14 +387,24 @@ export function LedgerRecurringPage({
                   };
                   const body = JSON.stringify(input);
                   if (calendarIntent.current?.body !== body) calendarIntent.current = { body, id: randomUuidV4() };
-                  const saved = await action.run("ledger.recurring.editCalendar", { ...input, intentId: calendarIntent.current.id });
+                  const saved = await action.run("ledger.recurring.editCalendar", {
+                    ...input,
+                    intentId: calendarIntent.current.id,
+                  });
                   if (saved) {
                     setCalendar(null);
                     setFeedback("原计划日历已更新。");
                   }
                 }}
               >
-                <CalendarDateField label="起始业务日" showLabel name="date" required defaultValue={calendar.rule.startOn} {...(zone && { timeZone: zone })} />
+                <CalendarDateField
+                  label="起始业务日"
+                  showLabel
+                  name="date"
+                  required
+                  defaultValue={calendar.rule.startOn}
+                  {...(zone && { timeZone: zone })}
+                />
                 <LedgerField label="重复周期">
                   <Select name="frequency" defaultValue={calendar.rule.frequency}>
                     {Object.entries(recurringLabels).map(([id, title]) => (
@@ -330,7 +422,13 @@ export function LedgerRecurringPage({
           ) : null
         }
       </DialogPresence>
-      <DialogPresence>{(presentation) => (previewId ? <Preview presentation={presentation} bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} /> : null)}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          previewId ? (
+            <Preview presentation={presentation} bookId={book.id} ruleId={previewId} close={() => setPreviewId(null)} />
+          ) : null
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           deleting ? (
@@ -409,7 +507,14 @@ export function LedgerRecurringPage({
                 <LedgerField label="金额">
                   <input name="amount" required inputMode="decimal" />
                 </LedgerField>
-                <CalendarDateField label="起始业务日" showLabel {...(zone && { timeZone: zone })} name="date" required defaultValue={day} />
+                <CalendarDateField
+                  label="起始业务日"
+                  showLabel
+                  {...(zone && { timeZone: zone })}
+                  name="date"
+                  required
+                  defaultValue={day}
+                />
                 <LedgerField label="重复周期">
                   <Select name="frequency" defaultValue="monthly">
                     {Object.entries(recurringLabels).map(([id, title]) => (
@@ -431,10 +536,20 @@ export function LedgerRecurringPage({
   );
 }
 
-function Preview({ presentation, bookId, ruleId, close }: { bookId: string; ruleId: string; close(): void } & { presentation?: DialogPresentation }) {
+function Preview({
+  presentation,
+  bookId,
+  ruleId,
+  close,
+}: { bookId: string; ruleId: string; close(): void } & { presentation?: DialogPresentation }) {
   const preview = useCapability<RecurringPreview>("ledger.recurring.preview", { bookId, ruleId });
   return (
-    <Dialog {...(presentation ?? { open: true })} title="预览固定收支补期" onClose={close} error={preview.error?.message}>
+    <Dialog
+      {...(presentation ?? { open: true })}
+      title="预览固定收支补期"
+      onClose={close}
+      error={preview.error?.message}
+    >
       {preview.isPending ? <p role="status">正在读取原期次…</p> : null}
       {preview.data ? (
         <>

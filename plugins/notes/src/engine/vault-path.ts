@@ -17,7 +17,11 @@ export function assertUnlinkedPath(files: VaultFiles, rel: string): void {
       const owned =
         info.nlink === 2 &&
         readdirSync(path.dirname(entry)).some((name) => {
-          if (!name.startsWith(CREATION_STAGE_PREFIX) || !files.receipts.isTemporaryFile(path.posix.join(path.posix.dirname(rel), name))) return false;
+          if (
+            !name.startsWith(CREATION_STAGE_PREFIX) ||
+            !files.receipts.isTemporaryFile(path.posix.join(path.posix.dirname(rel), name))
+          )
+            return false;
           const stage = lstatSync(path.join(path.dirname(entry), name), { throwIfNoEntry: false });
           return stage?.isFile() && stage.dev === info.dev && stage.ino === info.ino;
         });

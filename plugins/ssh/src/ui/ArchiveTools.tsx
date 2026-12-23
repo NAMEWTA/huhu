@@ -5,7 +5,16 @@ import type { ArchiveRequest, ArchiveResult, ArchiveSupport } from "../shared/ar
 import type { FileEntry } from "../shared/files.js";
 
 type Operation = "compress" | "extract";
-type Props = { side: "local" | "remote"; directory: string; entries: FileEntry[]; id: string; ready: boolean; refresh: () => void; initial?: string | undefined; onClose(): void };
+type Props = {
+  side: "local" | "remote";
+  directory: string;
+  entries: FileEntry[];
+  id: string;
+  ready: boolean;
+  refresh: () => void;
+  initial?: string | undefined;
+  onClose(): void;
+};
 
 /** ZIP 归档弹层：由「更多」菜单或批量栏打开，压缩、列出与解压都沿用原文件会话。 */
 export function ArchiveTools(props: Props & { presentation?: DialogPresentation }) {
@@ -26,11 +35,23 @@ export function ArchiveTools(props: Props & { presentation?: DialogPresentation 
   );
 }
 
-function Actions({ side, directory, entries, id, ready, refresh, device, initial, onBusy }: Props & { device: string; onBusy(busy: boolean): void }) {
+function Actions({
+  side,
+  directory,
+  entries,
+  id,
+  ready,
+  refresh,
+  device,
+  initial,
+  onBusy,
+}: Props & { device: string; onBusy(busy: boolean): void }) {
   const engine = useEngine();
   const [support, setSupport] = useState<ArchiveSupport>();
   const [supportError, setSupportError] = useState("");
-  const options = entries.filter(({ name, type }) => type === "dir" || (type === "file" && name.toLowerCase().endsWith(".zip")));
+  const options = entries.filter(
+    ({ name, type }) => type === "dir" || (type === "file" && name.toLowerCase().endsWith(".zip")),
+  );
   const [name, choose] = useState(initial ?? "");
   const [dialog, setDialog] = useState<Operation>();
   const [output, setOutput] = useState("");
@@ -42,20 +63,23 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
   const active = options.find((entry) => entry.name === name);
   const capability = support?.[side];
   const disabled = !directory || !ready || !capability?.zip || !active || busy;
-  const endpoint: ArchiveRequest["directory"] = side === "local" ? { kind: "local", path: directory } : { kind: "remote", fileSessionId: id, path: directory };
+  const endpoint: ArchiveRequest["directory"] =
+    side === "local" ? { kind: "local", path: directory } : { kind: "remote", fileSessionId: id, path: directory };
 
   useEffect(() => {
     const request = new AbortController();
     setSupport(undefined);
     setSupportError("");
-    void engine.call<ArchiveSupport>("ssh.archives.support", { fileSessionId: id }, { write: true, signal: request.signal }).then(
-      (value) => {
-        if (!request.signal.aborted) setSupport(value);
-      },
-      (error: unknown) => {
-        if (!request.signal.aborted) setSupportError(error instanceof Error ? error.message : String(error));
-      },
-    );
+    void engine
+      .call<ArchiveSupport>("ssh.archives.support", { fileSessionId: id }, { write: true, signal: request.signal })
+      .then(
+        (value) => {
+          if (!request.signal.aborted) setSupport(value);
+        },
+        (error: unknown) => {
+          if (!request.signal.aborted) setSupportError(error instanceof Error ? error.message : String(error));
+        },
+      );
     return () => request.abort();
   }, [engine, id, ready]);
 
@@ -95,7 +119,10 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
   return (
     <section aria-label={`${device}归档能力`} className="ssh-archive-body">
       {supportError && <p role="alert">{supportError}</p>}
-      <p role="status">{capability && `${capability.zip && ready ? "ZIP 可用" : "ZIP 不可用"} · ${ready ? capability.reason : "原 SSH 连接已断开"}`}</p>
+      <p role="status">
+        {capability &&
+          `${capability.zip && ready ? "ZIP 可用" : "ZIP 不可用"} · ${ready ? capability.reason : "原 SSH 连接已断开"}`}
+      </p>
       {support && (
         <p>
           {support.otherFormats} {side === "local" && support.nativeSelection}
@@ -104,7 +131,12 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
       <div className="ssh-workspace-controls">
         <div className="ssh-workspace-field">
           <label htmlFor={`${formId}-entry`}>归档项目</label>
-          <Select id={`${formId}-entry`} value={active?.name ?? ""} disabled={busy} onChange={(event) => choose(event.target.value)}>
+          <Select
+            id={`${formId}-entry`}
+            value={active?.name ?? ""}
+            disabled={busy}
+            onChange={(event) => choose(event.target.value)}
+          >
             <option value="">选择目录或 ZIP 文件</option>
             {options.map(({ name }) => (
               <option value={name} key={name}>
@@ -133,7 +165,8 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
           <ul>
             {result.entries.map((entry) => (
               <li key={entry.name}>
-                {entry.name} {entry.directory ? "目录" : `${entry.size} B`} {entry.sha256 && <code>{entry.sha256}</code>}
+                {entry.name} {entry.directory ? "目录" : `${entry.size} B`}{" "}
+                {entry.sha256 && <code>{entry.sha256}</code>}
               </li>
             ))}
           </ul>
@@ -172,7 +205,8 @@ function Actions({ side, directory, entries, id, ready, refresh, device, initial
                 }}
               >
                 <label>
-                  {dialog === "compress" ? "新 ZIP 名称" : "新目录名称"} <input required value={output} onChange={(event) => setOutput(event.target.value)} />
+                  {dialog === "compress" ? "新 ZIP 名称" : "新目录名称"}{" "}
+                  <input required value={output} onChange={(event) => setOutput(event.target.value)} />
                 </label>
               </form>
             </Dialog>

@@ -73,7 +73,9 @@ test("全库前五均隐藏，更新隐藏词频不改可见分数，改名、�
   };
   try {
     for (const doc of [...hidden, ...allowed.values()]) index.upsert(doc);
-    expect(index.query("common", { limit: 5 }).map((row) => row.path)).toStrictEqual(hidden.slice(0, 5).map((doc) => doc.path));
+    expect(index.query("common", { limit: 5 }).map((row) => row.path)).toStrictEqual(
+      hidden.slice(0, 5).map((doc) => doc.path),
+    );
     compare();
     const first = search();
     expect(first.map((row) => row.path)).toStrictEqual(docs.slice(0, 5).map((doc) => doc.path));

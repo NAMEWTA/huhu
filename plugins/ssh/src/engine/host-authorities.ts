@@ -66,18 +66,21 @@ export function registerHostAuthorities(api: HuhuApi, hosts: HostConfigurations,
     }),
   );
   api.defineCapability(
-    bindCapability(descriptors.knownHostAuthoritiesAdd, (context, { hostId, expectedRevision, expectedTrustRevision, publicKey }) => {
-      requireDesktop(context);
-      files.assertWritable();
-      return hosts.withStableDirectory(async () => {
-        const [host] = readPortableHosts(files, new Set([hostId]));
-        if (!host) throw errors.notFound("SSH 主机");
-        if (host.revision !== expectedRevision) throw errors.versionConflict(host.revision);
-        const result = await manager.addHostAuthority(host, publicKey, expectedTrustRevision, context.signal);
-        publish();
-        return result;
-      });
-    }),
+    bindCapability(
+      descriptors.knownHostAuthoritiesAdd,
+      (context, { hostId, expectedRevision, expectedTrustRevision, publicKey }) => {
+        requireDesktop(context);
+        files.assertWritable();
+        return hosts.withStableDirectory(async () => {
+          const [host] = readPortableHosts(files, new Set([hostId]));
+          if (!host) throw errors.notFound("SSH 主机");
+          if (host.revision !== expectedRevision) throw errors.versionConflict(host.revision);
+          const result = await manager.addHostAuthority(host, publicKey, expectedTrustRevision, context.signal);
+          publish();
+          return result;
+        });
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(descriptors.knownHostAuthoritiesRemove, async (context, { authority, expectedTrustRevision }) => {

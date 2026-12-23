@@ -3,8 +3,34 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HuhuError, errors, type EventPayload, type EventType } from "@huhu/contracts";
 import { checkMatches, deriveKek, keyCheck, newDataKey, newKdf, open, seal, SealError } from "./crypto.js";
-import type { CreateAccount, CreateEntry, CreateTag, DeleteAccount, DeleteEntry, DeleteTag, EditTarget, SafeSession, StoredEntry, Tag, TagFields, UpdateAccount, UpdateEntry, UpdateTag } from "./personal.js";
-import { AUTO_LOCK_MINUTES, SAFE_FORMAT, authenticateManifest, corruptStore, SafeStore, wrappingContext, type CurrentSafe, type EntryPrecondition, type Keyring, type LoadedSafe, type SafeFiles } from "./store.js";
+import type {
+  CreateAccount,
+  CreateEntry,
+  CreateTag,
+  DeleteAccount,
+  DeleteEntry,
+  DeleteTag,
+  EditTarget,
+  SafeSession,
+  StoredEntry,
+  Tag,
+  TagFields,
+  UpdateAccount,
+  UpdateEntry,
+  UpdateTag,
+} from "./personal.js";
+import {
+  AUTO_LOCK_MINUTES,
+  SAFE_FORMAT,
+  authenticateManifest,
+  corruptStore,
+  SafeStore,
+  wrappingContext,
+  type CurrentSafe,
+  type EntryPrecondition,
+  type Keyring,
+  type SafeFiles,
+} from "./store.js";
 
 export interface SafeAccess {
   check(): void;
@@ -56,7 +82,9 @@ const MAX_FAILURES = 5;
 const COOLDOWN_MS = 30_000;
 
 function locked(): HuhuError {
-  return new HuhuError("SAFE_LOCKED", "保险箱已锁定或会话已失效", { recovery: [{ action: "unlock-safe", label: "解锁保险箱" }] });
+  return new HuhuError("SAFE_LOCKED", "保险箱已锁定或会话已失效", {
+    recovery: [{ action: "unlock-safe", label: "解锁保险箱" }],
+  });
 }
 
 /** 数据密钥随解锁代持有，代失效时清零。 */
@@ -64,7 +92,6 @@ export class Safe {
   private readonly store: SafeStore;
   private readonly instanceId = randomUUID();
   private session: { key: Buffer; identity: string } | null = null;
-  private damagedManifest: string | null = null;
   private generation = 0;
   private stopped = false;
   private keyOperationPending = false;
@@ -81,17 +108,13 @@ export class Safe {
   }
   private storageState(): ReturnType<SafeStore["load"]> {
     const state = this.store.load();
-    if (state.kind === "ready" && state.manifest?.checksum === this.damagedManifest) {
-      if (this.session) this.invalidate("corrupt");
-      return { kind: "corrupt", file: "manifest.json" };
-    }
     if (!this.session) return state;
     if (state.kind !== "ready" || this.session.identity !== state.ring.keyCheck) {
       this.invalidate("corrupt");
       return state;
     }
     try {
-      this.checkManifest(state, this.session.key);
+      authenticateManifest(state, this.session.key);
       return state;
     } catch {
       this.invalidate("corrupt");
@@ -121,7 +144,10 @@ export class Safe {
     appendFileSync(this.p("audit.ndjson"), JSON.stringify({ at: new Date(this.d.now()).toISOString(), ...a }) + "\n"); // 不含秘密值
   }
 
-  private auditLifecycle(action: "setup" | "unlock" | "unlock-failed" | "lock" | "change-password", subject = "desktop"): void {
+  private auditLifecycle(
+    action: "setup" | "unlock" | "unlock-failed" | "lock" | "change-password",
+    subject = "desktop",
+  ): void {
     this.auditBestEffort({ action, itemId: null, subject, result: action === "unlock-failed" ? "failed" : "ok" });
   }
 
@@ -204,7 +230,11 @@ export class Safe {
         const kek = await deriveKek(newPassword, kdf);
         try {
           guard();
-          const next: Keyring = { ...store.ring, kdf, wrappedKey: seal(kek, dk, wrappingContext(store.ring)).toString("base64") };
+          const next: Keyring = {
+            ...store.ring,
+            kdf,
+            wrappedKey: seal(kek, dk, wrappingContext(store.ring)).toString("base64"),
+          };
           await this.store.replaceRing(store, next, guard);
           guard();
           this.auditLifecycle("change-password", access?.subject);
@@ -221,30 +251,29 @@ export class Safe {
     await this.withKeyOperation(access, async (guard) => {
       const store = this.requireStore();
       const autoLockMinutes = s.autoLockMinutes ?? store.ring.autoLockMinutes;
-      if (!AUTO_LOCK_MINUTES.some((minutes) => minutes === autoLockMinutes)) throw errors.invalidInput("自动锁定时间只能是 1/5/15/30 分钟");
-      await this.store.replaceRing(store, { ...store.ring, autoLockMinutes, lockOnLeave: s.lockOnLeave ?? store.ring.lockOnLeave }, guard);
+      if (!AUTO_LOCK_MINUTES.some((minutes) => minutes === autoLockMinutes))
+        throw errors.invalidInput("自动锁定时间只能是 1/5/15/30 分钟");
+      await this.store.replaceRing(
+        store,
+        { ...store.ring, autoLockMinutes, lockOnLeave: s.lockOnLeave ?? store.ring.lockOnLeave },
+        guard,
+      );
       guard();
       if (this.session) this.armTimer(autoLockMinutes);
     });
   }
 
-  private requireStore(): LoadedSafe {
+  private requireStore(): CurrentSafe {
     const state = this.storageState();
     if (state.kind === "corrupt") throw corruptStore(state.file);
     if (state.kind === "empty") throw errors.invalidInput("保险箱尚未设置");
     return state;
   }
 
-  private checkManifest(store: LoadedSafe, dk: Buffer): void {
-    try {
-      authenticateManifest(store, dk);
-    } catch (error) {
-      this.damagedManifest = store.manifest?.checksum ?? null;
-      throw error;
-    }
-  }
-
-  private async withKeyOperation(access: SafeAccess | undefined, operation: (guard: () => void) => Promise<void>): Promise<void> {
+  private async withKeyOperation(
+    access: SafeAccess | undefined,
+    operation: (guard: () => void) => Promise<void>,
+  ): Promise<void> {
     const generation = this.generation;
     const guard = () => {
       if (this.stopped || this.generation !== generation) throw locked();
@@ -264,9 +293,12 @@ export class Safe {
     return Math.max(0, Math.ceil((this.cooldownUntil - this.d.now()) / 1000));
   }
 
-  private async unwrap(password: string, store: LoadedSafe, guard: () => void, subject?: string): Promise<Buffer> {
+  private async unwrap(password: string, store: CurrentSafe, guard: () => void, subject?: string): Promise<Buffer> {
     const cooldownSeconds = this.cooldownRemaining();
-    if (cooldownSeconds) throw new HuhuError("SAFE_BAD_PASSWORD", `尝试过多，请 ${cooldownSeconds} 秒后再试`, { details: { cooldownSeconds } });
+    if (cooldownSeconds)
+      throw new HuhuError("SAFE_BAD_PASSWORD", `尝试过多，请 ${cooldownSeconds} 秒后再试`, {
+        details: { cooldownSeconds },
+      });
     const { ring } = store;
     const kek = await deriveKek(password, ring.kdf);
     let dk: Buffer;
@@ -288,7 +320,7 @@ export class Safe {
     }
     try {
       if (!checkMatches(dk, ring.keyCheck)) throw corruptStore("keyring.json");
-      this.checkManifest(store, dk);
+      authenticateManifest(store, dk);
       this.failures = 0;
       this.cooldownUntil = 0;
       return dk;
@@ -298,12 +330,14 @@ export class Safe {
     }
   }
 
-  lock(reason: Exclude<EventPayload<"safe.locked">["reason"], "corrupt"> = "manual", subject: string = reason): void {
-    if (this.stopped || (reason === "leave" && !this.status().lockOnLeave)) return;
+  lock(reason: Exclude<EventPayload<"safe.locked">["reason"], "corrupt"> = "manual", subject: string = reason) {
+    if (this.stopped || (reason === "leave" && !this.status().lockOnLeave))
+      return { locked: this.session === null, generation: this.generation };
     if (reason === "close") this.stopped = true;
     const wasUnlocked = this.session !== null;
     this.invalidate(reason);
     if (wasUnlocked) this.auditLifecycle("lock", subject);
+    return { locked: true, generation: this.generation };
   }
 
   private invalidate(reason?: EventPayload<"safe.locked">["reason"]): void {
@@ -345,10 +379,18 @@ export class Safe {
   }
 
   assertSession(expected?: SafeSession, unlocked = false): void {
-    if (this.stopped || (unlocked && !this.session) || (expected && (expected.instanceId !== this.instanceId || expected.generation !== this.generation))) throw locked();
+    if (
+      this.stopped ||
+      (unlocked && !this.session) ||
+      (expected && (expected.instanceId !== this.instanceId || expected.generation !== this.generation))
+    )
+      throw locked();
   }
 
-  private async runSession<T>(operation: (assertCurrent: () => void, key: Buffer) => T | Promise<T>, expected: SafeSession): Promise<T> {
+  private async runSession<T>(
+    operation: (assertCurrent: () => void, key: Buffer) => T | Promise<T>,
+    expected: SafeSession,
+  ): Promise<T> {
     this.assertSession(expected, true);
     const key = this.key();
     const generation = this.generation;
@@ -363,16 +405,19 @@ export class Safe {
     return result;
   }
 
-  private withPersonalSession<T>(session: SafeSession, access: SafeAccess, operation: (store: CurrentSafe, dk: Buffer, guard: () => void) => T | Promise<T>): Promise<T> {
+  private withPersonalSession<T>(
+    session: SafeSession,
+    access: SafeAccess,
+    operation: (store: CurrentSafe, dk: Buffer, guard: () => void) => T | Promise<T>,
+  ): Promise<T> {
     return this.runSession(async (assertCurrent, dk) => {
       access.check();
       const store = this.requireStore();
-      if (!store.manifest) throw errors.invalidInput("个人条目需要当前格式的保险箱");
       const guard = () => {
         access.check();
         assertCurrent();
       };
-      const result = await operation({ ...store, manifest: store.manifest }, dk, guard);
+      const result = await operation(store, dk, guard);
       guard();
       return result;
     }, session);
@@ -388,15 +433,37 @@ export class Safe {
         tagIds: input.tagIds,
         createdAt: now,
         updatedAt: now,
-        accounts: input.accounts.map((fields) => ({ ...fields, accountId: randomUUID(), createdAt: now, updatedAt: now })),
+        accounts: input.accounts.map((fields) => ({
+          ...fields,
+          accountId: randomUUID(),
+          createdAt: now,
+          updatedAt: now,
+        })),
       };
-      const revision = await this.savePersonalEntry(dk, entry, { kind: "create", expectedRevision: input.expectedRevision }, guard, input.newTags);
+      const revision = await this.savePersonalEntry(
+        dk,
+        entry,
+        { kind: "create", expectedRevision: input.expectedRevision },
+        guard,
+        input.newTags,
+      );
       this.auditBestEffort({ action: "create-entry", itemId: entry.entryId, subject: access.subject, result: "ok" });
-      return { entryId: entry.entryId, revision, accountIds: entry.accounts.map((account) => account.accountId), status: "saved" as const };
+      return {
+        entryId: entry.entryId,
+        revision,
+        accountIds: entry.accounts.map((account) => account.accountId),
+        status: "saved" as const,
+      };
     });
   }
 
-  private async savePersonalEntry(dk: Buffer, entry: Omit<StoredEntry, "revision">, precondition: EntryPrecondition, guard: () => void, newTags?: TagFields[]): Promise<number> {
+  private async savePersonalEntry(
+    dk: Buffer,
+    entry: Omit<StoredEntry, "revision">,
+    precondition: EntryPrecondition,
+    guard: () => void,
+    newTags?: TagFields[],
+  ): Promise<number> {
     try {
       return await this.store.commitEntry(dk, entry, precondition, guard, newTags);
     } catch (error) {
@@ -418,7 +485,13 @@ export class Safe {
       if (currentRevision !== input.expectedRevision) throw errors.versionConflict(String(currentRevision));
       const now = new Date(this.d.now()).toISOString();
       const edited = { ...update(this.store.readEntry(store, dk, input.entryId), now), updatedAt: now };
-      const revision = await this.savePersonalEntry(dk, edited, { kind: "update", expectedRevision: currentRevision }, guard, newTags);
+      const revision = await this.savePersonalEntry(
+        dk,
+        edited,
+        { kind: "update", expectedRevision: currentRevision },
+        guard,
+        newTags,
+      );
       this.auditBestEffort({ ...audit, subject: access.subject, result: "ok" });
       return { ...edited, revision };
     });
@@ -428,7 +501,12 @@ export class Safe {
     const { entryId, revision } = await this.editEntry(
       input,
       access,
-      (entry) => ({ ...entry, name: input.name ?? entry.name, url: input.url ?? entry.url, tagIds: input.tagIds ?? entry.tagIds }),
+      (entry) => ({
+        ...entry,
+        name: input.name ?? entry.name,
+        url: input.url ?? entry.url,
+        tagIds: input.tagIds ?? entry.tagIds,
+      }),
       { action: "update-entry", itemId: input.entryId },
       input.newTags,
     );
@@ -443,7 +521,10 @@ export class Safe {
       access,
       (entry, now) => ({
         ...entry,
-        accounts: [...entry.accounts, { accountId, account, password, phone, email, note, createdAt: now, updatedAt: now }],
+        accounts: [
+          ...entry.accounts,
+          { accountId, account, password, phone, email, note, createdAt: now, updatedAt: now },
+        ],
       }),
       { action: "create-account", itemId: accountId },
     );
@@ -486,7 +567,10 @@ export class Safe {
       (entry) => {
         const accounts = entry.accounts.filter((account) => account.accountId !== accountId);
         if (accounts.length === entry.accounts.length) throw errors.notFound("账号不存在");
-        if (!accounts.length) throw new HuhuError("INVALID_INPUT", "最后一个账号需要确认删除整个条目", { details: { reason: "last-account" } });
+        if (!accounts.length)
+          throw new HuhuError("INVALID_INPUT", "最后一个账号需要确认删除整个条目", {
+            details: { reason: "last-account" },
+          });
         return { ...entry, accounts };
       },
       { action: "delete-account", itemId: accountId },
@@ -500,7 +584,8 @@ export class Safe {
       const revision = store.manifest.entries[entryId];
       if (revision === undefined) throw errors.notFound("条目不存在");
       if (revision !== expectedRevision) throw errors.versionConflict(String(revision));
-      if (this.store.readEntry(store, dk, entryId).accounts.length !== confirmedAccountCount) throw errors.invalidInput("确认的账号数已变化");
+      if (this.store.readEntry(store, dk, entryId).accounts.length !== confirmedAccountCount)
+        throw errors.invalidInput("确认的账号数已变化");
       try {
         await this.store.deleteEntry(dk, entryId, expectedRevision, guard);
       } catch (error) {
@@ -519,8 +604,19 @@ export class Safe {
     }));
   }
 
+  summaryList(session: SafeSession, access: SafeAccess) {
+    return this.withPersonalSession(session, access, (store, dk) => {
+      const entries = Object.keys(store.manifest.entries).map((id) => this.entrySummary(store, dk, id));
+      this.store.assertVersion(store);
+      return { revision: store.manifest.revision, entries };
+    });
+  }
+
   listTags(session: SafeSession, access: SafeAccess) {
-    return this.withPersonalSession(session, access, (store, dk) => ({ revision: store.manifest.revision, tags: this.store.readTags(store, dk) }));
+    return this.withPersonalSession(session, access, (store, dk) => ({
+      revision: store.manifest.revision,
+      tags: this.store.readTags(store, dk),
+    }));
   }
 
   createTag(input: CreateTag, access: SafeAccess) {
@@ -536,8 +632,11 @@ export class Safe {
   updateTag(input: UpdateTag, access: SafeAccess) {
     return this.withTags(input, access, async (tags, commit) => {
       if (!tags.some((tag) => tag.tagId === input.tagId)) throw errors.notFound("标签不存在");
-      if (tags.some((tag) => tag.tagId !== input.tagId && tag.name === input.name)) throw new HuhuError("NAME_CONFLICT", "已有同名标签，请改用其他名称");
-      const updated = tags.map((tag) => (tag.tagId === input.tagId ? { tagId: tag.tagId, name: input.name, color: input.color } : tag));
+      if (tags.some((tag) => tag.tagId !== input.tagId && tag.name === input.name))
+        throw new HuhuError("NAME_CONFLICT", "已有同名标签，请改用其他名称");
+      const updated = tags.map((tag) =>
+        tag.tagId === input.tagId ? { tagId: tag.tagId, name: input.name, color: input.color } : tag,
+      );
       return { tagId: input.tagId, revision: await commit(updated, "update-tag", input.tagId) };
     });
   }
@@ -553,10 +652,14 @@ export class Safe {
   private withTags<T>(
     input: { session: SafeSession; expectedRevision: number },
     access: SafeAccess,
-    edit: (tags: Tag[], commit: (next: Tag[], action: "create-tag" | "update-tag" | "delete-tag", tagId: string) => Promise<number>) => Promise<T>,
+    edit: (
+      tags: Tag[],
+      commit: (next: Tag[], action: "create-tag" | "update-tag" | "delete-tag", tagId: string) => Promise<number>,
+    ) => Promise<T>,
   ) {
     return this.withPersonalSession(input.session, access, (store, dk, guard) => {
-      if (store.manifest.revision !== input.expectedRevision) throw errors.versionConflict(String(store.manifest.revision));
+      if (store.manifest.revision !== input.expectedRevision)
+        throw errors.versionConflict(String(store.manifest.revision));
       return edit(this.store.readTags(store, dk), async (next, action, tagId) => {
         const entries: StoredEntry[] = [];
         if (action === "delete-tag") {
@@ -564,7 +667,8 @@ export class Safe {
           for (const id of Object.keys(store.manifest.entries)) {
             guard();
             const entry = this.store.readEntry(store, dk, id);
-            if (entry.tagIds.includes(tagId)) entries.push({ ...entry, updatedAt, tagIds: entry.tagIds.filter((id) => id !== tagId) });
+            if (entry.tagIds.includes(tagId))
+              entries.push({ ...entry, updatedAt, tagIds: entry.tagIds.filter((id) => id !== tagId) });
           }
         }
         let revision: number;
@@ -580,11 +684,16 @@ export class Safe {
     });
   }
 
+  private entrySummary(store: CurrentSafe, dk: Buffer, entryId: string) {
+    const { accounts, ...entry } = this.store.readEntry(store, dk, entryId);
+    return {
+      ...entry,
+      accounts: accounts.map(({ password, ...fields }) => ({ ...fields, hasPassword: password.length > 0 })),
+    };
+  }
+
   getEntry(session: SafeSession, entryId: string, access: SafeAccess) {
-    return this.withPersonalSession(session, access, (store, dk) => {
-      const { accounts, ...entry } = this.store.readEntry(store, dk, entryId);
-      return { ...entry, accounts: accounts.map(({ password, ...fields }) => ({ ...fields, hasPassword: password.length > 0 })) };
-    });
+    return this.withPersonalSession(session, access, (store, dk) => this.entrySummary(store, dk, entryId));
   }
 
   revealAccount(session: SafeSession, entryId: string, accountId: string, access: SafeAccess) {

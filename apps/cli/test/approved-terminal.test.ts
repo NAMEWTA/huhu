@@ -15,12 +15,20 @@ test("私有 CLI 无法调用已退役的专用凭据启动入口", async () => 
   const engine = await boot({ vaultPath: vault, create: true });
   try {
     const bundle = process.env["HUHU_CLI_TEST_BUNDLE"];
-    const entry = bundle ? [bundle] : [createRequire(import.meta.url).resolve("tsx/cli"), path.resolve(import.meta.dirname, "../src/bin.ts")];
+    const entry = bundle
+      ? [bundle]
+      : [createRequire(import.meta.url).resolve("tsx/cli"), path.resolve(import.meta.dirname, "../src/bin.ts")];
     for (const name of ["automations.terminal.external.run", "homecli.sessions.launchProtected"]) {
-      const attempt = promisify(execFile)(process.execPath, [...entry, "call", name, "--vault", vault, "--json"], { timeout: 20_000, windowsHide: true });
+      const attempt = promisify(execFile)(process.execPath, [...entry, "call", name, "--vault", vault, "--json"], {
+        timeout: 20_000,
+        windowsHide: true,
+      });
       await expect(attempt).rejects.toMatchObject({ code: 1 });
       const result = await attempt.catch((e: { stdout: string }) => e);
-      expect(CapabilityResultSchema.parse(JSON.parse(result.stdout))).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+      expect(CapabilityResultSchema.parse(JSON.parse(result.stdout))).toMatchObject({
+        ok: false,
+        error: { code: "CAPABILITY_NOT_FOUND" },
+      });
     }
   } finally {
     await engine.shutdown();

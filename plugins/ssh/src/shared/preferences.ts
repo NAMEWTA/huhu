@@ -30,10 +30,21 @@ export const defaultRecordingPreferences = { enabled: true, savedLimit: 60 };
 export const RecordingPreferences = z.strictObject({ enabled: z.boolean(), savedLimit: z.int().min(1).max(60) });
 export type RecordingPreferences = z.infer<typeof RecordingPreferences>;
 
-export const VaultPreferences = z.strictObject({ connection: ConnectionPreferences, transfer: TransferPreferences, recording: RecordingPreferences.default(defaultRecordingPreferences) });
+export const VaultPreferences = z.strictObject({
+  connection: ConnectionPreferences,
+  transfer: TransferPreferences,
+  recording: RecordingPreferences.default(defaultRecordingPreferences),
+});
 export type VaultPreferences = z.infer<typeof VaultPreferences>;
 export const defaultVaultPreferences: VaultPreferences = {
-  connection: { connectTimeoutSec: 20, keepaliveIntervalSec: null, keepaliveCountMax: null, autoReconnect: false, reconnect: defaultReconnect, shareConnections: true },
+  connection: {
+    connectTimeoutSec: 20,
+    keepaliveIntervalSec: null,
+    keepaliveCountMax: null,
+    autoReconnect: false,
+    reconnect: defaultReconnect,
+    shareConnections: true,
+  },
   transfer: { parallel: 2 },
   recording: defaultRecordingPreferences,
 };

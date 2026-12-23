@@ -3,7 +3,8 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { flushTaskDetail, taskDetailDrafts } from "./detail-draft.js";
 import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
-import { AnchoredPopover, Badge, formatVaultInstant, IconButton, controlMotion } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { AnchoredPopover, Badge, IconButton, controlMotion } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Ellipsis, Copy, Paperclip, Trash2, X } from "lucide-react";
 import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
@@ -107,7 +108,11 @@ export function TaskDetail({
   const engine = useEngine();
   const [more, setMore] = useState<HTMLButtonElement | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
-  const summary = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] }, { enabled: task.type === "agent" });
+  const summary = useCapability<TaskDispatchSummary[]>(
+    "tasks.dispatch.summaries",
+    { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] },
+    { enabled: task.type === "agent" },
+  );
   const occupied = summary.data?.[0]?.occupied;
   const locked = task.type === "agent" && (!!occupied || summary.isLoading || !!summary.error);
   const lockReason = occupied ? (
@@ -150,17 +155,46 @@ export function TaskDetail({
   };
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
-  const completion = <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable || task.readOnly} onStatus={onStatus} />;
+  const completion = (
+    <TaskCompletion
+      task={task}
+      status={previewStatus}
+      previewing={previewing}
+      pending={pending}
+      readOnly={!writable || task.readOnly}
+      onStatus={onStatus}
+    />
+  );
   const state = (
-    <span className={task.status === "open" && task.readiness !== "ready" && !previewing ? "tasks-state is-wait" : "tasks-state"} data-testid="detail-state">
+    <span
+      className={
+        task.status === "open" && task.readiness !== "ready" && !previewing ? "tasks-state is-wait" : "tasks-state"
+      }
+      data-testid="detail-state"
+    >
       {stateLabel(task, previewStatus)}
     </span>
   );
-  const reminders = <TaskReminderPlans task={task} writable={writable && !task.readOnly} onNavigate={onNavigate} onSaved={onReminderSaved} />;
-  const dependencies = <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />;
+  const reminders = (
+    <TaskReminderPlans
+      task={task}
+      writable={writable && !task.readOnly}
+      onNavigate={onNavigate}
+      onSaved={onReminderSaved}
+    />
+  );
+  const dependencies = (
+    <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
+  );
   const actions = (
     <>
-      <IconButton icon={Ellipsis} label="更多操作" aria-haspopup="dialog" aria-expanded={!!more} onClick={(event) => setMore(more ? null : event.currentTarget)} />
+      <IconButton
+        icon={Ellipsis}
+        label="更多操作"
+        aria-haspopup="dialog"
+        aria-expanded={!!more}
+        onClick={(event) => setMore(more ? null : event.currentTarget)}
+      />
       <AnchoredPopover
         variant="panel"
         role="dialog"
@@ -202,7 +236,14 @@ export function TaskDetail({
     </>
   );
   return (
-    <section ref={detail} id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
+    <section
+      ref={detail}
+      id={id}
+      className="tasks-task-detail"
+      aria-label={t.detail.label(task.title)}
+      data-testid="task-detail"
+      data-detail-task-id={task.id}
+    >
       <div className="tasks-detail-scroll">
         <div className={controlMotion.fadeIn} data-testid="detail-content">
           {(writable && !task.readOnly) || keepDraft ? (
@@ -225,7 +266,13 @@ export function TaskDetail({
               </div>
               <div className="tasks-detail-head">
                 {completion}
-                <h2 className="tasks-detail-heading" data-status={task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
+                <h2
+                  className="tasks-detail-heading"
+                  data-status={task.status}
+                  data-testid="detail-title"
+                  data-detail-focus
+                  tabIndex={-1}
+                >
                   {task.title}
                 </h2>
                 {state}
@@ -241,7 +288,11 @@ export function TaskDetail({
               <section className="tasks-detail-section">
                 <h3>描述</h3>
                 <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
-                  <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} onOpen={openWiki} />
+                  <TaskDescriptionView
+                    id={`task-body-${task.id}`}
+                    value={task.body.trim() || t.detail.noBody}
+                    onOpen={openWiki}
+                  />
                 </div>
               </section>
               {dependencies}
@@ -260,11 +311,16 @@ export function TaskDetail({
             </div>
           ) : null}
           {task.recoveryProblem ? <p role="status">{task.recoveryProblem}</p> : null}
-          {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
+          {task.effectiveDue &&
+          task.effectiveDueSourceId !== null &&
+          task.effectiveDueSourceId !== task.id &&
+          task.status === "open" ? (
             <p className="tasks-effective-due" data-testid="detail-effective-due">
               后续「
-              <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>{tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}</ContentButton>」
-              <time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
+              <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>
+                {tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}
+              </ContentButton>
+              」<time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
             </p>
           ) : null}
           {task.type === "human" && reasons.length > 0 ? (
@@ -297,12 +353,27 @@ export function TaskDetail({
               <div className="tasks-detail-section-head">
                 <h3>{t.detail.agentSection}</h3>
               </div>
-              <RunRecords task={writable ? task : { ...task, readOnly: true }} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
+              <RunRecords
+                task={writable ? task : { ...task, readOnly: true }}
+                zone={zone}
+                destination={destination}
+                onOpenAgent={onOpenAgent}
+                onNavigate={onNavigate}
+              />
               {agent ? (
                 <dl className="tasks-detail-facts">
                   <div>
                     <dt>{t.detail.execution}</dt>
-                    <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : agent.spaceId?.startsWith("space-task") ? "本机临时目录" : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
+                    <dd>
+                      {t.detail.targetAgent(
+                        space
+                          ? `${space.name} · ${space.root}`
+                          : agent.spaceId?.startsWith("space-task")
+                            ? "本机临时目录"
+                            : (agent.spaceId ?? t.detail.none),
+                        agent.provider ?? t.detail.none,
+                      )}
+                    </dd>
                   </div>
                 </dl>
               ) : null}
@@ -312,7 +383,14 @@ export function TaskDetail({
           {secondaryReady && (
             <>
               <Timeline task={task} zone={zone} onOpen={openWiki} />
-              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} onChanged={onChanged} onMessage={onMessage} onComplete={onCommentComplete} />
+              <CommentComposer
+                writable={writable && !task.readOnly}
+                key={task.id}
+                task={task}
+                onChanged={onChanged}
+                onMessage={onMessage}
+                onComplete={onCommentComplete}
+              />
             </>
           )}
           <section className="hu-tw-detail-section" data-testid="detail-activity">
@@ -355,7 +433,13 @@ function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefi
     <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
       <h3>{t.detail.timeline}</h3>
       {task.comments.map((c) => (
-        <article key={c.id} className={`tasks-comment tasks-comment-${c.source}`} data-testid="task-comment" data-comment-id={c.id} data-source={c.source}>
+        <article
+          key={c.id}
+          className={`tasks-comment tasks-comment-${c.source}`}
+          data-testid="task-comment"
+          data-comment-id={c.id}
+          data-source={c.source}
+        >
           <header>
             <Badge>{t.detail.source[c.source]}</Badge>
             {c.author ? <strong>{c.author}</strong> : null}
@@ -373,7 +457,19 @@ function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefi
 }
 
 /** 发表评论：追加一条 source=human 的评论；只写活动时间线，不改变执行输入。 */
-function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: { writable: boolean; task: TaskDto; onChanged(): void; onMessage(m: string): void; onComplete(task: TaskDto): void }) {
+function CommentComposer({
+  writable,
+  task,
+  onChanged,
+  onMessage,
+  onComplete,
+}: {
+  writable: boolean;
+  task: TaskDto;
+  onChanged(): void;
+  onMessage(m: string): void;
+  onComplete(task: TaskDto): void;
+}) {
   const engine = useEngine();
   const { comments } = taskDetailDrafts(engine);
   const [text, setText] = useState(() => comments.get(task.id) ?? "");
@@ -420,7 +516,12 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
   return (
     <section
       onKeyDown={(event) => {
-        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+        if (
+          event.key === "Enter" &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.nativeEvent.isComposing &&
+          event.nativeEvent.keyCode !== 229
+        ) {
           event.preventDefault();
           void submit(false);
         }
@@ -430,14 +531,31 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
     >
       <h3>{t.detail.addComment}</h3>
       <div className="tasks-composer-editor" data-testid="comment-input">
-        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={editComment} onPort={setPort} placeholder={t.detail.addComment} />
+        <TaskMarkdownInput
+          id={`comment-input-${task.id}`}
+          value={text}
+          onChange={editComment}
+          onPort={setPort}
+          placeholder={t.detail.addComment}
+        />
       </div>
       <div className="row">
-        <Button variant="primary" loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit" onClick={() => void submit(false)}>
+        <Button
+          variant="primary"
+          loading={busy}
+          disabled={!port || !text.trim() || busy}
+          data-testid="comment-submit"
+          onClick={() => void submit(false)}
+        >
           {t.detail.postComment}
         </Button>
         {task.status !== "completed" ? (
-          <Button loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit-close" onClick={() => void submit(true)}>
+          <Button
+            loading={busy}
+            disabled={!port || !text.trim() || busy}
+            data-testid="comment-submit-close"
+            onClick={() => void submit(true)}
+          >
             {t.detail.postAndClose}
           </Button>
         ) : null}
@@ -446,8 +564,31 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
   );
 }
 
-function RunRecords({ task, zone, onOpenAgent, onNavigate, destination }: { task: TaskDto; zone: string | undefined; onOpenAgent(): void; onNavigate?: ModuleProps["onNavigate"]; destination?: TaskDestination | undefined }) {
+function RunRecords({
+  task,
+  zone,
+  onOpenAgent,
+  onNavigate,
+  destination,
+}: {
+  task: TaskDto;
+  zone: string | undefined;
+  onOpenAgent(): void;
+  onNavigate?: ModuleProps["onNavigate"];
+  destination?: TaskDestination | undefined;
+}) {
   const runs = useCapability<TaskRunSummary[]>("tasks.runs", { id: task.id });
   const managed = useCapability<TaskDispatchView[]>("tasks.dispatch.list", { taskId: task.id });
-  return <TaskDispatchPanel task={task} zone={zone} destination={destination} runs={runs.data ?? []} rows={managed.data} readError={managed.error ?? runs.error} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />;
+  return (
+    <TaskDispatchPanel
+      task={task}
+      zone={zone}
+      destination={destination}
+      runs={runs.data ?? []}
+      rows={managed.data}
+      readError={managed.error ?? runs.error}
+      onOpenAgent={onOpenAgent}
+      onNavigate={onNavigate}
+    />
+  );
 }

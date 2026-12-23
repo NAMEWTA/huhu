@@ -9,8 +9,15 @@ export interface RunEngineOptions extends Omit<BootOptions, "lifecycle"> {
 }
 
 /** Own the physical Vault writer in this process until a local stop, host shutdown or process signal. */
-export async function runEngine({ mode, idleExitMs = 0, signal, onReady, ...options }: RunEngineOptions): Promise<void> {
-  if (!Number.isSafeInteger(idleExitMs) || idleExitMs < 0 || (mode === "resident" && idleExitMs > 0)) throw new Error("Engine 模式与空闲退出设置冲突");
+export async function runEngine({
+  mode,
+  idleExitMs = 0,
+  signal,
+  onReady,
+  ...options
+}: RunEngineOptions): Promise<void> {
+  if (!Number.isSafeInteger(idleExitMs) || idleExitMs < 0 || (mode === "resident" && idleExitMs > 0))
+    throw new Error("Engine 模式与空闲退出设置冲突");
   let requestStop!: () => void;
   const stopped = new Promise<void>((resolve) => {
     requestStop = resolve;

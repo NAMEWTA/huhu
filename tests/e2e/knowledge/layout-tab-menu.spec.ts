@@ -150,7 +150,9 @@ for (const autosave of [false, true]) {
           await anchor.click({ button: "right" });
           await page.getByRole("menuitem", { name: action, exact: true }).click();
         }
-        const confirm = page.getByRole("dialog", { name: action === "全部关闭" ? "关闭 2 个标签？" : "关闭「编辑中」？" });
+        const confirm = page.getByRole("dialog", {
+          name: action === "全部关闭" ? "关闭 2 个标签？" : "关闭「编辑中」？",
+        });
         if (!autosave) {
           await invokeClose();
           await expect(confirm.getByRole("listitem")).toHaveCount(1);
@@ -174,7 +176,11 @@ for (const autosave of [false, true]) {
           await expect.poll(() => readFileSync(file, "utf8")).toBe(expected);
         } else {
           expect(readFileSync(file, "utf8")).toBe(original);
-          await expect.poll(async () => (await call<{ text: string } | null>(page, "notes.draft.get", { path: "编辑中.md" }))?.text).toBe(expected);
+          await expect
+            .poll(
+              async () => (await call<{ text: string } | null>(page, "notes.draft.get", { path: "编辑中.md" }))?.text,
+            )
+            .toBe(expected);
           await treeItem(page, "编辑中.md").click();
           await page.getByTestId("note-draft-restore").click();
           await expect(editor).toContainText(addition);
@@ -188,8 +194,24 @@ for (const autosave of [false, true]) {
 }
 
 test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", async () => {
-  const titles = ["工作台", "任务", "知识库", "账本", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "设置"];
-  const first = await openApp({}, withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }));
+  const titles = [
+    "工作台",
+    "任务",
+    "知识库",
+    "账本",
+    "保险箱",
+    "自动化",
+    "版本历史",
+    "远程连接",
+    "HomeCLI",
+    "健康中心",
+    "能力网关",
+    "设置",
+  ];
+  const first = await openApp(
+    {},
+    withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }),
+  );
   try {
     const { app, page } = first;
     await engineReady(page);
@@ -220,7 +242,9 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await expect(home).toBeFocused();
     await expect(home).toHaveAttribute("aria-selected", "true");
     const homeId = await home.getAttribute("id");
-    await expect.poll(async () => (await strip.getByRole("tablist").getAttribute("aria-owns"))?.split(/\s+/)).toContain(homeId);
+    await expect
+      .poll(async () => (await strip.getByRole("tablist").getAttribute("aria-owns"))?.split(/\s+/))
+      .toContain(homeId);
     await expect
       .poll(() =>
         home.evaluate((tab) => {
@@ -234,7 +258,8 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await page.getByRole("menuitemradio", { name: /^多行/ }).click();
     await expect(strip).toHaveAttribute("data-layout", "multi");
     await expect(more).toHaveCount(0);
-    const rowPositions = () => tabs.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
+    const rowPositions = () =>
+      tabs.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
     const before = await rowPositions();
     expect(new Set(before).size).toBeGreaterThan(1);
     const settings = strip.getByRole("tab", { name: "设置", exact: true });
@@ -250,12 +275,18 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await first.close();
   }
 
-  const second = await openApp({}, withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }));
+  const second = await openApp(
+    {},
+    withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }),
+  );
   try {
     await engineReady(second.page);
     const strip = second.page.getByTestId("workbench-tabs");
     await expect(strip).toHaveAttribute("data-layout", "multi");
-    await second.page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "知识库", exact: true }).click();
+    await second.page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "知识库", exact: true })
+      .click();
     await expect(second.page.getByTestId("document-tabs")).toHaveAttribute("data-layout", "multi");
     await strip.getByRole("button", { name: "标签排列" }).click();
     await second.page.getByRole("menuitemradio", { name: /^单行/ }).click();
@@ -311,8 +342,13 @@ test("U01 125% 缩放下宽窄窗口的任务单栏表单、必填项与底栏�
       win.setContentSize(1280, 800);
       win.webContents.setZoomFactor(1.25);
     });
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(1.25);
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor()))
+      .toBe(1.25);
+    await page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
     const trigger = page.getByTestId("task-new");
     const dialog = page.getByTestId("task-editor");
     const field = dialog.getByRole("textbox", { name: "任务名称" });
@@ -331,7 +367,9 @@ test("U01 125% 缩放下宽窄窗口的任务单栏表单、必填项与底栏�
           return title !== null && type !== null && Math.abs(title.x - type.x) < 2 && type.y >= title.y + title.height;
         })
         .toBe(true);
-      await expect.poll(() => dialog.locator(".hu-modal-body").evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1);
+      await expect
+        .poll(() => dialog.locator(".hu-modal-body").evaluate((body) => body.scrollWidth - body.clientWidth))
+        .toBeLessThanOrEqual(1);
       await save.click();
       await expect(field).toHaveAttribute("aria-invalid", "true");
       await expect(field).toHaveAccessibleDescription("请填写任务名称");

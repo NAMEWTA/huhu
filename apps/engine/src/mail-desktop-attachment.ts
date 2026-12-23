@@ -2,12 +2,20 @@ import { constants, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
-import { selectedFileFingerprint, type DraftAttachmentError, type PrivateMailAttachmentRequest, type SelectDraftAttachmentResult, type SelectedAttachmentFile } from "@huhu/plugin-mail/desktop-attachments";
+import {
+  selectedFileFingerprint,
+  type DraftAttachmentError,
+  type PrivateMailAttachmentRequest,
+  type SelectDraftAttachmentResult,
+  type SelectedAttachmentFile,
+} from "@huhu/plugin-mail/desktop-attachments";
 import type { MailDraftAttachments } from "@huhu/plugin-mail/engine";
 
 function assertSelected(stat: BigIntStats, source: SelectedAttachmentFile) {
   if (!stat.isFile() || stat.size !== BigInt(source.size) || selectedFileFingerprint(stat) !== source.fingerprint) {
-    throw new HuhuError("INVALID_INPUT", "所选附件已变化，请重新选择", { details: { reason: "attachment-import-interrupted" } });
+    throw new HuhuError("INVALID_INPUT", "所选附件已变化，请重新选择", {
+      details: { reason: "attachment-import-interrupted" },
+    });
   }
 }
 
@@ -28,10 +36,15 @@ function failure(error: unknown): DraftAttachmentError {
   }
 }
 
-export async function addDesktopMailAttachment(manager: MailDraftAttachments | undefined, request: PrivateMailAttachmentRequest, signal: AbortSignal): Promise<SelectDraftAttachmentResult> {
+export async function addDesktopMailAttachment(
+  manager: MailDraftAttachments | undefined,
+  request: PrivateMailAttachmentRequest,
+  signal: AbortSignal,
+): Promise<SelectDraftAttachmentResult> {
   if (!manager) return { status: "failed", reason: "unavailable" };
   const { draftId, expectedRevision, file } = request;
-  if (!path.isAbsolute(file.path) || !Number.isSafeInteger(file.size) || file.size < 0) return { status: "failed", reason: "failed" };
+  if (!path.isAbsolute(file.path) || !Number.isSafeInteger(file.size) || file.size < 0)
+    return { status: "failed", reason: "failed" };
   try {
     const { draft, deduped } = await manager.addAttachment(
       { draftId, expectedRevision },
@@ -52,7 +65,11 @@ export async function addDesktopMailAttachment(manager: MailDraftAttachments | u
       },
       signal,
     );
-    return { status: "attached", draft: { draftId, revision: draft.revision, attachments: draft.attachments }, deduped };
+    return {
+      status: "attached",
+      draft: { draftId, revision: draft.revision, attachments: draft.attachments },
+      deduped,
+    };
   } catch (error) {
     return signal.aborted ? { status: "cancelled" } : { status: "failed", reason: failure(error) };
   }

@@ -89,12 +89,22 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
         .sort(),
     ).toEqual(defaults);
     for (const id of [...defaults, ...optional]) {
-      expect(initial.find((plugin) => plugin.id === id)).toMatchObject({ selectionSource: "default", runtimeState: defaults.includes(id) ? "active" : "inactive" });
+      expect(initial.find((plugin) => plugin.id === id)).toMatchObject({
+        selectionSource: "default",
+        runtimeState: defaults.includes(id) ? "active" : "inactive",
+      });
     }
-    evidence.push({ initial: initial.map(({ id, selectionSource, runtimeState }) => ({ id, selectionSource, runtimeState })) });
+    evidence.push({
+      initial: initial.map(({ id, selectionSource, runtimeState }) => ({ id, selectionSource, runtimeState })),
+    });
     const setPlugin = async (id: string, enabled: boolean) => {
       const result = await call<PluginStatus>(owner, "plugins.setEnabled", { id, enabled });
-      expect(result).toMatchObject({ id, desiredEnabled: enabled, selectionSource: "user", runtimeState: enabled ? "active" : "inactive" });
+      expect(result).toMatchObject({
+        id,
+        desiredEnabled: enabled,
+        selectionSource: "user",
+        runtimeState: enabled ? "active" : "inactive",
+      });
       evidence.push({ change: id, enabled, runtimeState: result.runtimeState });
     };
     for (const id of optional) await setPlugin(id, true);
@@ -107,7 +117,12 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
     const hosts = [{ name: "electron", page: owner, width: wide.width, touch: false }];
     for (const width of [1280, 390, 320]) {
       const touch = width <= 820;
-      const page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
+      const page = await browser.newPage({
+        locale: "zh-CN",
+        viewport: { width, height: 800 },
+        hasTouch: touch,
+        isMobile: touch,
+      });
       await connectWebWorkbench(page, access.link);
       hosts.push({ name: `web-${width}`, page, width, touch });
     }
@@ -148,7 +163,8 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
                 explorer.evaluate((node) => {
                   const body = node.parentElement!;
                   const styles = getComputedStyle(body);
-                  const contentWidth = body.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+                  const contentWidth =
+                    body.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
                   return Math.abs(contentWidth - node.getBoundingClientRect().width);
                 }),
               )
@@ -202,7 +218,9 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
           await expect(body).toHaveCount(0);
         }
         if (touch) await page.getByTestId("workbench-nav-button").click();
-        const module = touch ? page.getByTestId("rail-module-versioning") : page.locator('[data-shell-rail-item][data-module-id="versioning"]');
+        const module = touch
+          ? page.getByTestId("rail-module-versioning")
+          : page.locator('[data-shell-rail-item][data-module-id="versioning"]');
         await expect(module).toHaveCount(enabled ? 1 : 0);
         if (touch) {
           await page.keyboard.press("Escape");

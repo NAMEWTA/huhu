@@ -107,8 +107,10 @@ test("控制者消费 ACK 有高低水位，交接后忽略旧代次且输入仍
   await attach("ssh-flow", first.asSocket(), view);
   await attach("ssh-flow", second.asSocket(), { ...view, observe: true });
   const send = (socket: ViewSocket, value: object) => socket.emit("message", Buffer.from(JSON.stringify(value)), false);
-  const epoch = (socket: ViewSocket) => JSON.parse(socket.sent.findLast((frame) => frame.includes('"output-window"'))!).generation as number;
-  const acknowledge = (socket: ViewSocket, generation: number, position: number) => send(socket, { type: "output-ack", generation, position });
+  const epoch = (socket: ViewSocket) =>
+    JSON.parse(socket.sent.findLast((frame) => frame.includes('"output-window"'))!).generation as number;
+  const acknowledge = (socket: ViewSocket, generation: number, position: number) =>
+    send(socket, { type: "output-ack", generation, position });
   const bytes = Buffer.alloc(512 * 1024, "x");
   const firstGeneration = epoch(first);
   const priorObserver = epoch(second);
@@ -152,7 +154,8 @@ test("原生窗口交接绑定原控制者和 shell，失败保留输入，关�
   const shellId = "ssh-original";
   const control = { cols: 80, rows: 24, observe: false, allowHandoff: true };
   const stage = { ...control, observe: true };
-  const send = (socket: ViewSocket, type: string, id: string) => socket.emit("message", Buffer.from(JSON.stringify({ type, id })), false);
+  const send = (socket: ViewSocket, type: string, id: string) =>
+    socket.emit("message", Buffer.from(JSON.stringify({ type, id })), false);
   await attach(shellId, source.asSocket(), control);
   await attach(shellId, invalid.asSocket(), stage);
   await attach(shellId, browser.asSocket(), { ...stage, allowHandoff: false });
@@ -188,9 +191,11 @@ test("工作区全部 Shell 就绪后才交接，缺少分栏保留原控制，�
   const targets = ids.map(() => new ViewSocket());
   const control = { cols: 80, rows: 24, observe: false, allowHandoff: true };
   const stage = { ...control, observe: true };
-  const event = (socket: ViewSocket, payload: object) => socket.emit("message", Buffer.from(JSON.stringify(payload)), false);
+  const event = (socket: ViewSocket, payload: object) =>
+    socket.emit("message", Buffer.from(JSON.stringify(payload)), false);
   const input = (socket: ViewSocket, value: string) => socket.emit("message", Buffer.from(value), true);
-  const prepare = (id: string) => sources.forEach((socket) => event(socket, { type: "prepare-handoff", id, members: ids.length }));
+  const prepare = (id: string) =>
+    sources.forEach((socket) => event(socket, { type: "prepare-handoff", id, members: ids.length }));
   for (const [index, shell] of ids.entries()) await attach(shell, sources[index]!.asSocket(), control);
 
   const failedId = randomUUID();

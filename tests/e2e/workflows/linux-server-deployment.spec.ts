@@ -8,15 +8,29 @@ import { z } from "zod";
 import { PublicHostStatusSchema } from "../../../packages/contracts/src/index.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.skip(process.platform !== "linux" || process.arch !== "x64" || process.env.HUHU_SERVER_DEPLOYMENT !== "1", "Linux amd64 实包部署专用验收");
+test.skip(
+  process.platform !== "linux" || process.arch !== "x64" || process.env.HUHU_SERVER_DEPLOYMENT !== "1",
+  "Linux amd64 实包部署专用验收",
+);
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const version = JSON.parse(readFileSync(path.join(repo, "package.json"), "utf8")).version;
 const name = `HUHU-${version}-server-linux-amd64`;
-const Ready = z.object({ type: z.literal("ready"), pid: z.int().positive(), vaultId: z.string().min(1), addresses: z.array(z.url()).nonempty() });
+const Ready = z.object({
+  type: z.literal("ready"),
+  pid: z.int().positive(),
+  vaultId: z.string().min(1),
+  addresses: z.array(z.url()).nonempty(),
+});
 
 function run(bin: string, args: string[], env: NodeJS.ProcessEnv, { timeout = 45_000, status = 0 } = {}) {
-  const result = spawnSync(bin, args, { env, encoding: "utf8", timeout, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024 });
+  const result = spawnSync(bin, args, {
+    env,
+    encoding: "utf8",
+    timeout,
+    killSignal: "SIGKILL",
+    maxBuffer: 16 * 1024 * 1024,
+  });
   if (bin === "docker" && args.includes("build")) {
     const output = (result.stdout ?? "") + (result.stderr ?? "");
     const digest = output.match(/debian:bookworm-slim@(sha256:[0-9a-f]{64})/i)?.[1];
@@ -25,7 +39,13 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv, { timeout = 45
   if (result.error || result.status !== status) {
     // Build failures distinguish registry access from later package/build steps without publishing command output.
     const build = args.includes("build") && bin === "docker";
-    const phase = build && /failed to (?:resolve source metadata|fetch anonymous token)|pull access denied|toomanyrequests/i.test(result.stderr ?? "") ? " (base image pull)" : "";
+    const phase =
+      build &&
+      /failed to (?:resolve source metadata|fetch anonymous token)|pull access denied|toomanyrequests/i.test(
+        result.stderr ?? "",
+      )
+        ? " (base image pull)"
+        : "";
     throw new Error(
       `${path.basename(bin)} ${args.filter((arg) => ["compose", "build", "up", "stop", "exec", "down", "start", "serve", "show"].includes(arg)).join(" ")}${phase}: ${(result.error as NodeJS.ErrnoException | undefined)?.code ?? result.signal ?? result.status}`,
     );
@@ -34,7 +54,9 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv, { timeout = 45
 }
 
 function unpack(scratch: string) {
-  const archive = path.resolve(process.env.HUHU_SERVER_ARCHIVE ?? path.join(repo, "apps/server/dist", name + ".tar.gz"));
+  const archive = path.resolve(
+    process.env.HUHU_SERVER_ARCHIVE ?? path.join(repo, "apps/server/dist", name + ".tar.gz"),
+  );
   run("tar", ["-xzf", archive, "-C", scratch], { PATH: "/usr/bin:/bin" });
   return path.join(scratch, name);
 }
@@ -97,7 +119,12 @@ function http(base: string, route: string, host: string) {
   });
 }
 
-async function verifyWriter(vault: string, base: string, ready: z.infer<typeof Ready>, cli: (args: string[], status?: number) => string) {
+async function verifyWriter(
+  vault: string,
+  base: string,
+  ready: z.infer<typeof Ready>,
+  cli: (args: string[], status?: number) => string,
+) {
   const owner = () => Number(readFileSync(path.join(vault, ".huhu/writer.pid"), "utf8"));
   expect(owner()).toBe(ready.pid);
   expect(JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8")).id).toBe(ready.vaultId);
@@ -156,8 +183,26 @@ test("Compose 服务包启动、SIGTERM 与同 Vault 重启", async () => {
     mkdirSync(state, { mode: 0o700 });
     const override = path.join(scratch, "ports.yaml");
     writeFileSync(override, 'services:\n  huhu:\n    ports: !override ["127.0.0.1::8080"]\n');
-    const compose = (args: string[], status = 0, timeout = 45_000) => run("docker", ["compose", "--env-file", "/dev/null", "-p", project, "-f", path.join(prefix, "deploy/compose.yaml"), "-f", override, ...args], env, { status, timeout });
-    const cli = (args: string[], status = 0) => compose(["exec", "-T", "huhu", "/opt/huhu/bin/huhu", ...args, "--vault", "/vault"], status);
+    const compose = (args: string[], status = 0, timeout = 45_000) =>
+      run(
+        "docker",
+        [
+          "compose",
+          "--env-file",
+          "/dev/null",
+          "-p",
+          project,
+          "-f",
+          path.join(prefix, "deploy/compose.yaml"),
+          "-f",
+          override,
+          ...args,
+        ],
+        env,
+        { status, timeout },
+      );
+    const cli = (args: string[], status = 0) =>
+      compose(["exec", "-T", "huhu", "/opt/huhu/bin/huhu", ...args, "--vault", "/vault"], status);
     compose(["build"], 0, 8 * 60_000);
     removable = false;
     try {
@@ -214,7 +259,11 @@ test("systemd 用户服务包启动、SIGTERM 与同 Vault 重启", async () => 
     const source = readFileSync(path.join(prefix, "deploy/huhu.service"), "utf8");
     const config = source
       .replaceAll("%h", scratch)
-      .replace(/^ExecStart=(.+)$/m, (_, command: string) => `ExecStart=/usr/bin/env -i HOME=${scratch} PATH=/usr/bin:/bin HUHU_STATE_DIR=\${HUHU_STATE_DIR} ${command} --listen 127.0.0.1:0\nStandardOutput=append:${readyLog}`);
+      .replace(
+        /^ExecStart=(.+)$/m,
+        (_, command: string) =>
+          `ExecStart=/usr/bin/env -i HOME=${scratch} PATH=/usr/bin:/bin HUHU_STATE_DIR=\${HUHU_STATE_DIR} ${command} --listen 127.0.0.1:0\nStandardOutput=append:${readyLog}`,
+      );
     const unitFile = path.join(scratch, unit);
     writeFileSync(unitFile, config);
     mkdirSync(runtimeUnits, { recursive: true });
@@ -229,7 +278,9 @@ test("systemd 用户服务包启动、SIGTERM 与同 Vault 重启", async () => 
         expect(Number(ctl("show", "-p", "MainPID", "--value", unit))).toBe(ready.pid);
         const base = ready.addresses[0]!;
         expect(new URL(base).hostname).toBe("127.0.0.1");
-        await verifyWriter(vault, base, ready, (args, status = 0) => run(bin, [...args, "--vault", vault], env, { status }));
+        await verifyWriter(vault, base, ready, (args, status = 0) =>
+          run(bin, [...args, "--vault", vault], env, { status }),
+        );
         if (count === 1) vaultId = ready.vaultId;
         else expect(ready.vaultId).toBe(vaultId);
         ctl("stop", unit);

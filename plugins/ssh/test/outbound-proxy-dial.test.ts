@@ -273,7 +273,10 @@ describe.each(["memory", "loopback"] as const)("%s proxy fixture", (mode) => {
 
   test("reports SOCKS5 authentication rejection and closes the socket", async (context) => {
     const { proxy, peer } = await fixture(context, mode, "socks5");
-    const result = expectFailure(dialOutboundProxy({ ...proxy, credentials }, target, context.signal), "authentication-failed");
+    const result = expectFailure(
+      dialOutboundProxy({ ...proxy, credentials }, target, context.signal),
+      "authentication-failed",
+    );
     const server = await peer;
     await readBytes(server, 4);
     server.write(Buffer.from([5, 2]));
@@ -337,7 +340,11 @@ describe.each(["memory", "loopback"] as const)("%s proxy fixture", (mode) => {
           server.close(() => resolve());
         });
       }
-      await expectFailure(dialOutboundProxy({ ...proxy, credentials }, target, context.signal), "connect-failed", "private-connect-marker");
+      await expectFailure(
+        dialOutboundProxy({ ...proxy, credentials }, target, context.signal),
+        "connect-failed",
+        "private-connect-marker",
+      );
     });
   }
 });
@@ -347,8 +354,16 @@ test("maps pre-aborted and deadline signals before opening a socket", async () =
     throw new Error("No socket expected");
   };
   const proxy: Proxy = { protocol: "socks5", host: "127.0.0.1", port: 3128 };
-  await expectFailure(dialOutboundProxy(proxy, target, AbortSignal.abort(new Error("private-abort-marker"))), "cancelled", "private-abort-marker");
-  await expectFailure(dialOutboundProxy(proxy, target, AbortSignal.abort(new DOMException("private-abort-marker", "TimeoutError"))), "timeout", "private-abort-marker");
+  await expectFailure(
+    dialOutboundProxy(proxy, target, AbortSignal.abort(new Error("private-abort-marker"))),
+    "cancelled",
+    "private-abort-marker",
+  );
+  await expectFailure(
+    dialOutboundProxy(proxy, target, AbortSignal.abort(new DOMException("private-abort-marker", "TimeoutError"))),
+    "timeout",
+    "private-abort-marker",
+  );
 });
 
 test("cancels SOCKS5 between the success reply and deferred socket handoff", async (context) => {

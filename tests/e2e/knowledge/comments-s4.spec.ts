@@ -73,7 +73,9 @@ test("D01/D02：选区批注进真实存储，取消不留伪线程；选区浮�
     await selectText(page, "一套能力");
     await page.getByRole("button", { name: "添加批注" }).first().click();
     await expect(page.getByTestId("comment-composer")).toBeVisible();
-    await expect.poll(() => page.getByTestId("comment-composer").evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await expect
+      .poll(() => page.getByTestId("comment-composer").evaluate((node) => getComputedStyle(node).backgroundColor))
+      .not.toBe("rgba(0, 0, 0, 0)");
     await expect(prose(page).locator("[data-comment-draft]")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("comment-composer")).toHaveCount(0);
@@ -197,7 +199,8 @@ test("D06：改名后评论仍绑定同一笔记；批注在重开应用后仍�
     // 改名会换掉当前标签，详情栏可能收起：重新打开批注页，评论仍绑定同一笔记
     await treeItem(page, "新名.md").click();
     await expect(prose(page)).toContainText("需要保留的批注句子", { timeout: 30_000 });
-    if (!(await page.getByTestId("note-inspector").isVisible())) await page.getByRole("button", { name: "文档详情" }).click();
+    if (!(await page.getByTestId("note-inspector").isVisible()))
+      await page.getByRole("button", { name: "文档详情" }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
     await expect(page.getByTestId("comment-thread")).toHaveCount(1);
     await expect(page.getByTestId("comment-thread")).toHaveAttribute("data-state", "anchored");
@@ -251,7 +254,9 @@ test("D05 flush 确实在途时继续编辑，过期选区须重选，重选后�
     await treeItem(page, "在途.md").click();
     await expect(prose(page)).toContainText("乙：同句。");
     // 扣住由评论 flush 发出的真实保存请求，直到同一编辑器送入第二笔编辑。
-    const saveStarted = page.waitForEvent("console", { predicate: (message) => message.text() === "comment test save held" });
+    const saveStarted = page.waitForEvent("console", {
+      predicate: (message) => message.text() === "comment test save held",
+    });
     await page.evaluate(() => {
       const original = window.fetch.bind(window);
       const { promise, resolve } = Promise.withResolvers<void>();
@@ -308,9 +313,15 @@ test("D02 只读 Vault 内可查看和定位已有线程，评论操作与磁盘
     writeFileSync(file, contents);
     await gotoNotes(page);
     const doc = "只读评论.md";
-    const seed = await call<{ id: string; version: string }>(page, "comments.create", { path: doc, quote: "已有锚点", text: "只读仍可见" });
+    const seed = await call<{ id: string; version: string }>(page, "comments.create", {
+      path: doc,
+      quote: "已有锚点",
+      text: "只读仍可见",
+    });
     const before = readAll(vault);
-    expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+    expect(
+      await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault),
+    ).toMatchObject({ ok: true });
     await page.reload();
     await gotoNotes(page);
     expect(await call(page, "vault.info", {})).toMatchObject({ readOnly: true });
@@ -318,6 +329,20 @@ test("D02 只读 Vault 内可查看和定位已有线程，评论操作与磁盘
     await expect(prose(page)).toContainText("已有锚点");
     const toolbar = page.getByTestId("note-toolbar");
     await expect(toolbar.getByRole("button", { name: "添加批注" })).toBeDisabled();
+    const anchor = prose(page).locator(`[data-comment-thread="${seed.id}"]`);
+    await expect(anchor).toBeVisible();
+    await prose(page).getByText("第一处。", { exact: true }).click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const find = page.getByTestId("find-replace-bar");
+    await find.getByRole("textbox").first().fill("已有锚点");
+    await expect(find.getByRole("textbox").last()).toBeDisabled();
+    await expect(find.getByRole("button", { name: /全部替换|Replace all matches/ })).toBeDisabled();
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText("已有锚点");
+    await expect(anchor).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(prose(page)).toBeFocused();
+    await expect(prose(page).locator(".editor-find-match")).toHaveCount(0);
+    await expect(anchor).toBeVisible();
     await selectText(page, "已有锚点");
     await expect(page.getByTestId("comment-bubble-button")).toHaveCount(0);
     await expect(page.getByTestId("property-comment-button")).toHaveCount(0);
@@ -330,7 +355,9 @@ test("D02 只读 Vault 内可查看和定位已有线程，评论操作与磁盘
     await expect(page.getByTestId("comment-whole-note-input")).toHaveCount(0);
     await expect(page.getByTestId("thread-delete")).toHaveCount(0);
     await expect(page.getByTestId("comment-edit")).toHaveCount(0);
-    await expect(call(page, "comments.update", { id: seed.id, expectedVersion: seed.version, text: "直接写也应被拒绝" })).rejects.toThrow("READ_ONLY_VAULT");
+    await expect(
+      call(page, "comments.update", { id: seed.id, expectedVersion: seed.version, text: "直接写也应被拒绝" }),
+    ).rejects.toThrow("READ_ONLY_VAULT");
     expect(readAll(vault)).toBe(before);
     expect(readFileSync(file, "utf8")).toBe(contents);
   } finally {
@@ -411,7 +438,9 @@ test("D02 编辑后的批注安全渲染 Markdown，关闭重开和只读 Vault 
     expect(stored.includes(Buffer.from(original))).toBe(false);
 
     await body.getByRole("link", { name: "link edited" }).click();
-    await expect(page.evaluate(() => window.huhuHost.openExternal("javascript:example"))).rejects.toThrow("unsupported external URL");
+    await expect(page.evaluate(() => window.huhuHost.openExternal("javascript:example"))).rejects.toThrow(
+      "unsupported external URL",
+    );
     await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "commentExternalUrls"))).toEqual([link]);
     expect(app.windows()).toHaveLength(1);
 
@@ -421,7 +450,9 @@ test("D02 编辑后的批注安全渲染 Markdown，关闭重开和只读 Vault 
     await openPanel();
     await checkRendered();
 
-    expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+    expect(
+      await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault),
+    ).toMatchObject({ ok: true });
     await page.reload();
     await gotoNotes(page);
     await treeItem(page, file).click();
@@ -441,11 +472,22 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1450, 850));
     const filename = "双向.md";
-    writeFileSync(path.join(vault, filename), ["文首目标。", ...Array.from({ length: 85 }, (_, i) => `中间第 ${i + 1} 段。`), "文末目标。", ""].join("\n\n"));
+    writeFileSync(
+      path.join(vault, filename),
+      ["文首目标。", ...Array.from({ length: 85 }, (_, i) => `中间第 ${i + 1} 段。`), "文末目标。", ""].join("\n\n"),
+    );
     writeFileSync(path.join(vault, "别篇.md"), "另一个文档。\n");
     await gotoNotes(page);
-    const first = await call<{ id: string }>(page, "comments.create", { path: filename, quote: "文首目标", text: "首线程" });
-    const last = await call<{ id: string }>(page, "comments.create", { path: filename, quote: "文末目标", text: "尾线程" });
+    const first = await call<{ id: string }>(page, "comments.create", {
+      path: filename,
+      quote: "文首目标",
+      text: "首线程",
+    });
+    const last = await call<{ id: string }>(page, "comments.create", {
+      path: filename,
+      quote: "文末目标",
+      text: "尾线程",
+    });
     await treeItem(page, filename).click();
     const firstMark = prose(page).locator(`[data-comment-thread="${first.id}"]`);
     const lastMark = prose(page).locator(`[data-comment-thread="${last.id}"]`);
@@ -453,12 +495,17 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
     await expect(lastMark).not.toBeInViewport();
     await firstMark.click();
     const panel = page.getByTestId("comments-panel");
-    await expect(panel.getByTestId("comment-thread").filter({ hasText: "首线程" })).toHaveAttribute("data-comment-id", first.id);
+    await expect(panel.getByTestId("comment-thread").filter({ hasText: "首线程" })).toHaveAttribute(
+      "data-comment-id",
+      first.id,
+    );
     const lastThread = panel.locator(`[data-comment-id="${last.id}"]`);
     await lastThread.getByRole("button", { name: /文末目标/ }).click();
     await expect(lastMark).toBeInViewport();
     await expect(firstMark).not.toBeInViewport();
-    await expect(page.getByRole("button", { name: "关闭评论" }).and(page.locator(`[data-comment-thread="${last.id}"]`))).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "关闭评论" }).and(page.locator(`[data-comment-thread="${last.id}"]`)),
+    ).toHaveCount(1);
     const firstThread = panel.locator(`[data-comment-id="${first.id}"]`);
     await firstThread.getByRole("button", { name: /文首目标/ }).click();
     await expect(firstMark).toBeInViewport();
@@ -480,7 +527,9 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
       await openDraft();
       await activate();
       await expect(draft).toHaveCount(0);
-      expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="comment-composer"]') ?? null)).toBeNull();
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('[data-testid="comment-composer"]') ?? null),
+      ).toBeNull();
       if (target === closeDetail) await expect(panel).toBeHidden();
       if (await page.getByRole("tab", { name: "源码", selected: true }).count()) {
         await page.getByRole("tab", { name: "实时预览" }).click();
@@ -494,7 +543,9 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
     expect(commentFiles(vault)).toHaveLength(2);
 
     // 回执迟到时，已关闭的详情不能重新出现，也不能夺走工具栏焦点。
-    const createHeld = page.waitForEvent("console", { predicate: (message) => message.text() === "comment test creation held" });
+    const createHeld = page.waitForEvent("console", {
+      predicate: (message) => message.text() === "comment test creation held",
+    });
     await page.evaluate(() => {
       const original = window.fetch.bind(window);
       const { promise, resolve } = Promise.withResolvers<void>();
@@ -532,8 +583,10 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
 test("D04 已保存线程在强调、表格和链接重写后仍高亮原文，源码偏移与版本更新", async () => {
   const { page, vault, close } = await openApp();
   const filename = "格式锚点.md";
-  const original = "段首：强调目标尾字。\n\n| 价格 | 描述 |\n| --- | --- |\n| 10 | 表格目标 |\n\n段首：[链接目标](https://example.com/old)尾字。\n";
-  const updated = "段首：**强调**目标尾字。\n\n价格 | 描述\n--- | ---\n10 | 表格**目标**\n\n段首：[链接目标](https://example.com/new)尾字。\n";
+  const original =
+    "段首：强调目标尾字。\n\n| 价格 | 描述 |\n| --- | --- |\n| 10 | 表格目标 |\n\n段首：[链接目标](https://example.com/old)尾字。\n";
+  const updated =
+    "段首：**强调**目标尾字。\n\n价格 | 描述\n--- | ---\n10 | 表格**目标**\n\n段首：[链接目标](https://example.com/new)尾字。\n";
   try {
     const file = path.join(vault, filename);
     writeFileSync(file, original);
@@ -542,7 +595,9 @@ test("D04 已保存线程在强调、表格和链接重写后仍高亮原文，�
     const raw = ["强调**目标", "表格**目标", "链接目标](https://example.com/new)尾字"];
     const threads = [];
     for (const quote of anchors) {
-      threads.push(await call<{ id: string }>(page, "comments.create", { path: filename, quote, text: `线程 ${quote}` }));
+      threads.push(
+        await call<{ id: string }>(page, "comments.create", { path: filename, quote, text: `线程 ${quote}` }),
+      );
     }
     await treeItem(page, filename).click();
     const editor = prose(page);
@@ -577,14 +632,23 @@ test("H04：批注列表读取失败提示重试，恢复后显示磁盘已有�
     const original = "批注读取测试\n";
     writeFileSync(path.join(vault, file), original);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    const seeded = await call<{ id: string }>(page, "comments.create", { path: file, target: "body", quote: "批注读取测试", text: "磁盘已有批注" });
+    const seeded = await call<{ id: string }>(page, "comments.create", {
+      path: file,
+      target: "body",
+      quote: "批注读取测试",
+      text: "磁盘已有批注",
+    });
     let unavailable = true;
     let successfulReads = 0;
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
-      if (request.method() !== "POST" || request.postDataJSON()?.capability !== "comments.list") return route.continue();
+      if (request.method() !== "POST" || request.postDataJSON()?.capability !== "comments.list")
+        return route.continue();
       if (unavailable) {
-        return route.fulfill({ status: 500, json: { ok: false, error: { code: "INTERNAL", message: "测试读取失败" } } });
+        return route.fulfill({
+          status: 500,
+          json: { ok: false, error: { code: "INTERNAL", message: "测试读取失败" } },
+        });
       }
       successfulReads++;
       await route.continue();

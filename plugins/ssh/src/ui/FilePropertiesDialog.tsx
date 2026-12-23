@@ -1,9 +1,18 @@
-import { formatVaultInstant, type DialogPresentation, Button, Dialog } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { FileAttributes, type FileProperties, type FileSession } from "../shared/files.js";
 
-function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; busy: boolean; submit: (value: FileAttributes | { destination: string }) => void }) {
+function FilePropertiesForm({
+  value,
+  submit,
+  busy,
+}: {
+  value: FileProperties;
+  busy: boolean;
+  submit: (value: FileAttributes | { destination: string }) => void;
+}) {
   const mutable = value.type === "file" || value.type === "dir";
   const { zone } = useWorkbenchTimeZone();
   const [mode, setMode] = useState(value.mode ?? "");
@@ -12,7 +21,9 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
   const [destination, setDestination] = useState("");
   const changedOwner = uid !== (value.uid?.toString() ?? "") || gid !== (value.gid?.toString() ?? "");
   const modeChange = FileAttributes.safeParse({ mode });
-  const ownerChange = FileAttributes.safeParse({ owner: { uid: uid ? Number(uid) : NaN, gid: gid ? Number(gid) : NaN } });
+  const ownerChange = FileAttributes.safeParse({
+    owner: { uid: uid ? Number(uid) : NaN, gid: gid ? Number(gid) : NaN },
+  });
   const canSaveMode = !busy && mutable && value.mode !== null && mode !== value.mode && modeChange.success;
   const canSaveOwner = !busy && mutable && changedOwner && ownerChange.success;
   return (
@@ -26,9 +37,17 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
           {value.type === "dir" && value.size !== null ? "（目录条目）" : ""}
         </dd>
         <dt>修改时间</dt>
-        <dd>{value.mtime === null ? "服务端未提供" : formatVaultInstant(value.mtime, zone, { includeYear: true, seconds: true })}</dd>
+        <dd>
+          {value.mtime === null
+            ? "服务端未提供"
+            : formatVaultInstant(value.mtime, zone, { includeYear: true, seconds: true })}
+        </dd>
         <dt>访问时间</dt>
-        <dd>{value.atime === null ? "服务端未提供" : formatVaultInstant(value.atime, zone, { includeYear: true, seconds: true })}</dd>
+        <dd>
+          {value.atime === null
+            ? "服务端未提供"
+            : formatVaultInstant(value.atime, zone, { includeYear: true, seconds: true })}
+        </dd>
         {value.linkTarget !== null && (
           <>
             <dt>链接目标</dt>
@@ -46,7 +65,15 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
         }}
       >
         <label>
-          权限（八进制） <input value={mode} pattern="[0-7]{3}" maxLength={3} required disabled={!mutable || value.mode === null || busy} onChange={(e) => setMode(e.target.value)} />
+          权限（八进制）{" "}
+          <input
+            value={mode}
+            pattern="[0-7]{3}"
+            maxLength={3}
+            required
+            disabled={!mutable || value.mode === null || busy}
+            onChange={(e) => setMode(e.target.value)}
+          />
         </label>
         {mutable && (
           <Button type="submit" disabled={!canSaveMode}>
@@ -62,10 +89,28 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
         }}
       >
         <label>
-          所有者 UID <input type="number" min={0} max={0xfffffffe} value={uid} required disabled={!mutable || busy} onChange={(e) => setUid(e.target.value)} />
+          所有者 UID{" "}
+          <input
+            type="number"
+            min={0}
+            max={0xfffffffe}
+            value={uid}
+            required
+            disabled={!mutable || busy}
+            onChange={(e) => setUid(e.target.value)}
+          />
         </label>
         <label>
-          所属组 GID <input type="number" min={0} max={0xfffffffe} value={gid} required disabled={!mutable || busy} onChange={(e) => setGid(e.target.value)} />
+          所属组 GID{" "}
+          <input
+            type="number"
+            min={0}
+            max={0xfffffffe}
+            value={gid}
+            required
+            disabled={!mutable || busy}
+            onChange={(e) => setGid(e.target.value)}
+          />
         </label>
         {mutable && (
           <Button type="submit" disabled={!canSaveOwner}>
@@ -81,7 +126,14 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
         }}
       >
         <label>
-          移动到（远端绝对路径） <input required maxLength={4096} value={destination} disabled={busy} onChange={(e) => setDestination(e.target.value)} />
+          移动到（远端绝对路径）{" "}
+          <input
+            required
+            maxLength={4096}
+            value={destination}
+            disabled={busy}
+            onChange={(e) => setDestination(e.target.value)}
+          />
         </label>
         <Button type="submit" disabled={busy || !destination.startsWith("/") || destination === value.path}>
           移动项目
@@ -116,19 +168,30 @@ export function FilePropertiesDialog({
   const [reload, setReload] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
-    void engine.call<FileProperties>(capability + ".properties", { fileSessionId, path, ...(sudoSessionId && { sudoSessionId }) }, { signal: sudoSignal ? AbortSignal.any([abort.signal, sudoSignal]) : abort.signal }).then(
-      (result) => {
-        if (!abort.signal.aborted) setValue(result);
-      },
-      (failure: unknown) => {
-        if (!abort.signal.aborted && failure instanceof Error) setError(failure.message);
-      },
-    );
+    void engine
+      .call<FileProperties>(
+        capability + ".properties",
+        { fileSessionId, path, ...(sudoSessionId && { sudoSessionId }) },
+        { signal: sudoSignal ? AbortSignal.any([abort.signal, sudoSignal]) : abort.signal },
+      )
+      .then(
+        (result) => {
+          if (!abort.signal.aborted) setValue(result);
+        },
+        (failure: unknown) => {
+          if (!abort.signal.aborted && failure instanceof Error) setError(failure.message);
+        },
+      );
     return () => abort.abort();
   }, [engine, fileSessionId, path, reload, capability, sudoSignal, sudoSessionId]);
   async function submit(update: FileAttributes | { destination: string }) {
     if (!value || busy || session.state !== "ready") return;
-    const input = { fileSessionId, path: value.path, expectedRevision: value.revision, ...(sudoSessionId && { sudoSessionId }) };
+    const input = {
+      fileSessionId,
+      path: value.path,
+      expectedRevision: value.revision,
+      ...(sudoSessionId && { sudoSessionId }),
+    };
     const options = { write: true, ...(sudoSignal && { signal: sudoSignal }) };
     setBusy(true);
     setError(undefined);
@@ -137,7 +200,9 @@ export function FilePropertiesDialog({
         await engine.call(capability + ".moveEntry", { ...input, destination: update.destination }, options);
         onClose();
       } else {
-        setValue(await engine.call<FileProperties>(capability + ".changeProperties", { ...input, change: update }, options));
+        setValue(
+          await engine.call<FileProperties>(capability + ".changeProperties", { ...input, change: update }, options),
+        );
       }
       onSaved();
     } catch (failure) {
@@ -170,7 +235,16 @@ export function FilePropertiesDialog({
         )
       }
     >
-      {value ? <FilePropertiesForm key={value.revision} value={value} busy={busy || session.state !== "ready"} submit={(update) => void submit(update)} /> : !error && <p role="status">正在读取远端属性…</p>}
+      {value ? (
+        <FilePropertiesForm
+          key={value.revision}
+          value={value}
+          busy={busy || session.state !== "ready"}
+          submit={(update) => void submit(update)}
+        />
+      ) : (
+        !error && <p role="status">正在读取远端属性…</p>
+      )}
     </Dialog>
   );
 }

@@ -19,7 +19,10 @@ interface AttachmentReplyPort {
 
 interface ParentPort {
   postMessage(m: unknown): void;
-  on(event: "message", cb: (e: { data?: { type?: string } | PrivateMailAttachmentRequest; ports?: AttachmentReplyPort[] }) => void): void;
+  on(
+    event: "message",
+    cb: (e: { data?: { type?: string } | PrivateMailAttachmentRequest; ports?: AttachmentReplyPort[] }) => void,
+  ): void;
 }
 
 function mailOAuthWithBrowser(port: ParentPort) {
@@ -34,7 +37,12 @@ function mailOAuthWithBrowser(port: ParentPort) {
   });
   return {
     mailOAuth: createMailOAuth(
-      { ...(googleId && { google: { clientId: googleId, ...(mailGoogleClientSecret && { clientSecret: mailGoogleClientSecret }) } }), ...(microsoftId && { microsoft: { clientId: microsoftId } }) },
+      {
+        ...(googleId && {
+          google: { clientId: googleId, ...(mailGoogleClientSecret && { clientSecret: mailGoogleClientSecret }) },
+        }),
+        ...(microsoftId && { microsoft: { clientId: microsoftId } }),
+      },
       {
         hostLabel: hostname(),
         openBrowser: (url) =>
@@ -106,9 +114,13 @@ async function main(): Promise<void> {
   const managed = !!earlyPort || !!process.send;
   const mode = EngineModeSchema.parse(arg("--mode") ?? (managed || idleArg !== undefined ? "temporary" : "resident"));
   const idle = Number(idleArg ?? (managed || mode === "resident" ? 0 : 60_000));
-  if (!Number.isSafeInteger(idle) || idle < 0 || (idle > 0 && mode === "resident") || (managed && mode === "resident")) throw new Error("Engine 模式与宿主或空闲退出设置冲突");
+  if (!Number.isSafeInteger(idle) || idle < 0 || (idle > 0 && mode === "resident") || (managed && mode === "resident"))
+    throw new Error("Engine 模式与宿主或空闲退出设置冲突");
   const webAssetsDir = process.env["HUHU_WEB_ASSETS_DIR"];
-  const serverCredentials = !earlyPort && process.env["HUHU_SERVER_RUNTIME"] === "1" ? ServerCredentialProtection.open(undefined, vaultPath) : undefined;
+  const serverCredentials =
+    !earlyPort && process.env["HUHU_SERVER_RUNTIME"] === "1"
+      ? ServerCredentialProtection.open(undefined, vaultPath)
+      : undefined;
   const desktopUserData = serverCredentials ? undefined : process.env["HUHU_DESKTOP_USER_DATA"];
   const controller = new AbortController();
   const parent = (message: unknown) => {
@@ -126,7 +138,10 @@ async function main(): Promise<void> {
       readOnly: process.argv.includes("--read-only"),
       ...(webAssetsDir && { webAssetsDir }),
       ...(desktopUserData && { desktopUserData }),
-      ...(serverCredentials && { moduleCredentialRoot: serverCredentials.stateRoot, moduleCredentialProtection: serverCredentials.protection }),
+      ...(serverCredentials && {
+        moduleCredentialRoot: serverCredentials.stateRoot,
+        moduleCredentialProtection: serverCredentials.protection,
+      }),
       ...(earlyPort && { ...mailOAuthWithBrowser(earlyPort), moveToSystemTrash: systemTrashWithDesktop(earlyPort) }),
       onReady(engine) {
         earlyPort?.on("message", ({ data, ports }) => {
@@ -158,6 +173,8 @@ main()
   .then(() => process.exit(0))
   .catch((e) => {
     const err = e as { code?: string; message?: string };
-    process.stderr.write(JSON.stringify({ type: "error", code: err.code ?? "INTERNAL", message: err.message ?? String(e) }) + "\n");
+    process.stderr.write(
+      JSON.stringify({ type: "error", code: err.code ?? "INTERNAL", message: err.message ?? String(e) }) + "\n",
+    );
     process.exit(err.code === "EADDRINUSE" ? ENGINE_PORT_CONFLICT_EXIT : 1);
   });

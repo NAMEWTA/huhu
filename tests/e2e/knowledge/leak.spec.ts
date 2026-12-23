@@ -32,7 +32,8 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("websocket", (socket) => sockets.push(socket.url()));
     page.on("request", (request) => {
-      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== engineOrigin) unexpectedRequests.push(request.url());
+      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== engineOrigin)
+        unexpectedRequests.push(request.url());
     });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeSettled(page);
@@ -72,10 +73,21 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
     const yDocProto = await capturePrototype(cdp, yDoc);
     await page.getByRole("tab", { name: "源码", exact: true }).click();
     await expect(source).toContainText(first);
-    const cmProto = await capturePrototype(cdp, `document.querySelector(${JSON.stringify(sourceSelector)}).cmTile.root.view`);
+    const cmProto = await capturePrototype(
+      cdp,
+      `document.querySelector(${JSON.stringify(sourceSelector)}).cmTile.root.view`,
+    );
     const resourceCounts = async () => ({
-      yDocs: await countInstances(cdp, yDocProto, "function () { return this.filter(doc => !doc.isDestroyed).length; }"),
-      tiptap: await countInstances(cdp, tiptapProto, "function () { return this.filter(editor => !editor.isDestroyed).length; }"),
+      yDocs: await countInstances(
+        cdp,
+        yDocProto,
+        "function () { return this.filter(doc => !doc.isDestroyed).length; }",
+      ),
+      tiptap: await countInstances(
+        cdp,
+        tiptapProto,
+        "function () { return this.filter(editor => !editor.isDestroyed).length; }",
+      ),
       cm: await countInstances(cdp, cmProto, "function () { return this.filter(view => !view.destroyed).length; }"),
       yObservers: await countInstances(
         cdp,
@@ -155,10 +167,14 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
     }
 
     const report = test.info().outputPath("leak-f10.json");
-    writeFileSync(report, JSON.stringify({ rounds, notes, baseline, samples, errors, unexpectedRequests, sockets }, null, 2));
+    writeFileSync(
+      report,
+      JSON.stringify({ rounds, notes, baseline, samples, errors, unexpectedRequests, sockets }, null, 2),
+    );
     await test.info().attach("leak-f10.json", { path: report, contentType: "application/json" });
     const last = samples.at(-1)!;
-    const warm = samples.find((sample) => sample.round === 100) ?? samples.find((sample) => sample.round === noteCount)!;
+    const warm =
+      samples.find((sample) => sample.round === 100) ?? samples.find((sample) => sample.round === noteCount)!;
     const listenerBudget = Math.max(50, warm.listeners * 0.05);
     const nodeBudget = Math.max(200, warm.nodes * 0.05);
     if (last.listeners - warm.listeners > listenerBudget || last.nodes - warm.nodes > nodeBudget) {

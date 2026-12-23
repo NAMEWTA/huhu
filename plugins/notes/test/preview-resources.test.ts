@@ -17,6 +17,12 @@ test("预览只申请保存页中的实际相对资源，并保留中文路径",
     '<img src="assets/%2F.png">',
     '<a href="private.png">不为导航授权</a>',
   ].join("");
-  expect(previewResources("Docs/预览.html", source).sort()).toEqual(["Docs/assets/app.mjs", "Docs/assets/frame.png", "Docs/assets/theme.css", "Docs/assets/图.png", "movie.mp4"]);
+  expect(previewResources("Docs/预览.html", source).sort()).toEqual([
+    "Docs/assets/app.mjs",
+    "Docs/assets/frame.png",
+    "Docs/assets/theme.css",
+    "Docs/assets/图.png",
+    "movie.mp4",
+  ]);
   expect(document.querySelector("script")).toBeNull();
 });

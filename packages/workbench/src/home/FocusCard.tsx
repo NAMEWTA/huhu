@@ -47,7 +47,11 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
     return () => clearInterval(id);
   }, [active, v?.running]);
 
-  const remaining = v ? (v.running && v.endsAt ? Math.max(0, Math.ceil((Date.parse(v.endsAt) - now) / 1000)) : v.remainingSec) : 0;
+  const remaining = v
+    ? v.running && v.endsAt
+      ? Math.max(0, Math.ceil((Date.parse(v.endsAt) - now) / 1000))
+      : v.remainingSec
+    : 0;
 
   if (!v || focus.isError)
     return (
@@ -70,7 +74,13 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
           {tHome.focus.completedToday(v.completedToday)}
         </span>
       </div>
-      <div className="shell-timer-display" data-testid="focus-time" data-running={v.running || undefined} role="timer" aria-live="off">
+      <div
+        className="shell-timer-display"
+        data-testid="focus-time"
+        data-running={v.running || undefined}
+        role="timer"
+        aria-live="off"
+      >
         {fmt(remaining).slice(0, 2)}
         <span className={v.running ? "hu-status-pulse" : undefined}>:</span>
         {fmt(remaining).slice(3)}
@@ -80,15 +90,37 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
       </div>
       <div className="hu-timer-buttons">
         {v.running ? (
-          <Button variant="primary" icon={Pause} loading={pending === "pause"} disabled={pending !== null} onClick={() => void act("pause")} data-testid="focus-pause">
+          <Button
+            variant="primary"
+            icon={Pause}
+            loading={pending === "pause"}
+            disabled={pending !== null}
+            onClick={() => void act("pause")}
+            data-testid="focus-pause"
+          >
             {tHome.focusCard.pause}
           </Button>
         ) : (
-          <Button variant="primary" icon={Play} loading={pending === "start"} disabled={pending !== null} onClick={() => void act("start")} data-testid="focus-start">
+          <Button
+            variant="primary"
+            icon={Play}
+            loading={pending === "start"}
+            disabled={pending !== null}
+            onClick={() => void act("start")}
+            data-testid="focus-start"
+          >
             {tHome.focusCard.start}
           </Button>
         )}
-        {v.running || v.remainingSec < FOCUS_SECONDS ? <IconButton icon={RotateCcw} label={tHome.focusCard.reset} disabled={pending !== null} onClick={() => setConfirmReset(true)} data-testid="focus-reset" /> : null}
+        {v.running || v.remainingSec < FOCUS_SECONDS ? (
+          <IconButton
+            icon={RotateCcw}
+            label={tHome.focusCard.reset}
+            disabled={pending !== null}
+            onClick={() => setConfirmReset(true)}
+            data-testid="focus-reset"
+          />
+        ) : null}
       </div>
       <Dialog
         open={confirmReset}

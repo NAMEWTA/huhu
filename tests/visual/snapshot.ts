@@ -117,7 +117,14 @@ const PROPS = [
   "vertical-align",
   "object-fit",
 ];
-const PSEUDOS = ["::before", "::after", "::placeholder", "::selection", "::-webkit-scrollbar", "::-webkit-scrollbar-thumb"];
+const PSEUDOS = [
+  "::before",
+  "::after",
+  "::placeholder",
+  "::selection",
+  "::-webkit-scrollbar",
+  "::-webkit-scrollbar-thumb",
+];
 
 /** 注入页面的采集器：挂在 window.__vq 上，保存键表与默认状态快照。 */
 const INSTALL = `(() => {
@@ -190,12 +197,19 @@ export async function collectDefault(page: Page): Promise<{ snap: Snap; interact
   return { snap, interactive: info.interactive };
 }
 
-export async function collectStates(page: Page, cdp: CDPSession, interactive: number, limit = 400): Promise<StateDelta> {
+export async function collectStates(
+  page: Page,
+  cdp: CDPSession,
+  interactive: number,
+  limit = 400,
+): Promise<StateDelta> {
   const out: StateDelta = {};
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
   // 状态矩阵读取的是“稳定后的值”：读取期间关掉过渡与动画，避免读到过渡中间态（默认状态快照里仍记录真实的 transition 声明）
-  await page.addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" }).then((h) => h.evaluate((e) => e.setAttribute("data-vq-style", "")));
+  await page
+    .addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" })
+    .then((h) => h.evaluate((e) => e.setAttribute("data-vq-style", "")));
   const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "[data-vq-i]" });
   const step = Math.max(1, Math.ceil(nodeIds.length / limit));
@@ -203,11 +217,19 @@ export async function collectStates(page: Page, cdp: CDPSession, interactive: nu
     const nodeId = nodeIds[i]!;
     const { object } = await cdp.send("DOM.resolveNode", { nodeId });
     if (!object.objectId) continue;
-    const idx = await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: "function(){return this.getAttribute('data-vq-i')}", returnByValue: true });
+    const idx = await cdp.send("Runtime.callFunctionOn", {
+      objectId: object.objectId,
+      functionDeclaration: "function(){return this.getAttribute('data-vq-i')}",
+      returnByValue: true,
+    });
     const key = `i${idx.result.value}`;
     for (const state of ["hover", "focus-visible", "active"] as const) {
       await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [state] });
-      const r = await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: DELTA, returnByValue: true });
+      const r = await cdp.send("Runtime.callFunctionOn", {
+        objectId: object.objectId,
+        functionDeclaration: DELTA,
+        returnByValue: true,
+      });
       const delta = r.result.value as Snap;
       if (Object.keys(delta).length) out[`${key}|${state}`] = delta;
       await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
@@ -252,7 +274,8 @@ export function diffSnap(a: Snap, b: Snap, limit = 30): string[] {
     }
     const px = parseProps(x);
     const py = parseProps(y);
-    for (const p of new Set([...Object.keys(px), ...Object.keys(py)])) if (px[p] !== py[p]) out.push(`~ ${k}  ${p}: ${px[p]} → ${py[p]}`);
+    for (const p of new Set([...Object.keys(px), ...Object.keys(py)]))
+      if (px[p] !== py[p]) out.push(`~ ${k}  ${p}: ${px[p]} → ${py[p]}`);
   }
   return out.slice(0, limit).concat(out.length > limit ? [`… 共 ${out.length} 处差异`] : []);
 }

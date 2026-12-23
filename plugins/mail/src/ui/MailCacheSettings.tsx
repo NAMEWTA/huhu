@@ -20,7 +20,12 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
   }, [confirming]);
   useEngineEvents((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    if (event.payload.kind === "mail-cache" || event.payload.kind === "mail-message" || event.payload.kind === "mail-mailbox") void usage.refetch();
+    if (
+      event.payload.kind === "mail-cache" ||
+      event.payload.kind === "mail-message" ||
+      event.payload.kind === "mail-mailbox"
+    )
+      void usage.refetch();
   });
   async function clear() {
     if (busy || readOnly) return;

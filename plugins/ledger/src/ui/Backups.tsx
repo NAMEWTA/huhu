@@ -1,8 +1,22 @@
 import { FileInput, DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
+import {
+  useCapability,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  workbenchTimeZoneOptions,
+} from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { backupModuleLabels, backupModules, maxLedgerArchiveBytes, missingBackupModules, type BackupDecision, type BackupModule, type BackupPreview, type ExportedBackup } from "../shared/backups.js";
+import {
+  backupModuleLabels,
+  backupModules,
+  maxLedgerArchiveBytes,
+  missingBackupModules,
+  type BackupDecision,
+  type BackupModule,
+  type BackupPreview,
+  type ExportedBackup,
+} from "../shared/backups.js";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
 import { LedgerLayout } from "./LedgerLayout.js";
@@ -17,10 +31,22 @@ const choices: Record<BackupDecision, string> = {
   "clear-offset": "取消历史平账标记",
 };
 
-export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book | undefined; readOnly: boolean; restored(book: Book): void }) {
+export function LedgerBackupsSection({
+  book,
+  readOnly,
+  restored,
+}: {
+  book?: Book | undefined;
+  readOnly: boolean;
+  restored(book: Book): void;
+}) {
   const [dialog, setDialog] = useState<DialogKind>();
   const readyToImport = Boolean(book && !readOnly && book.status === "active");
-  const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book?.id }, { enabled: readyToImport });
+  const accounts = useCapability<AccountsView>(
+    "ledger.accounts.list",
+    { bookId: book?.id },
+    { enabled: readyToImport },
+  );
   const close = () => setDialog(undefined);
   return (
     <LedgerLayout title="导入与恢复">
@@ -36,7 +62,9 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
           }
         >
           <p>{book ? "核对账单后导入「" + book.name + "」 · " + book.defaultCurrency : "创建账本后即可导入账单。"}</p>
-          {book && !readyToImport && <p className="muted">{readOnly ? "当前资料库只读。" : "请先恢复已归档的账本。"}</p>}
+          {book && !readyToImport && (
+            <p className="muted">{readOnly ? "当前资料库只读。" : "请先恢复已归档的账本。"}</p>
+          )}
           {accounts.error && <p role="alert">{accounts.error.message}</p>}
         </Card>
         <Card
@@ -60,8 +88,17 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
           <p className="muted">检查备份只生成预览。确认后会创建新账本并切换到该账本。</p>
         </Card>
       </div>
-      <DialogPresence>{(presentation) => dialog === "import" && accounts.data && <ImportWizard presentation={presentation} view={accounts.data} onClose={close} />}</DialogPresence>
-      <DialogPresence>{(presentation) => dialog === "export" && book && <ExportDialog presentation={presentation} book={book} close={close} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog === "import" &&
+          accounts.data && <ImportWizard presentation={presentation} view={accounts.data} onClose={close} />
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog === "export" && book && <ExportDialog presentation={presentation} book={book} close={close} />
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           dialog === "restore" && (
@@ -81,8 +118,20 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
   );
 }
 
-function ModuleFields({ available, selected, onChange, disabled }: { available: readonly BackupModule[]; selected: BackupModule[]; onChange(next: BackupModule[]): void; disabled?: boolean }) {
-  const required = new Set(selected.filter((module) => missingBackupModules(selected.filter((entry) => entry !== module)).includes(module)));
+function ModuleFields({
+  available,
+  selected,
+  onChange,
+  disabled,
+}: {
+  available: readonly BackupModule[];
+  selected: BackupModule[];
+  onChange(next: BackupModule[]): void;
+  disabled?: boolean;
+}) {
+  const required = new Set(
+    selected.filter((module) => missingBackupModules(selected.filter((entry) => entry !== module)).includes(module)),
+  );
   function change(module: BackupModule, checked: boolean) {
     if (!checked) {
       if (!required.has(module)) onChange(selected.filter((value) => value !== module));
@@ -96,7 +145,13 @@ function ModuleFields({ available, selected, onChange, disabled }: { available: 
       <legend>选择模块</legend>
       {available.map((module) => (
         <label key={module}>
-          <input type="checkbox" checked={selected.includes(module)} disabled={required.has(module)} onChange={(event) => change(module, event.currentTarget.checked)} /> {backupModuleLabels[module]}
+          <input
+            type="checkbox"
+            checked={selected.includes(module)}
+            disabled={required.has(module)}
+            onChange={(event) => change(module, event.currentTarget.checked)}
+          />{" "}
+          {backupModuleLabels[module]}
         </label>
       ))}
     </fieldset>
@@ -105,10 +160,16 @@ function ModuleFields({ available, selected, onChange, disabled }: { available: 
 
 function Dependencies({ modules }: { modules: readonly BackupModule[] }) {
   const missing = missingBackupModules(modules);
-  return missing.length ? <p role="status">请补选 {missing.map((module) => backupModuleLabels[module]).join("、")}。</p> : null;
+  return missing.length ? (
+    <p role="status">请补选 {missing.map((module) => backupModuleLabels[module]).join("、")}。</p>
+  ) : null;
 }
 
-function ExportDialog({ presentation, book, close }: { book: Book; close(): void } & { presentation?: DialogPresentation }) {
+function ExportDialog({
+  presentation,
+  book,
+  close,
+}: { book: Book; close(): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const [modules, setModules] = useState<BackupModule[]>([...backupModules]);
   async function save() {
@@ -133,7 +194,12 @@ function ExportDialog({ presentation, book, close }: { book: Book; close(): void
           <Button disabled={action.working} onClick={close}>
             取消
           </Button>
-          <Button variant="primary" loading={action.working} disabled={modules.length === 0 || Boolean(missingBackupModules(modules).length)} onClick={() => void save()}>
+          <Button
+            variant="primary"
+            loading={action.working}
+            disabled={modules.length === 0 || Boolean(missingBackupModules(modules).length)}
+            onClick={() => void save()}
+          >
             下载账本包
           </Button>
         </>
@@ -145,7 +211,12 @@ function ExportDialog({ presentation, book, close }: { book: Book; close(): void
   );
 }
 
-function RestoreDialog({ presentation, current, close, restored }: { current: Book | undefined; close(): void; restored(book: Book): void } & { presentation?: DialogPresentation }) {
+function RestoreDialog({
+  presentation,
+  current,
+  close,
+  restored,
+}: { current: Book | undefined; close(): void; restored(book: Book): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const [file, setFile] = useState<File>();
@@ -162,7 +233,11 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
   const confirming = useRef(false);
   const zoneValue = zone ?? settings.zone ?? "";
   const issues = preview?.issues.filter(({ module }) => modules.includes(module)) ?? [];
-  const canConfirm = name.trim() && modules.length > 0 && missingBackupModules(modules).length === 0 && issues.every(({ id }) => Boolean(decisions[id]));
+  const canConfirm =
+    name.trim() &&
+    modules.length > 0 &&
+    missingBackupModules(modules).length === 0 &&
+    issues.every(({ id }) => Boolean(decisions[id]));
   const confirmStage = preview !== undefined && !revising;
   const busy = inspecting || action.working;
 
@@ -210,7 +285,12 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
     if (!canConfirm || confirming.current) return;
     confirming.current = true;
     try {
-      const input = { previewId: preview.previewId, name: name.trim(), modules, decisions: Object.fromEntries(issues.map(({ id }) => [id, decisions[id]])) };
+      const input = {
+        previewId: preview.previewId,
+        name: name.trim(),
+        modules,
+        decisions: Object.fromEntries(issues.map(({ id }) => [id, decisions[id]])),
+      };
       const book = await action.run<Book>("ledger.backups.confirm", input);
       if (book) restored(book);
     } finally {
@@ -251,7 +331,13 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
               核对原恢复
             </Button>
           )}
-          <Button type="submit" form={formId} variant="primary" loading={busy} disabled={confirmStage ? !canConfirm : !file}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={busy}
+            disabled={confirmStage ? !canConfirm : !file}
+          >
             {confirmStage ? "确认恢复" : "检查备份"}
           </Button>
         </>
@@ -261,11 +347,20 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
         {!confirmStage ? (
           <>
             <LedgerField label="本地账本包">
-              <FileInput accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+              <FileInput
+                accept=".zip,application/zip"
+                required
+                disabled={busy}
+                onChange={(event) => setFile(event.currentTarget.files?.[0])}
+              />
             </LedgerField>
             <div className="ledger-import-source">
               <LedgerField label="导入数据来源时区">
-                <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
+                <Select
+                  value={zoneValue}
+                  onChange={(event) => setZone(event.currentTarget.value)}
+                  disabled={busy || !settings.zone}
+                >
                   {!settings.zone && <option value="" />}
                   {workbenchTimeZoneOptions(settings.zone).map((option) => (
                     <option key={option} value={option}>
@@ -307,7 +402,11 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
             {preview.sourceBooks.length === 1 && <p>原账本「{preview.sourceBooks[0]?.name}」</p>}
             {preview.sourceBooks.length > 1 && (
               <LedgerField label="原账本">
-                <Select value={preview.sourceBookId} disabled={busy} onChange={(event) => void inspect(event.currentTarget.value)}>
+                <Select
+                  value={preview.sourceBookId}
+                  disabled={busy}
+                  onChange={(event) => void inspect(event.currentTarget.value)}
+                >
                   {preview.sourceBooks.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
@@ -317,7 +416,13 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
               </LedgerField>
             )}
             <LedgerField label="恢复到新账本">
-              <input value={name} onChange={(event) => setName(event.currentTarget.value)} required maxLength={100} disabled={busy} />
+              <input
+                value={name}
+                onChange={(event) => setName(event.currentTarget.value)}
+                required
+                maxLength={100}
+                disabled={busy}
+              />
             </LedgerField>
             <p role="status" className="ledger-restore-target">
               {name.trim() ? "确认后切换到新账本「" + name.trim() + "」" : "请填写新账本名称"}
@@ -325,7 +430,8 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
             <ModuleFields available={preview.modules} selected={modules} onChange={setModules} disabled={busy} />
             <Dependencies modules={modules} />
             <p>
-              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency}
+              来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和{" "}
+              {preview.counts.attachments} 份凭证 · {preview.currency}
               {preview.sourceTimeZone && ` · 来源时区 ${preview.sourceTimeZone}`}
             </p>
             {preview.warnings.map((warning) => (
@@ -336,7 +442,13 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
                 <legend>逐项处理</legend>
                 {issues.map(({ id, row, message, choices: available }) => (
                   <LedgerField key={id} label={row + " · " + message}>
-                    <Select value={decisions[id] ?? ""} onChange={(event) => setDecisions({ ...decisions, [id]: event.currentTarget.value as BackupDecision })} required>
+                    <Select
+                      value={decisions[id] ?? ""}
+                      onChange={(event) =>
+                        setDecisions({ ...decisions, [id]: event.currentTarget.value as BackupDecision })
+                      }
+                      required
+                    >
                       <option value="" disabled>
                         选择处理方式
                       </option>

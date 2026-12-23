@@ -1,4 +1,10 @@
-import { errors, isWorkbenchCaller, PlanOccurrenceLinkSchema, OccurrenceDetailSchema, PlanRefSchema } from "@huhu/contracts";
+import {
+  errors,
+  isWorkbenchCaller,
+  PlanOccurrenceLinkSchema,
+  OccurrenceDetailSchema,
+  PlanRefSchema,
+} from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { ScheduleGateView, type ScheduleGate } from "./schedule-gate.js";

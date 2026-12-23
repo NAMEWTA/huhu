@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import { afterEach, expect, test, vi } from "vitest";
-import { dismissChildOnEscape, HostDateField, invokerOverlayContainer, overlayContainer } from "../../../packages/ui/src/components/host-ui.js";
+import {
+  dismissChildOnEscape,
+  HostDateField,
+  invokerOverlayContainer,
+  overlayContainer,
+} from "../../../packages/ui/src/components/host-ui.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -81,9 +86,17 @@ test("编辑器日期、Automation 排程和无日期值按三类输入落地", 
   expect(HostDateField.parse({ kind: "date", value: null })).toEqual({ kind: "date", value: null });
   expect(HostDateField.safeParse({ kind: "date", value: "" }).success).toBe(false);
   expect(HostDateField.parse({ kind: "instant", value: "2026-11-24T01:30:10Z" }).value).toBe("2026-11-24T01:30:10Z");
-  const repeated = { kind: "local-date-time", zone: "America/New_York", value: { local: "2026-11-01T01:30:00", disambiguation: "later" } } as const;
+  const repeated = {
+    kind: "local-date-time",
+    zone: "America/New_York",
+    value: { local: "2026-11-01T01:30:00", disambiguation: "later" },
+  } as const;
   expect(HostDateField.parse(repeated)).toEqual(repeated);
-  expect(HostDateField.parse({ ...repeated, value: null })).toEqual({ kind: "local-date-time", zone: repeated.zone, value: null });
+  expect(HostDateField.parse({ ...repeated, value: null })).toEqual({
+    kind: "local-date-time",
+    zone: repeated.zone,
+    value: null,
+  });
   expect(HostDateField.safeParse({ ...repeated, value: { local: "2026-11-01T01:30:00Z" } }).success).toBe(false);
   expect(HostDateField.safeParse({ ...repeated, value: { local: "2026-11-01T01:30" } }).success).toBe(true);
   expect(HostDateField.safeParse({ ...repeated, zone: "fake-zone" }).success).toBe(false);

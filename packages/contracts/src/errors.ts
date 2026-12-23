@@ -38,7 +38,15 @@ export const ERROR_CODES = [
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
-const RETRYABLE = new Set<ErrorCode>(["ENGINE_CLOSING", "HERDR_UNAVAILABLE", "SSH_AUTH_FAILED", "SSH_TIMEOUT", "SSH_DISCONNECTED", "GIT_OFFLINE", "INTERNAL"]);
+const RETRYABLE = new Set<ErrorCode>([
+  "ENGINE_CLOSING",
+  "HERDR_UNAVAILABLE",
+  "SSH_AUTH_FAILED",
+  "SSH_TIMEOUT",
+  "SSH_DISCONNECTED",
+  "GIT_OFFLINE",
+  "INTERNAL",
+]);
 
 export const HuhuErrorSchema = z.object({
   code: ErrorCodeSchema,
@@ -56,7 +64,15 @@ export class HuhuError extends Error {
   readonly details: Record<string, unknown> | undefined;
   readonly recovery: { action: string; label: string }[] | undefined;
 
-  constructor(code: ErrorCode, message: string, opts: { details?: Record<string, unknown>; recovery?: { action: string; label: string }[]; retryable?: boolean } = {}) {
+  constructor(
+    code: ErrorCode,
+    message: string,
+    opts: {
+      details?: Record<string, unknown>;
+      recovery?: { action: string; label: string }[];
+      retryable?: boolean;
+    } = {},
+  ) {
     super(message);
     this.name = "HuhuError";
     this.code = code;
@@ -81,13 +97,19 @@ export function isHuhuError(e: unknown): e is HuhuError {
 }
 
 export const errors = {
-  invalidInput: (message: string, issues?: unknown) => new HuhuError("INVALID_INPUT", message, issues === undefined ? {} : { details: { issues } }),
+  invalidInput: (message: string, issues?: unknown) =>
+    new HuhuError("INVALID_INPUT", message, issues === undefined ? {} : { details: { issues } }),
   notFound: (message: string) => new HuhuError("NOT_FOUND", message),
-  versionConflict: (currentVersion: string) => new HuhuError("VERSION_CONFLICT", "文件已被修改", { details: { currentVersion } }),
+  versionConflict: (currentVersion: string) =>
+    new HuhuError("VERSION_CONFLICT", "文件已被修改", { details: { currentVersion } }),
   nameConflict: (path: string) => new HuhuError("NAME_CONFLICT", `目标已存在：${path}`, { details: { path } }),
   pathOutsideVault: (path: string) => new HuhuError("PATH_OUTSIDE_VAULT", `路径越界：${path}`, { details: { path } }),
   readOnlyVault: () => new HuhuError("READ_ONLY_VAULT", "Vault 以只读方式打开"),
-  pluginDisabled: (plugin: string) => new HuhuError("PLUGIN_DISABLED", `插件 ${plugin} 未启用`, { details: { plugin }, recovery: [{ action: "open-plugin-center", label: "前往插件中心" }] }),
+  pluginDisabled: (plugin: string) =>
+    new HuhuError("PLUGIN_DISABLED", `插件 ${plugin} 未启用`, {
+      details: { plugin },
+      recovery: [{ action: "open-plugin-center", label: "前往插件中心" }],
+    }),
   capabilityNotFound: (name: string) => new HuhuError("CAPABILITY_NOT_FOUND", `能力不存在：${name}`),
   capabilityNotExposed: (name: string) => new HuhuError("CAPABILITY_NOT_EXPOSED", `能力未对外开放：${name}`),
   permissionDenied: (name: string) => new HuhuError("PERMISSION_DENIED", `没有权限调用：${name}`),

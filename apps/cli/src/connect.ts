@@ -4,7 +4,15 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
 import { ENGINE_PORT_CONFLICT_EXIT, PublicHostConfigSchema } from "@huhu/contracts";
-import { engineHostControl, findVaultRoot, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type EngineMode, type EngineStatus } from "@huhu/vault";
+import {
+  engineHostControl,
+  findVaultRoot,
+  probeEngine,
+  readEngineEndpoint,
+  type EngineEndpointRecord,
+  type EngineMode,
+  type EngineStatus,
+} from "@huhu/vault";
 import { setTimeout as delay } from "node:timers/promises";
 import desktopPackage from "../../desktop/package.json" with { type: "json" };
 
@@ -29,7 +37,8 @@ function readLive(root: string): EngineEndpointRecord | null {
 
 export function locateVault(explicit: string | undefined): string {
   const root = explicit ? path.resolve(explicit) : findVaultRoot(process.cwd());
-  if (!root || !existsSync(path.join(root, ".huhu", "vault.json"))) throw new ConnectError("找不到 Vault：请用 --vault 指定，或在 Vault 目录内运行");
+  if (!root || !existsSync(path.join(root, ".huhu", "vault.json")))
+    throw new ConnectError("找不到 Vault：请用 --vault 指定，或在 Vault 目录内运行");
   return root;
 }
 
@@ -67,12 +76,26 @@ async function findOrStart(root: string, opts: StartOptions, expected?: EngineMo
     const entry = opts.engineEntry ?? process.env["HUHU_ENGINE_ENTRY"];
     if (!entry) throw new ConnectError("无法启动 Engine：未配置引擎入口");
     const args = entry.endsWith(".ts") ? [createRequire(import.meta.url).resolve("tsx/cli"), entry] : [entry];
-    const desktopUserData = process.env["HUHU_SERVER_RUNTIME"] === "1" ? undefined : process.env["HUHU_DESKTOP_USER_DATA"] || defaultDesktopUserData();
-    const child = spawn(process.execPath, [...args, "--vault", root, "--mode", mode, ...(mode === "temporary" ? ["--idle-exit-ms", String(opts.idleExitMs ?? 60_000)] : [])], {
-      detached: true,
-      stdio: "ignore",
-      ...(desktopUserData && { env: { ...process.env, HUHU_DESKTOP_USER_DATA: desktopUserData } }),
-    });
+    const desktopUserData =
+      process.env["HUHU_SERVER_RUNTIME"] === "1"
+        ? undefined
+        : process.env["HUHU_DESKTOP_USER_DATA"] || defaultDesktopUserData();
+    const child = spawn(
+      process.execPath,
+      [
+        ...args,
+        "--vault",
+        root,
+        "--mode",
+        mode,
+        ...(mode === "temporary" ? ["--idle-exit-ms", String(opts.idleExitMs ?? 60_000)] : []),
+      ],
+      {
+        detached: true,
+        stdio: "ignore",
+        ...(desktopUserData && { env: { ...process.env, HUHU_DESKTOP_USER_DATA: desktopUserData } }),
+      },
+    );
     let exit: number | null | undefined;
     let spawnFailure: Error | undefined;
     child.once("exit", (code) => {
@@ -91,11 +114,18 @@ async function findOrStart(root: string, opts: StartOptions, expected?: EngineMo
       if (exit === ENGINE_PORT_CONFLICT_EXIT) throw new ConnectError("无法启动 Engine：本机监听端口已被占用");
       // A simultaneous launcher may already be opening the same Vault. Wait
       // for its record while the writer lock remains held.
-      if (exit !== undefined && !existsSync(path.join(root, ".huhu", "writer.lock"))) throw new ConnectError("Engine 启动失败，请检查 Vault 写权限或从桌面打开查看错误");
+      if (exit !== undefined && !existsSync(path.join(root, ".huhu", "writer.lock")))
+        throw new ConnectError("Engine 启动失败，请检查 Vault 写权限或从桌面打开查看错误");
     }
-    if (!d) throw new ConnectError(existsSync(path.join(root, ".huhu", "writer.lock")) ? "Vault 已有写者，但未能确认可连接的 Engine" : "等待 Engine 启动超时");
+    if (!d)
+      throw new ConnectError(
+        existsSync(path.join(root, ".huhu", "writer.lock"))
+          ? "Vault 已有写者，但未能确认可连接的 Engine"
+          : "等待 Engine 启动超时",
+      );
   }
-  if (expected && d.mode !== expected) throw new ConnectError(`当前 Engine 模式为 ${d.mode}。请先停止它，再以 ${expected} 模式启动`);
+  if (expected && d.mode !== expected)
+    throw new ConnectError(`当前 Engine 模式为 ${d.mode}。请先停止它，再以 ${expected} 模式启动`);
   return d;
 }
 
@@ -103,7 +133,11 @@ async function control(endpoint: EngineEndpointRecord, action: "status" | "stop"
   try {
     return (await probeEngine(endpoint, action)).status;
   } catch (error) {
-    throw new ConnectError(error instanceof Error && !endpoint.instance ? error.message : "无法确认 Engine 管理入口与 Vault 的绑定，请从原宿主检查进程");
+    throw new ConnectError(
+      error instanceof Error && !endpoint.instance
+        ? error.message
+        : "无法确认 Engine 管理入口与 Vault 的绑定，请从原宿主检查进程",
+    );
   }
 }
 
@@ -120,7 +154,10 @@ export async function connectHostControl(vaultOpt?: string) {
 }
 
 /** An explicit endpoint uses its own credentials and does not open a local Vault. */
-export async function connectCapabilityEndpoint(vault: string | undefined, endpoint: string | undefined): Promise<CapabilityConnection> {
+export async function connectCapabilityEndpoint(
+  vault: string | undefined,
+  endpoint: string | undefined,
+): Promise<CapabilityConnection> {
   if (endpoint === undefined) return connect(vault);
   const parsed = PublicHostConfigSchema.shape.publicOrigin.safeParse(endpoint);
   if (!parsed.success || parsed.data === undefined) {
@@ -135,9 +172,16 @@ export async function connectCapabilityEndpoint(vault: string | undefined, endpo
   return { baseUrl: origin.origin, token };
 }
 
-type LifecycleStatus = { state: "stopped" } | { state: "running"; mode: EngineMode; pid: number; port: number; vaultId: string; startedAt: string };
+type LifecycleStatus =
+  | { state: "stopped" }
+  | { state: "running"; mode: EngineMode; pid: number; port: number; vaultId: string; startedAt: string };
 
-export async function engineLifecycle(action: "status" | "start" | "stop", vaultOpt: string | undefined, mode: EngineMode = "resident", opts: StartOptions = {}): Promise<LifecycleStatus> {
+export async function engineLifecycle(
+  action: "status" | "start" | "stop",
+  vaultOpt: string | undefined,
+  mode: EngineMode = "resident",
+  opts: StartOptions = {},
+): Promise<LifecycleStatus> {
   const root = locateVault(vaultOpt);
   if (action === "start" && !process.getuid) throw new ConnectError("此平台不支持本机 Engine 管理入口");
   const current = action === "start" ? await findOrStart(root, opts, mode) : readLive(root);
@@ -148,7 +192,8 @@ export async function engineLifecycle(action: "status" | "start" | "stop", vault
   while (Date.now() < deadline) {
     await delay(100);
     const next = readLive(root);
-    if (next && next.instance !== current.instance) throw new ConnectError("原 Engine 已退出，Vault 已由另一个 Engine 接管");
+    if (next && next.instance !== current.instance)
+      throw new ConnectError("原 Engine 已退出，Vault 已由另一个 Engine 接管");
     if (!next && !existsSync(path.join(root, ".huhu", "writer.lock"))) return { state: "stopped" };
   }
   throw new ConnectError(`等待 Engine 停止超时（进程 ${pid}）`);

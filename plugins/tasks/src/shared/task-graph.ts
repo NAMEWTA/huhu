@@ -4,7 +4,9 @@ import type { DependencyEdge, DependencyIndex, TaskGraphNode } from "./dependenc
 /** NextTodo board.ts order: traverse unfinished outside ancestors, then run Kahn with branch priority. */
 export function topologicalFolderTasks<T extends TaskGraphNode>(index: DependencyIndex<T>, members: readonly T[]): T[] {
   const open = members.filter((task) => task.status === "open");
-  const completed = members.filter((task) => task.status === "completed").sort((a, b) => Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? "") || a.id.localeCompare(b.id));
+  const completed = members
+    .filter((task) => task.status === "completed")
+    .sort((a, b) => Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? "") || a.id.localeCompare(b.id));
   const byId = new Map(open.map((task) => [task.id, task]));
   const relevant = new Set<string>();
   const pending = [...byId.keys()];
@@ -110,7 +112,11 @@ export function edgesAmong(index: DependencyIndex, ids: ReadonlySet<string>): De
 }
 
 /** NextTodo graph.ts scene: shown tasks in the selected folders plus direct connections elsewhere. */
-export function buildGraphScene<T extends TaskGraphNode>(index: DependencyIndex<T>, folderIds: ReadonlySet<string | null>, includeCompleted = false): { tasks: T[]; outside: Set<string>; edges: DependencyEdge[] } {
+export function buildGraphScene<T extends TaskGraphNode>(
+  index: DependencyIndex<T>,
+  folderIds: ReadonlySet<string | null>,
+  includeCompleted = false,
+): { tasks: T[]; outside: Set<string>; edges: DependencyEdge[] } {
   const visible = (task: T) => includeCompleted || task.status === "open";
   const members = [...index.byId.values()].filter((task) => folderIds.has(task.folderId) && visible(task));
   const own = topologicalFolderTasks(index, members);
@@ -122,6 +128,9 @@ export function buildGraphScene<T extends TaskGraphNode>(index: DependencyIndex<
       if (!ids.has(id) && neighbor && visible(neighbor)) outside.set(id, neighbor);
     }
   }
-  const edges = index.edges.filter(([before, after]) => (ids.has(before) && (ids.has(after) || outside.has(after))) || (outside.has(before) && ids.has(after)));
+  const edges = index.edges.filter(
+    ([before, after]) =>
+      (ids.has(before) && (ids.has(after) || outside.has(after))) || (outside.has(before) && ids.has(after)),
+  );
   return { tasks: [...own, ...outside.values()], outside: new Set(outside.keys()), edges: transitiveReduction(edges) };
 }

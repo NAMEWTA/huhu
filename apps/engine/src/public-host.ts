@@ -25,7 +25,12 @@ import {
   type WebSessionGeneration,
   type WebSessionPrincipal,
 } from "@huhu/kernel";
-import { MAIL_WEB_ATTACHMENTS_SERVICE, MAIL_WEB_OAUTH_SERVICE, type MailWebAttachmentUpload, type MailWebOAuthCallback } from "@huhu/plugin-mail/engine";
+import {
+  MAIL_WEB_ATTACHMENTS_SERVICE,
+  MAIL_WEB_OAUTH_SERVICE,
+  type MailWebAttachmentUpload,
+  type MailWebOAuthCallback,
+} from "@huhu/plugin-mail/engine";
 import { SSH_PUBLIC_TERMINAL_ACCESS } from "@huhu/plugin-ssh/engine";
 import type { EngineMode, Vault } from "@huhu/vault";
 
@@ -84,7 +89,8 @@ export function createEnginePublicHost(options: Options) {
     tokens,
     webSessions,
     uploadMailAttachment: async (...args) => {
-      const upload = options.pluginEnabled("mail") && options.getService<MailWebAttachmentUpload>(MAIL_WEB_ATTACHMENTS_SERVICE);
+      const upload =
+        options.pluginEnabled("mail") && options.getService<MailWebAttachmentUpload>(MAIL_WEB_ATTACHMENTS_SERVICE);
       if (!upload || vault.readOnly) throw errors.permissionDenied("上传邮件附件");
       return upload(...args);
     },
@@ -114,7 +120,8 @@ export function createEnginePublicHost(options: Options) {
           res.writeHead(403).end("邮箱授权需要已配置的 HTTPS 地址");
           return;
         }
-        const callback = options.pluginEnabled("mail") && options.getService<MailWebOAuthCallback>(MAIL_WEB_OAUTH_SERVICE);
+        const callback =
+          options.pluginEnabled("mail") && options.getService<MailWebOAuthCallback>(MAIL_WEB_OAUTH_SERVICE);
         if (!callback) {
           res.writeHead(404).end("邮箱授权不可用");
           return;
@@ -182,7 +189,12 @@ export function createEnginePublicHost(options: Options) {
     callbackOrigin(session: WebSessionPrincipal): string | undefined {
       const current = principal(session.caller, session.subject);
       const status = host.status();
-      return current && status.state === "running" && current.origin.startsWith("https:") && current.origin === status.publicOrigin ? current.origin : undefined;
+      return current &&
+        status.state === "running" &&
+        current.origin.startsWith("https:") &&
+        current.origin === status.publicOrigin
+        ? current.origin
+        : undefined;
     },
     handles,
     previews,

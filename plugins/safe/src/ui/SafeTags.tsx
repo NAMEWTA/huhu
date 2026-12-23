@@ -1,4 +1,4 @@
-import { type DialogPresentation, Select, Button, Dialog, IconButton } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, ConfirmDialog, Dialog, IconButton } from "@huhu/ui";
 import { CapabilityError, useDraftDismissal, useEngine, type ModuleProps } from "@huhu/workbench";
 import { Pencil, Trash2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -28,13 +28,35 @@ export function TagBadge({ tag }: { tag: TagFields }) {
   );
 }
 
-export function TagFieldsInput({ value, onChange, nested = false }: { value: TagFields; onChange(next: TagFields): void; nested?: boolean }) {
+export function TagFieldsInput({
+  value,
+  onChange,
+  nested = false,
+}: {
+  value: TagFields;
+  onChange(next: TagFields): void;
+  nested?: boolean;
+}) {
   return (
     <div className="safe-form-pair">
-      <FormField label="标签名称">{(id) => <input id={id} required={!nested} pattern={String.raw`.*\S.*`} value={value.name} onChange={(event) => onChange({ ...value, name: event.target.value })} />}</FormField>
+      <FormField label="标签名称">
+        {(id) => (
+          <input
+            id={id}
+            required={!nested}
+            pattern={String.raw`.*\S.*`}
+            value={value.name}
+            onChange={(event) => onChange({ ...value, name: event.target.value })}
+          />
+        )}
+      </FormField>
       <FormField label="颜色">
         {(id) => (
-          <Select id={id} value={value.color} onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}>
+          <Select
+            id={id}
+            value={value.color}
+            onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}
+          >
             {SAFE_TAG_COLORS.map((color) => (
               <option key={color} value={color}>
                 {colorText[color]}
@@ -94,7 +116,7 @@ export function TagManager({
 
   useLayoutEffect(() => {
     if (view.kind === "list") root.current?.querySelector<HTMLElement>("h3")?.focus();
-    else root.current?.querySelector<HTMLElement>(view.kind === "delete" ? "button" : "input")?.focus();
+    else root.current?.querySelector<HTMLInputElement>("input")?.focus();
   }, [view.kind]);
 
   function open(next: ManagerView) {
@@ -127,10 +149,17 @@ export function TagManager({
         return;
       }
       const base = { session, expectedRevision: revision };
-      const input = view.kind === "create" ? { ...base, ...fields } : { ...base, tagId: view.tag.tagId, ...(view.kind === "update" ? fields : {}) };
-      const receipt = await engine.call<{ status?: "saved" | "reused" }>(`safe.tags.${view.kind}`, input, { write: true, signal });
+      const input =
+        view.kind === "create"
+          ? { ...base, ...fields }
+          : { ...base, tagId: view.tag.tagId, ...(view.kind === "update" ? fields : {}) };
+      const receipt = await engine.call<{ status?: "saved" | "reused" }>(`safe.tags.${view.kind}`, input, {
+        write: true,
+        signal,
+      });
       if (signal.aborted) return;
-      const message = view.kind === "delete" ? "已删除标签" : receipt.status === "reused" ? "已复用现有标签" : "标签已保存";
+      const message =
+        view.kind === "delete" ? "已删除标签" : receipt.status === "reused" ? "已复用现有标签" : "标签已保存";
       try {
         await reload(signal);
         if (signal.aborted) return;
@@ -144,7 +173,8 @@ export function TagManager({
       }
     } catch (cause) {
       if (signal.aborted || onError(cause)) return;
-      if (cause instanceof CapabilityError && cause.code === "NAME_CONFLICT") setError("已有同名标签，请改用其他名称。");
+      if (cause instanceof CapabilityError && cause.code === "NAME_CONFLICT")
+        setError("已有同名标签，请改用其他名称。");
       else if (cause instanceof CapabilityError && cause.code === "VERSION_CONFLICT") {
         setConflict(true);
         setError("版本已变化，请重读标签后核对。");
@@ -158,10 +188,31 @@ export function TagManager({
     }
   }
 
+  if (view.kind === "delete") {
+    return (
+      <ConfirmDialog
+        {...(presentation ?? { open: true })}
+        title="删除标签"
+        testId="safe-tag-dialog"
+        error={error}
+        loading={pending}
+        danger={!conflict}
+        cancelLabel="取消删除"
+        confirmLabel={conflict ? "重读标签" : "确认删除标签"}
+        onCancel={close}
+        onConfirm={() => void submit(conflict)}
+      >
+        <p>
+          删除「{view.tag.name}」后，将解除 {counts.get(view.tag.tagId) ?? 0} 个条目的标签关联。条目和账号会保留。
+        </p>
+      </ConfirmDialog>
+    );
+  }
+
   return (
     <Dialog
       {...(presentation ?? { open: true })}
-      title={view.kind === "list" ? "标签管理" : view.kind === "delete" ? "删除标签" : view.kind === "update" ? "编辑标签" : "新建标签"}
+      title={view.kind === "list" ? "标签管理" : view.kind === "update" ? "编辑标签" : "新建标签"}
       testId="safe-tag-dialog"
       formWidth="narrow"
       onClose={close}
@@ -171,25 +222,17 @@ export function TagManager({
           <Button onClick={close}>完成</Button>
         ) : (
           <>
-            {view.kind !== "delete" ? (
-              <Button disabled={pending} onClick={close}>
-                返回标签管理
-              </Button>
-            ) : null}
+            <Button disabled={pending} onClick={close}>
+              返回标签管理
+            </Button>
             {conflict ? (
               <Button disabled={pending} onClick={() => void submit(true)}>
                 重读标签
               </Button>
             ) : null}
-            {view.kind === "delete" ? (
-              <Button variant="danger" loading={pending} disabled={conflict} onClick={() => void submit()}>
-                确认删除标签
-              </Button>
-            ) : (
-              <Button type="submit" form={formId} variant="primary" loading={pending} disabled={conflict}>
-                保存标签
-              </Button>
-            )}
+            <Button type="submit" form={formId} variant="primary" loading={pending} disabled={conflict}>
+              保存标签
+            </Button>
           </>
         )
       }
@@ -208,8 +251,18 @@ export function TagManager({
                   </span>
                   <span>{counts.get(tag.tagId) ?? 0} 个条目</span>
                   <div className="safe-panel-actions">
-                    <IconButton rowAction="always" icon={Pencil} label={`编辑 ${tag.name}`} onClick={() => open({ kind: "update", tag })} />
-                    <IconButton rowAction="always" icon={Trash2} label={`删除 ${tag.name}`} onClick={() => open({ kind: "delete", tag })} />
+                    <IconButton
+                      rowAction="always"
+                      icon={Pencil}
+                      label={`编辑 ${tag.name}`}
+                      onClick={() => open({ kind: "update", tag })}
+                    />
+                    <IconButton
+                      rowAction="always"
+                      icon={Trash2}
+                      label={`删除 ${tag.name}`}
+                      onClick={() => open({ kind: "delete", tag })}
+                    />
                   </div>
                 </div>
               ))
@@ -218,15 +271,6 @@ export function TagManager({
             )}
             <Button variant="primary" onClick={() => open({ kind: "create" })}>
               新建标签
-            </Button>
-          </>
-        ) : view.kind === "delete" ? (
-          <>
-            <p>
-              删除「{view.tag.name}」后，将解除 {counts.get(view.tag.tagId) ?? 0} 个条目的标签关联。条目和账号会保留。
-            </p>
-            <Button disabled={pending} onClick={close}>
-              取消删除
             </Button>
           </>
         ) : (
@@ -240,7 +284,9 @@ export function TagManager({
           >
             <fieldset className="safe-editor-fields" disabled={pending}>
               <TagFieldsInput value={fields} onChange={setFields} />
-              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>}
+              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && (
+                <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>
+              )}
             </fieldset>
           </form>
         )}

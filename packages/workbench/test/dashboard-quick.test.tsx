@@ -9,10 +9,15 @@ import { HomeQuickActions } from "../src/home/HomeQuickActions.js";
 import { QuickActionsProvider } from "../src/shell/QuickActions.js";
 import { createUiStore } from "../src/state/ui-store.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const fixture = vi.hoisted(() => ({ readOnly: false, names: ["tasks.create", "notes.create", "ledger.records.create"] }));
+const fixture = vi.hoisted(() => ({
+  readOnly: false,
+  names: ["tasks.create", "notes.create", "ledger.records.create"],
+}));
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => ({ call: vi.fn() }),
   useCapability: () => ({ data: { readOnly: fixture.readOnly } }),
@@ -40,7 +45,15 @@ beforeEach(() => {
   registry = new ContributionRegistry();
   create.mockReset();
   registry.register({
-    modules: modules.map((id, order) => ({ id, plugin: id, title: id, order, group: "primary" as const, component: () => null, icon: null })),
+    modules: modules.map((id, order) => ({
+      id,
+      plugin: id,
+      title: id,
+      order,
+      group: "primary" as const,
+      component: () => null,
+      icon: null,
+    })),
     commands: [
       { id: "tasks.new", plugin: "tasks", title: "新建任务", run: create },
       { id: "ledger.record", plugin: "ledger", title: "记一笔", run: vi.fn() },
@@ -71,7 +84,9 @@ async function render(active = true, hidden = false) {
 
 async function key(value: string) {
   await act(() => {
-    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }),
+    );
   });
 }
 

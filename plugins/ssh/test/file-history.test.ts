@@ -8,7 +8,10 @@ test("file history revisits loaded paths and discards the forward branch after o
   const back = recordDirectoryMove(second, "/home/test/pictures", "back");
   expect(back).toEqual({ back: ["/home/test"], forward: ["/home/test/pictures"] });
   expect(recordDirectoryMove(back, "/home/test/docs", "forward")).toEqual(second);
-  expect(recordDirectoryMove(back, "/home/test/docs", "open")).toEqual({ back: ["/home/test", "/home/test/docs"], forward: [] });
+  expect(recordDirectoryMove(back, "/home/test/docs", "open")).toEqual({
+    back: ["/home/test", "/home/test/docs"],
+    forward: [],
+  });
 });
 
 test("a long browsing session retains at most 64 previous locations", () => {

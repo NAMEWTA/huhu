@@ -10,7 +10,16 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, fileMore, localWebLink, sshSetting, sshSidebar, shortcutPanel, sshTool } from "./workbench.js";
+import {
+  browserBinary,
+  desktopCall,
+  fileMore,
+  localWebLink,
+  sshSetting,
+  sshSidebar,
+  shortcutPanel,
+  sshTool,
+} from "./workbench.js";
 
 /** 本机布局偏好在对话框里编辑；改完关闭才能继续操作其后的分栏。 */
 async function withPreferences(page: Page, run: Locator, edit: (dialog: Locator) => Promise<void>) {
@@ -38,7 +47,13 @@ async function approve(page: Page, hostId: string) {
     })
     .toBe(true);
   if (!prompt) throw new Error("回环夹具没有待答指纹");
-  await desktopCall(page, "ssh.hostKey.decide", { attemptId: prompt.attemptId, promptId: prompt.promptId, hop: prompt.hop, accept: true, remember: true });
+  await desktopCall(page, "ssh.hostKey.decide", {
+    attemptId: prompt.attemptId,
+    promptId: prompt.promptId,
+    hop: prompt.hop,
+    accept: true,
+    remember: true,
+  });
 }
 
 function saveHost(page: Page, name: string, port: number, password: string) {
@@ -55,7 +70,10 @@ function saveHost(page: Page, name: string, port: number, password: string) {
 }
 
 test("H5.1 SSH Linux 真实分页器显示宽字符并还原原终端画面", async () => {
-  test.skip(process.platform !== "linux" || !existsSync("/usr/bin/script") || !existsSync("/usr/bin/less"), "需要 Linux 的 script 与 less");
+  test.skip(
+    process.platform !== "linux" || !existsSync("/usr/bin/script") || !existsSync("/usr/bin/less"),
+    "需要 Linux 的 script 与 less",
+  );
   const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const password = randomUUID();
   const { page, vault } = fixture;
@@ -70,7 +88,11 @@ test("H5.1 SSH Linux 真实分页器显示宽字符并还原原终端画面", as
   try {
     await openSsh(page);
     const { hostId } = await saveHost(page, "分页器夹具", server.port, password);
-    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "分页器终端", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "分页器终端",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /分页器终端.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
@@ -119,7 +141,11 @@ test("H4.3 原生窗口接管同一 SSH 终端并回放，启动失败保留原�
     try {
       await openSsh(page);
       const { hostId } = await saveHost(page, "换窗终端", server.port, password);
-      await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "换窗工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+      await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+        name: "换窗工作区",
+        layout: { kind: "one" },
+        panes: [{ hostId }],
+      });
       await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /换窗工作区.*代次 1/ }).click();
       const run = page.getByTestId("ssh-workspace-run");
@@ -228,7 +254,9 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       const source = page.getByTestId("ssh-workspace-run");
       // 「将工作区移至新窗口」在分栏操作菜单里：先打开菜单再点选；Esc 收起后焦点回到触发器，不占用终端输入。
       const paneMenu = source.getByRole("button", { name: "分栏操作", exact: true });
-      const move = page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "将工作区移至新窗口" });
+      const move = page
+        .getByRole("menu", { name: "分栏操作", exact: true })
+        .getByRole("menuitem", { name: "将工作区移至新窗口" });
       const openMove = async () => {
         await paneMenu.click();
         await move.click();
@@ -240,7 +268,9 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
         await expect(move).toBeHidden();
       };
       await expectMovable();
-      const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
+      const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(
+        ({ id }) => id === started.id,
+      )!;
       const sourcePanes = source.getByTestId("ssh-workspace-run-pane");
       for (const [index, text] of ["left-history", "right-history"].entries()) {
         await sourcePanes.nth(index).locator(".xterm-helper-textarea").focus();
@@ -256,7 +286,9 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
         await expect(movedPanes.nth(index)).toHaveAttribute("data-pane-id", pane.paneId);
         await expect(movedPanes.nth(index)).toHaveAttribute("data-session-id", pane.sessionId!);
         await expect(movedPanes.nth(index).getByTestId("terminal-view")).not.toHaveAttribute("inert");
-        await expect(movedPanes.nth(index).locator(".xterm-rows")).toContainText(index === 0 ? "left-history" : "right-history");
+        await expect(movedPanes.nth(index).locator(".xterm-rows")).toContainText(
+          index === 0 ? "left-history" : "right-history",
+        );
       }
       await expect(movedPanes.last().locator(".xterm-helper-textarea")).toBeFocused();
       await destination.keyboard.insertText("moved-right");
@@ -265,7 +297,9 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       await moved.getByRole("button", { name: "将工作区移回" }).click();
       await expect(sourcePanes.first().locator(".xterm-helper-textarea")).toBeFocused();
       await page.keyboard.insertText("restored-left");
-      await expect.poll(() => keys.map((chunks) => chunks.join(""))).toEqual(["left-historymoved-leftrestored-left", "right-historymoved-right"]);
+      await expect
+        .poll(() => keys.map((chunks) => chunks.join("")))
+        .toEqual(["left-historymoved-leftrestored-left", "right-historymoved-right"]);
       await expectMovable();
 
       const failedShell = original.panes[1]!.sessionId!;
@@ -278,7 +312,9 @@ test("H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目
       await sourcePanes.last().locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText("source-right");
       await expect.poll(() => keys[1]!.join("")).toBe("right-historymoved-rightsource-right");
-      const current = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
+      const current = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(
+        ({ id }) => id === started.id,
+      )!;
       expect(current).toEqual(original);
       expect(left.conns).toHaveLength(1);
       expect(right.conns).toHaveLength(1);
@@ -303,10 +339,18 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
     await openSsh(page);
     const a = await saveHost(page, "左侧夹具", left.port, password);
     const b = await saveHost(page, "右侧夹具", right.port, password);
-    const started = await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "分栏验收", layout: { kind: "two" }, panes: [{ hostId: a.hostId }, { hostId: b.hostId }] });
+    const started = await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "分栏验收",
+      layout: { kind: "two" },
+      panes: [{ hostId: a.hostId }, { hostId: b.hostId }],
+    });
     await approve(page, a.hostId);
     await approve(page, b.hostId);
-    await expect.poll(async () => (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list"))[0]?.panes.map((pane) => pane.phase)).toEqual(["ready", "ready"]);
+    await expect
+      .poll(async () =>
+        (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list"))[0]?.panes.map((pane) => pane.phase),
+      )
+      .toEqual(["ready", "ready"]);
     const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list"))[0]!;
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /分栏验收/ }).click();
@@ -346,7 +390,10 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
       await page.keyboard.press("Escape");
     });
     await run.getByRole("button", { name: "分栏操作", exact: true }).click();
-    await page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "与后一分栏交换", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "分栏操作", exact: true })
+      .getByRole("menuitem", { name: "与后一分栏交换", exact: true })
+      .click();
     await expect(panes.first()).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
     await expect(panes.last()).toHaveAttribute("data-session-id", original.panes[0]!.sessionId!);
     await run.getByRole("button", { name: "最大化活动分栏" }).click();
@@ -354,9 +401,15 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
     await expect(panes.last()).toBeVisible();
     await run.getByRole("button", { name: "还原分栏" }).click();
     await run.getByRole("button", { name: "分栏操作", exact: true }).click();
-    await page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "关闭活动分栏", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "分栏操作", exact: true })
+      .getByRole("menuitem", { name: "关闭活动分栏", exact: true })
+      .click();
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveCount(1);
-    await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original.panes[1]!.sessionId!);
+    await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute(
+      "data-session-id",
+      original.panes[1]!.sessionId!,
+    );
     expect([left.conns.length, right.conns.length]).toEqual([1, 1]);
   } finally {
     await app.close();
@@ -378,7 +431,11 @@ test("H5.3 回放已停止的录制，可暂停并按时间定位，切换 Shell
     await openSsh(page);
     const a = await saveHost(page, "录制甲", left.port, password);
     const b = await saveHost(page, "录制乙", right.port, password);
-    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "会话录制夹具", layout: { kind: "two" }, panes: [{ hostId: a.hostId }, { hostId: b.hostId }] });
+    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "会话录制夹具",
+      layout: { kind: "two" },
+      panes: [{ hostId: a.hostId }, { hostId: b.hostId }],
+    });
     await approve(page, a.hostId);
     await approve(page, b.hostId);
     await sshTool(page, "工作区模板");
@@ -430,7 +487,9 @@ test("H5.3 回放已停止的录制，可暂停并按时间定位，切换 Shell
     await panes.last().getByRole("button", { name: "停止录制", exact: true }).click();
     await expect.poll(async () => (await read(rightRecording)).summary.reason).toBe("stopped");
     const leftContent = await read(leftRecording);
-    const firstAt = leftContent.timeline?.checkpoints.find(({ end }) => leftContent.text.slice(0, end).includes("第一段🙂"))?.atMs;
+    const firstAt = leftContent.timeline?.checkpoints.find(({ end }) =>
+      leftContent.text.slice(0, end).includes("第一段🙂"),
+    )?.atMs;
     if (firstAt === undefined || !leftContent.timeline) throw new Error("录制甲缺少完整的时间轴");
     const inputsBeforePlayback = [leftInput.join(""), rightInput.join("")];
 
@@ -506,7 +565,8 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     const b = await saveHost(page, "批量目标乙", target.port, password);
     const beforeJump = await saveHost(page, "跳板一", jump.port, password);
     const selectedJump = await saveHost(page, "跳板二", jump.port, password);
-    const list = async () => new Map((await desktopCall<ManagedHost[]>(page, "ssh.hosts.list")).map((entry) => [entry.id, entry]));
+    const list = async () =>
+      new Map((await desktopCall<ManagedHost[]>(page, "ssh.hosts.list")).map((entry) => [entry.id, entry]));
     const initial = await list();
     const aHost = initial.get(a.hostId)!;
     await desktopCall(page, "ssh.hosts.configure", {
@@ -554,13 +614,21 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     await selectBatch();
     await page.getByRole("checkbox", { name: "覆盖已有路由（默认跳过）" }).check();
     await page.getByRole("button", { name: "批量关联", exact: true }).click();
-    await expect(page.getByRole("list", { name: "各目标的批量结果" })).toContainText("批量目标乙 · 已跳过（直接跳板相同）");
+    await expect(page.getByRole("list", { name: "各目标的批量结果" })).toContainText(
+      "批量目标乙 · 已跳过（直接跳板相同）",
+    );
     await checkbox("按直接跳板分组").check();
     await expect(page.getByRole("heading", { name: "跳板二", exact: true })).toBeVisible();
-    expect((await list()).get(a.hostId)).toMatchObject({ jumpHostIds: [selectedJump.hostId], port: aHost.port, user: aHost.user, authState: { password: "configured" } });
+    expect((await list()).get(a.hostId)).toMatchObject({
+      jumpHostIds: [selectedJump.hostId],
+      port: aHost.port,
+      user: aHost.user,
+      authState: { password: "configured" },
+    });
 
     const connect = () => desktopCall(page, "ssh.connect", { hostId: a.hostId, background: true });
-    const status = async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(({ hostId }) => hostId === a.hostId);
+    const status = async () =>
+      (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(({ hostId }) => hostId === a.hostId);
     const connectedPath = async () => {
       const connection = await status();
       return connection?.state === "connected" ? connection.route?.map(({ id }) => id) : undefined;
@@ -585,7 +653,9 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     expect((await list()).get(a.hostId)).toMatchObject({ jumpHostIds: [selectedJump.hostId], routeDisabled: true });
     expect((await status())?.connectionId).toBe(connectionId);
     expect(await connectedPath()).toEqual([selectedJump.hostId, a.hostId]);
-    expect(await desktopCall(page, "ssh.shells.list", { hostId: a.hostId })).toEqual(expect.arrayContaining([expect.objectContaining({ id: shell.id, state: "running" })]));
+    expect(await desktopCall(page, "ssh.shells.list", { hostId: a.hostId })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: shell.id, state: "running" })]),
+    );
     await desktopCall(page, "ssh.disconnect", { hostId: a.hostId });
     await connect();
     await expect
@@ -641,7 +711,10 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     });
     await approve(page, first.hostId);
     await approve(page, different.hostId);
-    const aliasState = async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(({ hostId }) => hostId === alias.hostId)?.state;
+    const aliasState = async () =>
+      (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(
+        ({ hostId }) => hostId === alias.hostId,
+      )?.state;
     await expect.poll(aliasState).toMatch(/^(waiting|connected)$/);
     if ((await aliasState()) === "waiting") await approve(page, alias.hostId);
 
@@ -653,7 +726,9 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     const run = page.getByTestId("ssh-workspace-run");
     const panes = run.getByTestId("ssh-workspace-run-pane");
     for (const pane of await panes.all()) await expect(pane).toHaveAttribute("data-phase", "ready");
-    const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === start.id)!;
+    const original = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(
+      ({ id }) => id === start.id,
+    )!;
     const originalPanes = original.panes.map(({ paneId, sessionId }) => ({ paneId, sessionId }));
     const firstPane = panes.first();
     const firstToolbar = firstPane.getByTestId("ssh-pane-tools");
@@ -743,7 +818,9 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(run.getByTestId("ssh-pane-tools")).toHaveCount(0);
     expect(attached()).toEqual(initialAttachments);
     expect([target.conns.length, other.conns.length]).toEqual([2, 1]);
-    const current = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === start.id)!;
+    const current = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(
+      ({ id }) => id === start.id,
+    )!;
     expect(current.layoutRevision).toBe(original.layoutRevision);
     expect(current.panes.map(({ paneId, sessionId }) => ({ paneId, sessionId }))).toEqual(originalPanes);
 
@@ -796,7 +873,11 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(closing.getByRole("button", { name: "取消" })).toBeFocused();
     await closing.getByRole("button", { name: "全部关闭" }).click();
     await expect(run).toBeHidden();
-    await expect.poll(async () => (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).some(({ id }) => id === start.id)).toBe(false);
+    await expect
+      .poll(async () =>
+        (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).some(({ id }) => id === start.id),
+      )
+      .toBe(false);
   } finally {
     await page.evaluate(() => localStorage.removeItem("huhu.ssh.device-preferences.v1")).catch(() => undefined);
     await fixture.close();
@@ -825,7 +906,8 @@ test("A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话
     });
     await approve(page, left.hostId);
     await approve(page, right.hostId);
-    const currentRun = async () => (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
+    const currentRun = async () =>
+      (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
     await expect.poll(async () => (await currentRun()).panes.map(({ phase }) => phase)).toEqual(["ready", "ready"]);
     const original = (await currentRun()).panes.map(({ paneId, sessionId }) => ({ paneId, sessionId }));
     const link = await localWebLink(page);
@@ -842,18 +924,27 @@ test("A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话
     const secondTab = run.getByRole("tab", { name: "键盘右栏", exact: true });
     const leftPanel = run.getByRole("tabpanel", { name: "键盘左栏", exact: true });
     const rightPanel = run.getByRole("tabpanel", { name: "键盘右栏", exact: true });
-    await expect(leftPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original[0]!.sessionId!);
+    await expect(leftPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute(
+      "data-session-id",
+      original[0]!.sessionId!,
+    );
     await firstTab.press("ArrowRight");
     await expect(secondTab).toBeFocused();
     await expect(secondTab).toHaveAttribute("aria-selected", "true");
     await expect(leftPanel).toBeHidden();
-    await expect(rightPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original[1]!.sessionId!);
+    await expect(rightPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute(
+      "data-session-id",
+      original[1]!.sessionId!,
+    );
     await withPreferences(web, run, async (dialog) => {
       await dialog.getByLabel("工作区标签方向").selectOption("left");
     });
     await secondTab.press("ArrowUp");
     await expect(firstTab).toBeFocused();
-    await expect(leftPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-session-id", original[0]!.sessionId!);
+    await expect(leftPanel.getByTestId("ssh-workspace-run-pane")).toHaveAttribute(
+      "data-session-id",
+      original[0]!.sessionId!,
+    );
     expect((await currentRun()).panes.map(({ paneId, sessionId }) => ({ paneId, sessionId }))).toEqual(original);
     expect([first.conns.length, second.conns.length]).toEqual([1, 1]);
   } finally {
@@ -881,7 +972,11 @@ test("A06 中文输入法组合期间不向远端发送拼音，确认后只发�
     const { page } = fixture;
     await openSsh(page);
     const { hostId } = await saveHost(page, "输入法终端", server.port, password);
-    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "输入法工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "输入法工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /输入法工作区.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");

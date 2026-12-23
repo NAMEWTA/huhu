@@ -1,7 +1,11 @@
 import { expect, test, vi } from "vitest";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { coreRoutes } from "../src/host/routes/core";
-import { loadBacklinkCount, loadDocContent, resetInternalDocPreviewCache } from "../src/vendor/open-knowledge/app/src/editor/link-preview/internal-doc-preview";
+import {
+  loadBacklinkCount,
+  loadDocContent,
+  resetInternalDocPreviewCache,
+} from "../src/vendor/open-knowledge/app/src/editor/link-preview/internal-doc-preview";
 import { parseApiError } from "../src/vendor/open-knowledge/app/src/lib/parse-api-error";
 
 const source = { docName: "source", title: "Source", size: 1, modified: "2026-11-20", docExt: "md" };
@@ -10,44 +14,66 @@ const target = { ...source, docName: "target", title: "Target" };
 const cases = [
   { path: "/api/pages", body: { pages: [source, target] } },
   { path: "/api/documents", body: { documents: [] } },
-  { path: "/api/page-headings?docName=source", body: { docName: "source", headings: [{ level: 1, text: "Outline", slug: "outline" }] } },
-  { path: "/api/forward-links?docName=source", body: { docName: "source", forwardLinks: [{ kind: "doc", docName: "target", anchor: null, title: "Target", snippet: null }] } },
-  { path: "/api/backlinks?docName=source", body: { docName: "source", backlinks: [{ source: "target", title: "Target", anchor: null, snippet: null }] } },
+  {
+    path: "/api/page-headings?docName=source",
+    body: { docName: "source", headings: [{ level: 1, text: "Outline", slug: "outline" }] },
+  },
+  {
+    path: "/api/forward-links?docName=source",
+    body: {
+      docName: "source",
+      forwardLinks: [{ kind: "doc", docName: "target", anchor: null, title: "Target", snippet: null }],
+    },
+  },
+  {
+    path: "/api/backlinks?docName=source",
+    body: { docName: "source", backlinks: [{ source: "target", title: "Target", anchor: null, snippet: null }] },
+  },
   { path: "/api/document?docName=target", body: { docName: "target", content: "# Target\n", lifecycle: null } },
   { path: "/api/backlink-counts?docNames=source", body: { counts: { source: 1 } } },
 ];
 
-test.each(cases)("core host route $path returns its client shape and preserves the error message", async ({ path, body }) => {
-  let fail = false;
-  const value = <T>(data: T): T => {
-    if (fail) throw new Error("笔记资料暂时无法读取");
-    return data;
-  };
-  const dispose = registerHostRoutes(
-    coreRoutes({
-      listPages: () => value([source, target]),
-      listDocuments: () => value([]),
-      suggestions: {
-        readDocument: async (name) => value(name === "source" ? "# Outline\n\n```md\n# Hidden\n```\n\n[[target]]\n" : name === "target" ? "# Target\n" : null),
-        listBacklinks: async (name) => value(name === "source" ? [{ source: "target", title: "Target" }] : []),
-      },
-    }),
-  );
-  try {
-    const success = await hostFetch(path);
-    expect(success.status).toBe(200);
-    expect(await success.json()).toEqual(body);
+test.each(cases)(
+  "core host route $path returns its client shape and preserves the error message",
+  async ({ path, body }) => {
+    let fail = false;
+    const value = <T>(data: T): T => {
+      if (fail) throw new Error("笔记资料暂时无法读取");
+      return data;
+    };
+    const dispose = registerHostRoutes(
+      coreRoutes({
+        listPages: () => value([source, target]),
+        listDocuments: () => value([]),
+        suggestions: {
+          readDocument: async (name) =>
+            value(
+              name === "source"
+                ? "# Outline\n\n```md\n# Hidden\n```\n\n[[target]]\n"
+                : name === "target"
+                  ? "# Target\n"
+                  : null,
+            ),
+          listBacklinks: async (name) => value(name === "source" ? [{ source: "target", title: "Target" }] : []),
+        },
+      }),
+    );
+    try {
+      const success = await hostFetch(path);
+      expect(success.status).toBe(200);
+      expect(await success.json()).toEqual(body);
 
-    fail = true;
-    const failure = await hostFetch(path);
-    expect(failure.status).toBe(500);
-    const problem = await failure.json();
-    expect(problem).toMatchObject({ code: "HOST_ERROR", status: 500 });
-    expect(parseApiError(problem)).toBe("笔记资料暂时无法读取");
-  } finally {
-    dispose();
-  }
-});
+      fail = true;
+      const failure = await hostFetch(path);
+      expect(failure.status).toBe(500);
+      const problem = await failure.json();
+      expect(problem).toMatchObject({ code: "HOST_ERROR", status: 500 });
+      expect(parseApiError(problem)).toBe("笔记资料暂时无法读取");
+    } finally {
+      dispose();
+    }
+  },
+);
 
 test("a delayed preview response stays outside the next Vault's document and backlink caches", async () => {
   const previousContent = Promise.withResolvers<Response>();

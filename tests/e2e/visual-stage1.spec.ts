@@ -47,7 +47,10 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
     let page: Page | undefined;
     try {
       mkdirSync(vault);
-      withPluginChoices({ ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, setup.seed)(vault);
+      withPluginChoices(
+        { ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true },
+        setup.seed,
+      )(vault);
       const fixtureEnv = await setup.env?.(defer);
       // A fresh Chromium profile also isolates saved zoom, module tabs and layout.
       const app = await electron.launch({
@@ -70,13 +73,25 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
       await engineReady(page);
       await call(page, "settings.update", {
-        patch: { appearance: { theme: "claude", mode, fontSize: 14, motion: "reduced", density: "default" }, dateTime: { zone } },
+        patch: {
+          appearance: { theme: "claude", mode, fontSize: 14, motion: "reduced", density: "default" },
+          dateTime: { zone },
+        },
       });
       await page.reload();
       await engineReady(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claude");
       await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
-      await expect.poll(() => page!.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, matchMedia("(prefers-reduced-motion: reduce)").matches])).toEqual([1280, 800, 1, true]);
+      await expect
+        .poll(() =>
+          page!.evaluate(() => [
+            innerWidth,
+            innerHeight,
+            devicePixelRatio,
+            matchMedia("(prefers-reduced-motion: reduce)").matches,
+          ]),
+        )
+        .toEqual([1280, 800, 1, true]);
       await enter({ page, defer });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.screenshot({ ...screenshot, path: target });
@@ -107,13 +122,16 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
   });
 }
 
-const button = (surface: Page | Locator, name: string | RegExp) => surface.getByRole("button", { name, exact: typeof name === "string" });
+const button = (surface: Page | Locator, name: string | RegExp) =>
+  surface.getByRole("button", { name, exact: typeof name === "string" });
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const title = (page: Page, value: string) => expect(taskView(page).getByTestId("task-page-title")).toHaveText(value);
 
 async function limitModuleWidth(page: Page, testId: string, width: number) {
-  await page.addStyleTag({ content: `[data-testid="${testId}"] { inline-size: ${width}px !important; flex: none !important; }` });
+  await page.addStyleTag({
+    content: `[data-testid="${testId}"] { inline-size: ${width}px !important; flex: none !important; }`,
+  });
   await expect.poll(() => page.getByTestId(testId).evaluate((element) => element.clientWidth)).toBe(width);
 }
 
@@ -128,9 +146,13 @@ const previewTitle = "生成首页预览";
 const archivedTitle = "归档访谈素材";
 const siteName = "网站改版";
 const emptyName = "待整理";
-const folder = async (page: Page, name: string, parentId: string | null = null, icon?: string) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId, icon })).folder;
+const folder = async (page: Page, name: string, parentId: string | null = null, icon?: string) =>
+  (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId, icon })).folder;
 
-const day = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now() + offset * 86_400_000);
+const day = (offset = 0) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    Date.now() + offset * 86_400_000,
+  );
 
 async function seedTasks(page: Page) {
   const work = await folder(page, "工作", null, "briefcase");
@@ -159,8 +181,19 @@ async function seedTasks(page: Page) {
     body: "根据确认后的文案生成首页预览并返回链接。",
     execution: { spaceId: space.id, provider: "codex", target: { mode: "new" } },
   });
-  await call(page, "tasks.create", { title: "发布预览链接", folderId: site.id, order: 3, due: day(3), prerequisiteIds: [preview.id] });
-  const archived = await call<TaskDto>(page, "tasks.create", { title: archivedTitle, folderId: site.id, order: 4, due: day(-1) });
+  await call(page, "tasks.create", {
+    title: "发布预览链接",
+    folderId: site.id,
+    order: 3,
+    due: day(3),
+    prerequisiteIds: [preview.id],
+  });
+  const archived = await call<TaskDto>(page, "tasks.create", {
+    title: archivedTitle,
+    folderId: site.id,
+    order: 4,
+    due: day(-1),
+  });
   await call(page, "tasks.setStatus", { id: archived.id, expectedVersion: archived.version, status: "completed" });
   await call(page, "tasks.create", { title: "报销十一月的差旅费", folderId: life.id, due: day(-1) });
   await call(page, "tasks.create", { title: "准备周五的读书分享", folderId: study.id, due: day(2), tags: ["阅读"] });
@@ -191,7 +224,11 @@ async function openTask(page: Page, task: TaskDto) {
   await expect(page.getByTestId("detail-title")).toHaveValue(task.title);
 }
 
-const withTasks = (id: string, enter: (page: Page, data: Awaited<ReturnType<typeof seedTasks>>) => Promise<void>, width?: number) =>
+const withTasks = (
+  id: string,
+  enter: (page: Page, data: Awaited<ReturnType<typeof seedTasks>>) => Promise<void>,
+  width?: number,
+) =>
   capture(
     id,
     async ({ page }) => {
@@ -213,7 +250,12 @@ withTasks("tasks-next", async (page, { draft }) => {
 const longTitle = "核对首页文案并同步导航、首屏标题、行动按钮与页脚的全部中文措辞，确认后交给 Agent 生成预览";
 async function window1024(page: Page) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 1024,
+    height: 768,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1024, 768]);
 }
 withTasks("tasks-next-1024-dark", async (page, { draft }) => {
@@ -234,7 +276,9 @@ withTasks("tasks-detail-1024-longtitle", async (page, { draft }) => {
   await expect(taskRow(page, draft.id)).toContainText(longTitle);
   await expect(page.getByTestId("task-body")).toContainText(draft.body.split("\n")[0]!);
   await page.mouse.move(0, 0);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 });
 withTasks("tasks-chain", async (page, { draft }) => {
@@ -289,7 +333,10 @@ async function calendar(page: Page) {
 }
 withTasks("tasks-calendar", async (page) => {
   await calendar(page);
-  await expect(taskView(page).getByTestId("task-quick-title")).toHaveAttribute("placeholder", new RegExp(`^${day()} ·`));
+  await expect(taskView(page).getByTestId("task-quick-title")).toHaveAttribute(
+    "placeholder",
+    new RegExp(`^${day()} ·`),
+  );
 });
 withTasks("tasks-reminder", async (page, { preview }) => {
   await calendar(page);
@@ -322,7 +369,9 @@ withTasks(
     await expect(body).toContainText(draft.body.split("\n")[0]!);
     await expect(body.locator("[data-wiki-link]")).toBeVisible();
     const reader = body.getByTestId("editor-scroll-container");
-    await expect.poll(() => reader.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => reader.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
     const dependency = pane.getByTestId("task-dependencies").getByRole("button", { name: previewTitle, exact: true });
     await dependency.scrollIntoViewIfNeeded();
     await expect(dependency).toBeInViewport({ ratio: 0.75 });
@@ -336,7 +385,9 @@ function createTaskState(id: string, label: string, agent = false) {
     if (agent) {
       await page.route("**/api/v1/call", (route) => {
         if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
-        return route.fulfill({ json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] } });
+        return route.fulfill({
+          json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] },
+        });
       });
     }
     await page.getByTestId("task-new").click();
@@ -421,7 +472,10 @@ const coastBody = "沿着步道走到岬角，第一处开阔的视野正好能�
 const imageName = "岬角与海岸线.jpg";
 const seedCoast: Setup = {
   seed(vault) {
-    const assets = path.resolve(import.meta.dirname, "../../.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/assets");
+    const assets = path.resolve(
+      import.meta.dirname,
+      "../../.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/assets",
+    );
     copyFileSync(path.join(assets, "jungle-coast.jpg"), path.join(vault, imageName));
     copyFileSync(path.join(assets, "watery-view.jpg"), path.join(vault, "隔水望岸.jpg"));
     copyFileSync(path.join(assets, "view-from-the-sky.jpg"), path.join(vault, "高处的水湾.jpg"));
@@ -453,7 +507,9 @@ capture("motion-04-rail", async ({ page }) => {
   await rail(page, "邮件");
   const card = page.getByTestId("mail-no-accounts").locator(".hu-mail-account-empty-card");
   await expect(card.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
-  await expect.poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194))).toBeLessThanOrEqual(2);
+  await expect
+    .poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194)))
+    .toBeLessThanOrEqual(2);
 });
 withMotionTasks("motion-05-new", async (page) => {
   await page.getByTestId("global-create").click();
@@ -491,7 +547,9 @@ withMotionTasks("motion-10-tour", async (page) => {
   await expect(second).toHaveAttribute("aria-current", "step");
   await expect(tour.getByTestId("tour-pager")).toHaveCSS("scrollbar-width", "none");
   expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter)).toBe("none");
-  expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)).toBe("rgba(20, 20, 19, 0.4)");
+  expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)).toBe(
+    "rgba(20, 20, 19, 0.4)",
+  );
 });
 
 async function imageDetail(page: Page) {
@@ -512,7 +570,9 @@ capture(
     await imageDetail(page);
     const metadata = page.locator(".notes-image-pane:not([hidden]) .notes-image-metadata");
     await expect(metadata).toBeInViewport();
-    await expect.poll(() => metadata.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(694);
+    await expect
+      .poll(() => metadata.evaluate((element) => Math.round(element.getBoundingClientRect().width)))
+      .toBe(694);
   },
   seedCoast,
 );
@@ -580,7 +640,9 @@ capture("motion-12-flip", async ({ page }) => {
   const flip = button(catalog, "查看 专注 的参数");
   await flip.click();
   await expect(flip).toHaveAttribute("aria-pressed", "true");
-  await expect(catalog.locator(".hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-back")).not.toHaveAttribute("inert");
+  await expect(catalog.locator(".hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-back")).not.toHaveAttribute(
+    "inert",
+  );
 });
 capture("motion-14-sort", async ({ page, defer }) => {
   const home = await editHome(page);
@@ -649,7 +711,11 @@ capture(
     async env(defer) {
       const core = await startHcMachineCore();
       defer(core.close);
-      return { HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "stage1-visual", HUHU_HOMECLI_ISOLATED_CORE: "1" };
+      return {
+        HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint,
+        HUHU_HOMECLI_CORE_SESSION: "stage1-visual",
+        HUHU_HOMECLI_ISOLATED_CORE: "1",
+      };
     },
   },
 );

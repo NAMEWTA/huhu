@@ -7,7 +7,9 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TypeEditorDialog } from "../src/ui/archives/TypeEditorDialog.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -26,7 +28,11 @@ const contacts = {
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let preference: "full" | "reduced" = "full";
-const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
+const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({
+  finished: Promise.resolve(),
+  cancel() {},
+  finish() {},
+}));
 const onSave = vi.fn(async (_value: unknown) => undefined);
 const onClose = vi.fn();
 
@@ -41,7 +47,12 @@ beforeEach(() => {
       this.removeAttribute("open");
     },
   });
-  Object.assign(HTMLElement.prototype, { setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true, animate });
+  Object.assign(HTMLElement.prototype, {
+    setPointerCapture() {},
+    releasePointerCapture() {},
+    hasPointerCapture: () => true,
+    animate,
+  });
   animate.mockClear();
   onSave.mockClear();
   onClose.mockClear();
@@ -76,7 +87,8 @@ async function mount() {
 
 const rows = () => [...host.querySelectorAll<HTMLElement>('[data-testid="archive-field-row"]')];
 const names = () => rows().map((row) => row.querySelector<HTMLInputElement>('input[aria-label="字段名"]')!.value);
-const handle = (label: string) => host.querySelector<HTMLButtonElement>('button[aria-label="调整' + label + '的位置"]')!;
+const handle = (label: string) =>
+  host.querySelector<HTMLButtonElement>('button[aria-label="调整' + label + '的位置"]')!;
 const button = (label: string) => host.querySelector<HTMLButtonElement>('button[aria-label="' + label + '"]')!;
 const click = (element: HTMLElement) => act(async () => element.click());
 const save = async () => {
@@ -85,7 +97,11 @@ const save = async () => {
 };
 function pointer(type: string, target: Element, y: number) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: y });
-  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: "mouse" }, isPrimary: { value: true } });
+  Object.defineProperties(event, {
+    pointerId: { value: 1 },
+    pointerType: { value: "mouse" },
+    isPrimary: { value: true },
+  });
   return act(async () => {
     target.dispatchEvent(event);
   });
@@ -100,7 +116,9 @@ test("字段顺序：上移按钮、手柄方向键与鼠标拖动得到同一�
   root = createRoot(host);
 
   await mount();
-  await act(async () => handle("电话").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+  await act(async () =>
+    handle("电话").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })),
+  );
   expect(names()).toEqual(byButton);
   expect((await save()).fields.map((field) => field.name)).toEqual(byButton);
   await act(async () => root.unmount());
@@ -120,7 +138,9 @@ test("Esc 取消拖动：顺序不变，对话框不被一起关闭", async () =
   await pointer("pointerdown", handle("电话"), 325);
   await pointer("pointermove", handle("电话"), 335);
   await pointer("pointermove", handle("电话"), 455);
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(async () =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
   await pointer("pointerup", handle("电话"), 455);
   expect(names()).toEqual(["电话", "生日", "网址"]);
   expect(onClose).not.toHaveBeenCalled();

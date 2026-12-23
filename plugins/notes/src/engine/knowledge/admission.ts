@@ -14,7 +14,15 @@ export function verifyCandidates(candidates: readonly Candidate[], material: rea
   const accepted: { candidate: Candidate; rootEvidenceIds: string[] }[] = [];
   const rejected: ("unsafe-output" | "unsupported-quote")[] = [];
   for (const candidate of candidates) {
-    if ([candidate.statement, candidate.subject, candidate.attribute, candidate.condition ?? "", ...candidate.evidence.map(({ quote }) => quote)].some((text) => inspectEvidence(text).reason)) {
+    if (
+      [
+        candidate.statement,
+        candidate.subject,
+        candidate.attribute,
+        candidate.condition ?? "",
+        ...candidate.evidence.map(({ quote }) => quote),
+      ].some((text) => inspectEvidence(text).reason)
+    ) {
       rejected.push("unsafe-output");
       continue;
     }

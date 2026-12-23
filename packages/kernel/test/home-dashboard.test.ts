@@ -27,7 +27,13 @@ function dispatch(vault: Vault) {
     pluginOrigin: () => "builtin",
   });
   let attempt = 0;
-  return (input: unknown, idempotencyKey = `dashboard-attempt-${++attempt}`) => dispatcher.call("desktop", { capability: "home.dashboard.update", requestId: idempotencyKey, idempotencyKey, input });
+  return (input: unknown, idempotencyKey = `dashboard-attempt-${++attempt}`) =>
+    dispatcher.call("desktop", {
+      capability: "home.dashboard.update",
+      requestId: idempotencyKey,
+      idempotencyKey,
+      input,
+    });
 }
 
 async function fixture() {
@@ -56,7 +62,10 @@ test("W02-02 按同一 revision 并发提交一次，重启 Vault 后读回同�
   const concurrent = save({ ...input, layout: [{ ...input.layout[0]!, x: 2 }] });
   const result = await one;
   assert(result.ok);
-  expect(result).toMatchObject({ ok: true, data: { source: "stored", board: { layout: input.layout, instances: input.instances } } });
+  expect(result).toMatchObject({
+    ok: true,
+    data: { source: "stored", board: { layout: input.layout, instances: input.instances } },
+  });
   expect(await again).toMatchObject({ ok: true, data: result.data });
   expect(await concurrent).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   await vault.close();
@@ -86,7 +95,11 @@ test("W02-02 校验布局和配置，拒绝整板后逐字节读取原文件", a
     { ...good, layout: [{ ...placement, w: 5 }] },
     { ...good, instances: [instance, hiddenCopy], layout: [placement, nextPlacement] },
     { ...good, instances: [{ ...instance, config: { businessContent: "not-a-reference" } }] },
-    { ...good, instances: [{ ...instance, instanceId: "other", widgetType: "widget:extra:unknown" }], layout: [{ ...placement, instanceId: "other" }] },
+    {
+      ...good,
+      instances: [{ ...instance, instanceId: "other", widgetType: "widget:extra:unknown" }],
+      layout: [{ ...placement, instanceId: "other" }],
+    },
   ];
   for (const draft of [...bad, { ...good, businessContent: "unexpected field" }]) {
     expect(await save(draft)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
@@ -111,7 +124,10 @@ test("W02-02 已存未知类型可随布局保存但无法注入配置，损坏�
   const pathname = vault.files.abs(file);
   writeFileSync(pathname, JSON.stringify(board));
   const draft = { baseRevision: board.revision, instances: [unknown], layout: [{ ...board.layout[0]!, x: 1 }] };
-  expect(await save({ ...draft, instances: [{ ...unknown, config: { ref: "changed" } }] })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await save({ ...draft, instances: [{ ...unknown, config: { ref: "changed" } }] })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
   expect(await save(draft)).toMatchObject({ ok: true, data: { board: { instances: [unknown] } } });
   writeFileSync(pathname, "{malformed");
   expect(await save(draft)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });

@@ -1,4 +1,11 @@
-import { PluginDiagnosticReasonCodeSchema, PluginManifestSchema, PluginReasonCodeSchema, desiredEnabled, type PluginSelection, type PluginStatus } from "@huhu/contracts";
+import {
+  PluginDiagnosticReasonCodeSchema,
+  PluginManifestSchema,
+  PluginReasonCodeSchema,
+  desiredEnabled,
+  type PluginSelection,
+  type PluginStatus,
+} from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
 import meetingNotesManifest from "../../../skills/huhu-dev/assets/meeting-notes/huhu-plugin.json";
 
@@ -15,10 +22,16 @@ describe.each([
     { selection: { source: "default" }, expected: { selectionSource: "default", desiredEnabled: defaultValue } },
     { selection: { source: "user", enabled: true }, expected: { selectionSource: "user", desiredEnabled: true } },
     { selection: { source: "user", enabled: false }, expected: { selectionSource: "user", desiredEnabled: false } },
-  ] satisfies { selection: PluginSelection; expected: Pick<PluginStatus, "selectionSource" | "desiredEnabled"> }[])("keeps the choice and source $selection with result $expected", ({ selection, expected }) => {
-    const actual = { selectionSource: selection.source, desiredEnabled: desiredEnabled(manifest, selection) } satisfies Pick<PluginStatus, "selectionSource" | "desiredEnabled">;
-    expect(actual).toEqual(expected);
-  });
+  ] satisfies { selection: PluginSelection; expected: Pick<PluginStatus, "selectionSource" | "desiredEnabled"> }[])(
+    "keeps the choice and source $selection with result $expected",
+    ({ selection, expected }) => {
+      const actual = {
+        selectionSource: selection.source,
+        desiredEnabled: desiredEnabled(manifest, selection),
+      } satisfies Pick<PluginStatus, "selectionSource" | "desiredEnabled">;
+      expect(actual).toEqual(expected);
+    },
+  );
 });
 
 describe.each(["builtin", "external"] as const)("%s plugin manifest parsing", (origin) => {
@@ -35,7 +48,9 @@ describe.each(["builtin", "external"] as const)("%s plugin manifest parsing", (o
   test.each(["false", 1, 0, null])("rejects the non-boolean value %j at defaultEnabled", (defaultEnabled) => {
     const parsed = PluginManifestSchema.safeParse({ ...manifestFields, origin, defaultEnabled });
     expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues).toContainEqual(expect.objectContaining({ code: "invalid_type", path: ["defaultEnabled"], expected: "boolean" }));
+    expect(parsed.error?.issues).toContainEqual(
+      expect.objectContaining({ code: "invalid_type", path: ["defaultEnabled"], expected: "boolean" }),
+    );
   });
 });
 
@@ -44,14 +59,25 @@ test("the author guide example parses as an external command with an explicit of
   expect(manifest.origin).toBe("external");
   expect(manifest.defaultEnabled).toBe(false);
   expect(manifest.dependsOn).toEqual(["notes"]);
-  expect(manifest.contributes.commandDescriptors).toEqual([expect.objectContaining({ commandId: "create", owner: manifest.id, dependencies: ["notes.create"] })]);
+  expect(manifest.contributes.commandDescriptors).toEqual([
+    expect.objectContaining({ commandId: "create", owner: manifest.id, dependencies: ["notes.create"] }),
+  ]);
   expect(desiredEnabled(manifest, { source: "default" })).toBe(false);
   expect(desiredEnabled(manifest, { source: "user", enabled: true })).toBe(true);
 });
 
 describe("plugin status reason codes", () => {
   test("shares the eight diagnostics and includes the two plugin lifecycle messages", () => {
-    const diagnostics = ["plugin-disabled", "missing-dependency", "dependency-disabled", "untrusted", "hash-mismatch", "read-only", "activation-failed", "invalid-manifest"];
+    const diagnostics = [
+      "plugin-disabled",
+      "missing-dependency",
+      "dependency-disabled",
+      "untrusted",
+      "hash-mismatch",
+      "read-only",
+      "activation-failed",
+      "invalid-manifest",
+    ];
     expect(PluginDiagnosticReasonCodeSchema.options).toEqual(diagnostics);
     expect(PluginReasonCodeSchema.options).toEqual([...diagnostics, "awaiting-activation", "cleanup-unconfirmed"]);
 

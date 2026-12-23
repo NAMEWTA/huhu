@@ -3,10 +3,20 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, Dialog, DialogPresence, FormDialog, MOTION_TOKENS, MotionProvider, SlideDrawer } from "../src/index.js";
+import {
+  CrossfadeSwitch,
+  Dialog,
+  DialogPresence,
+  FormDialog,
+  MOTION_TOKENS,
+  MotionProvider,
+  SlideDrawer,
+} from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -47,7 +57,15 @@ interface HostProps {
   explicitReturnFocus?: boolean;
 }
 
-function Harness({ preference = "full", busy = false, dismissOnBackdrop = false, onClose, onClosed, initialFocus = false, explicitReturnFocus = false }: HostProps) {
+function Harness({
+  preference = "full",
+  busy = false,
+  dismissOnBackdrop = false,
+  onClose,
+  onClosed,
+  initialFocus = false,
+  explicitReturnFocus = false,
+}: HostProps) {
   const [open, setOpen] = useState(false);
   const [reduced, setReduced] = useState(preference === "reduced");
   const later = useRef<HTMLButtonElement>(null);
@@ -298,6 +316,23 @@ test("Esc, the close button and the backdrop ask once; the backdrop only when al
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test("a regular Dialog still dismisses on press even with the confirmation layout", async () => {
+  const onClose = vi.fn();
+  await act(() =>
+    root.render(
+      <Dialog open title="提示" layout="confirmation" dismissOnBackdrop onClose={onClose}>
+        说明
+      </Dialog>,
+    ),
+  );
+  const body = dialog()!;
+  expect(body.hasAttribute("closedby")).toBe(false);
+  act(() => void body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).toHaveBeenCalledOnce();
+  act(() => void body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
 test("while closing, further close requests are ignored", async () => {
   const onClose = vi.fn();
   await act(() => root.render(<Harness onClose={onClose} />));
@@ -315,6 +350,7 @@ test("busy ignores Esc, the close button and the backdrop", async () => {
   click("invoker");
   cancelEvent();
   act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: -10, clientY: -10 })));
   const close = host.querySelector<HTMLButtonElement>("button[aria-label=关闭]")!;
   expect(close.disabled).toBe(true);
   act(() => close.click());
@@ -377,20 +413,23 @@ test("reopening during the exit cancels it and keeps the dialog open", async () 
   expect(onClosed).not.toHaveBeenCalled();
 });
 
-test.each([false, true])("showModal takes the intended initial focus in one move (explicit: %s)", async (initialFocus) => {
-  vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-    const first = this.querySelector<HTMLElement>("[autofocus]") ?? this.querySelector<HTMLElement>("button");
-    first?.focus();
-  });
-  await act(() => root.render(<Harness initialFocus={initialFocus} />));
-  const focus = vi.spyOn(HTMLElement.prototype, "focus");
-  await click("invoker");
-  const target = dialog()!.querySelector(initialFocus ? "[data-testid=later]" : "input");
-  expect(document.activeElement).toBe(target);
-  expect(focus.mock.contexts).toEqual([target]);
-  expect(target!.hasAttribute("autofocus")).toBe(false);
-});
+test.each([false, true])(
+  "showModal takes the intended initial focus in one move (explicit: %s)",
+  async (initialFocus) => {
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+      const first = this.querySelector<HTMLElement>("[autofocus]") ?? this.querySelector<HTMLElement>("button");
+      first?.focus();
+    });
+    await act(() => root.render(<Harness initialFocus={initialFocus} />));
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await click("invoker");
+    const target = dialog()!.querySelector(initialFocus ? "[data-testid=later]" : "input");
+    expect(document.activeElement).toBe(target);
+    expect(focus.mock.contexts).toEqual([target]);
+    expect(target!.hasAttribute("autofocus")).toBe(false);
+  },
+);
 
 test("an initialFocusRef wins over the first field", async () => {
   await act(() => root.render(<Harness initialFocus />));
@@ -488,51 +527,60 @@ test("反向入场时采样当前对话框矩阵与遮罩透明度", async () =>
   for (const animation of animations.slice(-2)) Object.defineProperty(animation, "playState", { value: "running" });
   const computed = window.getComputedStyle;
   const matrix = "matrix(0.99, 0, 0, 0.99, 0, 0)";
-  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => (element === dialog() ? ({ opacity: pseudo ? "0.55" : "0.6", transform: matrix } as CSSStyleDeclaration) : computed(element, pseudo)));
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
+    element === dialog()
+      ? ({ opacity: pseudo ? "0.55" : "0.6", transform: matrix } as CSSStyleDeclaration)
+      : computed(element, pseudo),
+  );
   click("reopen");
   expect(animations.at(-2)?.frames[0]).toEqual({ opacity: "0.6", transform: matrix });
   expect(animations.at(-1)?.frames[0]).toEqual({ opacity: "0.55" });
 });
 
-test.each(["full", "reduced"] as const)("conditional dialog retains its input, reverses and releases once (%s)", async (preference) => {
-  const closed = vi.fn();
-  const mount = (title: string | null, busy = false) =>
-    act(() =>
-      root.render(
-        <MotionProvider preference={preference}>
-          <DialogPresence afterClose={closed}>
-            {(presentation) =>
-              title && (
-                <Dialog {...presentation} title={title} onClose={() => mount(null)} busy={busy}>
-                  <input defaultValue={title} aria-label="内容" />
-                </Dialog>
-              )
-            }
-          </DialogPresence>
-        </MotionProvider>,
-      ),
+test.each(["full", "reduced"] as const)(
+  "conditional dialog retains its input, reverses and releases once (%s)",
+  async (preference) => {
+    const closed = vi.fn();
+    const mount = (title: string | null, busy = false) =>
+      act(() =>
+        root.render(
+          <MotionProvider preference={preference}>
+            <DialogPresence afterClose={closed}>
+              {(presentation) =>
+                title && (
+                  <Dialog {...presentation} title={title} onClose={() => mount(null)} busy={busy}>
+                    <input defaultValue={title} aria-label="内容" />
+                  </Dialog>
+                )
+              }
+            </DialogPresence>
+          </MotionProvider>,
+        ),
+      );
+    mount("正文", true);
+    cancelEvent();
+    expect(dialog()?.inert).not.toBe(true);
+    mount("正文");
+    const native = dialog();
+    const input = host.querySelector("input")!;
+    input.value = "未提交的草稿";
+    cancelEvent();
+    expect(native?.hasAttribute("data-closing")).toBe(true);
+    expect(input.isConnected).toBe(true);
+    expect(animations.at(-1)?.options.duration).toBe(
+      preference === "full" ? MOTION_TOKENS.exit : MOTION_TOKENS.reducedFade,
     );
-  mount("正文", true);
-  cancelEvent();
-  expect(dialog()?.inert).not.toBe(true);
-  mount("正文");
-  const native = dialog();
-  const input = host.querySelector("input")!;
-  input.value = "未提交的草稿";
-  cancelEvent();
-  expect(native?.hasAttribute("data-closing")).toBe(true);
-  expect(input.isConnected).toBe(true);
-  expect(animations.at(-1)?.options.duration).toBe(preference === "full" ? MOTION_TOKENS.exit : MOTION_TOKENS.reducedFade);
-  mount("正文");
-  await settle();
-  expect(dialog()).toBe(native);
-  expect(dialog()?.hasAttribute("data-closing")).toBe(false);
-  expect(host.querySelector("input")?.value).toBe("未提交的草稿");
-  expect(closed).not.toHaveBeenCalled();
-  cancelEvent();
-  await settle();
-  expect(dialog()).toBeNull();
-  expect(closed).toHaveBeenCalledTimes(1);
-  mount("另一条");
-  expect(host.querySelector("input")?.value).toBe("另一条");
-});
+    mount("正文");
+    await settle();
+    expect(dialog()).toBe(native);
+    expect(dialog()?.hasAttribute("data-closing")).toBe(false);
+    expect(host.querySelector("input")?.value).toBe("未提交的草稿");
+    expect(closed).not.toHaveBeenCalled();
+    cancelEvent();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(closed).toHaveBeenCalledTimes(1);
+    mount("另一条");
+    expect(host.querySelector("input")?.value).toBe("另一条");
+  },
+);

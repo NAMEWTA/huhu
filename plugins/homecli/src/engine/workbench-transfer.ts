@@ -42,8 +42,18 @@ export const workbenchTransferDescriptor = defineCapabilityDescriptor({
   output: z.object({ path: z.string(), shell: z.enum(["posix", "powershell"]) }),
 });
 
-export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsService, spaces: SpaceStore, core: HerdrCore, machines: HcMachines, targets: TargetWorkspaces) {
-  const staging = new RemoteTerminalFiles(core, path.join(api.vault.stateDir, "runtime", spaces.machineId, "homecli-terminal-cleanup"));
+export function registerWorkbenchTransfer(
+  api: HuhuApi,
+  sessions: SessionsService,
+  spaces: SpaceStore,
+  core: HerdrCore,
+  machines: HcMachines,
+  targets: TargetWorkspaces,
+) {
+  const staging = new RemoteTerminalFiles(
+    core,
+    path.join(api.vault.stateDir, "runtime", spaces.machineId, "homecli-terminal-cleanup"),
+  );
   api.defineCapability(
     bindCapability(workbenchTransferDescriptor, async ({ signal }, input) => {
       api.vault.files.assertWritable();
@@ -56,7 +66,12 @@ export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsServic
         const verify = async () => {
           const { roots } = await sessions.workspaceTerminalFacts(input.spaceId);
           const original = roots.get(input.sessionId);
-          if (original?.terminal?.state !== "live" || !original.generation || sessions.workspaceControl(input.sessionId, input.controlId) !== "manual") throw errors.permissionDenied("当前终端已断开或处于观察模式");
+          if (
+            original?.terminal?.state !== "live" ||
+            !original.generation ||
+            sessions.workspaceControl(input.sessionId, input.controlId) !== "manual"
+          )
+            throw errors.permissionDenied("当前终端已断开或处于观察模式");
           signal.throwIfAborted();
           return original.generation;
         };
@@ -75,10 +90,16 @@ export function registerWorkbenchTransfer(api: HuhuApi, sessions: SessionsServic
 
       const remote = spaces.remote(input.spaceId, input.spaceRevision);
       const view = await targets.layout(input, signal);
-      if (!view.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId === input.sessionId))) throw errors.permissionDenied("当前终端不在目标工作区");
+      if (!view.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId === input.sessionId)))
+        throw errors.permissionDenied("当前终端不在目标工作区");
       const verify = async () => {
         const current = await machines.terminal(input.sessionId, signal);
-        if (current.state !== "live" || current.identity.machineId !== remote.machineId || current.identity.coreId !== remote.coreId || !hasRemoteTerminalControl(machines, current, input.controlId))
+        if (
+          current.state !== "live" ||
+          current.identity.machineId !== remote.machineId ||
+          current.identity.coreId !== remote.coreId ||
+          !hasRemoteTerminalControl(machines, current, input.controlId)
+        )
           throw errors.permissionDenied("目标机或终端控制权无法核对");
         return current.identity.processGeneration;
       };

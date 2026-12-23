@@ -1,6 +1,40 @@
-import { formatVaultInstant, AdjustableSeparator, AnchoredPopover, CopyFeedbackButton, Disclosure, Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
-import { ArrowLeftRight, Info, Maximize, Minimize, PanelRight, Plus, RefreshCw, RotateCcw, Terminal, Unplug, X } from "lucide-react";
-import { useWorkbenchTimeZone, terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  AdjustableSeparator,
+  AnchoredPopover,
+  CopyFeedbackButton,
+  Disclosure,
+  Badge,
+  Button,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  IconButton,
+  Segmented,
+  SlideDrawer,
+} from "@huhu/ui";
+import {
+  ArrowLeftRight,
+  Info,
+  Maximize,
+  Minimize,
+  PanelRight,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Terminal,
+  Unplug,
+  X,
+} from "lucide-react";
+import {
+  useWorkbenchTimeZone,
+  terminalToken,
+  host as desktopHost,
+  queryKey,
+  useCapability,
+  useEngine,
+  useQueryClient,
+} from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FileSession } from "../shared/files.js";
 import type { ForwardRun } from "../shared/forwarding.js";
@@ -33,7 +67,9 @@ export interface Shell {
 }
 
 export function runningConnectionShells(shells: readonly Shell[], workspaceShells?: ReadonlySet<string>) {
-  return shells.filter(({ id, source, state }) => source !== "external" && state === "running" && !workspaceShells?.has(id));
+  return shells.filter(
+    ({ id, source, state }) => source !== "external" && state === "running" && !workspaceShells?.has(id),
+  );
 }
 
 const routeStages: Record<ConnectionHop["stage"], string> = {
@@ -57,14 +93,29 @@ const panelTabs: { value: PanelTab; label: string }[] = [
 ];
 
 /** 主动取消与认证失败、端口不通都以 failed 状态到达：取消只在消息里体现，拒绝主机指纹仍按安全警告呈现。 */
-export const connectionCancelled = (status: ConnectionStatus | undefined) => status?.state === "failed" && status.message.includes("已取消") && !status.message.includes("拒绝");
+export const connectionCancelled = (status: ConnectionStatus | undefined) =>
+  status?.state === "failed" && status.message.includes("已取消") && !status.message.includes("拒绝");
 
-export function ConnectionProgress({ host, hosts, status, pending, actions }: { host: Host; hosts: readonly Host[]; status: ConnectionStatus | undefined; pending: boolean; actions: ReactNode }) {
+export function ConnectionProgress({
+  host,
+  hosts,
+  status,
+  pending,
+  actions,
+}: {
+  host: Host;
+  hosts: readonly Host[];
+  status: ConnectionStatus | undefined;
+  pending: boolean;
+  actions: ReactNode;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const { chain, error: routeError } = resolveRoute(hosts, host.id);
   const established = new Map(status?.route?.map((hop) => [hop.id, hop]));
   const display = chain.length ? chain : [host];
-  const log = (status?.route ?? []).flatMap((hop, index) => hop.timeline.map(({ at, stage }) => ({ at, stage, index }))).sort((a, b) => a.at.localeCompare(b.at));
+  const log = (status?.route ?? [])
+    .flatMap((hop, index) => hop.timeline.map(({ at, stage }) => ({ at, stage, index })))
+    .sort((a, b) => a.at.localeCompare(b.at));
   const cancelled = connectionCancelled(status);
   const failed = !cancelled && (status?.state === "failed" || status?.state === "key-changed" || Boolean(routeError));
   const failure = status?.state === "failed" ? status.message : routeError;
@@ -74,7 +125,14 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
         <header className="ssh-card-heading">
           <div>
             <h2>
-              {pending ? "正在连接" : cancelled ? "已取消" : failure || status?.state === "key-changed" ? "连接失败" : "已断开"} · {host.name}
+              {pending
+                ? "正在连接"
+                : cancelled
+                  ? "已取消"
+                  : failure || status?.state === "key-changed"
+                    ? "连接失败"
+                    : "已断开"}{" "}
+              · {host.name}
             </h2>
             <p className="muted">服务端 → {display.map(({ name }) => name).join(" → ")}</p>
           </div>
@@ -85,7 +143,19 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
             const hop = established.get(item.id);
             return (
               <li key={item.id}>
-                <ConnectionDot tone={hop?.stage === "connected" ? "on" : hop?.stage === "failed" ? (cancelled ? "idle" : "off") : hop ? "busy" : "idle"} />
+                <ConnectionDot
+                  tone={
+                    hop?.stage === "connected"
+                      ? "on"
+                      : hop?.stage === "failed"
+                        ? cancelled
+                          ? "idle"
+                          : "off"
+                        : hop
+                          ? "busy"
+                          : "idle"
+                  }
+                />
                 <div>
                   <strong>{item.name}</strong>{" "}
                   <code>
@@ -123,7 +193,8 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
           <ol className="ssh-connection-log">
             {log.map(({ at, stage, index }, row) => (
               <li key={row}>
-                <time dateTime={at}>{formatVaultInstant(at, zone, { seconds: true })}</time> 第 {index + 1} 跳 · {cancelled && stage === "failed" ? "已取消" : routeStages[stage]}
+                <time dateTime={at}>{formatVaultInstant(at, zone, { seconds: true })}</time> 第 {index + 1} 跳 ·{" "}
+                {cancelled && stage === "failed" ? "已取消" : routeStages[stage]}
               </li>
             ))}
           </ol>
@@ -140,7 +211,10 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
 function innerLayerOpen(doc: Document) {
   if (doc.querySelector("dialog[open], .hu-anchored-popover[data-open]")) return true;
   const focused = doc.activeElement;
-  return (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && !focused.classList.contains("xterm-helper-textarea");
+  return (
+    (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) &&
+    !focused.classList.contains("xterm-helper-textarea")
+  );
 }
 
 export function ConnectionWorkspace({
@@ -220,12 +294,20 @@ export function ConnectionWorkspace({
   const panelOpen = mode === "files" || mode === "split";
   const terminalVisible = mode === "terminal" || mode === "split";
   const address = host.user + "@" + hostEndpoint(host);
-  const running = connected ? runningConnectionShells(shells.data ?? [], workspaceShells).filter(({ id }) => workspaceShells || order.includes(id)) : [];
-  const panes = [...running].sort((a, b) => (order.indexOf(a.id) + 1 || Number.MAX_SAFE_INTEGER) - (order.indexOf(b.id) + 1 || Number.MAX_SAFE_INTEGER));
+  const running = connected
+    ? runningConnectionShells(shells.data ?? [], workspaceShells).filter(
+        ({ id }) => workspaceShells || order.includes(id),
+      )
+    : [];
+  const panes = [...running].sort(
+    (a, b) =>
+      (order.indexOf(a.id) + 1 || Number.MAX_SAFE_INTEGER) - (order.indexOf(b.id) + 1 || Number.MAX_SAFE_INTEGER),
+  );
   const selected = panes.find(({ id }) => id === focused)?.id ?? panes.at(-1)?.id;
   const max = panes.some(({ id }) => id === maximized) ? maximized : undefined;
   const route = ["服务端", ...(status?.route?.map(({ name }) => name) ?? [host.name])];
-  const tunnelCount = forwards.data?.filter((run) => run.connection?.id === status?.connectionId && run.state === "running").length ?? 0;
+  const tunnelCount =
+    forwards.data?.filter((run) => run.connection?.id === status?.connectionId && run.state === "running").length ?? 0;
 
   const generation = status?.connectionId ?? status?.attemptId;
   const currentPosition = useRef(onPosition);
@@ -290,7 +372,11 @@ export function ConnectionWorkspace({
     setOpeningShell(controller);
     setError("");
     try {
-      const shell = await engine.call<Shell>("ssh.shells.open", { hostId: host.id }, { write: true, signal: controller.signal });
+      const shell = await engine.call<Shell>(
+        "ssh.shells.open",
+        { hostId: host.id },
+        { write: true, signal: controller.signal },
+      );
       if (controller.signal.aborted) {
         await engine.call("ssh.shells.close", { id: shell.id }, { write: true });
         return;
@@ -300,7 +386,10 @@ export function ConnectionWorkspace({
       maximize(undefined);
       setDirection(nextDirection);
       if (panes.length && !terminalVisible) changeView("terminal");
-      qc.setQueryData<Shell[]>(queryKey(engine.vaultId, "ssh.shells.list", { hostId: host.id }), (current) => [...(current ?? []).filter(({ id }) => id !== shell.id), shell]);
+      qc.setQueryData<Shell[]>(queryKey(engine.vaultId, "ssh.shells.list", { hostId: host.id }), (current) => [
+        ...(current ?? []).filter(({ id }) => id !== shell.id),
+        shell,
+      ]);
       await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
@@ -336,7 +425,9 @@ export function ConnectionWorkspace({
     try {
       if (!approved || shellId) {
         const current = await engine.call<Shell[]>("ssh.shells.list", { hostId: host.id });
-        const affected = runningConnectionShells(current, workspaceShells).filter(({ id }) => !shellId || shellId === id);
+        const affected = runningConnectionShells(current, workspaceShells).filter(
+          ({ id }) => !shellId || shellId === id,
+        );
         if (shellId && !affected.length) {
           setEnding(undefined);
           await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
@@ -344,7 +435,11 @@ export function ConnectionWorkspace({
         }
         if (!approved && (affected.length || (!shellId && files?.state === "ready"))) {
           const connection = status?.connectionId ?? status?.attemptId;
-          setEnding({ ...(shellId && { shellId }), ...(connection && { connection }), ids: affected.map(({ id }) => id) });
+          setEnding({
+            ...(shellId && { shellId }),
+            ...(connection && { connection }),
+            ids: affected.map(({ id }) => id),
+          });
           return;
         }
       }
@@ -370,14 +465,35 @@ export function ConnectionWorkspace({
   }
 
   const panelContent = (
-    <aside id={panelId} className="ssh-session-panel" data-in-drawer={inDrawer || undefined} aria-label="SSH 面板" hidden={!inDrawer && !panelOpen}>
+    <aside
+      id={panelId}
+      className="ssh-session-panel"
+      data-in-drawer={inDrawer || undefined}
+      aria-label="SSH 面板"
+      hidden={!inDrawer && !panelOpen}
+    >
       {mode === "split" && !inDrawer && (
         <div className="ssh-panel-resizer">
-          <AdjustableSeparator label="调整面板宽度" controls={panelId} value={width} min={min} max={widthLimit} step={16} edge="end" onChange={setWidth} onReset={() => setWidth(min)} />
+          <AdjustableSeparator
+            label="调整面板宽度"
+            controls={panelId}
+            value={width}
+            min={min}
+            max={widthLimit}
+            step={16}
+            edge="end"
+            onChange={setWidth}
+            onReset={() => setWidth(min)}
+          />
         </div>
       )}
       <div className="ssh-panel-heading">
-        <Segmented<PanelTab> label={inDrawer ? "面板页签" : "右侧面板"} value={panelTab} onChange={setPanelTab} options={panelTabs} />
+        <Segmented<PanelTab>
+          label={inDrawer ? "面板页签" : "右侧面板"}
+          value={panelTab}
+          onChange={setPanelTab}
+          options={panelTabs}
+        />
         {!inDrawer && (
           <IconButton
             icon={X}
@@ -396,9 +512,22 @@ export function ConnectionWorkspace({
           {
             key: "files",
             node: (
-              <div className="ssh-panel-scroll" data-panel="files" data-file-session-id={connected ? files?.fileSessionId : undefined}>
+              <div
+                className="ssh-panel-scroll"
+                data-panel="files"
+                data-file-session-id={connected ? files?.fileSessionId : undefined}
+              >
                 {connected && shellReady ? (
-                  <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} shellId={selected ?? null} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} followDirectory compact />
+                  <AttachedFiles
+                    key={status.connectionId ?? status.attemptId}
+                    hostId={host.id}
+                    shellId={selected ?? null}
+                    onOpen={onFiles}
+                    onSession={setFiles}
+                    onSftpReady={setSftpReady}
+                    followDirectory
+                    compact
+                  />
                 ) : (
                   <EmptyState title={connected ? "正在绑定文件会话…" : "连接已断开，文件操作已停用"} />
                 )}
@@ -416,7 +545,13 @@ export function ConnectionWorkspace({
                   node: (
                     <div className="ssh-panel-scroll" data-panel="monitor">
                       {connected && selected ? (
-                        <MonitorSidebar key={selected} hostId={host.id} shellId={selected} name={panes.find(({ id }) => id === selected)?.name ?? host.name} shown={active} />
+                        <MonitorSidebar
+                          key={selected}
+                          hostId={host.id}
+                          shellId={selected}
+                          name={panes.find(({ id }) => id === selected)?.name ?? host.name}
+                          shown={active}
+                        />
                       ) : (
                         <EmptyState title={connected ? "没有可监控的终端" : "连接已断开，监控已停用"} />
                       )}
@@ -431,7 +566,14 @@ export function ConnectionWorkspace({
                   key: "transfers",
                   node: (
                     <div className="ssh-panel-scroll" data-panel="transfers">
-                      {desktop ? <TransferCenter onOrigin={onTransferOrigin} /> : <EmptyState title="浏览器文件传输" hint="在「文件」页签上传和下载。桌面应用提供传输队列、断点续传和批量传输。" />}
+                      {desktop ? (
+                        <TransferCenter onOrigin={onTransferOrigin} />
+                      ) : (
+                        <EmptyState
+                          title="浏览器文件传输"
+                          hint="在「文件」页签上传和下载。桌面应用提供传输队列、断点续传和批量传输。"
+                        />
+                      )}
                     </div>
                   ),
                 },
@@ -460,7 +602,11 @@ export function ConnectionWorkspace({
       data-connection={connected ? generation : undefined}
       onKeyDownCapture={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
-        if (innerLayerOpen(event.currentTarget.ownerDocument) || (event.target instanceof Element && event.target.closest('[role="separator"][data-resizing]'))) return;
+        if (
+          innerLayerOpen(event.currentTarget.ownerDocument) ||
+          (event.target instanceof Element && event.target.closest('[role="separator"][data-resizing]'))
+        )
+          return;
         if (max) {
           maximize(undefined);
           event.preventDefault();
@@ -504,7 +650,17 @@ export function ConnectionWorkspace({
             showInfo(!infoOpen);
           }}
         />
-        <AnchoredPopover id={infoId} role="group" aria-label="连接信息" variant="panel" align="end" anchor={infoAnchor} returnFocus={infoAnchor} open={active && infoOpen} onOpenChange={showInfo}>
+        <AnchoredPopover
+          id={infoId}
+          role="group"
+          aria-label="连接信息"
+          variant="panel"
+          align="end"
+          anchor={infoAnchor}
+          returnFocus={infoAnchor}
+          open={active && infoOpen}
+          onOpenChange={showInfo}
+        >
           <div className="hu-stack ssh-session-info">
             <strong>
               {host.name} · {connected ? "已连接" : "已断开"}
@@ -535,9 +691,21 @@ export function ConnectionWorkspace({
         <ActionMenu
           label="会话操作"
           actions={[
-            { label: "向右分栏", disabled: !connected || Boolean(openingShell) || panes.length >= MAX_WORKSPACE_PANES, run: () => void openShell("right") },
-            { label: "向下分栏", disabled: !connected || Boolean(openingShell) || panes.length >= MAX_WORKSPACE_PANES, run: () => void openShell("down") },
-            { label: "切换分栏方向", disabled: panes.length < 2, run: () => setDirection(direction === "right" ? "down" : "right") },
+            {
+              label: "向右分栏",
+              disabled: !connected || Boolean(openingShell) || panes.length >= MAX_WORKSPACE_PANES,
+              run: () => void openShell("right"),
+            },
+            {
+              label: "向下分栏",
+              disabled: !connected || Boolean(openingShell) || panes.length >= MAX_WORKSPACE_PANES,
+              run: () => void openShell("down"),
+            },
+            {
+              label: "切换分栏方向",
+              disabled: panes.length < 2,
+              run: () => setDirection(direction === "right" ? "down" : "right"),
+            },
             { label: "执行远程命令…", disabled: !connected, run: onExec },
             ...(desktop ? [{ label: "传输中心", run: onTransfers }] : []),
             { label: "编辑主机…", run: onEdit },
@@ -570,14 +738,25 @@ export function ConnectionWorkspace({
       )}
       {connected && mode === "overview" && overview}
       <div className="ssh-session-body" hidden={connected && mode === "overview"}>
-        <div className="ssh-terminal-grid" hidden={connected && !terminalVisible} data-direction={direction} data-count={panes.length} data-maximized={Boolean(max)}>
+        <div
+          className="ssh-terminal-grid"
+          hidden={connected && !terminalVisible}
+          data-direction={direction}
+          data-count={panes.length}
+          data-maximized={Boolean(max)}
+        >
           {!panes.length && (
             <EmptyState
               icon={Terminal}
               title={connected ? "没有打开的终端" : "连接已断开"}
               action={
                 connected ? (
-                  <Button icon={Plus} variant="primary" loading={Boolean(openingShell)} onClick={() => void openShell()}>
+                  <Button
+                    icon={Plus}
+                    variant="primary"
+                    loading={Boolean(openingShell)}
+                    onClick={() => void openShell()}
+                  >
                     打开新终端
                   </Button>
                 ) : undefined
@@ -585,7 +764,16 @@ export function ConnectionWorkspace({
             />
           )}
           {panes.map(({ id, name }) => (
-            <section key={id} className="ssh-terminal-pane" data-session-id={id} aria-label={name} hidden={Boolean(max && max !== id)} data-focused={selected === id} onFocusCapture={() => focus(id)} onPointerDownCapture={() => focus(id)}>
+            <section
+              key={id}
+              className="ssh-terminal-pane"
+              data-session-id={id}
+              aria-label={name}
+              hidden={Boolean(max && max !== id)}
+              data-focused={selected === id}
+              onFocusCapture={() => focus(id)}
+              onPointerDownCapture={() => focus(id)}
+            >
               <MovableSshTerminal
                 name={name}
                 visible={active && terminalVisible && (!max || max === id)}
@@ -598,7 +786,13 @@ export function ConnectionWorkspace({
                   <div className="ssh-terminal-heading">
                     <Terminal size={13} aria-hidden />
                     <strong title={name}>{name}</strong>
-                    <IconButton controlSize="compact" icon={RotateCcw} label="清空终端输出（Ctrl+L）" disabled={!input?.sendKeys} onClick={() => input?.sendKeys?.("\u000c")} />
+                    <IconButton
+                      controlSize="compact"
+                      icon={RotateCcw}
+                      label="清空终端输出（Ctrl+L）"
+                      disabled={!input?.sendKeys}
+                      onClick={() => input?.sendKeys?.("\u000c")}
+                    />
                     <IconButton
                       controlSize="compact"
                       icon={PanelRight}
@@ -612,8 +806,20 @@ export function ConnectionWorkspace({
                     />
                     <RecordTerminal shellId={id} />
                     {move}
-                    {panes.length > 1 && <IconButton controlSize="compact" icon={ArrowLeftRight} label={`交换 ${name}`} onClick={() => swap(id)} />}
-                    <IconButton controlSize="compact" icon={max === id ? Minimize : Maximize} label={`${max === id ? "还原" : "最大化"} ${name}`} onClick={() => maximize(max === id ? undefined : id)} />
+                    {panes.length > 1 && (
+                      <IconButton
+                        controlSize="compact"
+                        icon={ArrowLeftRight}
+                        label={`交换 ${name}`}
+                        onClick={() => swap(id)}
+                      />
+                    )}
+                    <IconButton
+                      controlSize="compact"
+                      icon={max === id ? Minimize : Maximize}
+                      label={`${max === id ? "还原" : "最大化"} ${name}`}
+                      onClick={() => maximize(max === id ? undefined : id)}
+                    />
                     <IconButton
                       controlSize="compact"
                       icon={X}
@@ -636,7 +842,16 @@ export function ConnectionWorkspace({
           </div>
         </div>
         {inDrawer && (
-          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="right" variant="panel" panelWidth={Math.min(preferredWidth, 340)} returnFocusRef={panelButton} onClose={() => showDrawer(false)} keepMounted>
+          <SlideDrawer
+            open={active && panelOpen}
+            title="SSH 面板"
+            side="right"
+            variant="panel"
+            panelWidth={Math.min(preferredWidth, 340)}
+            returnFocusRef={panelButton}
+            onClose={() => showDrawer(false)}
+            keepMounted
+          >
             <div className="ssh-panel-slot" ref={drawerSlot} />
           </SlideDrawer>
         )}
@@ -645,12 +860,18 @@ export function ConnectionWorkspace({
         open={active && !!ending}
         title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
         {...(ending && {
-          description: [ending.ids.length ? `此操作会结束 ${ending.ids.length} 个正在运行的终端。` : "", !ending.shellId && files?.state === "ready" ? "断开会关闭本连接的文件会话，正在进行的传输可能中断。" : ""].join(""),
+          description: [
+            ending.ids.length ? `此操作会结束 ${ending.ids.length} 个正在运行的终端。` : "",
+            !ending.shellId && files?.state === "ready" ? "断开会关闭本连接的文件会话，正在进行的传输可能中断。" : "",
+          ].join(""),
         })}
         testId="ssh-end-session"
         initialFocusRef={keepTerminal}
         returnFocusRef={endTrigger}
-        resolveReturnFocus={() => workspace.current?.querySelector<HTMLButtonElement>('.ssh-session-bar [role="tab"][aria-selected="true"]') ?? null}
+        resolveReturnFocus={() =>
+          workspace.current?.querySelector<HTMLButtonElement>('.ssh-session-bar [role="tab"][aria-selected="true"]') ??
+          null
+        }
         busy={endingBusy}
         error={endingBusy ? null : error || null}
         onClose={() => setEnding(undefined)}
@@ -666,7 +887,8 @@ export function ConnectionWorkspace({
         }
       >
         <p className="ssh-session-target">
-          {host.name} · {host.user}@{hostEndpoint(host)} · {ending?.shellId ? panes.find(({ id }) => id === ending.shellId)?.name : "此主机的所有普通终端"}
+          {host.name} · {host.user}@{hostEndpoint(host)} ·{" "}
+          {ending?.shellId ? panes.find(({ id }) => id === ending.shellId)?.name : "此主机的所有普通终端"}
         </p>
       </Dialog>
     </div>

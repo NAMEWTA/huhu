@@ -3,17 +3,36 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityCatalogEntrySchema, CapabilityDiscoveryEntrySchema, CapabilityResultSchema, HuhuError, ToolAccessFileSchema, ToolAccessSnapshotSchema } from "@huhu/contracts";
+import {
+  CapabilityCatalogEntrySchema,
+  CapabilityDiscoveryEntrySchema,
+  CapabilityResultSchema,
+  HuhuError,
+  ToolAccessFileSchema,
+  ToolAccessSnapshotSchema,
+} from "@huhu/contracts";
 import { defineCapability, TOOL_ACCESS_FILE } from "@huhu/kernel";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import {
+  initializeMcp,
+  issueMcpCredential,
+  mcpRequest,
+  mcpRpc,
+  openMcpSession,
+} from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
 const url = (engine: RunningEngine, route: string) => "http://127.0.0.1:" + engine.port + route;
 const headers = (token: string) => ({ authorization: "Bearer " + token, "content-type": "application/json" });
 
-async function call(engine: RunningEngine, capability: string, input: unknown = {}, token = engine.rendererToken, idempotencyKey?: string) {
+async function call(
+  engine: RunningEngine,
+  capability: string,
+  input: unknown = {},
+  token = engine.rendererToken,
+  idempotencyKey?: string,
+) {
   const result = await fetch(url(engine, "/api/v1/call"), {
     method: "POST",
     headers: headers(token),
@@ -28,8 +47,10 @@ async function data(result: ReturnType<typeof call>) {
   if (!reply.ok) throw new Error(reply.error.message);
   return reply.data;
 }
-const access = async (engine: RunningEngine) => z.object({ toolAccess: ToolAccessSnapshotSchema }).parse(await data(call(engine, "gateway.get"))).toolAccess;
-const directory = async (engine: RunningEngine) => z.array(CapabilityCatalogEntrySchema).parse(await data(call(engine, "capabilities.list", { includeInactive: true })));
+const access = async (engine: RunningEngine) =>
+  z.object({ toolAccess: ToolAccessSnapshotSchema }).parse(await data(call(engine, "gateway.get"))).toolAccess;
+const directory = async (engine: RunningEngine) =>
+  z.array(CapabilityCatalogEntrySchema).parse(await data(call(engine, "capabilities.list", { includeInactive: true })));
 const names = async (engine: RunningEngine, token: string) => {
   const response = await fetch(url(engine, "/api/v1/capabilities"), { headers: headers(token) });
   expect(response.status).toBe(200);
@@ -62,7 +83,9 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     a = await boot({ vaultPath: dirA, create: true });
     b = await boot({ vaultPath: dirB, create: true });
 
-    const http = z.object({ token: z.string() }).parse(await data(call(a, "access.keys.create", { purpose: "tool", name: "fixture" }))).token;
+    const http = z
+      .object({ token: z.string() })
+      .parse(await data(call(a, "access.keys.create", { purpose: "tool", name: "fixture" }))).token;
     const input = { path: "fixture.md" };
     const deny = { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } };
     const initial = await access(a);
@@ -80,23 +103,35 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     }
     expect((await mcpRequest(url(a, "/mcp"), http, initializeMcp)).status).toBe(404);
 
-    expect(await data(call(a, "plugins.setEnabled", { id: "mcp", enabled: true }))).toMatchObject({ runtimeState: "active" });
+    expect(await data(call(a, "plugins.setEnabled", { id: "mcp", enabled: true }))).toMatchObject({
+      runtimeState: "active",
+    });
     expect(await data(call(a, "gateway.mcp.update", { enabled: true }))).toMatchObject({ enabled: true });
     let httpSession = await openMcpSession(url(a, "/mcp"), http);
     expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [] } });
     expect(await mcp(a, http, httpSession, "resources/list")).toMatchObject({ result: { resources: [] } });
-    expect(await call(a, "gateway.update", { capability: "access.keys.create", exposed: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: true }))).toEqual({ exposed: true, revision: 1 });
+    expect(await call(a, "gateway.update", { capability: "access.keys.create", exposed: true })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: true }))).toEqual({
+      exposed: true,
+      revision: 1,
+    });
     for (const token of [a.cliToken, http]) {
       expect(await names(a, token)).toEqual(["notes.read"]);
       expect(await call(a, "notes.read", input, token)).toMatchObject({ ok: true, data: { text: "# isolated\n" } });
       expect(await call(a, "notes.list", {}, token)).toMatchObject(deny);
     }
-    expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [{ name: "notes_read" }] } });
+    expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({
+      result: { tools: [{ name: "notes_read" }] },
+    });
     expect(await mcp(a, http, httpSession, "tools/call", { name: "notes_read", arguments: input })).toMatchObject({
       result: { content: [{ text: expect.stringContaining("isolated") }] },
     });
-    expect(await mcp(a, http, httpSession, "resources/templates/list")).toMatchObject({ result: { resourceTemplates: [] } });
+    expect(await mcp(a, http, httpSession, "resources/templates/list")).toMatchObject({
+      result: { resourceTemplates: [] },
+    });
 
     await a.shutdown();
     a = await boot({ vaultPath: dirA });
@@ -119,15 +154,35 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
         handler: () => "fixture",
       }),
     );
-    expect((await directory(a)).find((entry) => entry.name === "fixture.new")).toMatchObject({ selected: null, exposed: false });
+    expect((await directory(a)).find((entry) => entry.name === "fixture.new")).toMatchObject({
+      selected: null,
+      exposed: false,
+    });
     expect(await call(a, "fixture.new", {}, a.cliToken)).toMatchObject(deny);
-    expect(await data(call(a, "gateway.update", { capability: "fixture.new", exposed: false }))).toEqual({ exposed: false, revision: 2 });
-    expect((await directory(a)).find((entry) => entry.name === "fixture.new")).toMatchObject({ selected: false, exposed: false });
-    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: false }))).toEqual({ exposed: false, revision: 3 });
-    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: false }))).toEqual({ exposed: false, revision: 3 });
+    expect(await data(call(a, "gateway.update", { capability: "fixture.new", exposed: false }))).toEqual({
+      exposed: false,
+      revision: 2,
+    });
+    expect((await directory(a)).find((entry) => entry.name === "fixture.new")).toMatchObject({
+      selected: false,
+      exposed: false,
+    });
+    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: false }))).toEqual({
+      exposed: false,
+      revision: 3,
+    });
+    expect(await data(call(a, "gateway.update", { capability: "notes.read", exposed: false }))).toEqual({
+      exposed: false,
+      revision: 3,
+    });
     expect(await names(a, a.cliToken)).toEqual([]);
-    expect(await mcp(a, http, httpSession, "tools/call", { name: "notes_read", arguments: input })).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining("CAPABILITY_NOT_EXPOSED") }] } });
-    expect(ToolAccessFileSchema.parse(JSON.parse(readFileSync(policyFile, "utf8")))).toMatchObject({ revision: 3, choices: { "notes.read": false, "fixture.new": false } });
+    expect(await mcp(a, http, httpSession, "tools/call", { name: "notes_read", arguments: input })).toMatchObject({
+      result: { isError: true, content: [{ text: expect.stringContaining("CAPABILITY_NOT_EXPOSED") }] },
+    });
+    expect(ToolAccessFileSchema.parse(JSON.parse(readFileSync(policyFile, "utf8")))).toMatchObject({
+      revision: 3,
+      choices: { "notes.read": false, "fixture.new": false },
+    });
 
     const invalid = '{"formatVersion":1,"revision":4,"choices":{"notes.read":true,"notes.list":"invalid"}}\n';
     writeFileSync(policyFile, invalid);
@@ -136,12 +191,21 @@ test("两个 Vault 分开保存工具选择，重启保持版本，未配置的�
     await a.shutdown();
     a = await boot({ vaultPath: dirA });
     expect(await access(a)).toMatchObject({ state: "error", reason: "invalid-format" });
-    expect((await directory(a)).find((entry) => entry.name === "notes.read")).toMatchObject({ selected: null, exposed: false });
+    expect((await directory(a)).find((entry) => entry.name === "notes.read")).toMatchObject({
+      selected: null,
+      exposed: false,
+    });
     expect(await call(a, "notes.read", input)).toMatchObject({ ok: true });
-    expect(await call(a, "notes.read", input, http)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED", details: { reason: "invalid-format" } } });
+    expect(await call(a, "notes.read", input, http)).toMatchObject({
+      ok: false,
+      error: { code: "CAPABILITY_NOT_EXPOSED", details: { reason: "invalid-format" } },
+    });
     httpSession = await openMcpSession(url(a, "/mcp"), http);
     expect(await mcp(a, http, httpSession, "tools/list")).toMatchObject({ result: { tools: [] } });
-    expect(await call(a, "gateway.update", { capability: "notes.read", exposed: true })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(a, "gateway.update", { capability: "notes.read", exposed: true })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
     expect(readFileSync(policyFile, "utf8")).toBe(invalid);
     expect(await names(b, b.cliToken)).toEqual([]);
   } finally {
@@ -163,25 +227,41 @@ test("两份工具预览只有同一版本的首个提交能整批生效，发�
     { capability: "notes.read", exposed: true },
   ];
   const otherChanges = [{ capability: "vault.info", exposed: true }];
-  const preview = async (target: typeof changes) => z.object({ revision: z.number(), catalogRevision: z.string(), targets: z.array(z.unknown()) }).parse(await data(call(engine, "gateway.policy.preview", { changes: target })));
+  const preview = async (target: typeof changes) =>
+    z
+      .object({ revision: z.number(), catalogRevision: z.string(), targets: z.array(z.unknown()) })
+      .parse(await data(call(engine, "gateway.policy.preview", { changes: target })));
   const update = (view: Awaited<ReturnType<typeof preview>>, target: typeof changes, key = randomUUID()) =>
-    call(engine, "gateway.policy.update", { changes: target, expectedRevision: view.revision, catalogRevision: view.catalogRevision }, engine.rendererToken, key);
+    call(
+      engine,
+      "gateway.policy.update",
+      { changes: target, expectedRevision: view.revision, catalogRevision: view.catalogRevision },
+      engine.rendererToken,
+      key,
+    );
   const publishes: unknown[] = [];
   const unsubscribe = engine.events.subscribe((event) => {
-    if (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "tool-access") publishes.push(event.payload);
+    if (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "tool-access")
+      publishes.push(event.payload);
   });
   try {
     const [first, second] = await Promise.all([preview(changes), preview(otherChanges)]);
     expect(first).toMatchObject({
       revision: 0,
-      targets: [expect.objectContaining({ capability: "notes.list", exposed: true, selected: false, availability: "active" }), expect.objectContaining({ capability: "notes.read", exposed: true, selected: false })],
+      targets: [
+        expect.objectContaining({ capability: "notes.list", exposed: true, selected: false, availability: "active" }),
+        expect.objectContaining({ capability: "notes.read", exposed: true, selected: false }),
+      ],
     });
     expect(await names(engine, engine.cliToken)).toEqual([]);
     const key = randomUUID();
     const committed = await update(first, changes, key);
     expect(committed).toMatchObject({ ok: true, data: { revision: 1, changed: true } });
     expect(await update(first, changes, key)).toEqual(committed);
-    expect(await update(second, otherChanges)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT", details: { currentVersion: "1" } } });
+    expect(await update(second, otherChanges)).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT", details: { currentVersion: "1" } },
+    });
     expect(publishes).toEqual([{ kind: "tool-access", id: "policy", op: "updated" }]);
     expect((await names(engine, engine.cliToken)).sort()).toEqual(["notes.list", "notes.read"]);
     const token = await issueMcpCredential(engine);
@@ -198,15 +278,25 @@ test("两份工具预览只有同一版本的首个提交能整批生效，发�
     });
     expect(await data(call(engine, "gateway.mcp.update", { enabled: true }))).toMatchObject({ enabled: true });
     const session = await openMcpSession(url(engine, "/mcp"), token);
-    expect(await mcp(engine, token, session, "tools/list")).toMatchObject({ result: { tools: [expect.objectContaining({ name: "notes_list" }), expect.objectContaining({ name: "notes_read" })] } });
-    expect(await call(engine, "gateway.policy.preview", { changes }, engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+    expect(await mcp(engine, token, session, "tools/list")).toMatchObject({
+      result: {
+        tools: [expect.objectContaining({ name: "notes_list" }), expect.objectContaining({ name: "notes_read" })],
+      },
+    });
+    expect(await call(engine, "gateway.policy.preview", { changes }, engine.cliToken)).toMatchObject({
+      ok: false,
+      error: { code: "CAPABILITY_NOT_EXPOSED" },
+    });
 
     const before = readFileSync(policyFile, "utf8");
     const current = await preview(otherChanges);
     const invalid = [...otherChanges, { capability: "homecli.runs.dispatch", exposed: true }];
     const conflicting = [...otherChanges, { capability: "vault.info", exposed: false }];
-    for (const target of [invalid, conflicting]) expect(await update(current, target)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    const write = vi.spyOn(engine.vault.files, "write").mockRejectedValueOnce(new HuhuError("WRITE_PARTIAL", "合成落盘失败"));
+    for (const target of [invalid, conflicting])
+      expect(await update(current, target)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    const write = vi
+      .spyOn(engine.vault.files, "write")
+      .mockRejectedValueOnce(new HuhuError("WRITE_PARTIAL", "合成落盘失败"));
     try {
       expect(await update(current, otherChanges)).toMatchObject({ ok: false, error: { code: "WRITE_PARTIAL" } });
     } finally {
@@ -216,7 +306,18 @@ test("两份工具预览只有同一版本的首个提交能整批生效，发�
     expect(await access(engine)).toMatchObject({ state: "ready", revision: 1, choices: { "vault.info": false } });
     expect(publishes).toHaveLength(1);
 
-    const unlink = engine.registry.register(defineCapability({ name: "fixture.discovered", plugin: "kernel", scope: "read", exposable: true, defaultExposed: false, input: z.object({}), output: z.string(), handler: () => "fixture" }));
+    const unlink = engine.registry.register(
+      defineCapability({
+        name: "fixture.discovered",
+        plugin: "kernel",
+        scope: "read",
+        exposable: true,
+        defaultExposed: false,
+        input: z.object({}),
+        output: z.string(),
+        handler: () => "fixture",
+      }),
+    );
     try {
       expect(await update(current, otherChanges)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(readFileSync(policyFile, "utf8")).toBe(before);
@@ -275,7 +376,9 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
     const describe = async () => (await directory(e)).filter(({ plugin }) => plugin === "ledger");
     const active = await describe();
     expect(active.length).toBeGreaterThan(0);
-    expect(active.filter(({ exposable }) => !exposable).map(({ name }) => name)).toEqual(["ledger.recurring.editCalendar"]);
+    expect(active.filter(({ exposable }) => !exposable).map(({ name }) => name)).toEqual([
+      "ledger.recurring.editCalendar",
+    ]);
     expect(active.every(({ exposed, availability }) => !exposed && availability === "active")).toBe(true);
     const { id: bookId, revision } = z.object({ id: z.string(), revision: z.string() }).parse(
       await data(
@@ -307,21 +410,37 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
     await selected("ledger.references.open");
     expect(await call(e, "ledger.references.open", reference, e.cliToken)).toMatchObject(denied);
     await selected("notes.list");
-    expect(await call(e, "ledger.references.open", reference, e.cliToken)).toMatchObject({ ok: true, data: { status: "available" } });
+    expect(await call(e, "ledger.references.open", reference, e.cliToken)).toMatchObject({
+      ok: true,
+      data: { status: "available" },
+    });
     await selected("notes.list", false);
     expect(await call(e, "ledger.references.open", reference, e.cliToken)).toMatchObject(denied);
 
-    for (const capability of ["ledger.records.list", "ledger.backups.export", "ledger.backups.preview", "ledger.backups.status", "ledger.backups.confirm"]) {
+    for (const capability of [
+      "ledger.records.list",
+      "ledger.backups.export",
+      "ledger.backups.preview",
+      "ledger.backups.status",
+      "ledger.backups.confirm",
+    ]) {
       await selected(capability);
     }
     const ledger = await call(e, "ledger.records.list", { bookId });
     expect(await call(e, "ledger.records.list", { bookId }, e.cliToken)).toEqual(ledger);
     expect(await call(e, "ledger.records.list", { bookId }, external)).toEqual(ledger);
     const modules = ["accounts", "records"];
-    const { base64 } = z.object({ base64: z.string() }).parse(await data(call(e, "ledger.backups.export", { bookId, modules }, external)));
-    const { previewId } = z.object({ previewId: z.string() }).parse(await data(call(e, "ledger.backups.preview", { base64 }, external)));
+    const { base64 } = z
+      .object({ base64: z.string() })
+      .parse(await data(call(e, "ledger.backups.export", { bookId, modules }, external)));
+    const { previewId } = z
+      .object({ previewId: z.string() })
+      .parse(await data(call(e, "ledger.backups.preview", { base64 }, external)));
     const input = { previewId, name: "授权恢复账本", modules };
-    expect(await call(e, "ledger.backups.confirm", input, e.cliToken, randomUUID())).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await call(e, "ledger.backups.confirm", input, e.cliToken, randomUUID())).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
     const restored = await call(e, "ledger.backups.confirm", input, external, randomUUID());
     expect(restored).toMatchObject({ ok: true, data: { id: expect.any(String), name: input.name } });
     expect(await call(e, "ledger.backups.status", { previewId }, external)).toEqual(restored);
@@ -330,7 +449,10 @@ test("L11 账本默认关闭，选择开放后读取和恢复使用实时策略�
     expect(await call(e, "ledger.records.list", { bookId }, external)).toMatchObject(denied);
     await data(desktop("plugins.setEnabled", { id: "ledger", enabled: false }));
     expect((await describe()).map(({ availability }) => availability)).toEqual(active.map(() => "plugin-disabled"));
-    expect(await call(e, "ledger.backups.status", { previewId }, external)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(await call(e, "ledger.backups.status", { previewId }, external)).toMatchObject({
+      ok: false,
+      error: { code: "PLUGIN_DISABLED" },
+    });
   } finally {
     try {
       await engine?.shutdown();

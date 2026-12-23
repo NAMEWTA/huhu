@@ -79,7 +79,11 @@ export class PublicShells {
         const running = [...this.shells.values()].filter(({ channel }) => channel);
         const opening = this.pending.get(owner) ?? 0;
         const totalPending = [...this.pending.values()].reduce((total, count) => total + count, 0);
-        if (this.shells.size + totalPending >= 64 || running.length + totalPending >= 16 || running.filter((shell) => shell.owner === owner).length + opening >= 12) {
+        if (
+          this.shells.size + totalPending >= 64 ||
+          running.length + totalPending >= 16 ||
+          running.filter((shell) => shell.owner === owner).length + opening >= 12
+        ) {
           throw errors.invalidInput("SSH 终端数量已达上限");
         }
         this.pending.set(owner, opening + 1);
@@ -100,8 +104,24 @@ export class PublicShells {
                   assertCurrent();
                   if (error) throw new HuhuError("SSH_DISCONNECTED", "无法打开 SSH 终端");
                   const id = `ssh-external-${randomUUID()}`;
-                  const view = { id, shellId: id, hostId: binding.hostId, name: "SSH 终端", state: "running", source: "external", createdAt: new Date().toISOString() } as const;
-                  const shell: Owned = { view, owner, binding, hostIds: initial.hostIds, channel, output: new ExecOutput(), ...(integrated && { directory: integrated.directory }) };
+                  const view = {
+                    id,
+                    shellId: id,
+                    hostId: binding.hostId,
+                    name: "SSH 终端",
+                    state: "running",
+                    source: "external",
+                    createdAt: new Date().toISOString(),
+                  } as const;
+                  const shell: Owned = {
+                    view,
+                    owner,
+                    binding,
+                    hostIds: initial.hostIds,
+                    channel,
+                    output: new ExecOutput(),
+                    ...(integrated && { directory: integrated.directory }),
+                  };
                   const close = () => {
                     if (!shell.channel) return;
                     delete shell.channel;
@@ -155,7 +175,12 @@ export class PublicShells {
     const selected = selectedSshHosts(context);
     return [...this.shells.values()]
       .filter((shell) => {
-        if (shell.owner !== owner || (hostId && shell.binding.hostId !== hostId) || shell.hostIds.some((id) => !selected.has(id))) return false;
+        if (
+          shell.owner !== owner ||
+          (hostId && shell.binding.hostId !== hostId) ||
+          shell.hostIds.some((id) => !selected.has(id))
+        )
+          return false;
         try {
           this.connections.connection(context, shell.binding);
           return true;
@@ -177,7 +202,12 @@ export class PublicShells {
 
   bindDirectory(context: CapabilityContext, shellId: string, binding: z.infer<typeof OwnedConnection>) {
     const shell = this.get(context, shellId);
-    if (shell.binding.attemptId !== binding.attemptId || shell.binding.hostId !== binding.hostId || shell.binding.routeRevision !== binding.routeRevision) throw errors.notFound("原 SSH 终端");
+    if (
+      shell.binding.attemptId !== binding.attemptId ||
+      shell.binding.hostId !== binding.hostId ||
+      shell.binding.routeRevision !== binding.routeRevision
+    )
+      throw errors.notFound("原 SSH 终端");
     this.liveChannel(shell);
     return {
       state: (): DirectoryFollowState => {
@@ -185,7 +215,8 @@ export class PublicShells {
         return shell.directory?.state() ?? { state: "unsupported", revision: 0 };
       },
       follow: async (revision: number, directory: string): Promise<boolean> => {
-        if (!shell.channel?.writable || shell.channel.destroyed || shell.channel.writableLength >= 64 * 1024) return false;
+        if (!shell.channel?.writable || shell.channel.destroyed || shell.channel.writableLength >= 64 * 1024)
+          return false;
         const command = shell.directory?.command(revision, directory);
         if (!command) return false;
         await this.send(shell.channel, command);
@@ -230,7 +261,9 @@ export class PublicShells {
   }
 
   close(context: CapabilityContext, request: z.infer<typeof ChangeOwnedShell>) {
-    return this.mutate(context, "ssh.shells.close", request, {}, ShellCloseReceipt, async () => ({ closed: this.closeWorkbench(request.shellId) }));
+    return this.mutate(context, "ssh.shells.close", request, {}, ShellCloseReceipt, async () => ({
+      closed: this.closeWorkbench(request.shellId),
+    }));
   }
 
   dispose(): void {
@@ -256,7 +289,10 @@ export class PublicShells {
   private send(channel: ClientChannel, data: Buffer): Promise<void> {
     return new Promise((resolve, reject) => {
       channel.write(data, (error) => {
-        if (error) reject(new HuhuError("INTERNAL", "SSH 终端输入状态待核实", { retryable: false, details: { outcome: "unknown" } }));
+        if (error)
+          reject(
+            new HuhuError("INTERNAL", "SSH 终端输入状态待核实", { retryable: false, details: { outcome: "unknown" } }),
+          );
         else resolve();
       });
     });
@@ -267,7 +303,14 @@ export class PublicShells {
     return this.intents;
   }
 
-  private mutate<T>(context: CapabilityContext, capability: string, { shellId, intentKey }: z.infer<typeof ChangeOwnedShell>, input: Record<string, unknown>, output: z.ZodType<T>, run: (shell: Owned) => Promise<T>) {
+  private mutate<T>(
+    context: CapabilityContext,
+    capability: string,
+    { shellId, intentKey }: z.infer<typeof ChangeOwnedShell>,
+    input: Record<string, unknown>,
+    output: z.ZodType<T>,
+    run: (shell: Owned) => Promise<T>,
+  ) {
     const shell = this.get(context, shellId);
     return this.intentStore().run(context, capability, {
       hosts: shell.hostIds,

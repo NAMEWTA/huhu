@@ -8,7 +8,9 @@ import { AnchoredPopover, placeAnchoredPopover } from "../src/components/Anchore
 import { Combobox } from "../src/components/Combobox.js";
 import { ContextMenu } from "../src/components/ContextMenu.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -27,7 +29,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const key = (target: Element, key: string) => act(() => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+const key = (target: Element, key: string) =>
+  act(() => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 
 test("fallback flips and clamps the placement at the bottom-right corner", () => {
   const viewport = { left: 0, top: 0, right: 390, bottom: 800 };
@@ -88,7 +91,13 @@ test("搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦�
           <button ref={more} role="menuitem" aria-haspopup="menu" onClick={() => setChild(true)}>
             更多
           </button>
-          <ActionMenu anchor={more.current} open={child} onOpenChange={setChild} label="更多" items={[{ id: "remove", label: "删除", tone: "danger", run: vi.fn() }]} />
+          <ActionMenu
+            anchor={more.current}
+            open={child}
+            onOpenChange={setChild}
+            label="更多"
+            items={[{ id: "remove", label: "删除", tone: "danger", run: vi.fn() }]}
+          />
         </ContextMenu>
       </dialog>
     );
@@ -100,7 +109,11 @@ test("搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦�
   await act(() => more.click());
   const remove = host.querySelector('[data-tone="danger"]')!;
   expect(document.activeElement).toBe(remove);
-  await act(() => remove.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })));
+  await act(() =>
+    remove.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }),
+    ),
+  );
   expect(host.querySelectorAll('[role="menu"]')).toHaveLength(2);
   await key(remove, "Escape");
   expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
@@ -121,7 +134,13 @@ test("a closing surface is inert and reopening cancels the pending exit", async 
     return (
       <>
         <button ref={anchor}>入口</button>
-        <AnchoredPopover anchor={anchor.current} open={open} onOpenChange={() => undefined} aria-label="操作" autoFocus={false}>
+        <AnchoredPopover
+          anchor={anchor.current}
+          open={open}
+          onOpenChange={() => undefined}
+          aria-label="操作"
+          autoFocus={false}
+        >
           <button>内容</button>
         </AnchoredPopover>
       </>
@@ -194,51 +213,56 @@ test("an action runs once after the exit and can send focus to its successor", a
   expect(document.activeElement).toBe(host.querySelector("button:last-of-type"));
 });
 
-test.each(["removed", "hidden"] as const)("a %s invoker closes the menu and returns focus to the author's fallback", async (state) => {
-  const dismissed = vi.fn();
-  const closed = vi.fn();
-  function Fixture({ unavailable }: { unavailable: boolean }) {
-    const anchor = useRef<HTMLButtonElement>(null);
-    const successor = useRef<HTMLButtonElement>(null);
-    const [open, setOpen] = useState(false);
-    return (
-      <>
-        {unavailable && state === "removed" ? null : (
-          <button ref={anchor} hidden={unavailable} onClick={() => setOpen(true)}>
-            入口
-          </button>
-        )}
-        <button ref={successor}>后继</button>
-        <ActionMenu
-          label="分类"
-          anchor={anchor.current}
-          open={open}
-          onOpenChange={(next) => {
-            dismissed(next);
-            setOpen(next);
-          }}
-          onClosed={closed}
-          resolveReturnFocus={() => successor.current}
-          items={[{ id: "save", label: "保存", run: vi.fn() }]}
-        />
-      </>
-    );
-  }
+test.each(["removed", "hidden"] as const)(
+  "a %s invoker closes the menu and returns focus to the author's fallback",
+  async (state) => {
+    const dismissed = vi.fn();
+    const closed = vi.fn();
+    function Fixture({ unavailable }: { unavailable: boolean }) {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const successor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          {unavailable && state === "removed" ? null : (
+            <button ref={anchor} hidden={unavailable} onClick={() => setOpen(true)}>
+              入口
+            </button>
+          )}
+          <button ref={successor}>后继</button>
+          <ActionMenu
+            label="分类"
+            anchor={anchor.current}
+            open={open}
+            onOpenChange={(next) => {
+              dismissed(next);
+              setOpen(next);
+            }}
+            onClosed={closed}
+            resolveReturnFocus={() => successor.current}
+            items={[{ id: "save", label: "保存", run: vi.fn() }]}
+          />
+        </>
+      );
+    }
 
-  const render = (unavailable: boolean) => act(() => root.render(<Fixture unavailable={unavailable} />));
-  await render(false);
-  await act(() => host.querySelector("button")!.click());
-  expect(document.activeElement?.textContent).toBe("保存");
-  await render(true);
-  expect(dismissed).toHaveBeenCalledExactlyOnceWith(false);
-  expect(closed).toHaveBeenCalledTimes(1);
-  expect(document.querySelector('[role="menu"]')).toBeNull();
-  expect(document.activeElement).toBe(host.querySelector("button:last-of-type"));
-});
+    const render = (unavailable: boolean) => act(() => root.render(<Fixture unavailable={unavailable} />));
+    await render(false);
+    await act(() => host.querySelector("button")!.click());
+    expect(document.activeElement?.textContent).toBe("保存");
+    await render(true);
+    expect(dismissed).toHaveBeenCalledExactlyOnceWith(false);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector("button:last-of-type"));
+  },
+);
 
 test("Tab focus keeps the combobox closed; arrows open and Enter selects", async () => {
   const changed = vi.fn();
-  await act(() => root.render(<Combobox label="文件" value="" options={[{ value: "甲" }, { value: "乙" }]} onChange={changed} />));
+  await act(() =>
+    root.render(<Combobox label="文件" value="" options={[{ value: "甲" }, { value: "乙" }]} onChange={changed} />),
+  );
   const input = host.querySelector("input")!;
   await act(() => input.focus());
   expect(input.getAttribute("aria-expanded")).toBe("false");
@@ -266,7 +290,13 @@ test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () 
           <button ref={sub} onClick={() => setChild(true)}>
             更多
           </button>
-          <AnchoredPopover anchor={sub.current} open={child} onOpenChange={setChild} autoFocus={false} aria-label="内层">
+          <AnchoredPopover
+            anchor={sub.current}
+            open={child}
+            onOpenChange={setChild}
+            autoFocus={false}
+            aria-label="内层"
+          >
             <button>选项</button>
           </AnchoredPopover>
         </AnchoredPopover>

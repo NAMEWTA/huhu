@@ -17,7 +17,11 @@ describe("月历", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
     const both = { due: "2026-11-10", completedAt: "2026-11-09T18:00:00Z" };
-    const all = [both, { due: null, completedAt: null, effectiveDue: "2026-11-10" }, { due: "2026-11-10", completedAt: null }];
+    const all = [
+      both,
+      { due: null, completedAt: null, effectiveDue: "2026-11-10" },
+      { due: "2026-11-10", completedAt: null },
+    ];
     const m = projectCalendar(all, "Asia/Taipei");
     expect(m.get("2026-11-10")?.[0]).toEqual({ task: both, due: true, completed: true });
     const utc = projectCalendar(all, "UTC");
@@ -56,7 +60,9 @@ describe("@ 引用候选搜索", () => {
     expect(searchCandidates(c, "周报").map((x) => x.path)).toEqual(["Archive/周报备份.md", "Notes/周报.md"]); // 同档按路径排序
     expect(searchCandidates(c, "周报 notes").map((x) => x.path)).toEqual(["Notes/周报.md"]);
     expect(searchCandidates(c, "", 2)).toHaveLength(2);
-    const many = buildCandidates(Array.from({ length: 30 }, (_, i) => ({ path: `n${i}.md`, type: "file" as const, mtimeMs: i })));
+    const many = buildCandidates(
+      Array.from({ length: 30 }, (_, i) => ({ path: `n${i}.md`, type: "file" as const, mtimeMs: i })),
+    );
     const recent = searchCandidates(many, "");
     expect(recent).toHaveLength(20); // 最近 20 项
     expect(recent[0]?.path).toBe("n29.md");
@@ -75,7 +81,13 @@ describe("编辑表单", () => {
     expect(validateDraft(emptyDraft({ title: "x", type: "agent" }))).toEqual(["space", "provider"]);
     const ok = emptyDraft({ title: "x", type: "agent", spaceId: "s1", provider: "claude", model: "m" });
     expect(validateDraft(ok)).toEqual([]);
-    expect(draftToWritable(ok).execution).toEqual({ spaceId: "s1", provider: "claude", model: "m", effort: null, fast: false });
+    expect(draftToWritable(ok).execution).toEqual({
+      spaceId: "s1",
+      provider: "claude",
+      model: "m",
+      effort: null,
+      fast: false,
+    });
   });
   test("选定已有会话后保存时保留会话身份，可以沿用其提供方", () => {
     const target = { mode: "existing", sessionId: "sess-1" } as const;

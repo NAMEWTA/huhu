@@ -1,4 +1,14 @@
-import { Button, ContextMenu, MobileTerminalControls, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import {
+  Button,
+  ContextMenu,
+  MobileTerminalControls,
+  readClipboardText,
+  TerminalView,
+  useTextCopy,
+  type TerminalControl,
+  type TerminalInput,
+  type TerminalViewProps,
+} from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 import { useViewedResult } from "./AgentResults.js";
@@ -13,11 +23,17 @@ export function quoteTerminalPath(path: string, shell: "posix" | "powershell") {
 
 function encoded(bytes: Uint8Array) {
   const chunks: string[] = [];
-  for (let offset = 0; offset < bytes.length; offset += 8192) chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
+  for (let offset = 0; offset < bytes.length; offset += 8192)
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
   return btoa(chunks.join(""));
 }
 
-export function ScopedTerminal({ workspace, mobileControls = true, onConnectionStateChange, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined; mobileControls?: boolean }) {
+export function ScopedTerminal({
+  workspace,
+  mobileControls = true,
+  onConnectionStateChange,
+  ...props
+}: TerminalViewProps & { workspace?: TerminalWorkspace | undefined; mobileControls?: boolean }) {
   const writeClipboard = host()?.copyText;
   const [connected, setConnected] = useState<string>();
   useViewedResult(props.sessionId, connected === props.sessionId && props.visible !== false && !props.paused);
@@ -26,13 +42,26 @@ export function ScopedTerminal({ workspace, mobileControls = true, onConnectionS
     onConnectionStateChange?.(state);
   };
   const view = { ...props, writeClipboard, onConnectionStateChange: connectionChanged };
-  return workspace ? <ControlledScopedTerminal key={props.sessionId} workspace={workspace} mobileControls={mobileControls} {...view} /> : <TerminalView {...view} />;
+  return workspace ? (
+    <ControlledScopedTerminal key={props.sessionId} workspace={workspace} mobileControls={mobileControls} {...view} />
+  ) : (
+    <TerminalView {...view} />
+  );
 }
 
-function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl, onTerminalInput, ...props }: TerminalViewProps & { workspace: TerminalWorkspace; mobileControls: boolean }) {
+function ControlledScopedTerminal({
+  workspace,
+  mobileControls,
+  onTerminalControl,
+  onTerminalInput,
+  ...props
+}: TerminalViewProps & { workspace: TerminalWorkspace; mobileControls: boolean }) {
   const engine = useEngine();
   const preferences = useTerminalPreferences();
-  const display = useMemo(() => ({ ...terminalDisplay(preferences), ...props.displayOptions }), [preferences, props.displayOptions]);
+  const display = useMemo(
+    () => ({ ...terminalDisplay(preferences), ...props.displayOptions }),
+    [preferences, props.displayOptions],
+  );
   const input = useRef<TerminalInput | undefined>(undefined);
   const [mobileInput, setMobileInput] = useState<TerminalInput>();
   const originalInput = useRef(onTerminalInput);
@@ -86,8 +115,20 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
       }
     }
     busy.current = false;
-    const sent = paths.length > 0 && control.current?.id === authority.id && input.current === send && send(paths.join(""), false) === "sent";
-    setFeedback([sent ? `已插入 ${paths.length} 个目标路径` : paths.length ? "文件已送达，原终端当前无法输入。" : "", ...failures, ...(files.length > 8 ? ["每次最多处理 8 个文件。"] : [])].filter(Boolean).join(" · "));
+    const sent =
+      paths.length > 0 &&
+      control.current?.id === authority.id &&
+      input.current === send &&
+      send(paths.join(""), false) === "sent";
+    setFeedback(
+      [
+        sent ? `已插入 ${paths.length} 个目标路径` : paths.length ? "文件已送达，原终端当前无法输入。" : "",
+        ...failures,
+        ...(files.length > 8 ? ["每次最多处理 8 个文件。"] : []),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
   }
 
   return (
@@ -113,9 +154,19 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         void receive([...event.clipboardData.files]);
       }}
     >
-      {mobileControls && mobileInput && control.current?.canInput && props.visible !== false && !props.paused && !props.observe && (
-        <MobileTerminalControls key={props.sessionId} input={mobileInput} target={props.ariaLabel} host={new URL(props.baseUrl, window.location.href).host} />
-      )}
+      {mobileControls &&
+        mobileInput &&
+        control.current?.canInput &&
+        props.visible !== false &&
+        !props.paused &&
+        !props.observe && (
+          <MobileTerminalControls
+            key={props.sessionId}
+            input={mobileInput}
+            target={props.ariaLabel}
+            host={new URL(props.baseUrl, window.location.href).host}
+          />
+        )}
       <TerminalView
         {...props}
         {...(pasteFocus > 0 && { focusRequest: JSON.stringify([props.focusRequest, pasteFocus]) })}
@@ -123,7 +174,8 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         {...(preferences.bell && { onBell: () => setFeedback("终端响铃") })}
         referenceLinks
         onContextRequest={({ x, y, selection }) => {
-          const anchor = surface.current?.querySelector<HTMLTextAreaElement>("textarea.xterm-helper-textarea") ?? surface.current;
+          const anchor =
+            surface.current?.querySelector<HTMLTextAreaElement>("textarea.xterm-helper-textarea") ?? surface.current;
           if (!anchor) return;
           setMenu({ anchor, point: { x, y }, selection });
           setMenuOpen(true);
@@ -136,14 +188,23 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         }}
       />
       {menu && (
-        <ContextMenu anchor={menu.anchor} point={menu.point} open={menuOpen && props.visible !== false && !props.paused} onOpenChange={setMenuOpen} onClosed={() => setMenu(undefined)} aria-label="终端操作">
+        <ContextMenu
+          anchor={menu.anchor}
+          point={menu.point}
+          open={menuOpen && props.visible !== false && !props.paused}
+          onOpenChange={setMenuOpen}
+          onClosed={() => setMenu(undefined)}
+          aria-label="终端操作"
+        >
           <Button
             variant="ghost"
             role="menuitem"
             tabIndex={-1}
             disabled={!menu.selection}
             onClick={() => {
-              void clipboard.copy(menu.selection).then((result) => setFeedback(result === "copied" ? "已复制选区。" : undefined));
+              void clipboard
+                .copy(menu.selection)
+                .then((result) => setFeedback(result === "copied" ? "已复制选区。" : undefined));
               setMenuOpen(false);
             }}
           >
@@ -159,9 +220,14 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
               setMenuOpen(false);
               void readClipboardText().then((result) => {
                 if (result.status !== "read") {
-                  setFeedback(result.status === "denied" ? "剪贴板访问被拒绝，请使用终端的系统粘贴快捷键。" : "当前页面无法读取剪贴板，请使用终端的系统粘贴快捷键。");
+                  setFeedback(
+                    result.status === "denied"
+                      ? "剪贴板访问被拒绝，请使用终端的系统粘贴快捷键。"
+                      : "当前页面无法读取剪贴板，请使用终端的系统粘贴快捷键。",
+                  );
                   setPasteFocus((value) => value + 1);
-                } else if (original !== input.current || original?.(result.text, false) !== "sent") setFeedback("粘贴未送达。");
+                } else if (original !== input.current || original?.(result.text, false) !== "sent")
+                  setFeedback("粘贴未送达。");
               });
             }}
           >

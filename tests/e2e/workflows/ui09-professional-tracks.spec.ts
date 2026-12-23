@@ -61,7 +61,10 @@ async function hitArea(target: Locator, neighbors: Locator) {
       return { left, right, top, bottom };
     }),
   );
-  await test.info().attach(sample.label ?? "分隔条", { contentType: "application/json", body: JSON.stringify({ ...sample, adjacent }) });
+  await test.info().attach(sample.label ?? "分隔条", {
+    contentType: "application/json",
+    body: JSON.stringify({ ...sample, adjacent }),
+  });
   expect(sample.coarse).toBe(true);
   expect(sample.overflow).toBe(0);
   expect(sample.width).toBeGreaterThanOrEqual(44);
@@ -69,7 +72,9 @@ async function hitArea(target: Locator, neighbors: Locator) {
   expect(sample.points.filter((point) => !point.hit)).toEqual([]);
   expect(adjacent.length).toBeGreaterThan(0);
   for (const item of adjacent) {
-    expect(item.right <= sample.left || item.left >= sample.right || item.bottom <= sample.top || item.top >= sample.bottom).toBe(true);
+    expect(
+      item.right <= sample.left || item.left >= sample.right || item.bottom <= sample.top || item.top >= sample.bottom,
+    ).toBe(true);
   }
   return sample;
 }
@@ -78,7 +83,8 @@ async function adjust(cdp: CDPSession, target: Locator, neighbors: Locator, dire
   const horizontal = (await target.getAttribute("aria-orientation")) === "horizontal";
   const key = horizontal ? "ArrowUp" : direction === 1 ? "ArrowLeft" : "ArrowRight";
   const ready = async () => {
-    if ((await target.getAttribute("aria-disabled")) !== null) await expect(target).toHaveAttribute("aria-disabled", "false");
+    if ((await target.getAttribute("aria-disabled")) !== null)
+      await expect(target).toHaveAttribute("aria-disabled", "false");
   };
   await ready();
   await expect
@@ -95,8 +101,12 @@ async function adjust(cdp: CDPSession, target: Locator, neighbors: Locator, dire
       const header = node.closest("th");
       if (header) return header.getBoundingClientRect().width;
       const rect = node.getBoundingClientRect();
-      const parent = node.closest(".homecli-workspace-surface, .ssh-workspace-grid, .ssh-workspace-file-layout, .ssh-session-body")!.getBoundingClientRect();
-      return node.getAttribute("aria-orientation") === "horizontal" ? (rect.top - parent.top) / (parent.height - rect.height) : direction * (rect.left - parent.left);
+      const parent = node
+        .closest(".homecli-workspace-surface, .ssh-workspace-grid, .ssh-workspace-file-layout, .ssh-session-body")!
+        .getBoundingClientRect();
+      return node.getAttribute("aria-orientation") === "horizontal"
+        ? (rect.top - parent.top) / (parent.height - rect.height)
+        : direction * (rect.left - parent.left);
     }, direction);
   const initialExtent = await extent();
   const start = { x: box.left + (horizontal ? box.width / 2 : 2), y: box.top + (horizontal ? 2 : box.height / 2) };
@@ -108,7 +118,8 @@ async function adjust(cdp: CDPSession, target: Locator, neighbors: Locator, dire
       node.addEventListener(
         name,
         (event) => {
-          if (event instanceof PointerEvent && event.isTrusted && event.pointerType === "touch") events.push(event.type);
+          if (event instanceof PointerEvent && event.isTrusted && event.pointerType === "touch")
+            events.push(event.type);
         },
         { signal: controller.signal },
       );
@@ -134,9 +145,27 @@ async function adjust(cdp: CDPSession, target: Locator, neighbors: Locator, dire
     const finalExtent = await extent();
     expect(finalExtent).toBeLessThan(draggedExtent);
     await expect(target).toBeFocused();
-    expect(await target.evaluate((node) => node.matches(":focus-visible") && getComputedStyle(node).outlineStyle === "solid")).toBe(true);
+    expect(
+      await target.evaluate(
+        (node) => node.matches(":focus-visible") && getComputedStyle(node).outlineStyle === "solid",
+      ),
+    ).toBe(true);
     const events = await trace.evaluate((state) => state.events);
-    await test.info().attach(box.label + " · 触摸与键盘", { contentType: "application/json", body: JSON.stringify({ start, end, events, before, dragged, key, after: await value(target), initialExtent, draggedExtent, finalExtent }) });
+    await test.info().attach(box.label + " · 触摸与键盘", {
+      contentType: "application/json",
+      body: JSON.stringify({
+        start,
+        end,
+        events,
+        before,
+        dragged,
+        key,
+        after: await value(target),
+        initialExtent,
+        draggedExtent,
+        finalExtent,
+      }),
+    });
     expect(events).toEqual(["pointerdown", "pointerup"]);
   } finally {
     await trace.evaluate((state) => state.stop());
@@ -164,7 +193,9 @@ test("UI09 Web HomeCLI 嵌套分屏切换指针后可触摸与键盘调节，原
       await button.click();
       await page.getByTestId("launch-shell").click();
       await expect(panes).toHaveCount(count);
-      await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+      await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", {
+        timeout: 20_000,
+      });
     };
     await start(page.getByRole("button", { name: "新建会话", exact: true }), 1);
     const terminal = panes.first().getByTestId("terminal-view");
@@ -178,12 +209,15 @@ test("UI09 Web HomeCLI 嵌套分屏切换指针后可触摸与键盘调节，原
     const cdp = await enableTouch(page);
     await adjust(cdp, column, panes.or(row));
     await adjust(cdp, row, panes.or(column));
-    for (const track of [column, row]) await expect(track).toHaveAttribute("data-saved-ratio", String(await value(track)));
+    for (const track of [column, row])
+      await expect(track).toHaveAttribute("data-saved-ratio", String(await value(track)));
     expect(await terminal.evaluate((node, initial) => node === initial, original)).toBe(true);
     await terminal.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo UI09-TRACK");
     await page.keyboard.press("Enter");
-    await expect(terminal.locator(".xterm-rows > div").filter({ hasText: /^\s*UI09-TRACK\s*$/ })).toBeVisible({ timeout: 15_000 });
+    await expect(terminal.locator(".xterm-rows > div").filter({ hasText: /^\s*UI09-TRACK\s*$/ })).toBeVisible({
+      timeout: 15_000,
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
     await hitArea(column, panes.or(row));
@@ -208,7 +242,19 @@ test("UI09 Electron 提交图谱最窄列仍可调宽并选择提交", async () 
     withPluginChoices({ homecli: true }, (vault) => {
       execFileSync("git", ["-C", vault, "init", "-q", "-b", "main", "--template="]);
       for (const subject of ["图谱起点", "图谱终点"]) {
-        execFileSync("git", ["-C", vault, "-c", "user.name=UI09", "-c", "user.email=ui09@example.invalid", "commit", "--allow-empty", "--no-gpg-sign", "-qm", subject]);
+        execFileSync("git", [
+          "-C",
+          vault,
+          "-c",
+          "user.name=UI09",
+          "-c",
+          "user.email=ui09@example.invalid",
+          "commit",
+          "--allow-empty",
+          "--no-gpg-sign",
+          "-qm",
+          subject,
+        ]);
       }
     }),
   );
@@ -216,7 +262,10 @@ test("UI09 Electron 提交图谱最窄列仍可调宽并选择提交", async () 
     await engineReady(page);
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
-    await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "工作台命令" })
+      .getByRole("button", { name: "工作区变更", exact: true })
+      .click();
     await page.getByRole("complementary", { name: "工作区变更" }).getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByTestId("commit-graph");
     const track = graph.getByRole("separator", { name: "调整图谱列宽" });
@@ -321,19 +370,32 @@ test("UI09 Electron SSH 自定义网格与附属文件分栏保存比例并保�
     const dock = (side: "left" | "right") =>
       page.evaluate((paneFilePosition) => {
         const key = "huhu.ssh.device-preferences.v1";
-        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), showPaneFiles: true, paneFilePosition }));
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? "{}"), showPaneFiles: true, paneFilePosition }),
+        );
         window.dispatchEvent(new StorageEvent("storage", { key }));
       }, side);
     await dock("left");
     const leaf = { kind: "pane" };
     const started = await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
       name: "轨道回环",
-      layout: { kind: "custom", tree: { kind: "split", axis: "row", firstPercent: 50, first: leaf, second: { kind: "split", axis: "column", firstPercent: 50, first: leaf, second: leaf } } },
+      layout: {
+        kind: "custom",
+        tree: {
+          kind: "split",
+          axis: "row",
+          firstPercent: 50,
+          first: leaf,
+          second: { kind: "split", axis: "column", firstPercent: 50, first: leaf, second: leaf },
+        },
+      },
       panes: hostIds.map((hostId) => ({ hostId })),
     });
     await page.getByRole("button", { name: /轨道回环.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
-    for (const name of names) await run.getByRole("article", { name, exact: true }).getByRole("button", { name: "信任并连接" }).click();
+    for (const name of names)
+      await run.getByRole("article", { name, exact: true }).getByRole("button", { name: "信任并连接" }).click();
     const panes = run.getByTestId("ssh-workspace-run-pane");
     await expect(run.locator('[data-phase="ready"]')).toHaveCount(3);
     await expect(run.getByTestId("terminal-view").and(run.locator('[data-state="open"]'))).toHaveCount(3);
@@ -354,8 +416,13 @@ test("UI09 Electron SSH 自定义网格与附属文件分栏保存比例并保�
     const slots = run.locator("[data-workspace-spot]");
     await adjust(cdp, column, slots.or(row));
     await adjust(cdp, row, slots.or(column));
-    const saved = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
-    expect(saved.layout).toMatchObject({ kind: "custom", tree: { firstPercent: await value(column), second: { firstPercent: await value(row) } } });
+    const saved = (await desktopCall<WorkspaceRun[]>(page, "ssh.workspace.runs.list")).find(
+      ({ id }) => id === started.id,
+    )!;
+    expect(saved.layout).toMatchObject({
+      kind: "custom",
+      tree: { firstPercent: await value(column), second: { firstPercent: await value(row) } },
+    });
     await adjust(cdp, panel, files.or(run.locator(".ssh-workspace-grid")));
     expect((await files.boundingBox())!.width).toBe(404);
     await adjust(cdp, name, table.locator("thead button, tbody tr"));

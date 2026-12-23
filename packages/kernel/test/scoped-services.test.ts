@@ -1,15 +1,36 @@
 import { PluginManifestSchema } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
-import { CapabilityRegistry, createHuhuContext, EventBus, PluginManager, type PluginEntry, type ScopedServiceBinding, type VaultServices } from "../src/index.js";
+import {
+  CapabilityRegistry,
+  createHuhuContext,
+  EventBus,
+  PluginManager,
+  type PluginEntry,
+  type ScopedServiceBinding,
+  type VaultServices,
+} from "../src/index.js";
 
 function manager() {
   const events = new EventBus(() => "vault-fixture");
-  const lifecycle = createHuhuContext({ registry: new CapabilityRegistry(), events, vault: { vaultId: "vault-fixture" } as VaultServices, call: async () => null });
+  const lifecycle = createHuhuContext({
+    registry: new CapabilityRegistry(),
+    events,
+    vault: { vaultId: "vault-fixture" } as VaultServices,
+    call: async () => null,
+  });
   return new PluginManager(lifecycle.root, lifecycle.facade, events);
 }
 
 function manifest(id: string, origin: "builtin" | "external" = "builtin", permissions: string[] = []) {
-  return PluginManifestSchema.parse({ id, origin, permissions, defaultEnabled: true, title: id, description: "", version: "1.0.0" });
+  return PluginManifestSchema.parse({
+    id,
+    origin,
+    permissions,
+    defaultEnabled: true,
+    title: id,
+    description: "",
+    version: "1.0.0",
+  });
 }
 
 test.each([
@@ -45,7 +66,12 @@ test.each([
     expect(await plugins.enable(second)).toBe("active");
     await vi.waitFor(() => expect(bindings).toHaveLength(1));
     const initial = bindings[0]!;
-    expect(initial.consumer).toMatchObject({ pluginId: "tool-consumer", origin: "external", vaultId: "vault-fixture", grants: ["approved"] });
+    expect(initial.consumer).toMatchObject({
+      pluginId: "tool-consumer",
+      origin: "external",
+      vaultId: "vault-fixture",
+      grants: ["approved"],
+    });
     expect(initial.provider).toMatchObject({ pluginId: "tool-provider", origin: "builtin", vaultId: "vault-fixture" });
     grants = [];
     expect(initial.consumer.grants).toEqual([]);
@@ -81,7 +107,9 @@ test("rejects a foreign service name and duplicate provision, and supports expli
   plugins.register({
     manifest: manifest("tool-provider"),
     apply: (_, api) => {
-      expect(() => api.provideScoped("other-owner.host", () => null)).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
+      expect(() => api.provideScoped("other-owner.host", () => null)).toThrow(
+        expect.objectContaining({ code: "PERMISSION_DENIED" }),
+      );
       release = api.provideScoped("tool-provider.host", () => "first");
       expect(() => api.provideScoped("tool-provider.host", () => "second")).toThrow();
     },

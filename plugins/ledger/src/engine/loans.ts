@@ -2,8 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { errors, isHuhuError, ledgerBusinessDate, ledgerBusinessDayRange } from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
-import { loanSchedule } from "../domain/loans.js";
-import { loanPeriodId, type ConfirmLoan, type Loan, type LoanHistory, type LoanList, type LoanPayment, type PreviewLoan, type SaveLoan } from "../shared/loans.js";
+import { loanSchedule } from "../shared/loan-schedule.js";
+import {
+  loanPeriodId,
+  type ConfirmLoan,
+  type Loan,
+  type LoanHistory,
+  type LoanList,
+  type LoanPayment,
+  type PreviewLoan,
+  type SaveLoan,
+} from "../shared/loans.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";
 import type { BookState, LedgerStore } from "./store.js";
@@ -46,18 +55,36 @@ export function previewLoan(store: LedgerStore, state: BookState, input: z.infer
   const loan = findLoan(state, input.loanId);
   const { definition } = loan;
   const accountId = input.accountId ?? definition.accountId;
-  const accountAvailable = state.accounts.some(({ id, status, currency }) => id === accountId && status === "active" && currency === definition.currency);
+  const accountAvailable = state.accounts.some(
+    ({ id, status, currency }) => id === accountId && status === "active" && currency === definition.currency,
+  );
   const through = store.businessDate(state.zone);
-  const identity = { bookId: state.book.id, expectedRevision: state.book.revision, loanId: loan.id, accountId, through };
+  const identity = {
+    bookId: state.book.id,
+    expectedRevision: state.book.revision,
+    loanId: loan.id,
+    accountId,
+    through,
+  };
   const generated = new Set(state.loanPayments.filter(({ loanId }) => loanId === loan.id).map(({ number }) => number));
-  const refs = new Map(state.recordReferences.filter(({ kind }) => kind === "occurrence").map(({ targetId, recordId }) => [targetId, recordId]));
+  const refs = new Map(
+    state.recordReferences
+      .filter(({ kind }) => kind === "occurrence")
+      .map(({ targetId, recordId }) => [targetId, recordId]),
+  );
   return {
     loan,
     accountAvailable,
     preview: { ...identity, previewId: digest(identity) },
     installments: loanSchedule(definition).map((row) => ({
       ...row,
-      status: generated.has(row.number) ? "generated" : row.paymentMinor === "0" ? "no-payment" : row.date <= through ? "due" : "future",
+      status: generated.has(row.number)
+        ? "generated"
+        : row.paymentMinor === "0"
+          ? "no-payment"
+          : row.date <= through
+            ? "due"
+            : "future",
       recordId: refs.get(loanPeriodId(loan.id, row.number)) ?? null,
     })),
   };
@@ -69,7 +96,11 @@ function confirmed(state: BookState, loanId: string, selected: number[]) {
   return found.length === selected.length ? found : undefined;
 }
 
-export async function confirmLoan(store: LedgerStore, context: CapabilityContext, { previewId, selected, ...identity }: Confirmation): Promise<LoanPayment[]> {
+export async function confirmLoan(
+  store: LedgerStore,
+  context: CapabilityContext,
+  { previewId, selected, ...identity }: Confirmation,
+): Promise<LoanPayment[]> {
   const { bookId, loanId, accountId, expectedRevision, through } = identity;
   if (digest(identity) !== previewId) throw errors.invalidInput("请重新预览贷款补记");
   await store.idle();
@@ -87,7 +118,10 @@ export async function confirmLoan(store: LedgerStore, context: CapabilityContext
       const schedule = loanSchedule(definition);
       const chosen = new Set(selected);
       const periods = schedule.filter(({ number }) => chosen.has(number));
-      if (periods.length !== chosen.size || periods.some(({ date, paymentMinor }) => date > through || paymentMinor === "0")) {
+      if (
+        periods.length !== chosen.size ||
+        periods.some(({ date, paymentMinor }) => date > through || paymentMinor === "0")
+      ) {
         throw errors.invalidInput("只能补记预览中有款项且已到期的期次");
       }
       const prior = new Map(draft.loanPayments.filter((row) => row.loanId === loanId).map((row) => [row.number, row]));
@@ -95,7 +129,8 @@ export async function confirmLoan(store: LedgerStore, context: CapabilityContext
         const paid = prior.get(number);
         if (paid) return paid;
         const occurredAt = ledgerBusinessDayRange(date, draft.zone).from;
-        if (ledgerBusinessDate(occurredAt, draft.zone) !== date) throw errors.invalidInput("还款期次所在的业务日不可入账");
+        if (ledgerBusinessDate(occurredAt, draft.zone) !== date)
+          throw errors.invalidInput("还款期次所在的业务日不可入账");
         const record = saveRecord(
           draft,
           {
@@ -114,7 +149,11 @@ export async function confirmLoan(store: LedgerStore, context: CapabilityContext
         );
         const receipt = { loanId, number, recordId: record.id };
         draft.loanPayments.push(receipt);
-        draft.recordReferences.push({ kind: "occurrence", targetId: loanPeriodId(loanId, number), recordId: record.id });
+        draft.recordReferences.push({
+          kind: "occurrence",
+          targetId: loanPeriodId(loanId, number),
+          recordId: record.id,
+        });
         return receipt;
       });
     });

@@ -19,13 +19,20 @@ import { treeItem } from "../helpers/tree.js";
 const MODES = ["prod"] as const;
 
 /** 每个用例用独立的用户数据目录：Electron 的单实例锁按 userData 区分，别的会话 / 并行任务正在运行的应用不会让这里的启动立刻退出。 */
-const launch = (extra: Record<string, string> = {}, prepareVault?: (vault: string) => void) => openApp({ XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), "huhu-xdg-")), ...extra }, prepareVault);
+const launch = (extra: Record<string, string> = {}, prepareVault?: (vault: string) => void) =>
+  openApp({ XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), "huhu-xdg-")), ...extra }, prepareVault);
 
 // VaultWatcher 原生监听不可用时每 30 秒对账，断言同时覆盖真实外改的两条交付路径。
 const PDF_EXTERNAL_CHANGE_TIMEOUT = 40_000;
 
-const PNG_1PX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const PNG_2PX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGOQqDjxn4GB4T8ADrsDVzIHTfAAAAAASUVORK5CYII=", "base64");
+const PNG_1PX = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const PNG_2PX = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGOQqDjxn4GB4T8ADrsDVzIHTfAAAAAASUVORK5CYII=",
+  "base64",
+);
 
 async function openKnowledge(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -51,6 +58,7 @@ test("F01 / F02：TXT / JSON 编辑写回原文件；无效 JSON 不被清空；
     // TXT：编辑 → 自动保存 → 磁盘一致
     await openFile(page, "说明");
     await typeAtEnd(page, "第二行");
+    await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFileSync(`${vault}/说明.txt`, "utf8")).toBe("第一行\n第二行");
 
     // JSON：制造语法错误，内容不被清空；诊断显示；格式化按钮禁用；磁盘上是用户键入的内容（不被“修复”）
@@ -101,9 +109,15 @@ test("F01 / F02：TXT / JSON 编辑写回原文件；无效 JSON 不被清空；
     await expect(page.locator(".cm-content")).toHaveCount(0);
     expect(readFileSync(`${vault}/gbk.txt`).equals(before)).toBe(true);
 
-    // 混合换行：只读提示
+    await expect(page.getByTestId("file-readonly-note")).toHaveCount(0);
+    // 混合换行：先只读，明确选择统一换行后再写入。
     await openFile(page, "混合");
     await expect(page.getByTestId("file-readonly-note")).toBeVisible();
+    await expect(page.getByTestId("file-encoding-unsupported")).toHaveCount(0);
+    expect(readFileSync(`${vault}/混合.txt`, "utf8")).toBe("a\r\nb\nc");
+    await page.getByRole("button", { name: "统一为 CRLF" }).click();
+    await expect.poll(() => readFileSync(`${vault}/混合.txt`, "utf8")).toBe("a\r\nb\r\nc");
+    await expect(page.getByTestId("file-readonly-note")).toHaveCount(0);
   } finally {
     await close();
   }
@@ -184,7 +198,9 @@ test("F03：PDF 浏览 / 缩放 / 查找 / 选择；> 10 MiB 经 vault.readRange
     // 缩放：放大后百分比变大；“适应宽度”回到初始
     const z0 = parseInt((await page.getByTestId("pdf-zoom").textContent()) ?? "0", 10);
     await page.getByRole("button", { name: "放大" }).click();
-    await expect.poll(async () => parseInt((await page.getByTestId("pdf-zoom").textContent()) ?? "0", 10)).toBeGreaterThan(z0);
+    await expect
+      .poll(async () => parseInt((await page.getByTestId("pdf-zoom").textContent()) ?? "0", 10))
+      .toBeGreaterThan(z0);
     await page.getByRole("button", { name: "适应宽度" }).click();
     await expect.poll(async () => parseInt((await page.getByTestId("pdf-zoom").textContent()) ?? "0", 10)).toBe(z0);
     // 查找快捷键归属当前聚焦的 PDF。
@@ -217,7 +233,9 @@ test("F03：PDF 浏览 / 缩放 / 查找 / 选择；> 10 MiB 经 vault.readRange
     const position = () =>
       container.evaluate((el) => ({
         top: el.scrollTop,
-        page: [...el.querySelectorAll<HTMLElement>(".pdfViewer .page")].find((item) => item.getBoundingClientRect().bottom > el.getBoundingClientRect().top)?.dataset.pageNumber,
+        page: [...el.querySelectorAll<HTMLElement>(".pdfViewer .page")].find(
+          (item) => item.getBoundingClientRect().bottom > el.getBoundingClientRect().top,
+        )?.dataset.pageNumber,
       }));
     const before = await position();
     expect(before.page).toBe("2");
@@ -259,7 +277,10 @@ test("附件分段下载拒绝两段之间的同尺寸替换", async () => {
     writeFileSync(path.join(vault, "附件.md"), '起始\n\n<File src="./载荷.txt" />\n');
     const offsets: number[] = [];
     await page.route("**/api/v1/call", async (route) => {
-      const request = route.request().postDataJSON() as { capability?: string; input?: { path?: string; offset?: number } };
+      const request = route.request().postDataJSON() as {
+        capability?: string;
+        input?: { path?: string; offset?: number };
+      };
       if (request.capability !== "vault.readRange" || request.input?.path !== "载荷.txt") return route.continue();
       const offset = request.input.offset ?? -1;
       offsets.push(offset);
@@ -301,7 +322,9 @@ test("F03：密码保护的 PDF 显示原因，不渲染空白页", async () => 
 
 test("F03：PDF 被外部修改——出现“已被外部修改”提示或直接显示新内容，不继续展示旧页面", async () => {
   test.setTimeout(90_000);
-  const { page, vault, close } = await launch({}, (vault) => writeFileSync(`${vault}/手册.pdf`, buildPdf(["Alpha Page", "Bravo Page", "Charlie Page"])));
+  const { page, vault, close } = await launch({}, (vault) =>
+    writeFileSync(`${vault}/手册.pdf`, buildPdf(["Alpha Page", "Bravo Page", "Charlie Page"])),
+  );
   try {
     await openKnowledge(page);
     await openFile(page, "手册");
@@ -345,7 +368,9 @@ for (const mode of MODES)
       await expect(frame.locator("#js")).toHaveText("js-ran"); // 代表性脚本页面能运行
       expect(await frame.locator("#h").evaluate((e) => getComputedStyle(e).fontSize)).toBe("33px"); // 相对 CSS
       expect(await frame.locator("body").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(1, 2, 3)"); // <style>
-      await expect.poll(() => frame.locator("#pic").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0); // 相对图片
+      await expect
+        .poll(() => frame.locator("#pic").evaluate((i: HTMLImageElement) => i.naturalWidth))
+        .toBeGreaterThan(0); // 相对图片
       // iframe 沙箱属性
       expect(await page.getByTestId("html-preview-frame").getAttribute("sandbox")).toBe("allow-scripts");
 
@@ -358,7 +383,8 @@ for (const mode of MODES)
       let failSave = true;
       await page.route("**/api/v1/call", (route) => {
         const request = route.request().postDataJSON() as { capability: string; input?: { path?: string } };
-        if (!failSave || request.capability !== "notes.save" || request.input?.path !== "页面.html") return route.continue();
+        if (!failSave || request.capability !== "notes.save" || request.input?.path !== "页面.html")
+          return route.continue();
         return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "测试：文件写入失败" } } });
       });
       await source.click();
@@ -372,7 +398,9 @@ for (const mode of MODES)
 
       failSave = false;
       await page.getByTestId("html-mode").getByRole("tab", { name: "预览" }).click();
-      await expect(page.frameLocator('[data-testid="html-preview-frame"]').locator("#h")).toHaveText("已更新页面", { timeout: 15_000 });
+      await expect(page.frameLocator('[data-testid="html-preview-frame"]').locator("#h")).toHaveText("已更新页面", {
+        timeout: 15_000,
+      });
       expect(readFileSync(file, "utf8")).toBe(updated);
     } finally {
       await close();
@@ -401,12 +429,17 @@ test("F05：HTML 预览无 Engine 凭据，预览来源的下载由主进程取�
     expect(visible.canReadParent).toBe(false);
     // The token remains in the trusted workbench and stays outside both URLs.
     const trusted = await page.evaluate(async ({ url, referrer }) => {
-      const host = Reflect.get(window, "huhuHost") as { engine(): Promise<{ baseUrl: string; host: { kind: "desktop"; token: string } }> };
+      const host = Reflect.get(window, "huhuHost") as {
+        engine(): Promise<{ baseUrl: string; host: { kind: "desktop"; token: string } }>;
+      };
       const {
         host: { token },
         baseUrl,
       } = await host.engine();
-      return { present: Boolean(token && baseUrl), exposed: [url, referrer].some((value) => value.includes(token) || value.includes(baseUrl)) };
+      return {
+        present: Boolean(token && baseUrl),
+        exposed: [url, referrer].some((value) => value.includes(token) || value.includes(baseUrl)),
+      };
     }, visible);
     expect(trusted).toEqual({ present: true, exposed: false });
 
@@ -414,7 +447,9 @@ test("F05：HTML 预览无 Engine 凭据，预览来源的下载由主进程取�
       const contents = BrowserWindow.getAllWindows()[0]!.webContents;
       return new Promise<boolean>((resolve) => {
         // Observe the actual Session event after the production handler runs.
-        contents.session.once("will-download", (event, item) => resolve(item.getURL() === url && event.defaultPrevented));
+        contents.session.once("will-download", (event, item) =>
+          resolve(item.getURL() === url && event.defaultPrevented),
+        );
         contents.downloadURL(url);
       });
     }, visible.url);
@@ -463,19 +498,25 @@ test("F04 / F10：关闭旧 HTML 后迟到签发被撤销，新页的 iframe 与
       });
     });
     await openFile(page, "慢页面.html");
-    await expect.poll(() => app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.heldNonce)).toBeTruthy();
+    await expect
+      .poll(() => app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.heldNonce))
+      .toBeTruthy();
     await page.getByRole("button", { name: /关闭 慢页面/ }).click();
     await openFile(page, "快页面.html");
     const iframe = page.getByTestId("html-preview-frame");
     await expect(iframe.contentFrame().locator("h1")).toHaveText("当前预览");
     const src = await iframe.getAttribute("src");
     await app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.release());
-    await expect.poll(() => app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.revoked)).toBe(true);
+    await expect
+      .poll(() => app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.revoked))
+      .toBe(true);
     await expect(iframe).toHaveAttribute("src", src!);
     await expect(iframe.contentFrame().locator("h1")).toHaveText("当前预览");
     await expect(page.getByRole("button", { name: /关闭 慢页面/ })).toHaveCount(0);
   } finally {
-    await app.evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.release()).catch(() => undefined);
+    await app
+      .evaluate(({ ipcMain }) => (ipcMain as unknown as TestPreviewIpc).grantGate?.release())
+      .catch(() => undefined);
     await close();
   }
 });
@@ -575,7 +616,9 @@ const img = (k, src) => new Promise((res) => { const i = new Image(); i.onload =
       // 工作台没有被导航、没有发生副作用
       // 比较去掉 hash 的地址：S5 的文件树打开资源时 OK 会把目标写进 URL hash（`#/evil.html`），这不是预览页导航工作台
       const noHash = (u: string) => u.split("#")[0];
-      expect(noHash(await page.evaluate(() => location.href))).toBe(noHash(await page.evaluate(() => (window as unknown as { __url0: string }).__url0)));
+      expect(noHash(await page.evaluate(() => location.href))).toBe(
+        noHash(await page.evaluate(() => (window as unknown as { __url0: string }).__url0)),
+      );
       expect(await page.getByTestId("html-preview-frame").getAttribute("src")).toMatch(/^huhu-preview:\/\//);
       // postMessage 是浏览器允许的单向通知；工作台没有处理它，不泄露任何桥接（上面 parent-bridge 已断言）
       expect(await app.evaluate(() => typeof (globalThis as { __leak?: unknown }).__leak)).toBe("undefined");
@@ -588,8 +631,14 @@ for (const mode of MODES)
   test(`F05：预览 iframe 自导航到外部 URL（脚本 / 链接 / meta refresh）被拦，工作台不受影响 [${mode}]`, async () => {
     const { page, vault, close } = await launch();
     try {
-      writeFileSync(`${vault}/导航.html`, `<!doctype html><meta charset="utf-8"><body><a id="l" href="https://example.com/">go</a><script>setTimeout(() => { location.href = "https://example.com/"; }, 300)</script>`);
-      writeFileSync(`${vault}/刷新.html`, `<!doctype html><meta http-equiv="refresh" content="0;url=https://example.com/"><body>refresh</body>`);
+      writeFileSync(
+        `${vault}/导航.html`,
+        `<!doctype html><meta charset="utf-8"><body><a id="l" href="https://example.com/">go</a><script>setTimeout(() => { location.href = "https://example.com/"; }, 300)</script>`,
+      );
+      writeFileSync(
+        `${vault}/刷新.html`,
+        `<!doctype html><meta http-equiv="refresh" content="0;url=https://example.com/"><body>refresh</body>`,
+      );
       await openKnowledge(page);
       for (const name of ["导航", "刷新"]) {
         await openFile(page, name);
@@ -618,7 +667,8 @@ test("F06：树、标签、引用与详情的本地图标一致，搜索打开�
   const { page, vault, close } = await launch();
   const requests: string[] = [];
   page.on("request", (request) => {
-    if (/^https?:/.test(request.url()) && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(request.url())) requests.push(request.url());
+    if (/^https?:/.test(request.url()) && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(request.url()))
+      requests.push(request.url());
   });
   try {
     const fixtures = [
@@ -637,14 +687,19 @@ test("F06：树、标签、引用与详情的本地图标一致，搜索打开�
       const row = tree.locator(`[data-item-path="${name}"]`);
       await expect(row.locator('[data-item-section="icon"] use')).toHaveAttribute("href", `#huhu-tree-${kind}`);
       await row.click();
-      await expect(page.locator('[aria-selected="true"][data-testid="document-tab"] [data-file-icon]')).toHaveAttribute("data-file-icon", kind);
+      await expect(page.locator('[aria-selected="true"][data-testid="document-tab"] [data-file-icon]')).toHaveAttribute(
+        "data-file-icon",
+        kind,
+      );
       if (kind === "markdown") {
         await page.getByRole("button", { name: "文档详情", exact: true }).click();
         const inspector = page.getByTestId("note-inspector");
         const links = inspector.getByRole("tab", { name: "关联", exact: true });
         await links.click();
         await expect(links).toHaveAttribute("aria-selected", "true");
-        await expect(inspector.getByRole("button", { name: "来源笔记", exact: true }).locator('[data-file-icon="markdown"]')).toBeVisible();
+        await expect(
+          inspector.getByRole("button", { name: "来源笔记", exact: true }).locator('[data-file-icon="markdown"]'),
+        ).toBeVisible();
         await inspector.getByRole("button", { name: "关闭文档详情" }).click();
       } else {
         await expect(page.getByTestId("file-card").locator(`[data-file-icon="${kind}"]`).first()).toBeVisible();
@@ -677,9 +732,14 @@ test("F06：树、标签、引用与详情的本地图标一致，搜索打开�
     await page.keyboard.type("@图标");
     const options = page.getByTestId("editor-ref-menu").getByRole("option");
     for (const { name, kind } of fixtures) {
-      await expect(options.filter({ hasText: name }).locator("[data-file-icon]")).toHaveAttribute("data-file-icon", kind);
+      await expect(options.filter({ hasText: name }).locator("[data-file-icon]")).toHaveAttribute(
+        "data-file-icon",
+        kind,
+      );
     }
-    const folderOption = page.getByTestId("editor-ref-menu").getByRole("option", { name: "图标目录/ 文件夹", exact: true });
+    const folderOption = page
+      .getByTestId("editor-ref-menu")
+      .getByRole("option", { name: "图标目录/ 文件夹", exact: true });
     await expect(folderOption.locator("[data-file-icon]")).toHaveAttribute("data-file-icon", "folder");
     expect(requests).toEqual([]);
   } finally {
@@ -794,13 +854,20 @@ test("F10（查看器部分）：反复打开 / 关闭 PDF 与 HTML，DOM 里的
     // F06：整个过程没有向外部站点发请求（图标全部是本地静态映射，没有在线图标服务）
     const external: string[] = [];
     page.on("request", (r) => {
-      if (!/^(huhu-app|huhu-preview|data|blob|devtools|chrome-extension):/.test(r.url()) && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(r.url())) external.push(r.url());
+      if (
+        !/^(huhu-app|huhu-preview|data|blob|devtools|chrome-extension):/.test(r.url()) &&
+        !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(r.url())
+      )
+        external.push(r.url());
     });
     await openKnowledge(page);
     // F06：标签条里按扩展名固定的图标类别（文件树的图标由 S5 的新树消费同一个 FileIcon，这里只验标签）
     const tabKind = async (name: string) => {
       await openFile(page, name);
-      return page.locator('[data-testid="document-tab"][aria-selected="true"] [data-file-icon]').first().getAttribute("data-file-icon");
+      return page
+        .locator('[data-testid="document-tab"][aria-selected="true"] [data-file-icon]')
+        .first()
+        .getAttribute("data-file-icon");
     };
     expect(await tabKind("甲")).toBe("pdf");
     expect(await tabKind("乙")).toBe("html");
@@ -834,7 +901,9 @@ test("OP-D09 PDF 查找快捷键归属当前知识库分栏，焦点和文件重
     const file = path.join(vault, "查找说明.pdf");
     await openKnowledge(page);
     await openFile(page, "查找说明");
-    await expect(page.locator(".pdfViewer .textLayer").first()).toContainText("Original PDF Match", { timeout: 30_000 });
+    await expect(page.locator(".pdfViewer .textLayer").first()).toContainText("Original PDF Match", {
+      timeout: 30_000,
+    });
     const tab = page.getByTestId("document-tab").filter({ hasText: "查找说明" });
     await tab.focus();
     await page.keyboard.press("ControlOrMeta+f");
@@ -880,7 +949,12 @@ test("OP-D08 原生预览链接动作只在确认后转交 HTTP(S) 给宿主", a
   const url = "https://example.com/preview-link";
   try {
     writeFileSync(path.join(vault, "链接预览.html"), `<a href="${url}">网站</a>`);
-    const state = () => app.evaluate(() => (globalThis as typeof globalThis & { linkActions: { menus: number; confirms: string[]; opens: string[] } }).linkActions);
+    const state = () =>
+      app.evaluate(
+        () =>
+          (globalThis as typeof globalThis & { linkActions: { menus: number; confirms: string[]; opens: string[] } })
+            .linkActions,
+      );
     await app.evaluate(({ Menu, dialog, shell }) => {
       const actions = { menus: 0, confirms: [] as string[], opens: [] as string[] };
       (globalThis as typeof globalThis & { linkActions: typeof actions }).linkActions = actions;
@@ -911,7 +985,12 @@ test("OP-D08 原生预览链接动作只在确认后转交 HTTP(S) 给宿主", a
 });
 
 test("G04 ORCA：PDF 查找计数和活动高亮随导航及查询更新，关闭时清除高亮", async () => {
-  const { page, close } = await launch({}, (vault) => writeFileSync(path.join(vault, "查找计数.pdf"), buildPdf(["Alpha needle\nBravo needle\nCharlie needle", "Delta Page", "Echo Page"])));
+  const { page, close } = await launch({}, (vault) =>
+    writeFileSync(
+      path.join(vault, "查找计数.pdf"),
+      buildPdf(["Alpha needle\nBravo needle\nCharlie needle", "Delta Page", "Echo Page"]),
+    ),
+  );
   try {
     await openKnowledge(page);
     await openFile(page, "查找计数");
@@ -969,7 +1048,9 @@ test("G04 ORCA：PDF 查找计数和活动高亮随导航及查询更新，关�
 });
 
 test("G04 ORCA：重新打开 PDF 查找保留查询并读取缓存，清空后隐藏计数", async () => {
-  const { page, close } = await launch({}, (vault) => writeFileSync(path.join(vault, "查找缓存.pdf"), buildPdf(["Cached match", "Cached match again"])));
+  const { page, close } = await launch({}, (vault) =>
+    writeFileSync(path.join(vault, "查找缓存.pdf"), buildPdf(["Cached match", "Cached match again"])),
+  );
   try {
     await openKnowledge(page);
     await openFile(page, "查找缓存");
@@ -997,7 +1078,9 @@ test("G04 ORCA：重新打开 PDF 查找保留查询并读取缓存，清空后�
 
 test("G04 ORCA：重复加载坏 PDF 后恢复，错误时不会保留旧页", async () => {
   test.setTimeout(150_000);
-  const { page, vault, close } = await launch({}, (vault) => writeFileSync(path.join(vault, "恢复预览.pdf"), buildPdf(["Original PDF content"])));
+  const { page, vault, close } = await launch({}, (vault) =>
+    writeFileSync(path.join(vault, "恢复预览.pdf"), buildPdf(["Original PDF content"])),
+  );
   try {
     const file = path.join(vault, "恢复预览.pdf");
     await openKnowledge(page);

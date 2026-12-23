@@ -36,7 +36,19 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
  * 三栏宽度：先照用户选择，再按容器剩余空间收窄，右栏先让位，中栏始终不小于 320。
  * 某一栏收起或没有详情时不占位，另一栏恢复到用户选择的宽度。
  */
-export function resolveColumns({ width, trackWidth, sidebarHidden, hasDetail, chosen }: { width: number; trackWidth: number; sidebarHidden: boolean; hasDetail: boolean; chosen: ColumnWidths }): ResolvedColumns {
+export function resolveColumns({
+  width,
+  trackWidth,
+  sidebarHidden,
+  hasDetail,
+  chosen,
+}: {
+  width: number;
+  trackWidth: number;
+  sidebarHidden: boolean;
+  hasDetail: boolean;
+  chosen: ColumnWidths;
+}): ResolvedColumns {
   const { sidebar: side, detail: pane } = COLUMN_WIDTHS;
   const tracks = (sidebarHidden ? 0 : trackWidth) + (hasDetail ? trackWidth : 0);
   const room = Math.floor(width - tracks - MIDDLE_MIN);
@@ -66,7 +78,10 @@ export function readColumnWidths(storage: Pick<Storage, "getItem"> | undefined =
   }
 }
 
-export function writeColumnWidths(widths: ColumnWidths, storage: Pick<Storage, "setItem"> | undefined = safeStorage()): void {
+export function writeColumnWidths(
+  widths: ColumnWidths,
+  storage: Pick<Storage, "setItem"> | undefined = safeStorage(),
+): void {
   try {
     storage?.setItem(COLUMN_STORAGE_KEY, JSON.stringify(widths));
   } catch {

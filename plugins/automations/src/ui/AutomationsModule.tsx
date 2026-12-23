@@ -3,7 +3,16 @@ import { PlanOccurrenceLinkSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import { Button, CrossfadeSwitch, Dialog, Segmented, SlideDrawer, useRetainedValue } from "@huhu/ui";
 import { ArrowUpRight, CalendarClock, CirclePlay, History, List } from "lucide-react";
-import { localExitRequest, type ExitParticipant, AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationPlanLink, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
+import {
+  localExitRequest,
+  type ExitParticipant,
+  AUTOMATION_OCCURRENCE_NAVIGATION,
+  readAutomationPlanLink,
+  readAutomationOccurrenceLink,
+  useEngine,
+  writeAutomationOccurrenceLink,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
 import { OccurrenceHistory } from "./OccurrenceHistory.js";
@@ -20,7 +29,13 @@ export function AutomationsModule({ onNavigate, registerLeaveGuard }: ModuleProp
   return <AutomationCenter key={engine.vaultId} onNavigate={onNavigate} registerLeaveGuard={registerLeaveGuard} />;
 }
 
-function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: ModuleProps["onNavigate"]; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
+function AutomationCenter({
+  onNavigate,
+  registerLeaveGuard,
+}: {
+  onNavigate: ModuleProps["onNavigate"];
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+}) {
   const { vaultId } = useEngine();
   const browser = useContext(BrowserNavigation);
   const [view, setView] = useState<View>("plans");
@@ -117,7 +132,14 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
             自动化导航 · {views[view]}
           </Button>
         </div>
-        <SlideDrawer open={drawer} onClose={() => setDrawer(false)} variant="navigation" side="left" title="自动化导航" returnFocusRef={trigger}>
+        <SlideDrawer
+          open={drawer}
+          onClose={() => setDrawer(false)}
+          variant="navigation"
+          side="left"
+          title="自动化导航"
+          returnFocusRef={trigger}
+        >
           {navigation}
         </SlideDrawer>
         <aside className="hu-tw-navigation" aria-label={t.title}>
@@ -127,7 +149,12 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
           {navigation}
           {onNavigate ? (
             <div className="hu-tw-nav-bottom">
-              <Button variant="ghost" icon={List} data-testid="automations-open-tasks" onClick={() => onNavigate("tasks")}>
+              <Button
+                variant="ghost"
+                icon={List}
+                data-testid="automations-open-tasks"
+                onClick={() => onNavigate("tasks")}
+              >
                 打开任务 <ArrowUpRight size={13} aria-hidden />
               </Button>
             </div>
@@ -227,7 +254,17 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
 
 type RunResultView = "execution" | "occurrences";
 
-function AutomationRuns({ active, onNavigate, create, openPlan }: { active: boolean; openPlan(id: string): void; onNavigate: ModuleProps["onNavigate"]; create(): void }) {
+function AutomationRuns({
+  active,
+  onNavigate,
+  create,
+  openPlan,
+}: {
+  active: boolean;
+  openPlan(id: string): void;
+  onNavigate: ModuleProps["onNavigate"];
+  create(): void;
+}) {
   const [tab, setTab] = useState<RunResultView>("execution");
   return (
     <section className="automations-run-results">
@@ -251,11 +288,28 @@ function AutomationRuns({ active, onNavigate, create, openPlan }: { active: bool
             key: "execution",
             node: (
               <section className="automations-run-list" aria-label="任务与终端执行">
-                <RunsPanel active={active && tab === "execution"} onNavigate={onNavigate} onCreatePlan={create} openPlan={openPlan} />
+                <RunsPanel
+                  active={active && tab === "execution"}
+                  onNavigate={onNavigate}
+                  onCreatePlan={create}
+                  openPlan={openPlan}
+                />
               </section>
             ),
           },
-          { key: "occurrences", node: <OccurrenceHistory active={active && tab === "occurrences"} runs planId={null} openPlan={openPlan} back={() => setTab("execution")} onNavigate={onNavigate} /> },
+          {
+            key: "occurrences",
+            node: (
+              <OccurrenceHistory
+                active={active && tab === "occurrences"}
+                runs
+                planId={null}
+                openPlan={openPlan}
+                back={() => setTab("execution")}
+                onNavigate={onNavigate}
+              />
+            ),
+          },
         ]}
       />
     </section>

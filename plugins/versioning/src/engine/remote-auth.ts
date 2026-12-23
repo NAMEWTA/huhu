@@ -1,11 +1,20 @@
 import { HuhuError, errors } from "@huhu/contracts";
-import { CredentialError, ModuleCredentials, type CredentialAction, type CredentialOwner, type CredentialSummary } from "@huhu/kernel";
+import {
+  CredentialError,
+  ModuleCredentials,
+  type CredentialAction,
+  type CredentialOwner,
+  type CredentialSummary,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
 
 const Definition = z.strictObject({ target: z.string().min(1) });
 type Definition = z.infer<typeof Definition>;
-export type GitCredentialHost = Pick<CredentialOwner<Definition>, "vault" | "localRoot" | "localVaultInstanceId" | "protection">;
+export type GitCredentialHost = Pick<
+  CredentialOwner<Definition>,
+  "vault" | "localRoot" | "localVaultInstanceId" | "protection"
+>;
 
 const credential = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("keep") }),
@@ -21,9 +30,16 @@ const credential = z.discriminatedUnion("action", [
     reconfigure: z.literal(true).optional(),
   }),
 ]);
-export const ConfigureGitAuth = z.strictObject({ remote: z.string(), expectedRevision: z.uuidv4().nullable(), credential });
+export const ConfigureGitAuth = z.strictObject({
+  remote: z.string(),
+  expectedRevision: z.uuidv4().nullable(),
+  credential,
+});
 export type ConfigureGitAuth = z.infer<typeof ConfigureGitAuth>;
-export const GitAuthSummary = z.object({ revision: z.uuidv4().nullable(), state: z.enum(["unconfigured", "configured", "needs-reconfiguration", "temporarily-unavailable", "corrupt"]) });
+export const GitAuthSummary = z.object({
+  revision: z.uuidv4().nullable(),
+  state: z.enum(["unconfigured", "configured", "needs-reconfiguration", "temporarily-unavailable", "corrupt"]),
+});
 export type GitAuthSummary = z.infer<typeof GitAuthSummary>;
 export type GitLogin = { username: string; token: string };
 
@@ -67,7 +83,11 @@ export function toolRemote(remote: string): string {
   if (!remote) return "";
   const http = httpTarget(remote);
   if (http && canSendAuthentication(http)) return http;
-  if (/^(?:ssh:\/\/(?:[\w.-]+@)?[a-z0-9][\w.-]*(?::\d+)?\/|(?:[\w.-]+@)?[a-z0-9][\w.-]*:)[\w.~/+-]+$/i.test(remote) && !remote.startsWith("-")) return remote;
+  if (
+    /^(?:ssh:\/\/(?:[\w.-]+@)?[a-z0-9][\w.-]*(?::\d+)?\/|(?:[\w.-]+@)?[a-z0-9][\w.-]*:)[\w.~/+-]+$/i.test(remote) &&
+    !remote.startsWith("-")
+  )
+    return remote;
   throw errors.invalidInput("Git 工具仅接受 HTTPS 或 SSH 远端");
 }
 
@@ -80,18 +100,23 @@ export function httpTarget(remote: string): string | null {
   } catch {
     throw errors.invalidInput("Git HTTP 远端地址无效");
   }
-  if (url.username || url.password || url.search || url.hash || /[?#\\]/.test(remote)) throw errors.invalidInput("Git HTTP 远端不能包含凭据、查询或片段");
+  if (url.username || url.password || url.search || url.hash || /[?#\\]/.test(remote))
+    throw errors.invalidInput("Git HTTP 远端不能包含凭据、查询或片段");
   const repository = url.pathname.replace(/\/+$/, "").replace(/%[0-9a-f]{2}/gi, (escape) => {
     const code = Number.parseInt(escape.slice(1), 16);
     const char = String.fromCharCode(code);
     return /^[A-Za-z0-9._~-]$/.test(char) ? char : escape.toUpperCase();
   });
-  if (!repository || /%2f|%5c/i.test(repository) || !/^\/[A-Za-z0-9._~%/-]+$/.test(repository)) throw errors.invalidInput("Git HTTP 仓库路径无效");
+  if (!repository || /%2f|%5c/i.test(repository) || !/^\/[A-Za-z0-9._~%/-]+$/.test(repository))
+    throw errors.invalidInput("Git HTTP 仓库路径无效");
   return `${url.origin}${repository}`;
 }
 
 export function authenticationFailed(reason: string): HuhuError {
-  const message = reason === "needs-reconfiguration" ? "请在同步设置中重新配置此 Git 远端的认证" : "Git 远端认证不可用，请检查同步凭据";
+  const message =
+    reason === "needs-reconfiguration"
+      ? "请在同步设置中重新配置此 Git 远端的认证"
+      : "Git 远端认证不可用，请检查同步凭据";
   return new HuhuError("GIT_AUTH_FAILED", message, { details: { reason } });
 }
 
@@ -100,7 +125,8 @@ function mapCredentialError(error: unknown): never {
   if (error.code === "conflict") throw new HuhuError("VERSION_CONFLICT", "Git 认证配置已更新");
   if (error.code === "invalid-input") throw errors.invalidInput("Git 认证配置无效");
   if (error.code === "storage-failed") throw new HuhuError("INTERNAL", "Git 认证配置保存失败");
-  if (error.code === "cancelled") throw new HuhuError("INTERNAL", "Git 操作已取消", { retryable: false, details: { reason: "cancelled" } });
+  if (error.code === "cancelled")
+    throw new HuhuError("INTERNAL", "Git 操作已取消", { retryable: false, details: { reason: "cancelled" } });
   throw authenticationFailed(error.code);
 }
 
@@ -118,7 +144,13 @@ export class GitRemoteCredentials {
   private readonly owner?: ModuleCredentials<Definition>;
 
   constructor(host?: GitCredentialHost) {
-    if (host) this.owner = new ModuleCredentials({ ...host, pluginId: "versioning", definition: Definition, targets: ({ target }) => ({ username: target, token: target }) });
+    if (host)
+      this.owner = new ModuleCredentials({
+        ...host,
+        pluginId: "versioning",
+        definition: Definition,
+        targets: ({ target }) => ({ username: target, token: target }),
+      });
   }
 
   private async entry() {
@@ -127,16 +159,28 @@ export class GitRemoteCredentials {
 
   async status(target: string | null): Promise<GitAuthSummary> {
     const entry = await this.entry();
-    return entry ? summarize(entry, target) : { revision: null, state: this.owner ? "unconfigured" : "temporarily-unavailable" };
+    return entry
+      ? summarize(entry, target)
+      : { revision: null, state: this.owner ? "unconfigured" : "temporarily-unavailable" };
   }
 
-  async configure(target: string, { expectedRevision, credential }: ConfigureGitAuth, signal: AbortSignal, check?: () => void): Promise<GitAuthSummary> {
+  async configure(
+    target: string,
+    { expectedRevision, credential }: ConfigureGitAuth,
+    signal: AbortSignal,
+    check?: () => void,
+  ): Promise<GitAuthSummary> {
     if (!this.owner) throw authenticationFailed("local-protection-unavailable");
     const existing = await this.entry();
     if ((existing?.revision ?? null) !== expectedRevision) throw errors.versionConflict(existing?.revision ?? "");
     const actions: CredentialAction[] = PURPOSES.map((purpose) => {
       if (credential.action !== "replace") return { purpose, action: credential.action };
-      return { purpose, action: "replace", value: credential[purpose], ...(credential.reconfigure ? { reconfigure: true as const } : {}) };
+      return {
+        purpose,
+        action: "replace",
+        value: credential[purpose],
+        ...(credential.reconfigure ? { reconfigure: true as const } : {}),
+      };
     });
     const definition = { target };
     const entry = await this.owner
@@ -163,7 +207,10 @@ export class GitRemoteCredentials {
       .use(ID, PURPOSES, async (definition, values) => {
         try {
           if (definition.target !== target) throw authenticationFailed("needs-reconfiguration");
-          return { ok: true as const, value: await operation({ username: values.get("username")!, token: values.get("token")! }) };
+          return {
+            ok: true as const,
+            value: await operation({ username: values.get("username")!, token: values.get("token")! }),
+          };
         } catch (error) {
           return { ok: false as const, error };
         }

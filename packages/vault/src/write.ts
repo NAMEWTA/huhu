@@ -1,10 +1,27 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { link, open, rm } from "node:fs/promises";
+import fs, {
+  type BigIntStats,
+  closeSync,
+  existsSync,
+  fstatSync,
+  fsyncSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { open, rm, type FileHandle } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
-import writeFileAtomic from "write-file-atomic";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
 import { filesystemIdentity } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
@@ -27,21 +44,61 @@ export interface WriteOptions {
   expectedVersion?: string | null;
   /** Check a live authorization or equivalent invariant at publication. */
   beforeCommit?: () => void;
-  /** 由 OperationLog 保留暂存条目的身份，供重启恢复识别本次创建的文件。 */
-  creationStage?: { path: string; recordIdentity(identity: string): void };
-  /** OperationLog records publication evidence while it holds the write reservation. */
-  publishReplacement?: (stage: string, target: string, retainStage: () => void) => void;
-}
-
-export function fileIdentity(file: string): string | null {
-  const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-  return info ? filesystemIdentity(info) : null;
 }
 
 /** File birth time also guards against reuse of a previously released inode. */
-export function publicationIdentity(info: Parameters<typeof filesystemIdentity>[0] & { birthtimeNs: bigint }): string | null {
+export function publicationIdentity(
+  info: Parameters<typeof filesystemIdentity>[0] & { birthtimeNs: bigint },
+): string | null {
   const file = filesystemIdentity(info);
-  return file ? `${file}:${info.birthtimeNs}` : null;
+  return file && info.birthtimeNs > 0n ? `${file}:${info.birthtimeNs}` : null;
+}
+
+interface TransactionWrite {
+  stage: string;
+  prepare(relative: string, parentIdentity: string): void;
+  identify(identity: string): void;
+  accept(target: string): void;
+  replace(target: string, stage: string): void;
+}
+
+export interface OperationScope {
+  forward(): void;
+  compensate(): void;
+  checkLost(): void;
+  write(
+    rel: string,
+    bytes: Uint8Array,
+    options: WriteOptions,
+    transaction: TransactionWrite,
+  ): Promise<{ version: string }>;
+}
+
+interface OperationWork<T> {
+  lost(id: string, cause: unknown): Error;
+  run(scope: OperationScope): T;
+}
+
+interface Stage {
+  path: string;
+  parent: string;
+  identity: string;
+}
+
+export function directoryIdentity(directory: string): string {
+  const info = lstatSync(directory, { bigint: true });
+  const identity = info.isDirectory() && publicationIdentity(info);
+  if (!identity) throw errors.invalidInput("无法核验暂存父目录身份");
+  return identity;
+}
+
+function matchesStage(stage: Stage, target?: string): boolean {
+  if (directoryIdentity(path.dirname(stage.path)) !== stage.parent) return false;
+  const info = lstatSync(stage.path, { bigint: true, throwIfNoEntry: false });
+  if (!info?.isFile() || publicationIdentity(info) !== stage.identity) return false;
+  if (info.nlink === 1n) return true;
+  const other = target && lstatSync(target, { bigint: true, throwIfNoEntry: false });
+  return info.nlink === 2n && !!other && publicationIdentity(other) === stage.identity;
 }
 
 /** Vault 内文件读写：路径守卫 + 版本校验 + 原子写 + 自写回执。 */
@@ -52,8 +109,44 @@ export class VaultFiles {
     readonly readOnly = false,
   ) {}
 
+  private loss?: { cause: unknown };
+  private readonly retries = new Map<NodeJS.Timeout, { stage: Stage; target: string; release: () => void }>();
+  protected readonly pending = new Set<Promise<unknown>>();
+
+  protected get draining(): boolean {
+    return false;
+  }
+
+  protected verifyHeld(): void {
+    this.assertWritable();
+  }
+
+  protected invalidate(cause: unknown): void {
+    this.loss ??= { cause };
+    for (const cleanup of this.takeRetries()) cleanup.release();
+  }
+
+  private takeRetries() {
+    const waiting = [...this.retries.values()];
+    for (const timer of this.retries.keys()) clearTimeout(timer);
+    this.retries.clear();
+    return waiting;
+  }
+
+  protected async drainWrites(): Promise<void> {
+    const waiting = this.takeRetries();
+    if (this.pending.size) await Promise.allSettled(this.pending);
+    for (const { stage, target, release } of waiting) {
+      try {
+        await this.finishStageCleanup(stage, target);
+      } finally {
+        release();
+      }
+    }
+  }
+
   assertWritable(): void {
-    if (this.readOnly) throw errors.readOnlyVault();
+    this.admitOperation();
   }
 
   abs(rel: string): string {
@@ -84,36 +177,45 @@ export class VaultFiles {
    * A writer with an open handle can still update the detached original.
    */
   replaceRecoverably(rel: string, inspected: Buffer, converted: Buffer, limit: number, stateDir: string): string {
-    this.assertWritable();
     this.guardSynchronousCommit([rel]);
     const target = resolveReadableAsset(this.root, rel);
     if (!lstatSync(this.abs(rel)).isFile()) throw errors.invalidInput(`请打开符号链接的实际文件再转换编码：${rel}`);
     const recoveryRoot = path.join(stateDir, "operations", "encoding-recovery");
+    this.checkWrite();
     mkdirSync(recoveryRoot, { recursive: true, mode: 0o700 });
+    this.checkWrite();
     const recovery = mkdtempSync(path.join(recoveryRoot, "conversion-"));
     const original = path.join(recovery, "original");
     const staged = path.join(recovery, "converted");
     let detached = false;
     const version = versionOf(converted);
     try {
+      this.checkWrite();
       writeFileSync(path.join(recovery, "path.txt"), rel + "\n", { flag: "wx", flush: true });
+      this.checkWrite();
       writeFileSync(path.join(recovery, "inspected"), inspected, { flag: "wx", flush: true });
-      writeFileSync(staged, converted, { flag: "wx", mode: statSync(target).mode & 0o777, flush: true });
+      const mode = statSync(target).mode & 0o777;
+      this.checkWrite();
+      writeFileSync(staged, converted, { flag: "wx", mode, flush: true });
+      this.checkWrite();
       renameNoReplace(target, original, rel);
       detached = true;
       if (!lstatSync(original).isFile()) throw errors.invalidInput("原文件已被其他条目替换");
       const current = readAsset(recovery, "original", 0, limit, undefined, limit).bytes;
       if (!current.equals(inspected)) throw errors.versionConflict(versionOf(current));
       this.receipts.record(rel, version);
+      this.checkWrite();
       renameNoReplace(staged, target, rel);
       return version;
     } catch (error) {
       this.receipts.forget(rel, version);
       if (!detached && !lstatSync(original, { throwIfNoEntry: false })) {
+        this.checkWrite();
         rmSync(recovery, { recursive: true, force: true });
         throw error;
       }
       try {
+        this.checkWrite();
         renameNoReplace(original, target, rel);
       } catch {
         // The destination was reclaimed or became unavailable. Keep the detached entry.
@@ -124,28 +226,137 @@ export class VaultFiles {
     }
   }
 
+  private async reserve<T>(paths: string[], work: () => T | Promise<T>): Promise<T> {
+    const commit = queueCommit(paths, work);
+    this.pending.add(commit);
+    try {
+      return await commit;
+    } finally {
+      this.pending.delete(commit);
+    }
+  }
+
+  /** @internal Reject new work without mistaking shutdown for lost ownership. */
+  admitOperation(): void {
+    if (this.loss || this.readOnly || this.draining) throw errors.readOnlyVault();
+  }
+
+  private checkWrite(): void {
+    this.admitOperation();
+    try {
+      this.assertWritable();
+    } catch (cause) {
+      this.invalidate(cause);
+      throw cause;
+    }
+  }
+
+  private scope<T>(id: string, members: Set<string>, work: OperationWork<T>) {
+    this.admitOperation();
+    let active = true;
+    const checkLost = () => {
+      if (!active) throw errors.readOnlyVault();
+      if (this.loss) throw work.lost(id, this.loss.cause);
+    };
+    const probe = (compensating: boolean) => {
+      checkLost();
+      if (!compensating && this.draining) throw errors.readOnlyVault();
+      try {
+        if (compensating) this.verifyHeld();
+        else this.assertWritable();
+      } catch (cause) {
+        this.invalidate(cause);
+        checkLost();
+      }
+    };
+    const forward = () => probe(false);
+    const scope: OperationScope = {
+      checkLost,
+      forward,
+      compensate: () => probe(true),
+      write: (rel, bytes, options, transaction) => {
+        forward();
+        if (!members.has(this.abs(rel))) throw new Error("Write path is outside the reserved operation");
+        return this.writeChecked(rel, Buffer.from(bytes), options, forward, transaction);
+      },
+    };
+    return {
+      run: () => {
+        forward();
+        return work.run(scope);
+      },
+      revoke: () => {
+        active = false;
+      },
+    };
+  }
+
+  /** @internal Reserve the official log and all business paths together. */
+  async withOperation<T>(
+    opId: string,
+    logPath: string,
+    paths: readonly string[],
+    work: OperationWork<Promise<T>>,
+  ): Promise<T> {
+    const members = new Set(paths.map((rel) => this.abs(rel)));
+    const operation = this.scope(opId, members, work);
+    return this.reserve([path.resolve(logPath), ...members], async () => {
+      try {
+        return await operation.run();
+      } finally {
+        operation.revoke();
+      }
+    });
+  }
+
+  /** @internal Synchronous recovery must not race an outstanding open or rename. */
+  synchronousOperation<T>(opId: string, logPath: string, paths: readonly string[], work: OperationWork<T>): T {
+    const root = realpathSync(this.root);
+    const members = new Set(paths.map((rel) => path.resolve(root, normalizeRelPath(rel))));
+    const operation = this.scope(opId, members, work);
+    try {
+      guardSynchronousCommit([path.resolve(logPath), ...members]);
+      return operation.run();
+    } finally {
+      operation.revoke();
+    }
+  }
+
   async write(rel: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<{ version: string }> {
-    this.assertWritable();
+    this.checkWrite();
     const target = this.abs(rel);
     const content = Buffer.from(bytes);
     const options = { ...opts };
-    return queueCommit([target], () => this.writeChecked(rel, content, options));
+    return this.reserve([target], () => {
+      this.checkWrite();
+      return this.writeChecked(rel, content, options, () => this.checkWrite());
+    });
   }
 
-  /** OperationLog retains the same reservation until all steps and any rollback finish. */
   withCommit<T>(paths: readonly string[], work: (write: VaultFiles["write"]) => T | Promise<T>): Promise<T> {
-    this.assertWritable();
+    this.checkWrite();
     const members = new Set(paths.map((rel) => this.abs(rel)));
-    return queueCommit([...members], () =>
-      work((rel, bytes, opts = {}) => {
-        if (!members.has(this.abs(rel))) throw new Error("Write path is outside the reserved commit");
-        return this.writeChecked(rel, Buffer.from(bytes), opts);
-      }),
-    );
+    return this.reserve([...members], async () => {
+      this.checkWrite();
+      let active = true;
+      const check = () => {
+        if (!active) throw errors.readOnlyVault();
+        this.checkWrite();
+      };
+      try {
+        return await work((rel, bytes, opts = {}) => {
+          check();
+          if (!members.has(this.abs(rel))) throw new Error("Write path is outside the reserved commit");
+          return this.writeChecked(rel, Buffer.from(bytes), opts, check);
+        });
+      } finally {
+        active = false;
+      }
+    });
   }
 
   guardSynchronousCommit(paths: readonly string[]): void {
-    this.assertWritable();
+    this.checkWrite();
     const root = realpathSync(this.root);
     guardSynchronousCommit(paths.map((rel) => path.resolve(root, normalizeRelPath(rel))));
   }
@@ -155,238 +366,258 @@ export class VaultFiles {
       if (this.exists(rel)) throw errors.nameConflict(rel);
     } else if (expectedVersion !== undefined) {
       const current = this.currentVersion(rel);
-      if (current !== expectedVersion) throw current === null ? errors.notFound(`文件不存在：${rel}`) : errors.versionConflict(current);
+      if (current !== expectedVersion)
+        throw current === null ? errors.notFound(`文件不存在：${rel}`) : errors.versionConflict(current);
     }
   }
 
-  private async writeChecked(rel: string, bytes: Buffer, { expectedVersion, beforeCommit, creationStage, publishReplacement }: WriteOptions): Promise<{ version: string }> {
-    const p = this.abs(rel);
-    this.checkVersion(rel, expectedVersion);
-    mkdirSync(path.dirname(p), { recursive: true });
-    const version = versionOf(bytes);
-    if (typeof expectedVersion === "string") return this.replaceChecked(rel, p, bytes, version, expectedVersion, { beforeCommit, publishReplacement });
-    beforeCommit?.();
-    this.receipts.record(rel, version);
-    let untrackTemporaryFile: (() => void) | undefined;
-    try {
-      // Keep local revocation and the protected publication in one event-loop turn.
-      if (expectedVersion === null) {
-        if (beforeCommit) this.createExclusiveSync(rel, p, bytes, creationStage);
-        else await this.createExclusive(rel, p, bytes, creationStage);
-      } else if (beforeCommit) {
-        writeFileAtomic.sync(p, bytes);
-      } else {
-        await writeFileAtomic(p, Buffer.from(bytes), {
-          tmpfileCreated: (file) => {
-            const temporaryPath = path.posix.join(path.posix.dirname(rel), path.basename(file));
-            untrackTemporaryFile = this.receipts.trackTemporaryFile(temporaryPath);
-          },
-        });
-      }
-    } catch (e) {
-      this.receipts.forget(rel, version);
-      throw e;
-    } finally {
-      untrackTemporaryFile?.();
-    }
-    return { version };
-  }
-
-  private async replaceChecked(
+  private async writeChecked(
     rel: string,
-    absolute: string,
     bytes: Buffer,
-    version: string,
-    expectedVersion: string,
-    hooks: { beforeCommit: WriteOptions["beforeCommit"]; publishReplacement: WriteOptions["publishReplacement"] },
+    options: WriteOptions,
+    check: () => void,
+    transaction?: TransactionWrite,
   ): Promise<{ version: string }> {
-    const target = replacementPath(absolute);
-    const previous = statSync(target);
-    const stage = path.join(path.dirname(target), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
-    const untrack = this.receipts.trackTemporaryFile(path.relative(realpathSync(this.root), stage).split(path.sep).join("/"));
-    let ownsStage = false;
-    try {
-      const file = await open(stage, "wx", previous.mode);
-      ownsStage = true;
+    check();
+    const steps = this.stageWrite(rel, bytes, options, check, transaction);
+    let result = steps.next();
+    while (!result.done) {
+      let value: unknown;
       try {
-        await file.writeFile(bytes);
-        if (process.getuid && (previous.uid !== process.getuid() || previous.gid !== process.getgid?.())) {
-          await file.chown(previous.uid, previous.gid).catch((error: NodeJS.ErrnoException) => {
-            if (error.code !== "EPERM" && error.code !== "EINVAL") throw error;
-          });
-        }
-        await file.chmod(previous.mode);
-        await file.sync();
-      } finally {
-        await file.close();
+        value = await result.value;
+      } catch (error) {
+        result = steps.throw(error);
+        continue;
       }
-      for (let attempt = 0; ; attempt++) {
-        hooks.beforeCommit?.();
+      result = steps.next(value);
+    }
+    return result.value;
+  }
+
+  // A fenced create runs from authorization through publication in one turn.
+  // The asynchronous driver sends failures back into this same close/finally.
+  private *stageWrite(
+    rel: string,
+    bytes: Buffer,
+    { expectedVersion, beforeCommit }: WriteOptions,
+    check: () => void,
+    transaction?: TransactionWrite,
+  ): Generator<Promise<unknown>, { version: string }, unknown> {
+    const create = expectedVersion === null;
+    const sync = create && !!beforeCommit;
+    const authorize = () => {
+      check();
+      try {
+        beforeCommit?.();
+      } finally {
+        check();
+      }
+    };
+    const absolute = this.abs(rel);
+    this.checkVersion(rel, expectedVersion);
+    check();
+    mkdirSync(path.dirname(absolute), { recursive: true });
+    if (sync) authorize();
+    const previous = create ? undefined : statSync(absolute, { throwIfNoEntry: false });
+    const target = previous ? replacementPath(absolute) : absolute;
+    const directory = replacementPath(path.dirname(target));
+    const name = transaction ? path.posix.basename(transaction.stage) : CREATION_STAGE_PREFIX + randomUUID();
+    const stage = path.join(directory, name);
+    const relative = normalizeRelPath(path.relative(realpathSync(this.root), stage).split(path.sep).join("/"));
+    const parent = directoryIdentity(directory);
+    const version = versionOf(bytes);
+    check();
+    transaction?.prepare(relative, parent);
+    const release = transaction ? undefined : this.receipts.trackTemporaryFile(relative);
+    let evidence: Stage | undefined;
+    let published = false;
+    try {
+      check();
+      const file = sync ? openSync(stage, "wx") : ((yield open(stage, "wx", previous?.mode)) as FileHandle);
+      try {
+        check();
+        const stat =
+          typeof file === "number"
+            ? fstatSync(file, { bigint: true })
+            : ((yield file.stat({ bigint: true })) as BigIntStats);
+        check();
+        const identity = publicationIdentity(stat);
+        if (!identity || !stat.isFile() || stat.nlink !== 1n) throw errors.invalidInput("无法核验暂存文件身份");
+        const opened = { path: stage, parent, identity };
+        if (!matchesStage(opened)) throw errors.versionConflict(expectedVersion ?? "");
+        evidence = opened;
+        check();
+        transaction?.identify(identity);
+        check();
+        if (typeof file === "number") writeFileSync(file, bytes);
+        else yield file.writeFile(bytes);
+        check();
+        if (typeof file !== "number" && previous) {
+          if (process.getuid && (previous.uid !== process.getuid() || previous.gid !== process.getgid?.())) {
+            check();
+            try {
+              yield file.chown(previous.uid, previous.gid);
+            } catch (error) {
+              check();
+              const code = (error as NodeJS.ErrnoException).code;
+              if (code !== "EPERM" && code !== "EINVAL") throw error;
+            }
+            check();
+          }
+          yield file.chmod(previous.mode);
+          check();
+        }
+        if (typeof file === "number") fsyncSync(file);
+        else yield file.sync();
+        check();
+      } catch (error) {
+        check();
+        throw error;
+      } finally {
+        // Even a lost writer must close the handle. Never let a close failure
+        // replace the first failed lease probe.
+        try {
+          if (typeof file === "number") closeSync(file);
+          else yield file.close();
+        } finally {
+          check();
+        }
+      }
+
+      const validate = () => {
         this.checkVersion(rel, expectedVersion);
-        if (replacementPath(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
+        const current = this.abs(rel);
+        if (
+          (!create && existsSync(current) ? replacementPath(current) : current) !== target ||
+          replacementPath(path.dirname(target)) !== directory ||
+          !matchesStage(evidence!) ||
+          !readFileSync(stage).equals(bytes)
+        )
+          throw errors.versionConflict(expectedVersion ?? "");
+        check();
+      };
+      for (let attempt = 0; ; attempt++) {
+        if (!create) authorize();
+        validate();
+        if (transaction) {
+          transaction.accept(target);
+          validate();
+        }
         this.receipts.record(rel, version);
         try {
-          if (hooks.publishReplacement) {
-            hooks.publishReplacement(stage, target, () => {
-              ownsStage = false;
-            });
+          check();
+          if (create) {
+            if (!publishByMove(stage, target, rel)) {
+              validate();
+              try {
+                linkSync(stage, target);
+              } catch (error) {
+                check();
+                if (!linkUnsupported(error)) throw error;
+                validate();
+                renameNoReplace(stage, target, rel);
+              }
+            }
+          } else if (transaction) transaction.replace(target, stage);
+          else if (expectedVersion === undefined && !beforeCommit) {
+            // Keep the lease and path reservation until the callback settles.
+            yield promisify(fs.rename)(stage, target);
           } else renameSync(stage, target);
-          ownsStage = false;
+          published = true;
           return { version };
         } catch (error) {
           this.receipts.forget(rel, version);
-          // A Windows reader can briefly prevent replacement. Never replay a
-          // journalled publisher, and recheck the write preconditions after waiting.
-          if (process.platform !== "win32" || hooks.publishReplacement || attempt >= 7 || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
-          // At most 1.27 s of backoff. Neither staged nor original bytes may drift.
-          await delay(10 * 2 ** attempt);
-          const staged = lstatSync(stage);
-          if (!staged.isFile() || staged.nlink !== 1 || staged.size !== bytes.length || !readFileSync(stage).equals(bytes)) throw errors.versionConflict(expectedVersion);
+          check();
+          const code = (error as NodeJS.ErrnoException).code;
+          if (create && code === "EEXIST") throw errors.nameConflict(rel);
+          if (create || transaction || process.platform !== "win32" || code !== "EPERM" || attempt >= 7) throw error;
+          yield delay(10 * 2 ** attempt);
+          check();
         }
       }
+    } catch (error) {
+      check();
+      throw error;
     } finally {
-      if (ownsStage) await rm(stage, { force: true }).catch(() => undefined);
-      untrack();
-    }
-  }
-
-  /** 独占创建：Windows 使用独占改名，其他平台优先硬链接。 */
-  private async createExclusive(rel: string, p: string, bytes: Buffer, creationStage: WriteOptions["creationStage"]): Promise<void> {
-    const stage = creationStage?.path ?? path.posix.join(path.posix.dirname(rel), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
-    const absoluteStage = this.abs(stage);
-    const release = creationStage ? undefined : this.receipts.trackTemporaryFile(stage);
-    let ownsStage = false;
-    let journaled = false;
-    let published = false;
-    let stageIdentity: string | null = null;
-    let failure: { error: unknown } | undefined;
-    try {
-      const file = await open(absoluteStage, "wx");
-      ownsStage = true;
-      try {
-        const stat = await file.stat({ bigint: true });
-        const identity = publicationIdentity(stat);
-        stageIdentity = filesystemIdentity(stat);
-        if (creationStage) {
-          if (!identity) throw errors.invalidInput(`目标所在卷无法提供稳定文件身份，无法安全创建副本：${rel}`);
-          creationStage.recordIdentity(identity);
-          journaled = true;
-        }
-        await file.writeFile(bytes);
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
-      else {
+      // Transaction stages belong exclusively to the log, even before fstat.
+      if (release) {
+        let deferred = false;
         try {
-          await link(absoluteStage, p);
-        } catch (error) {
-          if (!linkUnsupported(error)) throw error;
-          renameNoReplace(absoluteStage, p, rel);
-          ownsStage = false;
+          if (evidence && !this.loss) {
+            if (this.draining) yield this.finishStageCleanup(evidence, published ? target : undefined);
+            else {
+              check();
+              if (matchesStage(evidence, published ? target : undefined)) {
+                check();
+                if (sync) rmSync(stage);
+                else yield rm(stage);
+              }
+            }
+          }
+        } catch {
+          // Shutdown can begin while the first unlink is in flight.
+          if (evidence && this.draining) yield this.finishStageCleanup(evidence, published ? target : undefined);
+          else if (published && evidence && !this.loss) {
+            this.retryStageCleanup(evidence, target, release, 1);
+            deferred = true;
+          }
+        } finally {
+          if (!deferred) release();
         }
       }
-      published = true;
-    } catch (error) {
-      failure = { error: (error as NodeJS.ErrnoException).code === "EEXIST" ? errors.nameConflict(rel) : error };
     }
-    if (ownsStage && !journaled) {
-      try {
-        await rm(absoluteStage, { force: true });
-        release?.();
-      } catch (cleanupError) {
-        // 目标已发布时，暂存清理失败不改变写入结果；保持暂存登记，稍后重试删除。
-        if (published) retryStageCleanup(absoluteStage, stageIdentity, release);
-        else {
-          release?.();
-          failure ??= { error: cleanupError };
-        }
-      }
-    } else release?.();
-    if (failure) throw failure.error;
   }
 
-  /** 与 createExclusive 相同的独占创建，全程同步，使 beforeCommit 与发布处于同一事件循环轮次。 */
-  private createExclusiveSync(rel: string, p: string, bytes: Buffer, creationStage: WriteOptions["creationStage"]): void {
-    const stage = creationStage?.path ?? path.posix.join(path.posix.dirname(rel), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
-    const absoluteStage = this.abs(stage);
-    const release = creationStage ? undefined : this.receipts.trackTemporaryFile(stage);
-    let ownsStage = false;
-    let journaled = false;
-    let published = false;
-    let stageIdentity: string | null = null;
-    let failure: { error: unknown } | undefined;
+  // Only a previously accepted write may finish after sealing. This probe
+  // checks the actual lease without admitting any new publication.
+  private async finishStageCleanup(stage: Stage, target?: string): Promise<void> {
+    if (this.loss) return;
     try {
-      const fd = openSync(absoluteStage, "wx");
-      ownsStage = true;
+      if (!matchesStage(stage, target)) return;
       try {
-        const stat = fstatSync(fd, { bigint: true });
-        const identity = publicationIdentity(stat);
-        stageIdentity = filesystemIdentity(stat);
-        if (creationStage) {
-          if (!identity) throw errors.invalidInput(`目标所在卷无法提供稳定文件身份，无法安全创建副本：${rel}`);
-          creationStage.recordIdentity(identity);
-          journaled = true;
-        }
-        writeFileSync(fd, bytes);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
+        this.verifyHeld();
+      } catch (cause) {
+        this.invalidate(cause);
+        return;
       }
-      if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
-      else {
-        try {
-          linkSync(absoluteStage, p);
-        } catch (error) {
-          if (!linkUnsupported(error)) throw error;
-          renameNoReplace(absoluteStage, p, rel);
-          ownsStage = false;
-        }
-      }
-      published = true;
+      await rm(stage.path);
     } catch (error) {
-      failure = { error: (error as NodeJS.ErrnoException).code === "EEXIST" ? errors.nameConflict(rel) : error };
+      console.warn("[huhu] stage cleanup failed before writer release", path.relative(this.root, stage.path), error);
     }
-    if (ownsStage && !journaled) {
-      try {
-        rmSync(absoluteStage, { force: true });
-        release?.();
-      } catch (cleanupError) {
-        if (published) retryStageCleanup(absoluteStage, stageIdentity, release);
-        else {
-          release?.();
-          failure ??= { error: cleanupError };
-        }
-      }
-    } else release?.();
-    if (failure) throw failure.error;
   }
-}
 
-const STAGE_CLEANUP_RETRIES = 5;
-
-/**
- * 已发布写入的暂存条目删不掉时在后台重试；删除成功后才解除暂存登记。
- * 每次删除前核对该路径仍是本次创建的那个文件（同一 dev/ino），被外部替换则放手不删。
- */
-function retryStageCleanup(absoluteStage: string, identity: string | null, release: (() => void) | undefined, attempt = 1): void {
-  const timer = setTimeout(() => {
-    const current = fileIdentity(absoluteStage);
-    if (current === null || identity === null || current !== identity) {
-      // 已不存在，或已不是本次的暂存：不删别人的文件。无身份可核对时同样不冒险删除。
-      release?.();
+  private retryStageCleanup(stage: Stage, target: string, release: () => void, attempt: number): void {
+    // A failed unlink can itself span a takeover. Probe before scheduling
+    // and again immediately before the next unlink.
+    try {
+      this.checkWrite();
+    } catch {
+      release();
       return;
     }
-    rm(absoluteStage, { force: true }).then(
-      () => release?.(),
-      () => {
-        // 放弃后仍保留登记，避免把留下的硬链接误报为外部改动；包收集与同步按保留前缀排除残留。
-        if (attempt < STAGE_CLEANUP_RETRIES) retryStageCleanup(absoluteStage, identity, release, attempt + 1);
-      },
-    );
-  }, 200 * attempt);
-  timer.unref();
+    const timer = setTimeout(() => {
+      this.retries.delete(timer);
+      try {
+        if (this.loss || this.draining || !matchesStage(stage, target)) return release();
+        this.checkWrite();
+      } catch {
+        release();
+        return;
+      }
+      const removal = rm(stage.path).then(release, async (error) => {
+        if (this.draining) await this.finishStageCleanup(stage, target);
+        else if (!this.loss) {
+          if (attempt < 5) return this.retryStageCleanup(stage, target, release, attempt + 1);
+          console.warn("[huhu] stage cleanup retries exhausted", path.relative(this.root, stage.path), error);
+        }
+        release();
+      });
+      this.pending.add(removal);
+      void removal.finally(() => this.pending.delete(removal));
+    }, 200 * attempt);
+    timer.unref();
+    this.retries.set(timer, { stage, target, release });
+  }
 }
 
 function linkUnsupported(error: unknown): boolean {

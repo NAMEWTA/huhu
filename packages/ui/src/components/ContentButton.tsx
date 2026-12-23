@@ -1,19 +1,47 @@
 import { Check, type LucideIcon } from "lucide-react";
 import type { AriaAttributes, ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 
-interface ActionProps extends AriaAttributes, Pick<ComponentPropsWithRef<"button">, "ref" | "id" | "title" | "disabled" | "onClick" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp"> {
+interface ActionProps
+  extends
+    AriaAttributes,
+    Pick<
+      ComponentPropsWithRef<"button">,
+      "ref" | "id" | "title" | "disabled" | "onClick" | "onFocus" | "onBlur" | "onKeyDown" | "onKeyUp"
+    > {
   className?: never;
   style?: never;
   [attribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
-type ContentVariant = "text" | "selectable" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "sample" | "footer" | "calendar-day";
+type ContentVariant =
+  | "text"
+  | "selectable"
+  | "row"
+  | "preview"
+  | "navigation"
+  | "disclosure"
+  | "property"
+  | "link"
+  | "chip"
+  | "compact-chip"
+  | "card"
+  | "sample"
+  | "footer"
+  | "calendar-day";
 
 type ContentButtonProps = ActionProps & {
   tabIndex?: 0 | -1;
   children: ReactNode;
   tone?: "accent" | "warning" | "danger" | undefined;
-} & ({ variant?: ContentVariant } | { variant: "option"; id: string; "aria-selected": boolean; onPointerMove?: ComponentPropsWithRef<"button">["onPointerMove"] });
+} & (
+    | { variant?: ContentVariant }
+    | {
+        variant: "option";
+        id: string;
+        "aria-selected": boolean;
+        onPointerMove?: ComponentPropsWithRef<"button">["onPointerMove"];
+      }
+  );
 
 function renderAction({
   action,

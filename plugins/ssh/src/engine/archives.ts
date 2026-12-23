@@ -10,13 +10,24 @@ import { ArchiveEntry, type ArchiveRequest, type ArchiveResult, type ArchiveSupp
 import type { TransferEndpoint } from "../shared/transfers.js";
 import type { FileSessions } from "./file-sessions.js";
 import type { SshManager } from "./manager.js";
-import { fingerprint, localTransferFile, remoteTransferFile, removeTemp, sameSnapshot, transferChanged, type Snapshot, type TransferFile } from "./transfer-io.js";
+import {
+  fingerprint,
+  localTransferFile,
+  remoteTransferFile,
+  removeTemp,
+  sameSnapshot,
+  transferChanged,
+  type Snapshot,
+  type TransferFile,
+} from "./transfer-io.js";
 import { localTree, remoteTree, safeTreeName, scanTree, type TransferTree } from "./transfer-tree.js";
 import { nativeZip, ZIP_MAX_BYTES, ZIP_MAX_ENTRIES, type NativeZipEntry } from "./native-zip.js";
 
 type Device = { tree: TransferTree; file: (parts: readonly string[]) => TransferFile };
 type Member = NativeZipEntry & { parts: string[] };
-const NativeRows = z.array(ArchiveEntry.extend({ index: z.number().int().nonnegative(), attributes: z.number().int() })).max(ZIP_MAX_ENTRIES);
+const NativeRows = z
+  .array(ArchiveEntry.extend({ index: z.number().int().nonnegative(), attributes: z.number().int() }))
+  .max(ZIP_MAX_ENTRIES);
 
 function memberName(name: string): boolean {
   return safeTreeName(name) && !name.toLowerCase().startsWith(".huhu-zip-");
@@ -29,7 +40,12 @@ function members(output: string): Member[] {
   const members = rows.map((row) => {
     const parts = (row.directory ? row.name.slice(0, -1) : row.name).split("/");
     const tag = (row.attributes >>> 16) & 0xf000;
-    if (parts.length > 16 || parts.some((part) => part.length > 255 || !memberName(part)) || (row.attributes & 0x400) !== 0 || (tag !== 0 && tag !== (row.directory ? 0x4000 : 0x8000))) {
+    if (
+      parts.length > 16 ||
+      parts.some((part) => part.length > 255 || !memberName(part)) ||
+      (row.attributes & 0x400) !== 0 ||
+      (tag !== 0 && tag !== (row.directory ? 0x4000 : 0x8000))
+    ) {
       throw errors.invalidInput("ZIP 成员路径或类型不安全，解压未开始");
     }
     const address = parts.join("/").toLowerCase();
@@ -46,14 +62,21 @@ function members(output: string): Member[] {
   });
   for (const entry of members) {
     for (let i = 1; i < entry.parts.length; i++) {
-      if (paths.get(entry.parts.slice(0, i).join("/").toLowerCase()) === false) throw errors.invalidInput("ZIP 中文件与目录路径冲突");
+      if (paths.get(entry.parts.slice(0, i).join("/").toLowerCase()) === false)
+        throw errors.invalidInput("ZIP 中文件与目录路径冲突");
     }
   }
   return members;
 }
 
 function publicEntries(entries: Member[]) {
-  return entries.map(({ name, directory, size, mtime, sha256 }) => ({ name, directory, size, mtime, ...(sha256 ? { sha256 } : {}) }));
+  return entries.map(({ name, directory, size, mtime, sha256 }) => ({
+    name,
+    directory,
+    size,
+    mtime,
+    ...(sha256 ? { sha256 } : {}),
+  }));
 }
 
 async function readRequired(file: TransferFile, signal: AbortSignal): Promise<Snapshot> {
@@ -65,7 +88,13 @@ async function readRequired(file: TransferFile, signal: AbortSignal): Promise<Sn
   return snapshot;
 }
 
-async function writeChecked(source: TransferFile, target: TransferFile, expected: Snapshot, signal: AbortSignal, time?: number) {
+async function writeChecked(
+  source: TransferFile,
+  target: TransferFile,
+  expected: Snapshot,
+  signal: AbortSignal,
+  time?: number,
+) {
   let length = 0;
   let opened = false;
   const output = target.stage();
@@ -87,7 +116,13 @@ async function writeChecked(source: TransferFile, target: TransferFile, expected
     );
     if (time !== undefined) await target.metadata({ ...expected, mtime: time }, false);
     const written = await fingerprint(target, signal);
-    if (!written || written.hash !== expected.hash || written.size !== expected.size || (time !== undefined && Math.abs(written.mtime - time) >= 1000)) throw transferChanged("归档暂存");
+    if (
+      !written ||
+      written.hash !== expected.hash ||
+      written.size !== expected.size ||
+      (time !== undefined && Math.abs(written.mtime - time) >= 1000)
+    )
+      throw transferChanged("归档暂存");
   } catch (error) {
     if (opened) {
       try {
@@ -116,18 +151,30 @@ export class Archives {
     let remote = { zip: false, reason: !native ? "依赖的本机 ZIP 后端不可用" : "原 SSH 连接已断开" };
     if (native && session.state === "ready") {
       try {
-        await this.manager.withSftp(this.sessions.source({ fileSessionId: id }), "archive.support", "", async () => undefined, { signal });
+        await this.manager.withSftp(
+          this.sessions.source({ fileSessionId: id }),
+          "archive.support",
+          "",
+          async () => undefined,
+          { signal },
+        );
         remote = { zip: true, reason: `${session.name} 的绑定 SFTP 通道可用，ZIP 由本机处理` };
       } catch (error) {
         remote = { zip: false, reason: error instanceof Error ? error.message : "原 SFTP 通道不可用" };
       }
     }
-    return { local, remote, nativeSelection: "系统选择器支持单文件或目录。双栏可多选并拖放，系统外部拖入缺少可信路径。", otherFormats: "TAR、TGZ 和 7z 在此后端不可用。远端命令行工具未作为文件归档后端接入。" };
+    return {
+      local,
+      remote,
+      nativeSelection: "系统选择器支持单文件或目录。双栏可多选并拖放，系统外部拖入缺少可信路径。",
+      otherFormats: "TAR、TGZ 和 7z 在此后端不可用。远端命令行工具未作为文件归档后端接入。",
+    };
   }
 
   async run(request: ArchiveRequest, signal: AbortSignal): Promise<ArchiveResult> {
     if (this.busy) throw errors.invalidInput("已有 ZIP 操作在运行");
-    if (!memberName(request.name) || (request.output !== undefined && !memberName(request.output))) throw errors.invalidInput("请选择当前目录内的普通名称");
+    if (!memberName(request.name) || (request.output !== undefined && !memberName(request.output)))
+      throw errors.invalidInput("请选择当前目录内的普通名称");
     const zip = request.operation === "compress" ? request.output : request.name;
     if (!zip?.toLowerCase().endsWith(".zip")) throw errors.invalidInput("当前归档后端支持 .zip");
     if (request.operation === "extract" && !request.output) throw errors.invalidInput("请为解压内容指定新目录名称");
@@ -138,7 +185,9 @@ export class Archives {
     this.busy = true;
     try {
       if (!(await this.available())) throw errors.invalidInput(`${nativeZip.label}不可用`);
-      return await this.withDevice(request.directory, signal, (device, active) => this.inWorkspace(device, request, zip, active));
+      return await this.withDevice(request.directory, signal, (device, active) =>
+        this.inWorkspace(device, request, zip, active),
+      );
     } finally {
       this.busy = false;
     }
@@ -152,7 +201,11 @@ export class Archives {
     return this.nativeProbe;
   }
 
-  private withDevice<T>(endpoint: TransferEndpoint, signal: AbortSignal, use: (device: Device, active: AbortSignal) => Promise<T>) {
+  private withDevice<T>(
+    endpoint: TransferEndpoint,
+    signal: AbortSignal,
+    use: (device: Device, active: AbortSignal) => Promise<T>,
+  ) {
     if (endpoint.kind === "local") {
       const tree = localTree(endpoint.path);
       return use({ tree, file: (parts) => localTransferFile(tree.path(parts)) }, signal);
@@ -169,17 +222,25 @@ export class Archives {
     );
   }
 
-  private async inWorkspace(device: Device, request: ArchiveRequest, zipName: string, signal: AbortSignal): Promise<ArchiveResult> {
+  private async inWorkspace(
+    device: Device,
+    request: ArchiveRequest,
+    zipName: string,
+    signal: AbortSignal,
+  ): Promise<ArchiveResult> {
     if ((await device.tree.stat([]))?.kind !== "dir") throw errors.invalidInput("归档所在目录不可用");
     const tempRoot = path.resolve(tmpdir());
     const stage = await mkdtemp(path.join(tempRoot, "huhu-ssh-zip-"));
     const relative = path.relative(tempRoot, stage);
-    if (!relative.startsWith("huhu-ssh-zip-") || relative.includes(path.sep)) throw errors.invalidInput("本机归档暂存路径异常");
+    if (!relative.startsWith("huhu-ssh-zip-") || relative.includes(path.sep))
+      throw errors.invalidInput("本机归档暂存路径异常");
     try {
       const stagedZip = localTransferFile(path.join(stage, "payload.zip"));
       const boundZip = device.file([zipName]);
-      if (request.operation === "compress") return await this.compress(device, request.name, boundZip, stagedZip, stage, signal);
-      if (request.operation === "extract" && (await device.tree.stat([request.output!]))) throw errors.nameConflict(request.output!);
+      if (request.operation === "compress")
+        return await this.compress(device, request.name, boundZip, stagedZip, stage, signal);
+      if (request.operation === "extract" && (await device.tree.stat([request.output!])))
+        throw errors.nameConflict(request.output!);
       const original = await readRequired(boundZip, signal);
       await writeChecked(boundZip, stagedZip, original, signal);
       if (!sameSnapshot(original, await fingerprint(boundZip, signal))) throw transferChanged("ZIP 文件");
@@ -187,21 +248,41 @@ export class Archives {
       if (request.operation === "extract") {
         await this.extract(device, request.output!, results, stage, signal);
       }
-      return { archivePath: boundZip.path, archiveSha256: original.hash, entries: publicEntries(results), ...(request.operation === "extract" ? { extractedPath: device.tree.path([request.output!]) } : {}) };
+      return {
+        archivePath: boundZip.path,
+        archiveSha256: original.hash,
+        entries: publicEntries(results),
+        ...(request.operation === "extract" ? { extractedPath: device.tree.path([request.output!]) } : {}),
+      };
     } finally {
       await rm(stage, { recursive: true, force: true, maxRetries: 3 });
     }
   }
 
-  private async compress(device: Device, name: string, boundZip: TransferFile, stagedZip: TransferFile, stage: string, signal: AbortSignal): Promise<ArchiveResult> {
+  private async compress(
+    device: Device,
+    name: string,
+    boundZip: TransferFile,
+    stagedZip: TransferFile,
+    stage: string,
+    signal: AbortSignal,
+  ): Promise<ArchiveResult> {
     if (await boundZip.stat()) throw errors.nameConflict(boundZip.path);
     const plan = await scanTree(device.tree, [name], ZIP_MAX_ENTRIES, true, signal);
     let size = 0;
     const entries: Member[] = [];
     for (const [index, item] of plan.entries()) {
-      if (item.error || !item.stat || item.parts.some((part) => !memberName(part))) throw errors.invalidInput(`无法压缩：${item.error ?? item.parts.join("/")}`);
+      if (item.error || !item.stat || item.parts.some((part) => !memberName(part)))
+        throw errors.invalidInput(`无法压缩：${item.error ?? item.parts.join("/")}`);
       const directory = item.stat.kind === "dir";
-      const row = { index, name: item.parts.join("/") + (directory ? "/" : ""), directory, mtime: item.stat.mtime, size: directory ? 0 : item.stat.size, parts: item.parts };
+      const row = {
+        index,
+        name: item.parts.join("/") + (directory ? "/" : ""),
+        directory,
+        mtime: item.stat.mtime,
+        size: directory ? 0 : item.stat.size,
+        parts: item.parts,
+      };
       if (directory) {
         entries.push(row);
         continue;
@@ -262,7 +343,8 @@ export class Archives {
         await writeChecked(bytes, result, digest, signal, entry.mtime);
         written.push(result);
       }
-      for (const { parts, stamp } of inOrder.reverse()) if (stamp !== undefined) await tree.touchDirectory([stageName, ...parts], stamp);
+      for (const { parts, stamp } of inOrder.reverse())
+        if (stamp !== undefined) await tree.touchDirectory([stageName, ...parts], stamp);
       signal.throwIfAborted();
       if (await tree.stat([output])) throw errors.nameConflict(output);
       await tree.moveDirectory([stageName], [output]);

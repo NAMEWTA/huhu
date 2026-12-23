@@ -1,4 +1,4 @@
-import { formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Users } from "lucide-react";
 
 export function MailAvatar({ name, group }: { name: string; group?: boolean }) {

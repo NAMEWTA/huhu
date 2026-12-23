@@ -50,7 +50,10 @@ export function OutboundProxyPanel() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const value = (name: string) => String(data.get(name) ?? "");
-    const authentication = auth === "replace" ? { action: auth, username: value("username"), password: value("password") } : { action: auth };
+    const authentication =
+      auth === "replace"
+        ? { action: auth, username: value("username"), password: value("password") }
+        : { action: auth };
     void save(
       "ssh.outboundProxies.save",
       {
@@ -99,27 +102,47 @@ export function OutboundProxyPanel() {
           onSubmit={(event) => {
             event.preventDefault();
             if (selected && !staleSelection && selectedAvailable)
-              void save("ssh.outboundProxies.setDefault", { defaultProfileId: selected.profileId || null, expectedRevision: selected.revision }, "已保存默认代理。", () => setSelected(undefined));
+              void save(
+                "ssh.outboundProxies.setDefault",
+                { defaultProfileId: selected.profileId || null, expectedRevision: selected.revision },
+                "已保存默认代理。",
+                () => setSelected(undefined),
+              );
           }}
         >
           <label className="hu-field">
             Vault 默认出站代理
-            <Select name="proxy" value={selectedDefault} disabled={saving} onChange={(event) => setSelected({ profileId: event.currentTarget.value, revision: currentRevision })}>
+            <Select
+              name="proxy"
+              value={selectedDefault}
+              disabled={saving}
+              onChange={(event) => setSelected({ profileId: event.currentTarget.value, revision: currentRevision })}
+            >
               <option value="">直连</option>
               {profiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>
                   {profile.name}
                 </option>
               ))}
-              {selectedDefault && !profiles.some(({ id }) => id === selectedDefault) ? <option value={selectedDefault}>原代理配置缺失</option> : null}
+              {selectedDefault && !profiles.some(({ id }) => id === selectedDefault) ? (
+                <option value={selectedDefault}>原代理配置缺失</option>
+              ) : null}
             </Select>
           </label>
-          <Button type="submit" loading={saving} disabled={currentDefault === selectedDefault || Boolean(staleSelection) || !selectedAvailable}>
+          <Button
+            type="submit"
+            loading={saving}
+            disabled={currentDefault === selectedDefault || Boolean(staleSelection) || !selectedAvailable}
+          >
             保存默认设置
           </Button>
           {staleSelection ? (
             <div className="hu-stack">
-              <p role="status">当前默认设置已更新为 {currentDefault ? (profiles.find(({ id }) => id === currentDefault)?.name ?? "原代理配置缺失") : "直连"}。</p>
+              <p role="status">
+                当前默认设置已更新为{" "}
+                {currentDefault ? (profiles.find(({ id }) => id === currentDefault)?.name ?? "原代理配置缺失") : "直连"}
+                。
+              </p>
               <div className="ssh-workspace-controls">
                 <Button
                   type="button"
@@ -213,7 +236,14 @@ export function OutboundProxyPanel() {
                 </label>
                 <label className="hu-field">
                   代理地址
-                  <input name="host" defaultValue={editor?.host} maxLength={253} required autoCapitalize="none" spellCheck={false} />
+                  <input
+                    name="host"
+                    defaultValue={editor?.host}
+                    maxLength={253}
+                    required
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
                 </label>
                 <label className="hu-field">
                   代理端口
@@ -233,7 +263,14 @@ export function OutboundProxyPanel() {
                     <>
                       <label className="hu-field">
                         代理账号
-                        <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={255} required />
+                        <input
+                          name="username"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          maxLength={255}
+                          required
+                        />
                       </label>
                       <label className="hu-field">
                         代理口令
@@ -241,7 +278,9 @@ export function OutboundProxyPanel() {
                       </label>
                     </>
                   ) : null}
-                  {auth !== "none" ? <p>凭据由本机加密保存。连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。</p> : null}
+                  {auth !== "none" ? (
+                    <p>凭据由本机加密保存。连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。</p>
+                  ) : null}
                 </fieldset>
               </form>
             </Dialog>
@@ -263,7 +302,19 @@ export function OutboundProxyPanel() {
                   <Button type="button" autoFocus disabled={saving} onClick={() => setRemoving(undefined)}>
                     取消
                   </Button>
-                  <Button type="button" variant="danger" loading={saving} onClick={() => void save("ssh.outboundProxies.remove", { id: removing.id, revision: removing.revision }, "已删除出站代理。", () => setRemoving(undefined))}>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    loading={saving}
+                    onClick={() =>
+                      void save(
+                        "ssh.outboundProxies.remove",
+                        { id: removing.id, revision: removing.revision },
+                        "已删除出站代理。",
+                        () => setRemoving(undefined),
+                      )
+                    }
+                  >
                     删除代理
                   </Button>
                 </>

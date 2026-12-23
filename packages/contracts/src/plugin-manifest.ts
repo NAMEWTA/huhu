@@ -73,7 +73,11 @@ export const PluginManifestSchema = z
       const { actionId } = action.definition;
       const base = ["contributes", "automationActions", index];
       if (!actionId.startsWith(`${id}.`) || actionId.length === id.length + 1 || actionIds.has(actionId)) {
-        context.addIssue({ code: "custom", path: [...base, "definition", "actionId"], message: "动作 ID 必须归属此插件且不得重复" });
+        context.addIssue({
+          code: "custom",
+          path: [...base, "definition", "actionId"],
+          message: "动作 ID 必须归属此插件且不得重复",
+        });
       }
       actionIds.add(actionId);
       const phaseCommands = new Set<string>();
@@ -83,7 +87,14 @@ export const PluginManifestSchema = z
         const command = commands.get(commandId);
         const name = `extensions.${id}.${commandId}`;
         const path = [...base, phase];
-        if (!command || command.owner !== id || duplicateCommands.has(commandId) || phaseCommands.has(commandId) || contributes.commands.includes(commandId) || contributes.capabilities.includes(name)) {
+        if (
+          !command ||
+          command.owner !== id ||
+          duplicateCommands.has(commandId) ||
+          phaseCommands.has(commandId) ||
+          contributes.commands.includes(commandId) ||
+          contributes.capabilities.includes(name)
+        ) {
           context.addIssue({ code: "custom", path, message: "阶段须引用本插件声明的唯一命令" });
         } else if (phase !== "executeCommandId" && command.scope !== "read") {
           context.addIssue({ code: "custom", path, message: "预检与核对须引用只读命令" });

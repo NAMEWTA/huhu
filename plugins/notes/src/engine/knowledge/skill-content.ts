@@ -15,7 +15,12 @@ export function skillDiagnostics(content: string, id: string) {
   const result: ("format" | "section" | "sensitive-data")[] = [];
   const fm = parseFrontmatter(content);
   const { name, description, license, compatibility, metadata } = fm.data;
-  const validMetadata = metadata === undefined || (metadata !== null && typeof metadata === "object" && !Array.isArray(metadata) && Object.values(metadata).every((value) => typeof value === "string"));
+  const validMetadata =
+    metadata === undefined ||
+    (metadata !== null &&
+      typeof metadata === "object" &&
+      !Array.isArray(metadata) &&
+      Object.values(metadata).every((value) => typeof value === "string"));
   const allowed = new Set(["name", "description", "license", "compatibility", "metadata"]);
   if (
     Buffer.byteLength(content) > skillByteLimit ||
@@ -26,7 +31,8 @@ export function skillDiagnostics(content: string, id: string) {
     typeof description !== "string" ||
     !description.trim() ||
     description.length > 1024 ||
-    (license !== undefined && (typeof license !== "string" || !license.trim() || license.length > 160 || /[\r\n]/u.test(license))) ||
+    (license !== undefined &&
+      (typeof license !== "string" || !license.trim() || license.length > 160 || /[\r\n]/u.test(license))) ||
     (compatibility !== undefined && (typeof compatibility !== "string" || compatibility.length > 500)) ||
     !validMetadata ||
     Object.keys(fm.data).some((key) => !allowed.has(key))

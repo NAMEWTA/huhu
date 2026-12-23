@@ -2,7 +2,11 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { DocumentSession } from "./DocumentSession.js";
 
 /** A late save result belongs to the requesting view and session. */
-export function useFlushedMode<Mode>(initial: Mode, session: DocumentSession | null, { flushTarget, prepare }: { flushTarget?: Mode; prepare?(next: Mode): void } = {}) {
+export function useFlushedMode<Mode>(
+  initial: Mode,
+  session: DocumentSession | null,
+  { flushTarget, prepare }: { flushTarget?: Mode; prepare?(next: Mode): void } = {},
+) {
   const [mode, setMode] = useState(initial);
   const request = useRef(0);
   useLayoutEffect(

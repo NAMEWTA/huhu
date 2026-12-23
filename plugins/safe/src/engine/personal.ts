@@ -23,7 +23,11 @@ const AccountInput = AccountFields.extend({
 const StoredAccount = AccountFields.extend({ accountId: z.uuid(), createdAt: Timestamp, updatedAt: Timestamp });
 
 export const SafeCallerProof = z.hash("sha256", { enc: "hex" });
-export const SafeSession = z.object({ instanceId: z.uuid(), generation: z.int().nonnegative(), callerProof: SafeCallerProof.optional() });
+export const SafeSession = z.object({
+  instanceId: z.uuid(),
+  generation: z.int().nonnegative(),
+  callerProof: SafeCallerProof.optional(),
+});
 export const ListEntries = z.object({ session: SafeSession });
 export const TagFields = z.strictObject({ name: RequiredText, color: z.enum(SAFE_TAG_COLORS) });
 export const Tag = TagFields.extend({ tagId: z.uuid() });
@@ -51,9 +55,23 @@ export const CreateEntry = ListEntries.extend({
 const EditTarget = GetEntry.extend({ expectedRevision: Revision });
 export const CreateAccount = z.strictObject({ ...EditTarget.shape, ...AccountInput.shape });
 export const UpdateEntry = z
-  .strictObject({ ...EditTarget.shape, name: RequiredText.optional(), url: OptionalUrl.optional(), tagIds: TagIds.optional(), newTags: z.array(TagFields).optional() })
-  .refine(({ name, url, tagIds, newTags }) => name !== undefined || url !== undefined || tagIds !== undefined || !!newTags?.length, "提供要更新的条目字段");
-const PasswordChange = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("keep") }), z.strictObject({ kind: z.literal("set"), value: z.string().min(1) }), z.strictObject({ kind: z.literal("clear") })]);
+  .strictObject({
+    ...EditTarget.shape,
+    name: RequiredText.optional(),
+    url: OptionalUrl.optional(),
+    tagIds: TagIds.optional(),
+    newTags: z.array(TagFields).optional(),
+  })
+  .refine(
+    ({ name, url, tagIds, newTags }) =>
+      name !== undefined || url !== undefined || tagIds !== undefined || !!newTags?.length,
+    "提供要更新的条目字段",
+  );
+const PasswordChange = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("keep") }),
+  z.strictObject({ kind: z.literal("set"), value: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("clear") }),
+]);
 export const UpdateAccount = z.strictObject({
   ...EditTarget.shape,
   ...AccountFields.omit({ password: true }).partial().shape,
@@ -65,11 +83,20 @@ export const DeleteEntry = z.strictObject({ ...EditTarget.shape, confirmedAccoun
 export const DeleteEntryReceipt = z.strictObject({ entryId: z.uuid(), deleted: z.literal(true) });
 
 const EntryRef = z.object({ entryId: z.uuid(), revision: Revision });
-const EntryHeader = EntryRef.extend({ name: RequiredText, url: OptionalUrl, tagIds: z.array(z.uuid()), createdAt: Timestamp, updatedAt: Timestamp });
+const EntryHeader = EntryRef.extend({
+  name: RequiredText,
+  url: OptionalUrl,
+  tagIds: z.array(z.uuid()),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+});
 
 export const StoredEntry = EntryHeader.extend({ accounts: z.array(StoredAccount).min(1) });
-export const EntryDetail = EntryHeader.extend({ accounts: z.array(StoredAccount.omit({ password: true }).extend({ hasPassword: z.boolean() })) });
+export const EntryDetail = EntryHeader.extend({
+  accounts: z.array(StoredAccount.omit({ password: true }).extend({ hasPassword: z.boolean() })),
+});
 export const EntryIndex = z.object({ revision: z.int().nonnegative(), entries: z.array(EntryRef) });
+export const EntrySummaryList = EntryIndex.extend({ entries: z.array(EntryDetail) });
 export const CreateEntryReceipt = EntryRef.extend({ accountIds: z.array(z.uuid()), status: z.literal("saved") });
 export const UpdateEntryReceipt = EntryRef;
 export const UpdateAccountReceipt = EntryRef.extend({ accountId: z.uuid(), hasPassword: z.boolean() });

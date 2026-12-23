@@ -9,7 +9,16 @@ import "./discover.css";
 
 interface Example {
   id: string;
-  manifest: { id: string; title: string; description: string; version: string; permissions: string[]; dependsOn: string[]; defaultEnabled: boolean; activation: "vault-open" | "on-demand" };
+  manifest: {
+    id: string;
+    title: string;
+    description: string;
+    version: string;
+    permissions: string[];
+    dependsOn: string[];
+    defaultEnabled: boolean;
+    activation: "vault-open" | "on-demand";
+  };
   publisher: string;
   tags: string[];
   installed: boolean;
@@ -23,7 +32,15 @@ interface Inspected {
 }
 
 /** 发现插件：随应用提供的示例扩展 + 从文件夹 / zip 安装。安装前列出每个权限对应的能力并确认（security §6）。 */
-export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { writeBlocked: boolean; onInstalled(status: PluginStatus): void; onOpenInstalled(id: string): void }) {
+export function DiscoverPanel({
+  writeBlocked,
+  onInstalled,
+  onOpenInstalled,
+}: {
+  writeBlocked: boolean;
+  onInstalled(status: PluginStatus): void;
+  onOpenInstalled(id: string): void;
+}) {
   const engine = useEngine();
   const qc = useQueryClient();
   const examples = useCapability<Example[]>("plugins.examples", {});
@@ -45,9 +62,19 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
   const invoker = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const filter = query.trim().toLocaleLowerCase();
-  const visible = (examples.data ?? []).filter(({ manifest, publisher, tags }) => [manifest.title, manifest.description, publisher, ...tags].some((text) => text.toLocaleLowerCase().includes(filter)));
+  const visible = (examples.data ?? []).filter(({ manifest, publisher, tags }) =>
+    [manifest.title, manifest.description, publisher, ...tags].some((text) =>
+      text.toLocaleLowerCase().includes(filter),
+    ),
+  );
   const h = host();
-  const refresh = () => qc.invalidateQueries({ predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && typeof capability === "string" && /^(?:plugins\.|capabilities\.|home\.|health\.)/.test(capability) });
+  const refresh = () =>
+    qc.invalidateQueries({
+      predicate: ({ queryKey: [vaultId, capability] }) =>
+        vaultId === engine.vaultId &&
+        typeof capability === "string" &&
+        /^(?:plugins\.|capabilities\.|home\.|health\.)/.test(capability),
+    });
 
   async function inspect(source: string | null): Promise<void> {
     if (!source || operation.current || writeBlocked) return;
@@ -159,7 +186,11 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
           </>
         ) : null}
       </div>
-      <p className="hu-hint-text">{h ? "此处列出随应用提供的示例扩展，也可选择本机文件夹或 zip 包。" : "此处列出随应用提供的示例扩展。选择本机安装包需使用桌面工作台。"}</p>
+      <p className="hu-hint-text">
+        {h
+          ? "此处列出随应用提供的示例扩展，也可选择本机文件夹或 zip 包。"
+          : "此处列出随应用提供的示例扩展。选择本机安装包需使用桌面工作台。"}
+      </p>
       {examples.isPending && <Banner>正在读取示例扩展…</Banner>}
       {examples.isError && (
         <Banner tone="danger" action={<Button onClick={() => void examples.refetch()}>重试</Button>}>
@@ -186,7 +217,11 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
                       查看详情
                     </Button>
                     {entry.installed ? (
-                      <Button variant="ghost" data-testid="plugin-view-installed" onClick={() => onOpenInstalled(entry.id)}>
+                      <Button
+                        variant="ghost"
+                        data-testid="plugin-view-installed"
+                        onClick={() => onOpenInstalled(entry.id)}
+                      >
                         查看已安装
                       </Button>
                     ) : (
@@ -219,7 +254,11 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
                   )}
                   <div className="hu-discover-tags hu-discover-permissions" role="group" aria-label="权限">
                     <span className="small muted">权限</span>
-                    {entry.manifest.permissions.length ? entry.manifest.permissions.map((permission) => <code key={permission}>{permission}</code>) : <span className="small muted">无</span>}
+                    {entry.manifest.permissions.length ? (
+                      entry.manifest.permissions.map((permission) => <code key={permission}>{permission}</code>)
+                    ) : (
+                      <span className="small muted">无</span>
+                    )}
                   </div>
                 </div>
               </Card>
@@ -227,7 +266,11 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
           ))}
         </ul>
       ) : examples.isSuccess ? (
-        <EmptyState icon={PackageOpen} title={filter ? "没有符合条件的扩展" : "没有可用的示例扩展"} action={filter && <Button onClick={() => setQuery("")}>清除搜索</Button>} />
+        <EmptyState
+          icon={PackageOpen}
+          title={filter ? "没有符合条件的扩展" : "没有可用的示例扩展"}
+          action={filter && <Button onClick={() => setQuery("")}>清除搜索</Button>}
+        />
       ) : null}
     </div>
   );
@@ -248,7 +291,11 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
                 metadata={<Badge>v{selected.manifest.version}</Badge>}
                 actions={
                   selected.installed ? (
-                    <Button variant="ghost" data-testid="plugin-view-installed" onClick={() => onOpenInstalled(selected.id)}>
+                    <Button
+                      variant="ghost"
+                      data-testid="plugin-view-installed"
+                      onClick={() => onOpenInstalled(selected.id)}
+                    >
                       查看已安装
                     </Button>
                   ) : (
@@ -279,7 +326,9 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
           </div>
         }
         onBack={() => setSelectedId(undefined)}
-        resolveReturnFocus={() => neighbours.current.map((id) => details.current.get(id)).find(Boolean) ?? search.current}
+        resolveReturnFocus={() =>
+          neighbours.current.map((id) => details.current.get(id)).find(Boolean) ?? search.current
+        }
         backLabel="发现"
         testId="plugin-discover-detail"
       />
@@ -306,14 +355,22 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
               <Button ref={cancel} onClick={close} disabled={busy}>
                 取消
               </Button>
-              <Button variant="primary" loading={busy} disabled={writeBlocked || !pending.info.contentDigest} data-testid="plugin-install-confirm" onClick={() => void install()}>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={writeBlocked || !pending.info.contentDigest}
+                data-testid="plugin-install-confirm"
+                onClick={() => void install()}
+              >
                 授权并安装
               </Button>
             </>
           }
         >
           <p>{pending.info.manifest.description}</p>
-          {changed && <Banner data-testid="plugin-install-preview-updated">扩展内容已变化。请重新核对当前摘要与权限。</Banner>}
+          {changed && (
+            <Banner data-testid="plugin-install-preview-updated">扩展内容已变化。请重新核对当前摘要与权限。</Banner>
+          )}
           {pending.info.contentDigest && (
             <div className="shell-plugin-center-digest">
               <strong>内容摘要</strong>
@@ -333,10 +390,19 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
             </ul>
           )}
           <p className="shell-plugin-center-reason" data-testid="plugin-install-default">
-            普通安装后将跟随清单，默认{pending.info.manifest.defaultEnabled ? "开启" : "关闭"}。{pending.info.manifest.defaultEnabled && pending.info.manifest.activation === "on-demand" ? "等待首次获授权的能力调用。" : ""}
+            普通安装后将跟随清单，默认{pending.info.manifest.defaultEnabled ? "开启" : "关闭"}。
+            {pending.info.manifest.defaultEnabled && pending.info.manifest.activation === "on-demand"
+              ? "等待首次获授权的能力调用。"
+              : ""}
           </p>
           <label className="shell-plugin-center-check">
-            <input type="checkbox" data-testid="plugin-install-enable" checked={enable} disabled={busy || writeBlocked} onChange={(event) => setEnable(event.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              data-testid="plugin-install-enable"
+              checked={enable}
+              disabled={busy || writeBlocked}
+              onChange={(event) => setEnable(event.currentTarget.checked)}
+            />
             安装后显式启用
           </label>
           <div className="hu-callout">

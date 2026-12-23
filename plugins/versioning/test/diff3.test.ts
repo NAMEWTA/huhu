@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { applyChoices, countConflicts, splitLines, splitThreeWay, type Segment } from "../src/engine/conflicts/diff3.js";
+import {
+  applyChoices,
+  countConflicts,
+  splitLines,
+  splitThreeWay,
+  type Segment,
+} from "../src/engine/conflicts/diff3.js";
 
 const conflicts = (s: Segment[] | null) => (s ?? []).filter((x) => x.kind === "conflict");
 

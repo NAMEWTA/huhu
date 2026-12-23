@@ -7,7 +7,10 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 test.skip(process.platform !== "linux", "需要 Linux 交互 Shell");
 
 test("桌面键盘选择普通启动环境，版本冲突保留原工作区", async () => {
-  const { app, page, vault, close } = await openApp({ HUHU_FIXTURE_THEME: undefined }, withPluginChoices({ homecli: true }));
+  const { app, page, vault, close } = await openApp(
+    { HUHU_FIXTURE_THEME: undefined },
+    withPluginChoices({ homecli: true }),
+  );
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(820, 760));
@@ -27,10 +30,15 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
     page.on("request", (request) => {
       if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return;
       const body = request.postDataJSON() as { capability: string; input: unknown };
-      if ([launch, "homecli.sessions.environments.preview", "homecli.sessions.launchProtected"].includes(body.capability)) launchRequests.push(body);
+      if (
+        [launch, "homecli.sessions.environments.preview", "homecli.sessions.launchProtected"].includes(body.capability)
+      )
+        launchRequests.push(body);
     });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    const { id: spaceId } = (await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {})).find(({ root }) => root === vault)!;
+    const { id: spaceId } = (
+      await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {})
+    ).find(({ root }) => root === vault)!;
     const readWorkspace = () => call<WorkspaceView>(page, "homecli.layout.local.get", { spaceId });
     const tabs = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab");
     const menu = page.getByRole("dialog", { name: "新建会话", exact: true });
@@ -62,7 +70,9 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
       await expect(input).toBeFocused();
       await page.keyboard.type("printf 'theme:<%s>\\n' \"$HUHU_FIXTURE_THEME\"");
       await page.keyboard.press("Enter");
-      await expect.poll(async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: sessionId })).text).toContain("theme:<" + expected + ">");
+      await expect
+        .poll(async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: sessionId })).text)
+        .toContain("theme:<" + expected + ">");
     };
 
     const initial = await readWorkspace();
@@ -78,29 +88,54 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
     await submit.press("Enter");
     await expect(tabs).toHaveCount(1);
     await assertTheme("");
-    expect(launchRequests).toMatchObject([{ capability: launch, input: { spaceId, baseVersion: initial.version, provider: "shell" } }]);
+    expect(launchRequests).toMatchObject([
+      { capability: launch, input: { spaceId, baseVersion: initial.version, provider: "shell" } },
+    ]);
     expect(launchRequests[0]?.input).not.toHaveProperty("environment");
 
     const oneTab = await readWorkspace();
     await openMenu();
     await chooseTheme();
     expect(launchRequests).toHaveLength(1);
-    await productScreen(page, "28-shell-launch-options", { spaceId, profile: theme.name, provider: "shell", stage: "启动前" });
+    await productScreen(page, "28-shell-launch-options", {
+      spaceId,
+      profile: theme.name,
+      provider: "shell",
+      stage: "启动前",
+    });
     await submit.press("Enter");
     await expect(tabs).toHaveCount(2);
     await assertTheme("fixture-apricot");
     expect(launchRequests).toHaveLength(2);
-    expect(launchRequests[1]).toMatchObject({ capability: launch, input: { spaceId, baseVersion: oneTab.version, provider: "shell", environment: { id: profile.id, revision: profile.revision } } });
+    expect(launchRequests[1]).toMatchObject({
+      capability: launch,
+      input: {
+        spaceId,
+        baseVersion: oneTab.version,
+        provider: "shell",
+        environment: { id: profile.id, revision: profile.revision },
+      },
+    });
 
     if (process.env["HUHU_A09_ROOT"]) await expect(tabs.and(page.locator('[aria-selected="true"]'))).toHaveCount(1);
-    await productScreen(page, "28-active-shell", { spaceId, profile: theme.name, output: "theme:<fixture-apricot>", stage: "已启动" });
+    await productScreen(page, "28-active-shell", {
+      spaceId,
+      profile: theme.name,
+      output: "theme:<fixture-apricot>",
+      stage: "已启动",
+    });
 
     const before = await readWorkspace();
     const activeTab = tabs.and(page.locator('[aria-selected="true"]'));
     const originalTabId = await activeTab.getAttribute("id");
     await openMenu();
     await chooseTheme();
-    await call(page, save, { ...theme, id: profile.id, expectedRevision: profile.revision, ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-mint" }] });
+    await call(page, save, {
+      ...theme,
+      id: profile.id,
+      expectedRevision: profile.revision,
+      ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-mint" }],
+    });
     await submit.press("Enter");
     await expect(page.getByRole("alert").filter({ hasText: "启动环境已变化，请重新选择" })).toBeVisible();
     await expect(menu).toHaveCount(0);
@@ -108,7 +143,9 @@ test("桌面键盘选择普通启动环境，版本冲突保留原工作区", as
     await expect(activeTab).toHaveAttribute("id", originalTabId!);
     expect(await readWorkspace()).toEqual(before);
     expect(launchRequests.map(({ capability }) => capability)).toEqual([launch, launch, launch]);
-    expect(launchRequests[2]).toMatchObject({ input: { spaceId, baseVersion: before.version, environment: { id: profile.id, revision: profile.revision } } });
+    expect(launchRequests[2]).toMatchObject({
+      input: { spaceId, baseVersion: before.version, environment: { id: profile.id, revision: profile.revision } },
+    });
   } finally {
     await close();
   }

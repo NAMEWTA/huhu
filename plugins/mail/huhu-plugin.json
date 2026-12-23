@@ -43,6 +43,7 @@
       "mail.notifications.target",
       "mail.messages.latest",
       "mail.messages.loadSource",
+      "mail.messages.downloadSource",
       "mail.messages.loadRemoteImages",
       "mail.messages.loadBody",
       "mail.messages.prepareReply",

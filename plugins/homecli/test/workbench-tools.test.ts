@@ -14,7 +14,12 @@ function agent(id: string, activity: WorkbenchAgent["activity"], parentId: strin
 }
 
 test("priority promotes the parent of a blocked child and keeps unknown terminals last", () => {
-  const rows = [agent("active", "running"), agent("parent", "waiting"), agent("child", "action", "parent"), agent("offline", "unknown")];
+  const rows = [
+    agent("active", "running"),
+    agent("parent", "waiting"),
+    agent("child", "action", "parent"),
+    agent("offline", "unknown"),
+  ];
   const tree = agentBranches(rows, true);
   expect(tree.map(({ agent }) => agent.id)).toEqual(["parent", "active", "offline"]);
   expect(tree[0]?.children[0]?.agent).toMatchObject({ id: "child", activity: "action" });
@@ -47,7 +52,12 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     seedPluginPreferences(root, { homecli: true });
     engine = await boot({ vaultPath: root, create: true });
     const call = async <T>(capability: string, input: unknown): Promise<T> => {
-      const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await engine!.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
       return result.data as T;
     };
@@ -57,17 +67,40 @@ test("desktop Changes mounts its capabilities, rejects stale confirmation and co
     const first = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
     await writeFile(path.join(root, "staged.txt"), "still staged separately");
     git("add", "staged.txt");
-    await expect(call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: first.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(
+      call("homecli.workspaces.local.commit", {
+        ...scope,
+        paths: ["picked.txt"],
+        message: "selected",
+        revision: first.revision,
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     const reviewed = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
     const base = git("rev-parse", "HEAD");
     await writeFile(path.join(root, "picked.txt"), "changed once more");
-    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    await expect(call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: reviewed.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(
+      call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(
+      call("homecli.workspaces.local.commit", {
+        ...scope,
+        paths: ["picked.txt"],
+        message: "selected",
+        revision: reviewed.revision,
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(git("rev-parse", "HEAD")).toBe(base);
     await writeFile(path.join(root, "picked.txt"), "selected by user");
     const now = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
-    await expect(call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: now.revision })).resolves.toContain("selected by user");
-    await call("homecli.workspaces.local.commit", { ...scope, paths: ["picked.txt"], message: "selected", revision: now.revision });
+    await expect(
+      call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: now.revision }),
+    ).resolves.toContain("selected by user");
+    await call("homecli.workspaces.local.commit", {
+      ...scope,
+      paths: ["picked.txt"],
+      message: "selected",
+      revision: now.revision,
+    });
     expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe("picked.txt");
     expect(git("diff", "--cached", "--name-only").trim()).toBe("staged.txt");
   } finally {
@@ -80,7 +113,12 @@ test("Git file previews and confirmation revisions are bound to the verified che
   const root = await mkdtemp(path.join(tmpdir(), "huhu-pane-scope-"));
   const checkout = `${root}-review`;
   let engine: RunningEngine | undefined;
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args],
+      { cwd, encoding: "utf8" },
+    ).trim();
   try {
     git(root, "init", "-b", "main");
     // The engine commits with the repository's own identity; CI runners have no global Git user.
@@ -98,7 +136,12 @@ test("Git file previews and confirmation revisions are bound to the verified che
     seedPluginPreferences(root, { homecli: true });
     engine = await boot({ vaultPath: root, create: true });
     const call = async <T>(capability: string, input: unknown): Promise<T> => {
-      const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await engine!.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
       return result.data as T;
     };
@@ -106,11 +149,19 @@ test("Git file previews and confirmation revisions are bound to the verified che
     const main = { spaceId: space!.id, spaceRevision: space!.revision };
     const review = { ...main, checkoutRoot: checkout };
     const { revision } = await call<{ revision: string }>("homecli.workspaces.local.changes", review);
-    await expect(call("homecli.workspaces.local.files.open", { ...review, path: "same.md" })).resolves.toMatchObject({ text: "审查树的草稿\n" });
-    await expect(call<string>("homecli.workspaces.local.diff", { ...review, revision, path: "same.md" })).resolves.toContain("+审查树的草稿");
-    await expect(call("homecli.workspaces.local.gitHistory", { ...review, request: { kind: "history", ref: "@head", limit: 5 } })).resolves.toMatchObject({ head: reviewHead, branch: "refs/heads/review" });
+    await expect(call("homecli.workspaces.local.files.open", { ...review, path: "same.md" })).resolves.toMatchObject({
+      text: "审查树的草稿\n",
+    });
+    await expect(
+      call<string>("homecli.workspaces.local.diff", { ...review, revision, path: "same.md" }),
+    ).resolves.toContain("+审查树的草稿");
+    await expect(
+      call("homecli.workspaces.local.gitHistory", { ...review, request: { kind: "history", ref: "@head", limit: 5 } }),
+    ).resolves.toMatchObject({ head: reviewHead, branch: "refs/heads/review" });
     const write = { paths: ["same.md"], message: "reviewed", revision };
-    await expect(call("homecli.workspaces.local.commit", { ...main, ...write })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(call("homecli.workspaces.local.commit", { ...main, ...write })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
     await call("homecli.workspaces.local.commit", { ...review, ...write });
     expect(git(root, "rev-parse", "HEAD")).toBe(mainHead);
     expect(git(checkout, "show", "HEAD:same.md")).toBe("审查树的草稿");

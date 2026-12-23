@@ -8,7 +8,9 @@ import { FloatingMenu, type MenuEntry } from "../src/ui/FloatingMenu.js";
 import { Toolbar } from "../src/ui/Toolbar.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -28,7 +30,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+const key = (target: Element, name: string) =>
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 
 async function renderMenu(entries: readonly MenuEntry[]) {
   await act(() => root.render(<FloatingMenu label="更多" entries={entries} />));
@@ -40,7 +43,12 @@ const menu = () => document.querySelector<HTMLElement>("[role='menu'][aria-label
 const pointerdown = (target: Element) => target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
 
 test("更多菜单默认关闭，触发器可开关；勾选项使用 menuitemcheckbox 与 aria-checked", async () => {
-  const { trigger, items } = await renderMenu([{ label: "新建文件", run() {} }, "separator", { label: "显示隐藏文件", checked: true, run() {} }, { label: "终端与目录跟随", checked: false, run() {} }]);
+  const { trigger, items } = await renderMenu([
+    { label: "新建文件", run() {} },
+    "separator",
+    { label: "显示隐藏文件", checked: true, run() {} },
+    { label: "终端与目录跟随", checked: false, run() {} },
+  ]);
   expect(menu()).toBeNull();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(trigger.getAttribute("title")).toBe("更多");
@@ -116,7 +124,12 @@ test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，�
   const toolbar = container.querySelector("[role='toolbar']")!;
   expect(toolbar.getAttribute("aria-label")).toBe("远端文件操作");
   const buttons = [...toolbar.querySelectorAll<HTMLButtonElement>(":scope > button")];
-  const [upload, , search, more] = [buttons[0]!, buttons[1]!, buttons[2]!, toolbar.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!];
+  const [upload, , search, more] = [
+    buttons[0]!,
+    buttons[1]!,
+    buttons[2]!,
+    toolbar.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!,
+  ];
   expect([upload, search, more].map((item) => item.tabIndex)).toEqual([0, -1, -1]);
   await act(async () => upload.focus());
   await act(async () => void key(upload, "ArrowRight"));
@@ -138,7 +151,24 @@ test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，�
 test("地址栏：根目录与无历史时按钮禁用；点击空白切换为单行完整路径，Esc 取消并回到原处", async () => {
   const navigate = vi.fn(async () => true);
   const render = (props: Partial<Parameters<typeof FileAddressBar>[0]> = {}) =>
-    act(() => root.render(<FileAddressBar path="/home/wta" ready canBack={false} canForward canUp refreshDisabled={false} onBack={() => {}} onForward={() => {}} onUp={() => {}} onRefresh={() => {}} onNavigate={navigate} {...props} />));
+    act(() =>
+      root.render(
+        <FileAddressBar
+          path="/home/wta"
+          ready
+          canBack={false}
+          canForward
+          canUp
+          refreshDisabled={false}
+          onBack={() => {}}
+          onForward={() => {}}
+          onUp={() => {}}
+          onRefresh={() => {}}
+          onNavigate={navigate}
+          {...props}
+        />,
+      ),
+    );
   await render();
   const label = (name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label='${name}']`)!;
   expect(label("后退").disabled).toBe(true);
@@ -146,7 +176,11 @@ test("地址栏：根目录与无历史时按钮禁用；点击空白切换为�
   expect(label("上级").disabled).toBe(false);
   expect(label("刷新目录").title).toBe("刷新目录");
   expect(container.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/wta");
-  expect([...container.querySelectorAll("nav button:not([aria-label])")].map((item) => item.textContent)).toEqual(["/", "home", "wta"]);
+  expect([...container.querySelectorAll("nav button:not([aria-label])")].map((item) => item.textContent)).toEqual([
+    "/",
+    "home",
+    "wta",
+  ]);
   await render({ path: "/", canUp: false });
   expect(label("上级").disabled).toBe(true);
   await render();
@@ -161,7 +195,23 @@ test("地址栏：根目录与无历史时按钮禁用；点击空白切换为�
 
 test("地址栏：Enter 成功跳转后退出编辑，失败时保留输入并标记无效", async () => {
   const navigate = vi.fn(async (path: string) => path !== "/missing");
-  await act(() => root.render(<FileAddressBar path="/home/wta" ready canBack canForward canUp refreshDisabled={false} onBack={() => {}} onForward={() => {}} onUp={() => {}} onRefresh={() => {}} onNavigate={navigate} />));
+  await act(() =>
+    root.render(
+      <FileAddressBar
+        path="/home/wta"
+        ready
+        canBack
+        canForward
+        canUp
+        refreshDisabled={false}
+        onBack={() => {}}
+        onForward={() => {}}
+        onUp={() => {}}
+        onRefresh={() => {}}
+        onNavigate={navigate}
+      />,
+    ),
+  );
   const edit = async () => {
     await act(async () => container.querySelector<HTMLButtonElement>("[data-testid='files-edit-path']")!.click());
     return container.querySelector<HTMLInputElement>("input[name='address']")!;
@@ -172,7 +222,9 @@ test("地址栏：Enter 成功跳转后退出编辑，失败时保留输入并�
       setter.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await act(async () =>
+      container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+    );
   };
   let input = await edit();
   await submit(input, "/missing");
@@ -197,12 +249,22 @@ test("勾选项支持混合态：aria-checked=mixed，标记符号 aria-hidden �
     { label: "新建文件", run() {} },
   ]);
   await act(async () => trigger.click());
-  expect(items().map((item) => [item.getAttribute("aria-checked"), item.querySelector(".ssh-menu-mark")?.textContent, item.querySelector(".ssh-menu-mark")?.getAttribute("aria-hidden")])).toEqual([
+  expect(
+    items().map((item) => [
+      item.getAttribute("aria-checked"),
+      item.querySelector(".ssh-menu-mark")?.textContent,
+      item.querySelector(".ssh-menu-mark")?.getAttribute("aria-hidden"),
+    ]),
+  ).toEqual([
     ["mixed", "–", "true"],
     ["true", "✓", "true"],
     [null, "", "true"],
   ]);
-  expect(items().map((item) => item.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent)).toEqual(["终端与目录跟随", "显示隐藏文件", "新建文件"]);
+  expect(items().map((item) => item.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent)).toEqual([
+    "终端与目录跟随",
+    "显示隐藏文件",
+    "新建文件",
+  ]);
 });
 
 test("Escape 在菜单内消费，回焦触发器；外点和焦点离开也收起菜单", async () => {

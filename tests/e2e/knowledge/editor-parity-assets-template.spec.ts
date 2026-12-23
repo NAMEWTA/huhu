@@ -15,9 +15,18 @@ test("B01：在正文就地操作附件、图片和双链，支持键盘菜单",
   try {
     mkdirSync(path.join(vault, "附件"));
     writeFileSync(path.join(vault, "附件", "样本.txt"), "样本文本");
-    writeFileSync(path.join(vault, "附件", "像素.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    writeFileSync(
+      path.join(vault, "附件", "像素.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
     writeFileSync(path.join(vault, "双链目标.md"), "# 双链目标\n");
-    writeFileSync(path.join(vault, "正文.md"), '# 正文\n\n[[双链目标]]\n\n<File src="/附件/样本.txt" name="样本附件" />\n\n![像素](/附件/像素.png)\n');
+    writeFileSync(
+      path.join(vault, "正文.md"),
+      '# 正文\n\n[[双链目标]]\n\n<File src="/附件/样本.txt" name="样本附件" />\n\n![像素](/附件/像素.png)\n',
+    );
     await openKnowledge(page);
     await treeItem(page, "正文.md").click();
     const rich = page.getByTestId("markdown-editor").locator(".ProseMirror");
@@ -36,7 +45,10 @@ test("B01：在正文就地操作附件、图片和双链，支持键盘菜单",
     await menu.getByRole("menuitem", { name: "在文件树中显示" }).click();
     await expect(treeItem(page, "像素.png")).toBeVisible();
     await expect(treeItem(page, "像素.png")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "正文", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "正文", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     await page.getByRole("button", { name: "定位当前文件" }).click();
     await expect(treeItem(page, "正文.md")).toBeFocused();
@@ -128,7 +140,9 @@ test("从导入的本地模板新建笔记，保存重开后模板字节不变",
     await fileName.fill("从树创建");
     await create.click();
     await expect(treeDialog).toBeHidden();
-    await expect.poll(() => readIfPresent(path.join(vault, "目标文件夹", "从树创建.md")), { timeout: 15_000 }).toBe(initial);
+    await expect
+      .poll(() => readIfPresent(path.join(vault, "目标文件夹", "从树创建.md")), { timeout: 15_000 })
+      .toBe(initial);
     await treeItem(page, "从树创建.md").click();
     await expect(rich.getByRole("heading", { name: "模板正文", exact: true })).toBeVisible({ timeout: 15_000 });
 
@@ -151,7 +165,8 @@ test("树菜单只显示本地和祖先模板，甲的模板能从甲子目录�
     writeFileSync(path.join(vault, rootTemplate), "# 根样板\n");
     writeFileSync(path.join(vault, "甲", "甲样板.md"), markdown);
     await openKnowledge(page);
-    const folderRow = (relativePath: string) => page.getByTestId("notes-resource-tree").locator(`[data-item-path=${JSON.stringify(`${relativePath}/`)}]`);
+    const folderRow = (relativePath: string) =>
+      page.getByTestId("notes-resource-tree").locator(`[data-item-path=${JSON.stringify(`${relativePath}/`)}]`);
     const parent = folderRow("甲");
     await expect(parent).toBeVisible();
     if ((await parent.getAttribute("aria-expanded")) === "false") await parent.click();
@@ -176,7 +191,9 @@ test("树菜单只显示本地和祖先模板，甲的模板能从甲子目录�
       .and(page.getByTitle("从模板新建", { exact: true }))
       .click();
     const globalDialog = page.getByTestId("new-note-dialog");
-    await expect(globalDialog.getByLabel("内容模板", { exact: true }).getByRole("option", { name: parentTemplate, exact: true })).toBeAttached();
+    await expect(
+      globalDialog.getByLabel("内容模板", { exact: true }).getByRole("option", { name: parentTemplate, exact: true }),
+    ).toBeAttached();
     await page.keyboard.press("Escape");
     await expect(globalDialog).toBeHidden();
 

@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import { rewriteLinks } from "../src/engine/links-rewrite.js";
 
 const all = ["X.md", "A.md", "B.md", "dir/C.md", "dir/D.md", "img.png"];
-const ctx = (over: Partial<Parameters<typeof rewriteLinks>[1]> = {}, moves: [string, string][] = [["X.md", "Y.md"]]) => ({ filePath: "A.md", newFilePath: "A.md", moves: new Map(moves), allPaths: all, ...over });
+const ctx = (
+  over: Partial<Parameters<typeof rewriteLinks>[1]> = {},
+  moves: [string, string][] = [["X.md", "Y.md"]],
+) => ({ filePath: "A.md", newFilePath: "A.md", moves: new Map(moves), allPaths: all, ...over });
 
 describe("rewriteLinks", () => {
   test("ACC-KN-06：正文链接改写，代码块/行内代码不变", () => {
@@ -40,11 +43,17 @@ describe("rewriteLinks", () => {
     expect(r.text).toBe("[x](Y.md#h) ![i](img.png) [web](https://e.com/X.md) [sec](#h)");
   });
   test("本文件被移动：指向其他文件的相对链接要重算", () => {
-    const r = rewriteLinks("[b](B.md) [[B]]", ctx({ filePath: "A.md", newFilePath: "sub/A.md" }, [["A.md", "sub/A.md"]]));
+    const r = rewriteLinks(
+      "[b](B.md) [[B]]",
+      ctx({ filePath: "A.md", newFilePath: "sub/A.md" }, [["A.md", "sub/A.md"]]),
+    );
     expect(r.text).toBe("[b](../B.md) [[B]]");
   });
   test("百分号编码风格保持", () => {
-    const r = rewriteLinks("[n](%E7%AC%94%E8%AE%B0.md)", ctx({ allPaths: ["笔记.md", "A.md"] }, [["笔记.md", "归档/笔记.md"]]));
+    const r = rewriteLinks(
+      "[n](%E7%AC%94%E8%AE%B0.md)",
+      ctx({ allPaths: ["笔记.md", "A.md"] }, [["笔记.md", "归档/笔记.md"]]),
+    );
     expect(r.text).toBe(`[n](${encodeURI("归档/笔记.md")})`);
   });
 
@@ -71,8 +80,13 @@ describe("文件夹前缀改写（A10 / AR-S1）", () => {
     folderMoves: new Map([["设计/旧接口", "设计/新接口"]]),
   };
   test("[[旧/]]、[[旧/子目录/]] 与其下文件的路径链接都跟着改；带标题与别名的写法保留", () => {
-    const r = rewriteLinks("[[设计/旧接口/]] [[设计/旧接口/sub/|子]] [[设计/旧接口/说明]] [[设计/旧接口/说明.md#小节|别名]] [[设计/其他/]]", fctx);
-    expect(r.text).toBe("[[设计/新接口/]] [[设计/新接口/sub/|子]] [[设计/新接口/说明]] [[设计/新接口/说明.md#小节|别名]] [[设计/其他/]]");
+    const r = rewriteLinks(
+      "[[设计/旧接口/]] [[设计/旧接口/sub/|子]] [[设计/旧接口/说明]] [[设计/旧接口/说明.md#小节|别名]] [[设计/其他/]]",
+      fctx,
+    );
+    expect(r.text).toBe(
+      "[[设计/新接口/]] [[设计/新接口/sub/|子]] [[设计/新接口/说明]] [[设计/新接口/说明.md#小节|别名]] [[设计/其他/]]",
+    );
     expect(r.changes).toBe(4);
   });
   test("代码块内的文件夹链接不变；前缀相似但不是同一目录的不误改", () => {

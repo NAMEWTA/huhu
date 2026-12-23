@@ -1,4 +1,11 @@
-import { HomeWidgetDefinitionSchema, PluginManifestSchema, assertHomeWidgetDefinitions, defineHomeWidget, homeWidgetType, projectHomeWidget } from "@huhu/contracts";
+import {
+  HomeWidgetDefinitionSchema,
+  PluginManifestSchema,
+  assertHomeWidgetDefinitions,
+  defineHomeWidget,
+  homeWidgetType,
+  projectHomeWidget,
+} from "@huhu/contracts";
 import { ContributionRegistry, defineHomeWidgetContribution } from "@huhu/workbench";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
@@ -20,7 +27,11 @@ describe("SSH 首页小组件贡献", () => {
       defaultSize: { w: 3, h: 2 },
       maxSize: { w: 6, h: 6 },
       defaultConfig: {},
-      configSchema: { type: "object", properties: { hostId: { type: "string", minLength: 1 } }, additionalProperties: false },
+      configSchema: {
+        type: "object",
+        properties: { hostId: { type: "string", minLength: 1 } },
+        additionalProperties: false,
+      },
       capabilities: [{ name: "ssh.hosts.list", required: true }],
     });
     expect(manifest.contributes.capabilities).toContain("ssh.hosts.list");
@@ -34,7 +45,9 @@ describe("SSH 首页小组件贡献", () => {
     expect(entry?.definition).toBe(sshHostsWidget);
     expect(entry?.component).toBe(SshHomeWidget);
     expect(entry).toMatchObject(projectHomeWidget(sshHostsWidget, new Set(["ssh"]), authorized));
-    expect(registry.getSnapshot().homeWidgets).toMatchObject([{ id: "hosts", plugin: "ssh", title: "SSH 主机", order: 20, component: SshHomeWidget }]);
+    expect(registry.getSnapshot().homeWidgets).toMatchObject([
+      { id: "hosts", plugin: "ssh", title: "SSH 主机", order: 20, component: SshHomeWidget },
+    ]);
   });
 
   test.each([
@@ -99,30 +112,60 @@ describe("SSH 首页小组件贡献", () => {
     expect(sshHostsWidgetConfigSchema.parse(sshHostsWidget.defaultConfig)).toEqual({});
     expect(sshHostsWidgetConfigSchema.parse({ hostId: "host-sample1" })).toEqual({ hostId: "host-sample1" });
     expect(sshHostsWidgetConfigSchema.safeParse({ hostId: "" }).success).toBe(false);
-    expect(sshHostsWidgetConfigSchema.safeParse({ hostId: "host-sample1", capability: "ssh.connect" }).success).toBe(false);
-    expect(() => defineHomeWidget({ ...sshHostsWidget, configSchema: sshHostsWidgetConfigSchema, defaultConfig: { hostId: 1 } })).toThrow();
-    expect(HomeWidgetDefinitionSchema.safeParse({ ...sshHostsWidget, defaultSize: { w: 1, h: 2 } }).success).toBe(false);
+    expect(sshHostsWidgetConfigSchema.safeParse({ hostId: "host-sample1", capability: "ssh.connect" }).success).toBe(
+      false,
+    );
+    expect(() =>
+      defineHomeWidget({ ...sshHostsWidget, configSchema: sshHostsWidgetConfigSchema, defaultConfig: { hostId: 1 } }),
+    ).toThrow();
+    expect(HomeWidgetDefinitionSchema.safeParse({ ...sshHostsWidget, defaultSize: { w: 1, h: 2 } }).success).toBe(
+      false,
+    );
     expect(HomeWidgetDefinitionSchema.safeParse({ ...sshHostsWidget, maxSize: { w: 7, h: 6 } }).success).toBe(false);
     expect(HomeWidgetDefinitionSchema.safeParse({ ...sshHostsWidget, maxInstances: 0 }).success).toBe(false);
-    expect(HomeWidgetDefinitionSchema.safeParse({ ...sshHostsWidget, capabilities: [...sshHostsWidget.capabilities, ...sshHostsWidget.capabilities] }).success).toBe(false);
+    expect(
+      HomeWidgetDefinitionSchema.safeParse({
+        ...sshHostsWidget,
+        capabilities: [...sshHostsWidget.capabilities, ...sshHostsWidget.capabilities],
+      }).success,
+    ).toBe(false);
   });
 
   test("清单漏报、多报、重复和归属不符会被拒绝", () => {
-    const withIds = (...homeWidgets: string[]) => ({ ...manifest, contributes: { ...manifest.contributes, homeWidgets } });
+    const withIds = (...homeWidgets: string[]) => ({
+      ...manifest,
+      contributes: { ...manifest.contributes, homeWidgets },
+    });
     const registry = new ContributionRegistry();
-    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds() })).toThrow(/undeclared definitions: \[widget:ssh:hosts\]/);
-    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds("hosts", "ghost") })).toThrow(/missing definitions: \[widget:ssh:ghost\]/);
-    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds("hosts", "hosts") })).toThrow(/Duplicate home widget declaration widget:ssh:hosts/);
-    expect(() => registry.register({ homeWidgetSource: manifest })).toThrow(/missing definitions: \[widget:ssh:hosts\]/);
-    const differentOwner = defineHomeWidget({ ...sshHostsWidget, owner: "versioning", configSchema: sshHostsWidgetConfigSchema });
+    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds() })).toThrow(
+      /undeclared definitions: \[widget:ssh:hosts\]/,
+    );
+    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds("hosts", "ghost") })).toThrow(
+      /missing definitions: \[widget:ssh:ghost\]/,
+    );
+    expect(() => registry.register({ ...contributions, homeWidgetSource: withIds("hosts", "hosts") })).toThrow(
+      /Duplicate home widget declaration widget:ssh:hosts/,
+    );
+    expect(() => registry.register({ homeWidgetSource: manifest })).toThrow(
+      /missing definitions: \[widget:ssh:hosts\]/,
+    );
+    const differentOwner = defineHomeWidget({
+      ...sshHostsWidget,
+      owner: "versioning",
+      configSchema: sshHostsWidgetConfigSchema,
+    });
     expect(() => assertHomeWidgetDefinitions(manifest, [differentOwner])).toThrow(/different owner/);
-    expect(() => assertHomeWidgetDefinitions(manifest, [sshHostsWidget, sshHostsWidget])).toThrow(/Duplicate home widget definition widget:ssh:hosts/);
+    expect(() => assertHomeWidgetDefinitions(manifest, [sshHostsWidget, sshHostsWidget])).toThrow(
+      /Duplicate home widget definition widget:ssh:hosts/,
+    );
     expect(registry.getSnapshot().modules).toEqual([]);
   });
 
   test("声明无法引入外部组件，且注册拒绝 Renderer 元数据漂移", () => {
     const registry = new ContributionRegistry();
-    expect(() => registry.register({ ...contributions, homeWidgetSource: { ...manifest, origin: "external" } })).toThrow(/Untrusted home widget owner ssh/);
+    expect(() =>
+      registry.register({ ...contributions, homeWidgetSource: { ...manifest, origin: "external" } }),
+    ).toThrow(/Untrusted home widget owner ssh/);
     expect(() => registry.register({ homeWidgets: contributions.homeWidgets })).toThrow(/Missing home widget source/);
     const homeWidgets = contributions.homeWidgets.map((widget) => ({ ...widget, title: "另一个标题" }));
     expect(() => registry.register({ homeWidgetSource: manifest, homeWidgets })).toThrow(/Renderer metadata differs/);
@@ -131,7 +174,12 @@ describe("SSH 首页小组件贡献", () => {
 
   test("同批与跨批重复注册均失败，注销可安全重试", () => {
     const registry = new ContributionRegistry();
-    expect(() => registry.register({ ...contributions, homeWidgets: [...contributions.homeWidgets, ...contributions.homeWidgets] })).toThrow(/Duplicate home widget registration widget:ssh:hosts/);
+    expect(() =>
+      registry.register({
+        ...contributions,
+        homeWidgets: [...contributions.homeWidgets, ...contributions.homeWidgets],
+      }),
+    ).toThrow(/Duplicate home widget registration widget:ssh:hosts/);
     expect(registry.getSnapshot().modules).toEqual([]);
     const unregister = registry.register({ homeWidgets: contributions.homeWidgets, homeWidgetSource: manifest });
     expect(() => registry.register(contributions)).toThrow(/Duplicate home widget registration widget:ssh:hosts/);
@@ -149,11 +197,17 @@ describe("SSH 首页小组件贡献", () => {
     const registry = new ContributionRegistry();
     registry.register(contributions);
     const catalog = (grants: ReadonlySet<string>) => registry.getHomeWidgetCatalog(grants)[0];
-    expect(catalog(authorized)).toMatchObject({ status: "pending", capabilities: [{ name: "ssh.hosts.list", allowed: false }] });
+    expect(catalog(authorized)).toMatchObject({
+      status: "pending",
+      capabilities: [{ name: "ssh.hosts.list", allowed: false }],
+    });
     expect(catalog(authorized)?.component).toBeUndefined();
     registry.setEnabledPlugins(["ssh"]);
     expect(catalog(authorized)?.component).toBe(SshHomeWidget);
-    expect(catalog(new Set(["ssh.connect"]))).toMatchObject({ status: "unauthorized", capabilities: [{ name: "ssh.hosts.list", allowed: false }] });
+    expect(catalog(new Set(["ssh.connect"]))).toMatchObject({
+      status: "unauthorized",
+      capabilities: [{ name: "ssh.hosts.list", allowed: false }],
+    });
     expect(catalog(new Set())?.component).toBeUndefined();
     registry.setEnabledPlugins([]);
     expect(catalog(authorized)?.status).toBe("disabled");
@@ -184,6 +238,11 @@ describe("SSH 首页小组件贡献", () => {
     });
     registry.setEnabledPlugins([]);
     const [entry] = registry.getHomeWidgetCatalog(new Set(["sample.list"]));
-    expect(entry).toMatchObject({ widgetType: "widget:kernel:sample", status: "available", component, capabilities: [{ allowed: true }, { allowed: false }] });
+    expect(entry).toMatchObject({
+      widgetType: "widget:kernel:sample",
+      status: "available",
+      component,
+      capabilities: [{ allowed: true }, { allowed: false }],
+    });
   });
 });

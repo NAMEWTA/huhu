@@ -37,8 +37,19 @@ function useCompactHost(pages: readonly CompactPage[] | undefined, onOpenPath: (
         listPages: () =>
           pagesRef.current
             .filter((p) => MD.test(p.path))
-            .map((p) => ({ docName: docNameOf(p.path), title: p.title ?? docNameOf(p.path).split("/").at(-1) ?? p.path, size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(p.path)?.[1] ?? "md").toLowerCase() })),
-        listDocuments: () => pagesRef.current.map((p) => ({ kind: MD.test(p.path) ? ("document" as const) : ("file" as const), path: p.path, docName: docNameOf(p.path) })),
+            .map((p) => ({
+              docName: docNameOf(p.path),
+              title: p.title ?? docNameOf(p.path).split("/").at(-1) ?? p.path,
+              size: 0,
+              modified: new Date(0).toISOString(),
+              docExt: (/\.(\w+)$/.exec(p.path)?.[1] ?? "md").toLowerCase(),
+            })),
+        listDocuments: () =>
+          pagesRef.current.map((p) => ({
+            kind: MD.test(p.path) ? ("document" as const) : ("file" as const),
+            path: p.path,
+            docName: docNameOf(p.path),
+          })),
       }),
     [],
   );
@@ -65,13 +76,27 @@ export function CompactMarkdownView(props: CompactBase & { value: string }) {
   const { routes, documentHost } = useCompactHost(props.pages, props.onOpenPath);
   return (
     <OkRoot routes={routes} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
-      <RichMarkdownEditor docName={`compact-view/${props.id}`} value={props.value} onChange={() => {}} mode="read" readOnly variant="compact" />
+      <RichMarkdownEditor
+        docName={`compact-view/${props.id}`}
+        value={props.value}
+        onChange={() => {}}
+        mode="read"
+        readOnly
+        variant="compact"
+      />
     </OkRoot>
   );
 }
 
 export function CompactMarkdownInput(
-  props: CompactBase & { value: string; onChange(text: string): void; onPort?(port: RichEditorPort | null): void; placeholder?: string; ariaLabel?: string; referenceSearch?: (query: string) => readonly ReferenceCandidate[] },
+  props: CompactBase & {
+    value: string;
+    onChange(text: string): void;
+    onPort?(port: RichEditorPort | null): void;
+    placeholder?: string;
+    ariaLabel?: string;
+    referenceSearch?: (query: string) => readonly ReferenceCandidate[];
+  },
 ) {
   const { routes, documentHost } = useCompactHost(props.pages, props.onOpenPath);
   return (

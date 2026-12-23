@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { errors, ledgerBusinessDate, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import { z } from "zod";
-import { loanSchedule } from "../../domain/loans.js";
+import { loanSchedule } from "../../shared/loan-schedule.js";
 import type { BackupDecision, BackupModule } from "../../shared/backups.js";
 import { LoanDefinition, loanPeriodId } from "../../shared/loans.js";
 import { RecurringRule, recurringPlanId } from "../../shared/recurring.js";
@@ -43,7 +43,8 @@ const repayment = z.object({
 
 function fixedCadence(cron: string, date: string) {
   const [minute, hour, day, month, week, extra] = cron.trim().split(/\s+/u);
-  if (minute !== "0" || hour !== "0" || month !== "*" || extra !== undefined) throw errors.invalidInput("原 Cron 小时或月份规则需要手工重设");
+  if (minute !== "0" || hour !== "0" || month !== "*" || extra !== undefined)
+    throw errors.invalidInput("原 Cron 小时或月份规则需要手工重设");
   if (day === "*" && week === "*") return { frequency: "daily", startOn: date };
   if (day === "*" && /^[0-6]$/u.test(week ?? "")) {
     const anchor = new Date(date + "T00:00:00Z");
@@ -88,7 +89,12 @@ export function restoreHomibookCycles(
       const { currency } = account;
       const id = randomUUID();
       if (row.recurringType === "PERIODIC") {
-        if (row.type === "TRANSFER" || row.categoryCode || row.payer || (row.tags && row.tags !== "[]" && row.tags !== '["固定收支"]')) {
+        if (
+          row.type === "TRANSFER" ||
+          row.categoryCode ||
+          row.payer ||
+          (row.tags && row.tags !== "[]" && row.tags !== '["固定收支"]')
+        ) {
           throw errors.invalidInput("原固定收支包含需要手工设置的转账、分类或标签");
         }
         if (row.lastGeneratedAt) throw errors.invalidInput("原固定收支缺少逐期期次身份，请按原流水核对后建立新规则");
@@ -109,7 +115,8 @@ export function restoreHomibookCycles(
         );
         continue;
       }
-      if (!row.loanStartDate || row.loanTotalAmount == null || !row.loanInterestMethod) throw errors.invalidInput("贷款条件不完整");
+      if (!row.loanStartDate || row.loanTotalAmount == null || !row.loanInterestMethod)
+        throw errors.invalidInput("贷款条件不完整");
       const definition = LoanDefinition.parse({
         name: row.name,
         accountId: account.id,
@@ -138,13 +145,15 @@ export function restoreHomibookCycles(
           throw errors.invalidInput("原还款期次与当前精确摊还口径不一致，请参照原流水核对");
         }
         observed.add(item.number);
-        if (period.status === "GENERATED") receipts.push({ number: item.number, record: records.get(period.generatedRecordId ?? "") });
+        if (period.status === "GENERATED")
+          receipts.push({ number: item.number, record: records.get(period.generatedRecordId ?? "") });
       }
       if (!observed.size && row.lastGeneratedAt) throw errors.invalidInput("原贷款已生成流水但缺少逐期记录");
       state.loans.push({ id, bookId, definition });
       for (const { number, record } of receipts) {
         state.loanPayments.push({ loanId: id, number, recordId: record?.id ?? randomUUID() });
-        if (record) state.recordReferences.push({ kind: "occurrence", targetId: loanPeriodId(id, number), recordId: record.id });
+        if (record)
+          state.recordReferences.push({ kind: "occurrence", targetId: loanPeriodId(id, number), recordId: record.id });
         else issue("cycles", label + " · 第 " + number + " 期", "原流水缺失，可保留已入账期次事实", ["drop-link"]);
       }
     } catch (failure) {

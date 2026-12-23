@@ -28,8 +28,21 @@ export function rememberPassage(text: string, input: Selection): RememberedPassa
   const { start, end, ...context } = input;
   const quote = markdownPassageText(input.quote).trim();
   const from = bodyStart(text);
-  const span = start !== undefined && end !== undefined && start >= from && markdownPassageText(text.slice(start, end)).trim() === quote ? { start, end } : resolveRange(text, context);
-  if (!quote || span.start < bodyStart(text) || span.end > text.length || span.end - span.start > 8000 || markdownPassageText(text.slice(span.start, span.end)).trim() !== quote || !safeEvidenceText(text.slice(span.start, span.end))) {
+  const span =
+    start !== undefined &&
+    end !== undefined &&
+    start >= from &&
+    markdownPassageText(text.slice(start, end)).trim() === quote
+      ? { start, end }
+      : resolveRange(text, context);
+  if (
+    !quote ||
+    span.start < bodyStart(text) ||
+    span.end > text.length ||
+    span.end - span.start > 8000 ||
+    markdownPassageText(text.slice(span.start, span.end)).trim() !== quote ||
+    !safeEvidenceText(text.slice(span.start, span.end))
+  ) {
     throw errors.invalidInput("选区与已保存的正文不一致，请重新选择");
   }
   const anchor = capture(text, span);
@@ -47,7 +60,10 @@ export function locatePassage(text: string, anchor: RememberedPassage, sameRevis
     found.status === "orphaned" ||
     found.rewritten ||
     markdownPassageText(text.slice(found.start, found.end)) !== markdownPassageText(anchor.exact) ||
-    (anchor.repeated && ((!anchor.prefix && !anchor.suffix) || !text.slice(0, found.start).endsWith(anchor.prefix) || !text.slice(found.end).startsWith(anchor.suffix)))
+    (anchor.repeated &&
+      ((!anchor.prefix && !anchor.suffix) ||
+        !text.slice(0, found.start).endsWith(anchor.prefix) ||
+        !text.slice(found.end).startsWith(anchor.suffix)))
   ) {
     return { state: "unavailable" as const };
   }

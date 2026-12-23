@@ -13,8 +13,17 @@ const frame = "AEDE06CC851D8B9BE260EBA50A33D4C4";
 const mark = "mo11:image-unfold:22284aa7-119e-419f-b528-bfaa2beacb00";
 const beginId = (sequence_number) => ({ sequence_number, source_id: sequence_number ? 4294967296 : 0 });
 const event = (name, ph, ts, args = {}) => ({ name, ph, ts, pid, tid: pid, args });
-const timing = (name, ph, ts, args) => ({ ...event(name, ph, ts, args), cat: "devtools.timeline", id2: { local: "0x18" } });
-const stage = (name, ph, ts, local = "0x1e", args) => ({ ...event(name, ph, ts, args), tid: compositor, cat: "cc,benchmark,disabled-by-default-devtools.timeline.frame", id2: { local } });
+const timing = (name, ph, ts, args) => ({
+  ...event(name, ph, ts, args),
+  cat: "devtools.timeline",
+  id2: { local: "0x18" },
+});
+const stage = (name, ph, ts, local = "0x1e", args) => ({
+  ...event(name, ph, ts, args),
+  tid: compositor,
+  cat: "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+  id2: { local },
+});
 const submit = "SubmitCompositorFrameToPresentationCompositorFrame";
 const swap = "SwapEndToPresentationCompositorFrame";
 
@@ -34,7 +43,12 @@ function unfold() {
   return {
     input: event(mark + ":input", "I", 106198021200, { data: { callTime: 106198053471 } }),
     impl: { ...event("BeginFrame", "I", 106198051908, { ...tree }), tid: compositor },
-    scroll: { ...event("ScrollLayer", "X", 106198053053, { data: { frame, nodeId: 39, nodeName: "DIV class='hu-collapsible-header'" } }), dur: 92 },
+    scroll: {
+      ...event("ScrollLayer", "X", 106198053053, {
+        data: { frame, nodeId: 39, nodeName: "DIV class='hu-collapsible-header'" },
+      }),
+      dur: 92,
+    },
     mainFrame: event("BeginMainThreadFrame", "I", 106198053176, { layerTreeId: 2, data: { frameId: 175 } }),
     dispatch: { ...event("EventDispatch", "X", 106198053332, { data: { type: "wheel" } }), dur: 189 },
     layer: event("SetLayerTreeId", "I", 106198053548, { data: { frame, layerTreeId: 2 } }),
@@ -42,12 +56,31 @@ function unfold() {
     feedback: event(mark + ":feedback", "I", 106198054287),
     commit: { ...event("Commit", "X", 106198054509, { ...tree }), dur: 93 },
     settled: event(mark + ":settled", "I", 106198069698),
-    begin: timing("AnimationFrame", "b", 106198036346, { id, animation_frame_timing_info: { begin_frame_id: beginId(500) } }),
-    main: stage("PipelineReporter", "b", 106198051908, "0x1", { frame_reporter: { ...report, state: "STATE_NO_UPDATE_DESIRED" } }),
-    fork: stage("PipelineReporter", "b", 106198051908, "0x1e", { frame_reporter: { ...report, frame_type: "FORKED", state: "STATE_PRESENTED_ALL", display_trace_id: 4626143439931389979n } }),
+    begin: timing("AnimationFrame", "b", 106198036346, {
+      id,
+      animation_frame_timing_info: { begin_frame_id: beginId(500) },
+    }),
+    main: stage("PipelineReporter", "b", 106198051908, "0x1", {
+      frame_reporter: { ...report, state: "STATE_NO_UPDATE_DESIRED" },
+    }),
+    fork: stage("PipelineReporter", "b", 106198051908, "0x1e", {
+      frame_reporter: {
+        ...report,
+        frame_type: "FORKED",
+        state: "STATE_PRESENTED_ALL",
+        display_trace_id: 4626143439931389979n,
+      },
+    }),
     submit: stage(submit, "b", 106198053105),
     render: timing("AnimationFrame::Render", "b", 106198053536),
-    cover: event("Animation", "b", 106198053916, { data: { displayName: "hu-collapsible-cover", nodeId: 52, nodeName: "DIV class='hu-collapsible-header-cover'", state: "running" } }),
+    cover: event("Animation", "b", 106198053916, {
+      data: {
+        displayName: "hu-collapsible-cover",
+        nodeId: 52,
+        nodeName: "DIV class='hu-collapsible-header-cover'",
+        state: "running",
+      },
+    }),
     renderEnd: timing("AnimationFrame::Render", "e", 106198054480),
     frameEnd: timing("AnimationFrame", "e", 106198054480),
     swap: stage(swap, "b", 106198054563),
@@ -63,7 +96,9 @@ function measure(events, step = {}) {
   const dir = mkdtempSync(join(tmpdir(), "ux-motion-wheel-"));
   try {
     const file = join(dir, "trace.json");
-    const json = JSON.stringify({ traceEvents: Object.values(events) }, (_, value) => (typeof value === "bigint" ? JSON.rawJSON(String(value)) : value));
+    const json = JSON.stringify({ traceEvents: Object.values(events) }, (_, value) =>
+      typeof value === "bigint" ? JSON.rawJSON(String(value)) : value,
+    );
     writeFileSync(file, json);
     return summarizeUxMotionActions(file, [{ mark, inputType: "wheel", feedbackMs: 33.087, ...step }], 60)[0];
   } finally {
@@ -89,7 +124,13 @@ test("the zero-ID notification is retained but only the complete fork supplies w
   assert.equal(submit.start.ts, 106198053105);
   assert.equal(swap.end.ts, fork.end.ts);
   assert.equal(eventTiming.status, "wheel-not-event-timing");
-  assert.deepEqual(action.presentation, { observed: 1, expected: 20, missingByReason: {}, p95Ms: null, budgetMet: null });
+  assert.deepEqual(action.presentation, {
+    observed: 1,
+    expected: 20,
+    missingByReason: {},
+    p95Ms: null,
+    budgetMet: null,
+  });
 });
 
 test("image-fold keeps the explicit main presentation 16.189 ms after the partial fork, even after settled", () => {
@@ -102,7 +143,15 @@ test("image-fold keeps the explicit main presentation 16.189 ms after the partia
     event(mark + ":feedback", "I", 106197937194),
     event(mark + ":settled", "I", 106197953314),
     timing("AnimationFrame", "b", 106197920306, { id, animation_frame_timing_info: { begin_frame_id: beginId(493) } }),
-    stage("PipelineReporter", "b", 106197935246, "0x1e", { frame_reporter: { frame_sequence: 493, frame_source: 4294967296, layer_tree_host_id: 2, frame_type: "FORKED", state: "STATE_PRESENTED_PARTIAL" } }),
+    stage("PipelineReporter", "b", 106197935246, "0x1e", {
+      frame_reporter: {
+        frame_sequence: 493,
+        frame_source: 4294967296,
+        layer_tree_host_id: 2,
+        frame_type: "FORKED",
+        state: "STATE_PRESENTED_PARTIAL",
+      },
+    }),
     stage(submit, "b", 106197936043),
     timing("AnimationFrame::Render", "b", 106197936543),
     timing("AnimationFrame::Render", "e", 106197937338),
@@ -121,7 +170,8 @@ test("image-fold keeps the explicit main presentation 16.189 ms after the partia
 
 test("track reuse, interleaved stages and signed 64-bit IDs preserve the exact report", () => {
   const events = unfold();
-  events.main.args.frame_reporter.surface_frame_trace_id = events.fork.args.frame_reporter.surface_frame_trace_id = -6775454497348542635n;
+  events.main.args.frame_reporter.surface_frame_trace_id = events.fork.args.frame_reporter.surface_frame_trace_id =
+    -6775454497348542635n;
   events.fork.args.frame_reporter.display_trace_id = -6775454497348542646n;
   events.previous = stage("PipelineReporter", "b", 106198001000);
   events.previousEnd = stage("PipelineReporter", "e", 106198002000);
@@ -162,7 +212,10 @@ for (const [reason, mutate] of [
   ["conflicting layer trees", (e) => (e.extra = { ...e.layer, args: { data: { frame, layerTreeId: 3 } } })],
   ["no cover animation", (e) => delete e.cover],
   ["another commit", (e) => (e.commit.args.frameSeqId = 501)],
-  ["matching activation", (e) => (e.extra = { ...e.impl, name: "ActivateLayerTree", args: { layerTreeId: 2, frameId: 175 } })],
+  [
+    "matching activation",
+    (e) => (e.extra = { ...e.impl, name: "ActivateLayerTree", args: { layerTreeId: 2, frameId: 175 } }),
+  ],
   ["dropped frame", (e) => (e.extra = { ...e.impl, name: "DroppedFrame" })],
   ["main update", (e) => (e.main.args.frame_reporter.state = "STATE_PRESENTED_ALL")],
   ["incomplete main report", (e) => delete e.mainEnd],

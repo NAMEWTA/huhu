@@ -1,12 +1,42 @@
 import { DASHBOARD_COLUMNS, type HomeWidgetDefinition } from "@huhu/contracts";
 import { useCrossfadePaneActive, useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
-import { calcGridItemPosition, cloneLayout, GridLayout, noCompactor, type EventCallback, type Layout, type LayoutItem } from "react-grid-layout";
-import { defaultConstraints, transformStrategy, type LayoutConstraint, type PositionStrategy } from "react-grid-layout/core";
-import { cloneElement, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type TouchEvent as ReactTouchEvent } from "react";
+import {
+  calcGridItemPosition,
+  cloneLayout,
+  GridLayout,
+  noCompactor,
+  type EventCallback,
+  type Layout,
+  type LayoutItem,
+} from "react-grid-layout";
+import {
+  defaultConstraints,
+  transformStrategy,
+  type LayoutConstraint,
+  type PositionStrategy,
+} from "react-grid-layout/core";
+import {
+  cloneElement,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
 import { movePlacement, orderPlacements, samePlacement, type Placement } from "./dashboard-layout.js";
 
 export const DASHBOARD_NARROW_WIDTH = 620;
-const gridConfig = { cols: DASHBOARD_COLUMNS, maxRows: Infinity, rowHeight: 100, margin: [12, 12] as const, containerPadding: [0, 0] as const };
+const gridConfig = {
+  cols: DASHBOARD_COLUMNS,
+  maxRows: Infinity,
+  rowHeight: 100,
+  margin: [12, 12] as const,
+  containerPadding: [0, 0] as const,
+};
 const flow: PositionStrategy = { type: "absolute", scale: 1, calcStyle: () => ({ position: "relative" }) };
 
 function placement({ i, x, y, w, h }: LayoutItem): Placement {
@@ -54,20 +84,38 @@ export function DashboardGrid(props: DashboardGridProps) {
   return <DashboardGridContent {...props} editable={active && props.editable} />;
 }
 
-const DashboardGridContent = memo(function DashboardGridContent({ width, narrow, editable, items, definitionFor, onChange, onCancel, sorting, renderTile }: DashboardGridProps) {
+const DashboardGridContent = memo(function DashboardGridContent({
+  width,
+  narrow,
+  editable,
+  items,
+  definitionFor,
+  onChange,
+  onCancel,
+  sorting,
+  renderTile,
+}: DashboardGridProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<{ id: string; kind: Gesture["kind"]; drop?: LayoutItem } | null>(null);
   const interactive = editable && !narrow;
-  const sortable = useSortable({ ...sorting, ids: items.map((item) => item.instanceId), disabled: !(editable && narrow), containerRef: canvas });
+  const sortable = useSortable({
+    ...sorting,
+    ids: items.map((item) => item.instanceId),
+    disabled: !(editable && narrow),
+    containerRef: canvas,
+  });
   const children = items.map((item) => renderTile(item, narrow ? sortable.controls(item.instanceId) : undefined));
   const drop = interactive ? preview?.drop : undefined;
-  const dropPosition = drop && calcGridItemPosition({ ...gridConfig, containerWidth: width }, drop.x, drop.y, drop.w, drop.h);
+  const dropPosition =
+    drop && calcGridItemPosition({ ...gridConfig, containerWidth: width }, drop.x, drop.y, drop.w, drop.h);
   const encoded: Layout = useMemo(
     () =>
       items.map(({ instanceId, x, y, w, h }) => {
         const def = definitionFor(instanceId);
-        const size = def ? { minW: def.minSize.w, minH: def.minSize.h, maxW: def.maxSize.w, maxH: def.maxSize.h } : { isResizable: false };
+        const size = def
+          ? { minW: def.minSize.w, minH: def.minSize.h, maxW: def.maxSize.w, maxH: def.maxSize.h }
+          : { isResizable: false };
         return { i: instanceId, x, y, w, h, ...size };
       }),
     [definitionFor, items],
@@ -92,7 +140,11 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
       active.cancelled = true;
       onCancel();
       // RGL has no cancel callback. Release the active sensor through its regular stop event.
-      doc.dispatchEvent(active.touch ? new browser.TouchEvent("touchend", { changedTouches: [active.touch] }) : new browser.MouseEvent("mouseup"));
+      doc.dispatchEvent(
+        active.touch
+          ? new browser.TouchEvent("touchend", { changedTouches: [active.touch] })
+          : new browser.MouseEvent("mouseup"),
+      );
     };
     doc.addEventListener("keydown", onEscape, true);
     return () => doc.removeEventListener("keydown", onEscape, true);
@@ -132,7 +184,14 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
   function begin(kind: Gesture["kind"], item: LayoutItem | null, event: Event) {
     if (!interactive || !item) return;
     const touch = (event as TouchEvent).targetTouches?.[0] ?? (event as TouchEvent).changedTouches?.[0];
-    gesture.current = { kind, id: item.i, start: cloneLayout(encoded), ...(touch && { touch }), outside: false, cancelled: false };
+    gesture.current = {
+      kind,
+      id: item.i,
+      start: cloneLayout(encoded),
+      ...(touch && { touch }),
+      outside: false,
+      cancelled: false,
+    };
   }
 
   const refreshPreview = useCallback<EventCallback>((layout) => {
@@ -152,7 +211,8 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
       setPreview(null);
       if (!interactive || !active || active.cancelled) return;
       const original = active.start.map(placement);
-      if (original.length !== items.length || original.some((item, index) => !samePlacement(item, items[index]!))) return;
+      if (original.length !== items.length || original.some((item, index) => !samePlacement(item, items[index]!)))
+        return;
       if (active.outside) {
         onChange(undefined, active.id);
         return;
@@ -175,7 +235,11 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
         active.cancelled = true;
         onCancel();
       }
-    } else if (!interactive || !(event.target instanceof browser.Element) || !event.target.closest("[data-dashboard-drag]")) {
+    } else if (
+      !interactive ||
+      !(event.target instanceof browser.Element) ||
+      !event.target.closest("[data-dashboard-drag]")
+    ) {
       return;
     }
     // A cancelled touch never emits touchend. Also release drags interrupted before the start threshold.
@@ -183,7 +247,14 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
   }
 
   return (
-    <div ref={canvas} className="hu-dashboard-canvas" data-dashboard-narrow={narrow || undefined} data-dashboard-drop-preview={Boolean(drop) || undefined} onTouchCancel={cancelTouch} {...sortable.containerProps}>
+    <div
+      ref={canvas}
+      className="hu-dashboard-canvas"
+      data-dashboard-narrow={narrow || undefined}
+      data-dashboard-drop-preview={Boolean(drop) || undefined}
+      onTouchCancel={cancelTouch}
+      {...sortable.containerProps}
+    >
       <GridLayout
         className="hu-dashboard-grid"
         width={width}
@@ -207,14 +278,18 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
           // RGL supplies raw pointer dimensions inline while resizing. Clamp the visible tile to the projected grid size.
           if (preview.kind === "resize" && dropPosition) {
             const { width, height } = dropPosition;
-            return cloneElement(child, { style: { ...child.props.style, minWidth: width, maxWidth: width, minHeight: height, maxHeight: height } });
+            return cloneElement(child, {
+              style: { ...child.props.style, minWidth: width, maxWidth: width, minHeight: height, maxHeight: height },
+            });
           }
           // Refresh RGL's memoized active item between grid units without remounting the tile.
           return cloneElement(child);
         })}
       </GridLayout>
       {sortable.liveRegion}
-      {dropPosition && <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(dropPosition)} />}
+      {dropPosition && (
+        <div aria-hidden className="hu-dashboard-drop-preview" style={transformStrategy.calcStyle(dropPosition)} />
+      )}
     </div>
   );
 });

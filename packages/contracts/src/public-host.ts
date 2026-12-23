@@ -16,7 +16,9 @@ export const AccessKeyCreateInputSchema = AccessKeyMetadataSchema.pick({ name: t
 export type AccessKeyCreateInput = z.infer<typeof AccessKeyCreateInputSchema>;
 
 /** 创建时一次返回明文。列表使用 AccessKeyMetadataSchema。 */
-export const AccessKeyCreateResultSchema = AccessKeyMetadataSchema.pick({ id: true, purpose: true }).extend({ token: z.string().min(1) });
+export const AccessKeyCreateResultSchema = AccessKeyMetadataSchema.pick({ id: true, purpose: true }).extend({
+  token: z.string().min(1),
+});
 export type AccessKeyCreateResult = z.infer<typeof AccessKeyCreateResultSchema>;
 
 // 先限制为原始根地址，避免 URL 解析将点路径、反斜杠等归一化成合法输入。
@@ -68,7 +70,9 @@ export const PublicHostStateSchema = z.discriminatedUnion("state", [
   }),
 ]);
 export type PublicHostState = z.infer<typeof PublicHostStateSchema>;
-export const PublicHostStatusSchema = PublicHostStateSchema.and(z.object({ requested: PublicHostConfigSchema.nullable() }));
+export const PublicHostStatusSchema = PublicHostStateSchema.and(
+  z.object({ requested: PublicHostConfigSchema.nullable() }),
+);
 export type PublicHostStatus = z.infer<typeof PublicHostStatusSchema>;
 
 export const HostAccessStatusSchema = z.strictObject({
@@ -84,8 +88,16 @@ export type WorkbenchAccessKey = z.infer<typeof WorkbenchAccessKeySchema>;
 /** Prefer the address that served this browser when it belongs to the running listener. */
 export function publicHostOrigin(status: PublicHostStatus, browserOrigin?: string): string | undefined {
   if (status.state !== "running") return undefined;
-  if (browserOrigin && (status.publicOrigin === browserOrigin || status.addresses.some(({ url }) => url === browserOrigin))) return browserOrigin;
-  return status.publicOrigin ?? status.addresses.find((address) => address.interfaceName !== null)?.url ?? status.addresses[0]?.url;
+  if (
+    browserOrigin &&
+    (status.publicOrigin === browserOrigin || status.addresses.some(({ url }) => url === browserOrigin))
+  )
+    return browserOrigin;
+  return (
+    status.publicOrigin ??
+    status.addresses.find((address) => address.interfaceName !== null)?.url ??
+    status.addresses[0]?.url
+  );
 }
 
 export function webKeyLink(status: PublicHostStatus, token: string, browserOrigin?: string): string | undefined {

@@ -35,7 +35,9 @@ export function TaskFolderMenu({
   onDelete(folder: Folder): void;
 }) {
   const { folder, anchor, point } = origin;
-  const items: MenuAction[] = [{ id: "create", label: t.folderMenu.create, icon: FolderPlus, run: () => onNew(folder?.id ?? null) }];
+  const items: MenuAction[] = [
+    { id: "create", label: t.folderMenu.create, icon: FolderPlus, run: () => onNew(folder?.id ?? null) },
+  ];
   if (folder) {
     items.push(
       { id: "edit", label: t.folderMenu.edit, icon: Paintbrush, run: () => onEdit(folder) },

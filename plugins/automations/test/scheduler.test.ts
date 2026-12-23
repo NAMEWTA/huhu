@@ -6,7 +6,10 @@ describe("cron", () => {
     expect(() => validateSchedule("*/5 * * * *", "Asia/Taipei")).not.toThrow();
     expect(() => validateSchedule("not a cron", "Asia/Taipei")).toThrowError(/定时设置无效/);
     expect(() => validateSchedule("* * * * *", "Mars/Base")).toThrow();
-    expect(nextRuns("0 9 * * *", "Asia/Taipei", 2, new Date("2026-11-10T00:00:00Z"))).toEqual(["2026-11-10T01:00:00.000Z", "2026-11-11T01:00:00.000Z"]);
+    expect(nextRuns("0 9 * * *", "Asia/Taipei", 2, new Date("2026-11-10T00:00:00Z"))).toEqual([
+      "2026-11-10T01:00:00.000Z",
+      "2026-11-11T01:00:00.000Z",
+    ]);
   });
   test("ACC-AU-09 每分钟、关闭 3 小时、宽限 30 分钟：只补最近一次；超出宽限不补", () => {
     const last = new Date("2026-11-10T06:00:00Z");
@@ -15,7 +18,9 @@ describe("cron", () => {
     // 关闭更久：最近一次计划时间在宽限之外
     expect(missedRun("0 6 * * *", "UTC", last, new Date("2026-11-10T10:00:00Z"), 30)).toBeNull();
     // 宽限内
-    expect(missedRun("0 9 * * *", "UTC", last, new Date("2026-11-10T09:10:00Z"), 30)?.toISOString()).toBe("2026-11-10T09:00:00.000Z");
+    expect(missedRun("0 9 * * *", "UTC", last, new Date("2026-11-10T09:10:00Z"), 30)?.toISOString()).toBe(
+      "2026-11-10T09:00:00.000Z",
+    );
     // 从未激活 / 没有错过
     expect(missedRun("* * * * *", "UTC", null, now, 30)).toBeNull();
     expect(missedRun("0 12 * * *", "UTC", last, now, 30)).toBeNull();

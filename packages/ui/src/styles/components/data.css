@@ -152,7 +152,9 @@
   transition: opacity var(--motion-opacity-fast) var(--ease-out);
 }
 @media (hover: hover) {
-  .hu-data-table:not([data-fixed-actions]) tr:not(:hover, :focus-within) .hu-data-table-actions:not(:has(dialog[open])) {
+  .hu-data-table:not([data-fixed-actions])
+    tr:not(:hover, :focus-within)
+    .hu-data-table-actions:not(:has(dialog[open])) {
     opacity: 0;
     pointer-events: none;
   }

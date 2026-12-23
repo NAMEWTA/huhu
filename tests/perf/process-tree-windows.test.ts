@@ -6,7 +6,9 @@ import { test as nodeTest } from "node:test";
 import { join } from "node:path";
 import { WindowsTree, type WindowsRow } from "./process-tree-windows-sample.ts";
 
-const test: (name: string, body: () => void, timeout?: number) => void = process.env["VITEST"] ? (await import("vitest")).test : (name, body) => nodeTest(name, body);
+const test: (name: string, body: () => void, timeout?: number) => void = process.env["VITEST"]
+  ? (await import("vitest")).test
+  : (name, body) => nodeTest(name, body);
 
 const root = "51/133750000000000000";
 function row(id: string, parent: string | null, n: number, kind: WindowsRow["kind"] = null): WindowsRow {
@@ -103,10 +105,19 @@ Inspect-Family $state $false @((Item 10 9 200), (Item 20 10 210), (Item 30 20 11
 Inspect-Family @{ root = $null; seen = @{} } $false @((Item 10 9 300), (Item 20 10 301))
 `;
     const exe = join(process.env["SystemRoot"]!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    const result = spawnSync(exe, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(probe + "\n" + fixture, "utf16le").toString("base64")], {
-      encoding: "utf8",
-      windowsHide: true,
-    });
+    const result = spawnSync(
+      exe,
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(probe + "\n" + fixture, "utf16le").toString("base64"),
+      ],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+      },
+    );
     assert.equal(result.status, 0);
     assert.deepEqual(
       result.stdout
@@ -146,7 +157,10 @@ Inspect-Family @{ root = $null; seen = @{} } $false @((Item 10 9 300), (Item 20 
       assert.equal(run("absent", join(dir, "fixed-absent-marker.exe")).status, 127);
       for (const name of ["exit", "absent"]) {
         for (const file of readdirSync(join(dir, name))) {
-          assert.doesNotMatch(readFileSync(join(dir, name, file), "utf8"), /marker|process\.exitCode|SAMPLE_TEST|\.exe|CommandLine/i);
+          assert.doesNotMatch(
+            readFileSync(join(dir, name, file), "utf8"),
+            /marker|process\.exitCode|SAMPLE_TEST|\.exe|CommandLine/i,
+          );
         }
       }
       const summary = JSON.parse(readFileSync(join(dir, "exit", "summary.json"), "utf8"));

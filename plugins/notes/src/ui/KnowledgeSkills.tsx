@@ -1,5 +1,20 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, IconButton, MasterDetailPane, buildDiffRows, type DataTableColumn, type MasterDetailLayout } from "@huhu/ui";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  MasterDetailPane,
+  buildDiffRows,
+  type DataTableColumn,
+  type MasterDetailLayout,
+} from "@huhu/ui";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { FileText, RefreshCw, X } from "lucide-react";
 import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH } from "./KnowledgeControls.js";
@@ -10,8 +25,15 @@ type Skill = List["skills"][number];
 type Read = KnowledgeCapabilityOutput<"memory.skills.read">;
 type Export = KnowledgeCapabilityOutput<"memory.skills.export">;
 type Action = KnowledgeCapabilityInput<"memory.skills.review">["action"];
-const DraftPreview = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })));
-const states: Record<Skill["state"], string> = { draft: "待审核", approved: "已启用", rejected: "已拒绝", suspended: "已停用" };
+const DraftPreview = lazy(() =>
+  import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })),
+);
+const states: Record<Skill["state"], string> = {
+  draft: "待审核",
+  approved: "已启用",
+  rejected: "已拒绝",
+  suspended: "已停用",
+};
 const reasons: Record<NonNullable<Skill["reason"]>, string> = {
   "evidence-unavailable": "来源授权、修订或证据已不可用。",
   "evidence-changed": "来源授权已变更，请重新核对证据和批准版本。",
@@ -27,13 +49,37 @@ const diagnosticLabels: Record<Read["diagnostics"][number], string> = {
 };
 const columns: DataTableColumn<Skill>[] = [
   { id: "title", header: "技能", cell: (row) => row.title },
-  { id: "state", header: "状态", width: 96, cell: (row) => <Badge tone={row.state === "approved" ? "success" : row.state === "draft" ? "warning" : "neutral"}>{states[row.state]}</Badge> },
-  { id: "hash", header: "生效 hash", width: 132, cell: (row) => (row.state === "approved" && row.approved ? <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code> : "—") },
+  {
+    id: "state",
+    header: "状态",
+    width: 96,
+    cell: (row) => (
+      <Badge tone={row.state === "approved" ? "success" : row.state === "draft" ? "warning" : "neutral"}>
+        {states[row.state]}
+      </Badge>
+    ),
+  },
+  {
+    id: "hash",
+    header: "生效 hash",
+    width: 132,
+    cell: (row) =>
+      row.state === "approved" && row.approved ? (
+        <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code>
+      ) : (
+        "—"
+      ),
+  },
 ];
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const template = "## 适用场景\n\n## 环境与前提\n\n## 步骤\n\n## 禁用条件\n\n## 验证与成功判据\n\n## 失败案例\n";
 
-export function ProposeSkill({ presentation, reference, close, saved }: { reference: KnowledgeRef; close(): void; saved(id: string): void } & { presentation?: DialogPresentation }) {
+export function ProposeSkill({
+  presentation,
+  reference,
+  close,
+  saved,
+}: { reference: KnowledgeRef; close(): void; saved(id: string): void } & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const id = useId();
   const [title, setTitle] = useState("");
@@ -45,7 +91,11 @@ export function ProposeSkill({ presentation, reference, close, saved }: { refere
     setBusy(true);
     setError("");
     try {
-      const result = await api.call<KnowledgeCapabilityOutput<"memory.skills.propose">>("memory.skills.propose", { experienceRef: reference, title, draft }, { write: true });
+      const result = await api.call<KnowledgeCapabilityOutput<"memory.skills.propose">>(
+        "memory.skills.propose",
+        { experienceRef: reference, title, draft },
+        { write: true },
+      );
       saved(result.skillId);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -82,18 +132,42 @@ export function ProposeSkill({ presentation, reference, close, saved }: { refere
         }}
       >
         <Field label="技能名称" htmlFor={id + "-title"}>
-          <input id={id + "-title"} className="hu-input" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} />
+          <input
+            id={id + "-title"}
+            className="hu-input"
+            required
+            maxLength={120}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
         </Field>
         <Field label="技能 Markdown" htmlFor={id + "-draft"}>
           <p id={id + "-help"}>写明实际验证结果，移除凭据和私人原句。审批通过后，获准的 Agent 才能读取。</p>
-          <textarea id={id + "-draft"} aria-describedby={id + "-help"} className="hu-input" rows={13} required maxLength={24000} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <textarea
+            id={id + "-draft"}
+            aria-describedby={id + "-help"}
+            className="hu-input"
+            rows={13}
+            required
+            maxLength={24000}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
         </Field>
       </form>
     </Dialog>
   );
 }
 
-export function KnowledgeSkillsPanel({ writable, selected, select }: { writable: boolean; selected: string | undefined; select(id: string | undefined): void }) {
+export function KnowledgeSkillsPanel({
+  writable,
+  selected,
+  select,
+}: {
+  writable: boolean;
+  selected: string | undefined;
+  select(id: string | undefined): void;
+}) {
   const api = useEngine();
   const cache = useQueryClient();
   const [cursor, setCursor] = useState<string>();
@@ -117,7 +191,10 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
       open={!!selected}
       onBack={() => select(undefined)}
       backLabel="技能列表"
-      resolveReturnFocus={() => listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ?? listRef.current?.querySelector<HTMLElement>("button")}
+      resolveReturnFocus={() =>
+        listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ??
+        listRef.current?.querySelector<HTMLElement>("button")
+      }
       onLayoutChange={setLayout}
       testId="knowledge-skills-pane"
       master={
@@ -152,7 +229,14 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
       }
       detail={
         selected ? (
-          <SkillDetails key={selected} skillId={selected} entry={list.error ? undefined : list.data?.skills.find((row) => row.skillId === selected)} writable={writable} close={() => select(undefined)} showClose={layout === "split"} />
+          <SkillDetails
+            key={selected}
+            skillId={selected}
+            entry={list.error ? undefined : list.data?.skills.find((row) => row.skillId === selected)}
+            writable={writable}
+            close={() => select(undefined)}
+            showClose={layout === "split"}
+          />
         ) : (
           <div className="notes-kn-empty">
             <EmptyState icon={FileText} title="选择一项技能查看审核详情" />
@@ -163,7 +247,19 @@ export function KnowledgeSkillsPanel({ writable, selected, select }: { writable:
   );
 }
 
-function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId: string; entry?: Skill | undefined; writable: boolean; close(): void; showClose: boolean }) {
+function SkillDetails({
+  skillId,
+  entry,
+  writable,
+  close,
+  showClose,
+}: {
+  skillId: string;
+  entry?: Skill | undefined;
+  writable: boolean;
+  close(): void;
+  showClose: boolean;
+}) {
   const api = useEngine();
   const cache = useQueryClient();
   const id = useId();
@@ -180,7 +276,13 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
   const changed = edit !== undefined && edit.text !== reviewDraft?.content;
   const diff = useMemo(() => {
     const current = reviewDraft?.content;
-    if (!approved?.content || current === undefined || row?.state !== "approved" || approved.contentHash !== row.approved?.contentHash) return;
+    if (
+      !approved?.content ||
+      current === undefined ||
+      row?.state !== "approved" ||
+      approved.contentHash !== row.approved?.contentHash
+    )
+      return;
     try {
       const { unified } = buildDiffRows(approved.content, current);
       return unified
@@ -206,7 +308,11 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
     setNotice("");
     try {
       if (action === "compare") {
-        const version = await api.call<Read>("memory.skills.read", { skillId, edition: "active", revision: row.approved?.revision });
+        const version = await api.call<Read>("memory.skills.read", {
+          skillId,
+          edition: "active",
+          revision: row.approved?.revision,
+        });
         setApproved(version);
       } else if (action === "export" && row.approved) {
         const output = await api.call<Export>("memory.skills.export", { skillId, ...row.approved });
@@ -235,7 +341,8 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
             },
             { write: true },
           );
-        } else await api.call("memory.skills.review", { skillId, expectedRevision, contentHash, action }, { write: true });
+        } else
+          await api.call("memory.skills.review", { skillId, expectedRevision, contentHash, action }, { write: true });
         setEdit(undefined);
         setApproved(undefined);
         await cache.invalidateQueries({ queryKey: [api.vaultId, "memory.skills.list"] });
@@ -254,7 +361,9 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
   if (!row)
     return (
       <section className="notes-kn-detail" aria-label="技能审核详情" tabIndex={-1} data-detail-focus>
-        <header className="notes-kn-detail-head">{showClose && <IconButton icon={X} label="关闭技能详情" onClick={close} />}</header>
+        <header className="notes-kn-detail-head">
+          {showClose && <IconButton icon={X} label="关闭技能详情" onClick={close} />}
+        </header>
         <p role={details.error ? "alert" : "status"}>{details.error ? errorMessage(details.error) : "加载技能…"}</p>
       </section>
     );
@@ -283,7 +392,8 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
         )}
         {row.approved && (
           <p>
-            批准版本 {row.approved.revision} · <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code>
+            批准版本 {row.approved.revision} ·{" "}
+            <code title={row.approved.contentHash}>{row.approved.contentHash.slice(0, 12)}</code>
           </p>
         )}
         {reviewDraft && <p>许可证 {reviewDraft.license ?? "未声明"}</p>}
@@ -295,7 +405,9 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
                 onClick={() => {
                   setEvidence(undefined);
                   setError("");
-                  void api.call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref }).then(setEvidence, (failure) => setError(errorMessage(failure)));
+                  void api
+                    .call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref })
+                    .then(setEvidence, (failure) => setError(errorMessage(failure)));
                 }}
               >
                 打开证据 {index + 1}
@@ -313,7 +425,9 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
         {writable && reviewDraft && (
           <section className="notes-kn-card">
             <h4>敏感信息与结构检查</h4>
-            {!reviewDraft.diagnostics.includes("sensitive-data") && <p>自动检查未发现常见凭据格式。批准前请核对私人内容。</p>}
+            {!reviewDraft.diagnostics.includes("sensitive-data") && (
+              <p>自动检查未发现常见凭据格式。批准前请核对私人内容。</p>
+            )}
             {reviewDraft.diagnostics.map((item) => (
               <p key={item}>{diagnosticLabels[item]}</p>
             ))}

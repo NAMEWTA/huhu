@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   CAPABILITY_AVAILABILITIES,
@@ -23,8 +23,21 @@ import {
   type ToolAccessResources,
 } from "@huhu/contracts";
 import { z } from "zod";
-import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type CapabilityDefinition, type CapabilityRegistry } from "./define.js";
-import { activeSshManagementGrant, sshManagementChanges, toolResourceChanges, toolResourceIds, toolSelection, type ExposureStore } from "../exposure.js";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  type CapabilityContext,
+  type CapabilityDefinition,
+  type CapabilityRegistry,
+} from "./define.js";
+import {
+  activeSshManagementGrant,
+  sshManagementChanges,
+  toolResourceChanges,
+  toolResourceIds,
+  toolSelection,
+  type ExposureStore,
+} from "../exposure.js";
 import { auditRecordSchema, type AuditRecord } from "../gateway-audit.js";
 import type { GatewayTokens } from "../gateway-tokens.js";
 import type { PluginManager } from "../plugin-manager.js";
@@ -32,7 +45,10 @@ import type { PluginPreferences } from "../plugin-preferences.js";
 import type { ExternalPlugins } from "../plugins/external.js";
 
 /** Kernel tools are bound for the life of a Vault. Declare their metadata from the same definition as the handler. */
-export function registerKernelCapability<I, O>(registry: CapabilityRegistry, definition: CapabilityDefinition<I, O> & { risk?: CapabilityRisk; title?: string }): () => void {
+export function registerKernelCapability<I, O>(
+  registry: CapabilityRegistry,
+  definition: CapabilityDefinition<I, O> & { risk?: CapabilityRisk; title?: string },
+): () => void {
   const { handler, risk = "normal", title = definition.name, ...contract } = definition;
   const descriptor = defineCapabilityDescriptor({ ...contract, title, description: title, risk });
   registry.declareDescriptors("kernel", [descriptor]);
@@ -50,7 +66,9 @@ const pluginConfirmation = z.strictObject({
 });
 
 function publicPluginStatus(caller: string, { error, contentDigest, ...status }: PluginStatus): PluginStatus {
-  return isWorkbenchCaller(caller) ? { ...status, ...(error && { error }), ...(contentDigest && { contentDigest }) } : status;
+  return isWorkbenchCaller(caller)
+    ? { ...status, ...(error && { error }), ...(contentDigest && { contentDigest }) }
+    : status;
 }
 
 function matchesConfirmation(actual: readonly string[], confirmation: readonly string[] = []): boolean {
@@ -65,7 +83,10 @@ const unavailableReasons = {
 };
 
 const policyChanges = z.array(z.strictObject({ capability: z.string().min(1), exposed: z.boolean() })).max(1000);
-const policySelection = z.strictObject({ changes: policyChanges.default([]), resources: ToolAccessResourcesSchema.optional() });
+const policySelection = z.strictObject({
+  changes: policyChanges.default([]),
+  resources: ToolAccessResourcesSchema.optional(),
+});
 const policyRevision = z.int().nonnegative();
 const catalogRevision = z.string().regex(/^[a-f0-9]{64}$/);
 const policyTarget = z.strictObject({
@@ -98,7 +119,11 @@ export function registerSystemCapabilities(
   external?: Pick<ExternalPlugins, "admission" | "contentDigest" | "trust">,
 ): () => void {
   const toolKeys = () => gateway?.tokens.list().filter(({ purpose }) => purpose === "tool") ?? [];
-  const availabilityOf = (owner: string | undefined, handlerBound: boolean, declared: boolean): CapabilityAvailability | "not-found" => {
+  const availabilityOf = (
+    owner: string | undefined,
+    handlerBound: boolean,
+    declared: boolean,
+  ): CapabilityAvailability | "not-found" => {
     if (!owner) return "not-found";
     if (plugins.isEnabled(owner)) return handlerBound ? "active" : "handler-missing";
     if (declared && plugins.isAwaitingActivation(owner)) return "active";
@@ -116,7 +141,18 @@ export function registerSystemCapabilities(
           const cap = descriptor ?? handler;
           const availability = availabilityOf(cap?.plugin, !!handler, !!descriptor);
           if (!cap?.exposable || availability === "not-found") return [];
-          return [[name, { cap, availability, title: descriptor?.title ?? name, risk: descriptor?.risk ?? (cap.scope === "read" ? "normal" : "high"), individualExposure: descriptor?.individualExposure }]] as const;
+          return [
+            [
+              name,
+              {
+                cap,
+                availability,
+                title: descriptor?.title ?? name,
+                risk: descriptor?.risk ?? (cap.scope === "read" ? "normal" : "high"),
+                individualExposure: descriptor?.individualExposure,
+              },
+            ],
+          ] as const;
         }),
     );
     const identity = [...entries].map(([name, { cap, availability, risk, title, individualExposure }]) => [
@@ -136,18 +172,24 @@ export function registerSystemCapabilities(
     const changes = new Map<string, boolean>();
     for (const { capability, exposed } of raw) {
       if (!entries.has(capability)) throw errors.invalidInput(`${capability} 不在可开放的工具目录中`);
-      if (changes.has(capability) && changes.get(capability) !== exposed) throw errors.invalidInput(`${capability} 有冲突的开放选择`);
+      if (changes.has(capability) && changes.get(capability) !== exposed)
+        throw errors.invalidInput(`${capability} 有冲突的开放选择`);
       changes.set(capability, exposed);
     }
     if (changes.size > 1) {
       for (const [capability, exposed] of changes) {
-        if (exposed && entries.get(capability)?.individualExposure) throw errors.invalidInput(`${capability} 只能逐项开放`);
+        if (exposed && entries.get(capability)?.individualExposure)
+          throw errors.invalidInput(`${capability} 只能逐项开放`);
       }
     }
     return [...changes].map(([capability, exposed]) => ({ capability, exposed }));
   }
 
-  function checkResourceSelection(caller: string, resources: ToolAccessResources | undefined, policy: Parameters<typeof toolResourceChanges>[0]) {
+  function checkResourceSelection(
+    caller: string,
+    resources: ToolAccessResources | undefined,
+    policy: Parameters<typeof toolResourceChanges>[0],
+  ) {
     if (caller !== "desktop" && resources?.["knowledge.scopes"]) throw errors.permissionDenied("知识资源授权");
     if (caller !== "desktop" && resources?.["ssh.management"]) throw errors.permissionDenied("SSH 配置管理授权");
     const grants = sshManagementChanges(policy, resources)?.added.filter(({ subject }) => subject !== "cli");
@@ -156,12 +198,17 @@ export function registerSystemCapabilities(
       if (grants.some(({ subject }) => !subjects.has(subject))) throw errors.invalidInput("SSH 管理授权主体不存在");
     }
     for (const { group, added } of toolResourceChanges(policy, resources)) {
-      if (added.length && !gateway?.resourceValidators?.[group]?.(added)) throw errors.invalidInput(`资源组 ${group} 包含不存在的对象`);
+      if (added.length && !gateway?.resourceValidators?.[group]?.(added))
+        throw errors.invalidInput(`资源组 ${group} 包含不存在的对象`);
     }
   }
 
   let pluginChanges: Promise<unknown> = Promise.resolve();
-  const changeSelection = (context: CapabilityContext, choice: boolean | null, confirmation: z.infer<typeof pluginConfirmation>) => {
+  const changeSelection = (
+    context: CapabilityContext,
+    choice: boolean | null,
+    confirmation: z.infer<typeof pluginConfirmation>,
+  ) => {
     const run = pluginChanges.then(async () => {
       context.signal.throwIfAborted();
       context.assertCapabilityCurrent?.();
@@ -176,22 +223,34 @@ export function registerSystemCapabilities(
       if (!workbench && [...plan.affected].some((pluginId) => plugins.status(pluginId)?.origin === "external")) {
         throw errors.permissionDenied("外部入口只能启停内置插件");
       }
-      if ((!workbench || expectedVersion !== undefined) && expectedVersion !== target.version) throw errors.versionConflict(target.version);
+      if ((!workbench || expectedVersion !== undefined) && expectedVersion !== target.version)
+        throw errors.versionConflict(target.version);
       const { alsoEnabled, alsoDisabled } = plan;
-      if (!matchesConfirmation(alsoEnabled, confirmation.alsoEnabled) || !matchesConfirmation(alsoDisabled, confirmation.alsoDisabled)) {
-        throw new HuhuError("INVALID_INPUT", "应确认连带启停的插件集合", { details: { reason: "dependency-confirmation", alsoEnabled, alsoDisabled } });
+      if (
+        !matchesConfirmation(alsoEnabled, confirmation.alsoEnabled) ||
+        !matchesConfirmation(alsoDisabled, confirmation.alsoDisabled)
+      ) {
+        throw new HuhuError("INVALID_INPUT", "应确认连带启停的插件集合", {
+          details: { reason: "dependency-confirmation", alsoEnabled, alsoDisabled },
+        });
       }
       const admission = plan.enabled && target.origin === "external" ? external?.admission(id) : null;
       const requiresTrust = admission === "untrusted" || admission === "hash-mismatch";
       if (requiresTrust || trustContent !== undefined) {
-        if (!workbench || !external || !plan.enabled || target.origin !== "external") throw errors.permissionDenied("确认外部插件内容");
+        if (!workbench || !external || !plan.enabled || target.origin !== "external")
+          throw errors.permissionDenied("确认外部插件内容");
         const digest = external.contentDigest(id);
         if (trustContent !== undefined && digest !== trustContent) throw errors.versionConflict(digest ?? "");
         if (!digest || trustContent === undefined) {
-          throw new HuhuError("INVALID_INPUT", "请确认当前外部插件内容", { details: { reason: admission ?? "untrusted" } });
+          throw new HuhuError("INVALID_INPUT", "请确认当前外部插件内容", {
+            details: { reason: admission ?? "untrusted" },
+          });
         }
       }
-      const changes = new Map<string, boolean | null>([[id, choice], ...alsoEnabled.map((dep) => [dep, true] as const)]);
+      const changes = new Map<string, boolean | null>([
+        [id, choice],
+        ...alsoEnabled.map((dep) => [dep, true] as const),
+      ]);
       await preferences.update(changes);
       try {
         if (trustContent !== undefined) await external!.trust(id, trustContent);
@@ -205,7 +264,11 @@ export function registerSystemCapabilities(
       }
       for (const pluginId of plan.affected) {
         const error = plugins.cleanupError(pluginId);
-        if (error) throw new HuhuError(error.code, `插件未接单，尚无法确认设备资源已清理。${error.message}`, { retryable: false, details: { outcome: "unknown", runtimeState: "inactive", pluginId } });
+        if (error)
+          throw new HuhuError(error.code, `插件未接单，尚无法确认设备资源已清理。${error.message}`, {
+            retryable: false,
+            details: { outcome: "unknown", runtimeState: "inactive", pluginId },
+          });
       }
       const status = plugins.status(id);
       if (!status) throw errors.notFound("插件");
@@ -267,7 +330,12 @@ export function registerSystemCapabilities(
       exposable: true,
       defaultExposed: false,
       input: z.object({}),
-      output: z.object({ mcp: GatewayMcpStatusSchema, tokens: z.number(), toolAccess: ToolAccessSnapshotSchema, canManageToolPolicy: z.boolean() }),
+      output: z.object({
+        mcp: GatewayMcpStatusSchema,
+        tokens: z.number(),
+        toolAccess: ToolAccessSnapshotSchema,
+        canManageToolPolicy: z.boolean(),
+      }),
       handler: ({ caller }) => {
         const policy = exposure.snapshot();
         const toolAccess =
@@ -276,10 +344,17 @@ export function registerSystemCapabilities(
                 state: policy.state,
                 revision: policy.revision,
                 choices: policy.choices,
-                ...(isWorkbenchCaller(caller) && policy.resources?.["ssh.hosts"] && { resources: { "ssh.hosts": policy.resources["ssh.hosts"] } }),
+                ...(isWorkbenchCaller(caller) &&
+                  policy.resources?.["ssh.hosts"] && { resources: { "ssh.hosts": policy.resources["ssh.hosts"] } }),
               }
             : policy;
-        const mcp = gateway?.mcp?.status() ?? { enabled: false, url: null, activePort: null, configuredPort: null, restartRequired: false };
+        const mcp = gateway?.mcp?.status() ?? {
+          enabled: false,
+          url: null,
+          activePort: null,
+          configuredPort: null,
+          restartRequired: false,
+        };
         return { mcp, tokens: toolKeys().length, toolAccess, canManageToolPolicy: caller === "desktop" };
       },
     }),
@@ -323,22 +398,47 @@ export function registerSystemCapabilities(
       scope: "read",
       exposable: true,
       defaultExposed: false,
-      input: policySelection.extend({ expectedRevision: policyRevision.optional(), catalogRevision: catalogRevision.optional() }),
-      output: z.strictObject({ revision: policyRevision, catalogRevision, targets: z.array(policyTarget), resources: ToolAccessResourcesSchema.optional() }),
+      input: policySelection.extend({
+        expectedRevision: policyRevision.optional(),
+        catalogRevision: catalogRevision.optional(),
+      }),
+      output: z.strictObject({
+        revision: policyRevision,
+        catalogRevision,
+        targets: z.array(policyTarget),
+        resources: ToolAccessResourcesSchema.optional(),
+      }),
       handler: ({ caller }, { changes, resources, expectedRevision, catalogRevision: expectedCatalog }) => {
-        if ((resources && !isWorkbenchCaller(caller)) || (caller.startsWith("web:") && (!resources || changes.length))) throw errors.permissionDenied("预览工具开放策略");
+        if ((resources && !isWorkbenchCaller(caller)) || (caller.startsWith("web:") && (!resources || changes.length)))
+          throw errors.permissionDenied("预览工具开放策略");
         if (!changes.length && !resources) throw errors.invalidInput("需要选择工具或资源");
         const policy = exposure.snapshot();
         if (policy.state === "error") throw errors.invalidInput(policy.message, { reason: policy.reason });
         const current = catalog();
-        if (expectedRevision !== undefined && expectedRevision !== policy.revision) throw errors.versionConflict(String(policy.revision));
-        if (expectedCatalog !== undefined && expectedCatalog !== current.revision) throw errors.versionConflict(current.revision);
+        if (expectedRevision !== undefined && expectedRevision !== policy.revision)
+          throw errors.versionConflict(String(policy.revision));
+        if (expectedCatalog !== undefined && expectedCatalog !== current.revision)
+          throw errors.versionConflict(current.revision);
         checkResourceSelection(caller, resources, policy);
         const targets = verifiedChanges(changes, current.entries).map(({ capability, exposed }) => {
           const { cap, availability, risk, title } = current.entries.get(capability)!;
-          return { capability, exposed, plugin: cap.plugin, scope: cap.scope, availability, risk, title, selected: toolSelection(policy, capability) };
+          return {
+            capability,
+            exposed,
+            plugin: cap.plugin,
+            scope: cap.scope,
+            availability,
+            risk,
+            title,
+            selected: toolSelection(policy, capability),
+          };
         });
-        return { revision: policy.revision, catalogRevision: current.revision, targets, ...(resources && { resources }) };
+        return {
+          revision: policy.revision,
+          catalogRevision: current.revision,
+          targets,
+          ...(resources && { resources }),
+        };
       },
     }),
     registerKernelCapability(registry, {
@@ -352,7 +452,8 @@ export function registerSystemCapabilities(
       output: z.strictObject({ revision: policyRevision, changed: z.boolean() }),
       handler: async ({ caller }, input) => {
         const { resources } = input;
-        if (!isWorkbenchCaller(caller) || (caller !== "desktop" && (!resources || input.changes.length))) throw errors.permissionDenied("更新工具开放策略");
+        if (!isWorkbenchCaller(caller) || (caller !== "desktop" && (!resources || input.changes.length)))
+          throw errors.permissionDenied("更新工具开放策略");
         if (!input.changes.length && !resources) throw errors.invalidInput("需要选择工具或资源");
         const current = catalog();
         const assertCatalog = (revision: string) => {
@@ -386,7 +487,9 @@ export function registerSystemCapabilities(
         const records = (gateway?.audit?.list() ?? []).slice().reverse();
         if (isWorkbenchCaller(caller)) return records;
         const policy = exposure.snapshot();
-        return records.filter(({ capability }) => registry.get(capability)?.exposable && toolSelection(policy, capability) === true);
+        return records.filter(
+          ({ capability }) => registry.get(capability)?.exposable && toolSelection(policy, capability) === true,
+        );
       },
     }),
     registerKernelCapability(registry, {
@@ -412,7 +515,9 @@ export function registerSystemCapabilities(
         found: z.boolean(),
         scope: z.enum(CAPABILITY_SCOPES).nullable(),
         availability: z.enum([...CAPABILITY_AVAILABILITIES, "not-found"]),
-        identities: z.array(z.object({ identity: z.enum(["cli", "mcp", "http"]), allowed: z.boolean(), reason: z.string() })),
+        identities: z.array(
+          z.object({ identity: z.enum(["cli", "mcp", "http"]), allowed: z.boolean(), reason: z.string() }),
+        ),
       }),
       handler: (_c, i) => {
         const handler = registry.get(i.capability);
@@ -425,11 +530,19 @@ export function registerSystemCapabilities(
           if (!cap) return { allowed: false, reason: unavailableReasons["handler-missing"] };
           if (!cap.exposable) return { allowed: false, reason: "该能力永不对外开放" };
           if (policy.state === "error") return { allowed: false, reason: policy.message };
-          if (toolSelection(policy, cap.name) !== true) return { allowed: false, reason: "尚未开放：先在上面打开它的开关" };
-          const managesSsh = identity === "cli" && cap.resourceGuarded === "ssh.hosts" && activeSshManagementGrant(policy, identity);
-          if (cap.resourceGuarded && !managesSsh && !toolResourceIds(policy, cap.resourceGuarded).length) return { allowed: false, reason: "尚未选择此能力所需的授权资源" };
-          if (identity === "mcp" && gateway?.mcp?.status().enabled !== true) return { allowed: false, reason: "MCP 服务已关闭" };
-          const requirement = cap.externalIntentRequired ? "（需要持久意图键）" : cap.scope === "write" || cap.scope === "execute" ? "（需要幂等键）" : "";
+          if (toolSelection(policy, cap.name) !== true)
+            return { allowed: false, reason: "尚未开放：先在上面打开它的开关" };
+          const managesSsh =
+            identity === "cli" && cap.resourceGuarded === "ssh.hosts" && activeSshManagementGrant(policy, identity);
+          if (cap.resourceGuarded && !managesSsh && !toolResourceIds(policy, cap.resourceGuarded).length)
+            return { allowed: false, reason: "尚未选择此能力所需的授权资源" };
+          if (identity === "mcp" && gateway?.mcp?.status().enabled !== true)
+            return { allowed: false, reason: "MCP 服务已关闭" };
+          const requirement = cap.externalIntentRequired
+            ? "（需要持久意图键）"
+            : cap.scope === "write" || cap.scope === "execute"
+              ? "（需要幂等键）"
+              : "";
           return { allowed: true, reason: `允许调用${requirement}` };
         };
         return {
@@ -484,11 +597,19 @@ export function registerSystemCapabilities(
 }
 
 import { PlanOccurrenceLinkSchema, SettingsSchema, mergeSettings, type Settings } from "@huhu/contracts";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Notification, NotificationStore } from "../notifications.js";
 
-const NotificationDto = z.object({ id: z.string(), title: z.string(), module: z.string(), body: z.string().optional(), occurrence: PlanOccurrenceLinkSchema.optional(), at: z.string(), read: z.boolean() });
+const NotificationDto = z.object({
+  id: z.string(),
+  title: z.string(),
+  module: z.string(),
+  body: z.string().optional(),
+  occurrence: PlanOccurrenceLinkSchema.optional(),
+  at: z.string(),
+  read: z.boolean(),
+});
 const notificationIds = z.array(z.string().min(1)).max(1000);
 const revisionHash = z.string().regex(/^[a-f0-9]{64}$/);
 const SettingsView = SettingsSchema.extend({ revision: revisionHash.optional() });
@@ -542,8 +663,32 @@ export function readSettingsZoneChangedAt(settingsFile: string): string | undefi
   return readSettingsState(settingsFile).zoneChangedAt;
 }
 
+// 在同一次同步调用中完成版本检查后的落盘，损坏的原件先保留副本。
+export function writeStateJson(file: string, value: unknown, now: () => number = Date.now): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  if (existsSync(file)) {
+    try {
+      JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      copyFileSync(file, `${file}.corrupt-${now()}`);
+    }
+  }
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(value, null, 2), { flag: "wx", flush: true, mode: 0o600 });
+    renameSync(tmp, file);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+
 /** Register the per-Vault notification and settings tools. */
-export function registerNotificationAndSettings(registry: CapabilityRegistry, store: NotificationStore, settingsFile: string, onSettingsChanged?: (zoneChanged: boolean) => void): () => void {
+export function registerNotificationAndSettings(
+  registry: CapabilityRegistry,
+  store: NotificationStore,
+  settingsFile: string,
+  onSettingsChanged?: (zoneChanged: boolean) => void,
+): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
   const read = (): Settings => readSettingsFile(settingsFile);
   function checkNotificationIds(ids: string[], readOnly = false): void {
@@ -564,7 +709,10 @@ export function registerNotificationAndSettings(registry: CapabilityRegistry, st
       input: z.object({ unreadOnly: z.boolean().optional(), module: z.string().optional() }),
       output: z.array(NotificationDto),
       handler: ({ caller }, i) => {
-        const items = store.list({ ...(i.unreadOnly ? { unreadOnly: true } : {}), ...(i.module ? { module: i.module } : {}) });
+        const items = store.list({
+          ...(i.unreadOnly ? { unreadOnly: true } : {}),
+          ...(i.module ? { module: i.module } : {}),
+        });
         return isWorkbenchCaller(caller) ? items : items.filter(visibleNotification).map(withoutOccurrence);
       },
     }),
@@ -642,19 +790,8 @@ export function registerNotificationAndSettings(registry: CapabilityRegistry, st
         }
         const next = mergeSettings(current, i.patch);
         const zoneChanged = current.dateTime.zone !== next.dateTime.zone;
-        mkdirSync(path.dirname(settingsFile), { recursive: true });
-        // 现有文件无法解析：覆盖前先留一份副本，用户的原始设置不会因一次保存而消失
-        if (existsSync(settingsFile)) {
-          try {
-            JSON.parse(readFileSync(settingsFile, "utf8"));
-          } catch {
-            copyFileSync(settingsFile, `${settingsFile}.corrupt-${Date.now()}`);
-          }
-        }
-        const tmpFile = `${settingsFile}.${process.pid}.tmp`; // 先写临时文件再改名：读取方永远看不到写到一半的文件
         const nextBoundary = zoneChanged ? new Date().toISOString() : zoneChangedAt;
-        writeFileSync(tmpFile, JSON.stringify({ ...next, zoneChangedAt: nextBoundary }, null, 2));
-        renameSync(tmpFile, settingsFile);
+        writeStateJson(settingsFile, { ...next, zoneChangedAt: nextBoundary });
         if (!isDeepStrictEqual(current, next)) onSettingsChanged?.(zoneChanged);
         return workbench ? next : publicSettings(next);
       },

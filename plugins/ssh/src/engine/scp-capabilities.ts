@@ -65,15 +65,28 @@ export function registerScp(api: HuhuApi, sessions: FileSessions, manager: SshMa
     const current = source(caller, fileSessionId, signal);
     const client = current.getClient();
     try {
-      const result = await captureSshCommand(client, command, AbortSignal.any([current.signal, AbortSignal.timeout(5000)]), 4096);
+      const result = await captureSshCommand(
+        client,
+        command,
+        AbortSignal.any([current.signal, AbortSignal.timeout(5000)]),
+        4096,
+      );
       return { available: result.code === 0 };
     } catch {
       signal.throwIfAborted();
       return { available: false };
     }
   }
-  api.defineCapability(bindCapability(sshScpDescriptors.scpDownloadSupport, ({ caller, signal }, { fileSessionId }) => available(caller, signal, fileSessionId, "command -v scp >/dev/null 2>&1")));
-  api.defineCapability(bindCapability(sshScpDescriptors.scpUploadSupport, ({ caller, signal }, { fileSessionId }) => available(caller, signal, fileSessionId, scpUploadProbe)));
+  api.defineCapability(
+    bindCapability(sshScpDescriptors.scpDownloadSupport, ({ caller, signal }, { fileSessionId }) =>
+      available(caller, signal, fileSessionId, "command -v scp >/dev/null 2>&1"),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshScpDescriptors.scpUploadSupport, ({ caller, signal }, { fileSessionId }) =>
+      available(caller, signal, fileSessionId, scpUploadProbe),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshScpDescriptors.scpDownload, ({ caller, signal }, { fileSessionId, remote, local }) => {
       const current = source(caller, fileSessionId, signal);

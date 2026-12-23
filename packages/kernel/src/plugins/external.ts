@@ -1,6 +1,19 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -78,7 +91,19 @@ export interface ExternalDeps {
 
 /** 宿主进程只拿到运行 Node 所需的最小环境：不把 Engine 进程里的 API 密钥等环境变量带给扩展。 */
 function hostEnv(): NodeJS.ProcessEnv {
-  const keep = ["PATH", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "SystemRoot", "LANG", "LC_ALL", "APPDATA", "LOCALAPPDATA"];
+  const keep = [
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "SystemRoot",
+    "LANG",
+    "LC_ALL",
+    "APPDATA",
+    "LOCALAPPDATA",
+  ];
   const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: "1" };
   for (const k of keep) if (process.env[k] !== undefined) env[k] = process.env[k];
   return env;
@@ -177,7 +202,11 @@ export class ExternalPlugins {
     const records = this.readJson<Record<string, Record_>>(this.recordFile, {});
     return Object.fromEntries(
       Object.entries(records ?? {}).flatMap(([id, record]) => {
-        if (!PluginManifestSchema.shape.id.safeParse(id).success || !PluginManifestSchema.shape.version.safeParse(record?.version).success) return [];
+        if (
+          !PluginManifestSchema.shape.id.safeParse(id).success ||
+          !PluginManifestSchema.shape.version.safeParse(record?.version).success
+        )
+          return [];
         return [[id, { version: record.version, ...(record.grants && { grants: record.grants }) }]];
       }),
     );
@@ -204,7 +233,8 @@ export class ExternalPlugins {
       if (!bytes) return {};
       try {
         const decoded: unknown = JSON.parse(bytes.toString("utf8"));
-        if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) return decoded as Record<string, unknown>;
+        if (decoded && typeof decoded === "object" && !Array.isArray(decoded))
+          return decoded as Record<string, unknown>;
       } catch {
         // 保留原始索引，避免不可读的索引被单项写入覆盖。
       }
@@ -278,7 +308,11 @@ export class ExternalPlugins {
         reject("扩展清单或入口已变化，请重新安装并确认权限");
       }
       const grants = this.records()[id]?.grants;
-      if (!Array.isArray(grants) || new Set(grants).size !== grants.length || grants.some((grant) => !info.manifest.permissions.includes(grant))) {
+      if (
+        !Array.isArray(grants) ||
+        new Set(grants).size !== grants.length ||
+        grants.some((grant) => !info.manifest.permissions.includes(grant))
+      ) {
         reject("已保存的扩展权限与清单不符");
       }
       if (current.digest !== digest) {
@@ -313,7 +347,8 @@ export class ExternalPlugins {
       const all = this.records();
       if (!Object.hasOwn(all, id) || !this.installed.has(id)) throw errors.notFound("扩展授权");
       const declared = this.d.plugins.permissionsOf(id);
-      if (new Set(grants).size !== grants.length || grants.some((name) => !declared.includes(name))) throw errors.invalidInput("授权超出扩展清单");
+      if (new Set(grants).size !== grants.length || grants.some((name) => !declared.includes(name)))
+        throw errors.invalidInput("授权超出扩展清单");
       const previous = all[id]!.grants ?? [];
       if (previous.length === grants.length && grants.every((grant) => previous.includes(grant))) return;
       this.changeIndex(this.recordFile, id, { version: all[id]!.version, grants });
@@ -350,7 +385,12 @@ export class ExternalPlugins {
         throw e;
       }
       const entries = readdirSync(tmp);
-      dir = entries.length === 1 && statSync(path.join(tmp, entries[0] as string)).isDirectory() && !existsSync(path.join(tmp, "huhu-plugin.json")) ? path.join(tmp, entries[0] as string) : tmp;
+      dir =
+        entries.length === 1 &&
+        statSync(path.join(tmp, entries[0] as string)).isDirectory() &&
+        !existsSync(path.join(tmp, "huhu-plugin.json"))
+          ? path.join(tmp, entries[0] as string)
+          : tmp;
     }
     try {
       const files = walk(dir);
@@ -365,24 +405,31 @@ export class ExternalPlugins {
         return reject("huhu-plugin.json 不是合法 JSON");
       }
       const parsed = PluginManifestSchema.safeParse(raw);
-      if (!parsed.success) return reject(parsed.error.issues.map((i) => `${i.path.join(".")}：${i.message}`).join("；"));
+      if (!parsed.success)
+        return reject(parsed.error.issues.map((i) => `${i.path.join(".")}：${i.message}`).join("；"));
       const manifest = parsed.data;
       if (manifest.origin !== "external") reject("origin 必须是 external");
       externalCommandDescriptors(manifest, manifest.version);
-      if (this.builtinIds.has(manifest.id) || (this.d.plugins.has(manifest.id) && !this.has(manifest.id))) reject(`id 与内置插件冲突：${manifest.id}`);
-      const bad = manifest.permissions.filter((p) => !Object.hasOwn(PERMISSION_TABLE, p) || BUILTIN_ONLY_PERMISSIONS.has(p));
+      if (this.builtinIds.has(manifest.id) || (this.d.plugins.has(manifest.id) && !this.has(manifest.id)))
+        reject(`id 与内置插件冲突：${manifest.id}`);
+      const bad = manifest.permissions.filter(
+        (p) => !Object.hasOwn(PERMISSION_TABLE, p) || BUILTIN_ONLY_PERMISSIONS.has(p),
+      );
       if (bad.length > 0) reject(`未知权限：${bad.join("、")}`);
       if (new Set(manifest.permissions).size !== manifest.permissions.length) reject("权限声明重复");
       const main = typeof raw["main"] === "string" ? (raw["main"] as string) : "main.mjs";
       const abs = path.resolve(dir, main);
-      if (path.isAbsolute(main) || !abs.startsWith(path.resolve(dir) + path.sep) || !/\.(mjs|js)$/.test(main)) reject("main 必须是包内的 .mjs / .js 文件");
+      if (path.isAbsolute(main) || !abs.startsWith(path.resolve(dir) + path.sep) || !/\.(mjs|js)$/.test(main))
+        reject("main 必须是包内的 .mjs / .js 文件");
       if (!existsSync(abs) || lstatSync(abs).isSymbolicLink()) reject(`main 文件不存在：${main}`);
       return {
         manifest,
         main,
         contentDigest: this.packageDigest(dir, manifest.version),
         ...(typeof raw["publisher"] === "string" ? { publisher: raw["publisher"] as string } : {}),
-        tags: Array.isArray(raw["tags"]) ? (raw["tags"] as unknown[]).filter((t): t is string => typeof t === "string") : [],
+        tags: Array.isArray(raw["tags"])
+          ? (raw["tags"] as unknown[]).filter((t): t is string => typeof t === "string")
+          : [],
         dir,
         ...(cleanup ? { cleanup } : {}),
       };
@@ -417,7 +464,8 @@ export class ExternalPlugins {
     if (names.length > MAX_FILES) reject(`文件过多（最多 ${MAX_FILES} 个）`);
     for (const name of names) {
       const norm = path.posix.normalize(name.replace(/\\/g, "/"));
-      if (norm.startsWith("../") || norm === ".." || path.posix.isAbsolute(norm) || /^[A-Za-z]:/.test(norm)) reject(`不安全的路径：${name}`);
+      if (norm.startsWith("../") || norm === ".." || path.posix.isAbsolute(norm) || /^[A-Za-z]:/.test(norm))
+        reject(`不安全的路径：${name}`);
       if (name.endsWith("/")) continue;
       const bytes = entries[name] as Uint8Array;
       total += bytes.byteLength;
@@ -429,7 +477,14 @@ export class ExternalPlugins {
   }
 
   /** 随应用提供的示例扩展（发现页）。 */
-  examples(): { id: string; manifest: PluginManifest; publisher: string; tags: string[]; installed: boolean; source: string }[] {
+  examples(): {
+    id: string;
+    manifest: PluginManifest;
+    publisher: string;
+    tags: string[];
+    installed: boolean;
+    source: string;
+  }[] {
     const root = this.d.examplesDir;
     if (!root || !existsSync(root)) return [];
     const out = [];
@@ -438,7 +493,14 @@ export class ExternalPlugins {
       try {
         if (!statSync(dir).isDirectory()) continue;
         const info = this.inspect(dir);
-        out.push({ id: info.manifest.id, manifest: info.manifest, publisher: info.publisher ?? "HUHU 示例", tags: info.tags, installed: this.d.plugins.status(info.manifest.id) !== undefined, source: dir });
+        out.push({
+          id: info.manifest.id,
+          manifest: info.manifest,
+          publisher: info.publisher ?? "HUHU 示例",
+          tags: info.tags,
+          installed: this.d.plugins.status(info.manifest.id) !== undefined,
+          source: dir,
+        });
       } catch {
         // 损坏的示例不显示
       }
@@ -450,10 +512,17 @@ export class ExternalPlugins {
   load(builtinIds: Iterable<string>): void {
     this.builtinIds = new Set(["kernel", ...builtinIds]);
     const records = Object.entries(this.records());
-    const savedOwners = this.readJson<Record<string, { version: string; names: string[] }> | null>(this.ownerFile, null) ?? {};
+    const savedOwners =
+      this.readJson<Record<string, { version: string; names: string[] }> | null>(this.ownerFile, null) ?? {};
     for (const [id, { version }] of records) {
       const entry = Object.hasOwn(savedOwners, id) ? savedOwners[id] : undefined;
-      if (this.builtinIds.has(id) || entry?.version !== version || !Array.isArray(entry.names) || entry.names.some((name) => typeof name !== "string")) continue;
+      if (
+        this.builtinIds.has(id) ||
+        entry?.version !== version ||
+        !Array.isArray(entry.names) ||
+        entry.names.some((name) => typeof name !== "string")
+      )
+        continue;
       try {
         this.d.registry.reservePluginNames(id, entry.names);
       } catch (error) {
@@ -461,7 +530,12 @@ export class ExternalPlugins {
       }
     }
     for (const [id, { version }] of records) {
-      if (this.builtinIds.has(id) || this.d.plugins.has(id) || this.d.plugins.status(id)?.reasonCode === "invalid-manifest") continue;
+      if (
+        this.builtinIds.has(id) ||
+        this.d.plugins.has(id) ||
+        this.d.plugins.status(id)?.reasonCode === "invalid-manifest"
+      )
+        continue;
       try {
         const info = this.inspect(this.pkgDir(id, version));
         if (info.manifest.id !== id || info.manifest.version !== version) reject("安装记录与清单的 id 或版本不一致");
@@ -473,7 +547,12 @@ export class ExternalPlugins {
   }
 
   private reportInvalid(id: string, version: string, error: unknown): void {
-    this.d.plugins.reportInvalidManifest({ id, title: id, version, error: error instanceof Error ? error.message : String(error) });
+    this.d.plugins.reportInvalidManifest({
+      id,
+      title: id,
+      version,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   private register(info: ExternalInfo, digest: string, pendingInstall = false): void {
@@ -488,7 +567,9 @@ export class ExternalPlugins {
   }
 
   automationActionIds(): string[] {
-    return [...this.installed.values()].flatMap(({ info: { manifest } }) => (manifest.contributes.automationActions ?? []).map(({ definition }) => definition.actionId));
+    return [...this.installed.values()].flatMap(({ info: { manifest } }) =>
+      (manifest.contributes.automationActions ?? []).map(({ definition }) => definition.actionId),
+    );
   }
 
   async authorizeAutomationRetry(request: AutomationRetryRequest) {
@@ -507,7 +588,12 @@ export class ExternalPlugins {
       const assertCurrent = () => {
         binding.assertActive();
         host.lifetime.signal.throwIfAborted();
-        if (this.hosts.get(pluginId) !== host || this.installed.get(pluginId)?.digest !== packageDigest || this.admission(pluginId)) throw errors.permissionDenied(pluginId);
+        if (
+          this.hosts.get(pluginId) !== host ||
+          this.installed.get(pluginId)?.digest !== packageDigest ||
+          this.admission(pluginId)
+        )
+          throw errors.permissionDenied(pluginId);
       };
       const signal = AbortSignal.any([binding.signal, host.lifetime.signal]);
       for (const declaration of declarations) {
@@ -515,12 +601,26 @@ export class ExternalPlugins {
         const bind = (commandId: string, phase: BoundAutomationCommand["phase"]) => {
           const command = host.commands.get(commandId)?.capability;
           if (!command || typeof command.commandInvocation !== "object") throw errors.permissionDenied(commandId);
-          return dispatcher.bindAutomationCommand({ pluginId, actionId: definition.actionId, vaultInstance: this.d.vaultInstance, capability: command.name, revision: command.commandInvocation.revision, phase, signal, assertCurrent });
+          return dispatcher.bindAutomationCommand({
+            pluginId,
+            actionId: definition.actionId,
+            vaultInstance: this.d.vaultInstance,
+            capability: command.name,
+            revision: command.commandInvocation.revision,
+            phase,
+            signal,
+            assertCurrent,
+          });
         };
         const execute = bind(declaration.executeCommandId, "execute");
         const preflight = declaration.preflightCommandId && bind(declaration.preflightCommandId, "preflight");
         const inspect = declaration.inspectCommandId && bind(declaration.inspectCommandId, "inspect");
-        const call = async (command: BoundAutomationCommand, input: unknown, current: AbortSignal, assertAdmissible?: () => void) => {
+        const call = async (
+          command: BoundAutomationCommand,
+          input: unknown,
+          current: AbortSignal,
+          assertAdmissible?: () => void,
+        ) => {
           const result = await dispatcher.callAutomationAction(command, input, current, assertAdmissible);
           return result.ok ? result.data : rethrow(result.error);
         };
@@ -528,19 +628,28 @@ export class ExternalPlugins {
           commandRevision: execute.revision,
           verifyObject: (selector, reference, principal) => {
             assertCurrent();
-            return principal.vaultId === binding.consumer.vaultId && selector.kind === reference.kind ? "allowed" : "not-owned";
+            return principal.vaultId === binding.consumer.vaultId && selector.kind === reference.kind
+              ? "allowed"
+              : "not-owned";
           },
-          preflight: async (input, context) => (preflight ? AutomationPreflightResultSchema.parse(await call(preflight, input, context.signal)) : { kind: "ready", safeSummary: "已核对动作声明，扩展未提供领域预检" }),
+          preflight: async (input, context) =>
+            preflight
+              ? AutomationPreflightResultSchema.parse(await call(preflight, input, context.signal))
+              : { kind: "ready", safeSummary: "已核对动作声明，扩展未提供领域预检" },
           execute: async (input, context) => {
             const { operationRef } = context.occurrence;
-            const receipt = AutomationActionReceiptSchema.parse(await call(execute, { ...input, operationRef }, context.signal, context.assertAdmissible));
+            const receipt = AutomationActionReceiptSchema.parse(
+              await call(execute, { ...input, operationRef }, context.signal, context.assertAdmissible),
+            );
             if (receipt.operationRef !== operationRef) throw errors.idempotencyMismatch();
             return receipt;
           },
           ...(inspect && {
             inspect: async (operationRef: string, context: { signal: AbortSignal }) => {
               const result = AutomationInspectResultSchema.parse(await call(inspect, { operationRef }, context.signal));
-              return result.kind === "accepted" && result.effect.operationRef !== operationRef ? { kind: "unknown" as const, reason: "扩展回执引用不匹配" } : result;
+              return result.kind === "accepted" && result.effect.operationRef !== operationRef
+                ? { kind: "unknown" as const, reason: "扩展回执引用不匹配" }
+                : result;
             },
           }),
         });
@@ -567,11 +676,16 @@ export class ExternalPlugins {
         const host = await this.spawnHost(manifest.id, dir, main, descriptors);
         ctx.effect(() => () => this.stopHost(manifest.id, host));
         for (const command of descriptors) {
-          api.defineCapability(bindCapability(command.capability, (context, args) => this.runCommand(host, command, context, args)));
+          api.defineCapability(
+            bindCapability(command.capability, (context, args) => this.runCommand(host, command, context, args)),
+          );
         }
         if (manifest.contributes.automationActions?.length) {
           const digest = this.installed.get(manifest.id)!.digest;
-          const connect = () => (this.grantsOf(manifest.id).includes("automations.register") ? this.connectAutomation(api, host, manifest, digest) : undefined);
+          const connect = () =>
+            this.grantsOf(manifest.id).includes("automations.register")
+              ? this.connectAutomation(api, host, manifest, digest)
+              : undefined;
           let disconnect = connect();
           const refresh = async () => {
             await disconnect?.();
@@ -594,7 +708,8 @@ export class ExternalPlugins {
         const { id, version, permissions } = info.manifest;
         const digest = info.contentDigest;
         if (expectedDigest !== undefined && expectedDigest !== digest) throw errors.versionConflict(digest);
-        if (!isDeepStrictEqual([...grants].sort(), [...permissions].sort())) throw errors.invalidInput("授权与扩展请求的权限不一致，请重新确认");
+        if (!isDeepStrictEqual([...grants].sort(), [...permissions].sort()))
+          throw errors.invalidInput("授权与扩展请求的权限不一致，请重新确认");
         if (this.has(id) || this.d.plugins.has(id)) throw errors.nameConflict(`扩展已安装：${id}`);
         const target = this.pkgDir(id, version);
         if (lstatSync(target, { throwIfNoEntry: false })) throw errors.nameConflict(`扩展包目录已存在：${id}`);
@@ -610,7 +725,12 @@ export class ExternalPlugins {
           rollback.push(() => rmSync(target, { recursive: true, force: true }));
           cpSync(info.dir, target, { recursive: true, dereference: false });
           const copied = this.inspect(target);
-          if (copied.contentDigest !== digest || !isDeepStrictEqual(info.manifest, copied.manifest) || info.main !== copied.main) reject("安装时扩展内容已变化，请重新检查");
+          if (
+            copied.contentDigest !== digest ||
+            !isDeepStrictEqual(info.manifest, copied.manifest) ||
+            info.main !== copied.main
+          )
+            reject("安装时扩展内容已变化，请重新检查");
           if (!hadData) rollback.push(() => rmSync(data, { recursive: true, force: true }));
           rollback.push(this.changeIndex(this.recordFile, id, { version, grants }));
           rollback.push(this.changeIndex(this.trustFile, id, digest));
@@ -647,7 +767,11 @@ export class ExternalPlugins {
         failures.push(failure instanceof Error ? failure.message : String(failure));
       }
     }
-    if (failures.length) throw new HuhuError("INTERNAL", "无法确认扩展操作已完整回滚", { retryable: false, details: { outcome: "unknown", failures } });
+    if (failures.length)
+      throw new HuhuError("INTERNAL", "无法确认扩展操作已完整回滚", {
+        retryable: false,
+        details: { outcome: "unknown", failures },
+      });
     throw error;
   }
 
@@ -674,7 +798,8 @@ export class ExternalPlugins {
           rollback.push(this.changeIndex(this.recordFile, id));
           rollback.push(this.changeIndex(this.trustFile, id));
           rollback.push(this.changeIndex(this.ownerFile, id));
-          if (this.d.preferences.selection(id).source === "user") await this.d.preferences.update(new Map([[id, null]]));
+          if (this.d.preferences.selection(id).source === "user")
+            await this.d.preferences.update(new Map([[id, null]]));
         });
       } catch (error) {
         try {
@@ -690,7 +815,10 @@ export class ExternalPlugins {
       try {
         for (const dir of removed) rmSync(dir, { recursive: true, force: true });
       } catch {
-        throw new HuhuError("INTERNAL", "扩展已注销，无法确认卸载暂存文件已清理", { retryable: false, details: { outcome: "unknown" } });
+        throw new HuhuError("INTERNAL", "扩展已注销，无法确认卸载暂存文件已清理", {
+          retryable: false,
+          details: { outcome: "unknown" },
+        });
       }
     });
   }
@@ -704,7 +832,8 @@ export class ExternalPlugins {
       const { plugin: pluginId, title } = descriptor;
       const prefix = `extensions.${pluginId}.`;
       if (!name.startsWith(prefix)) return [];
-      if (!available.has(pluginId)) available.set(pluginId, plugins.isEnabled(pluginId) || plugins.isAwaitingActivation(pluginId));
+      if (!available.has(pluginId))
+        available.set(pluginId, plugins.isEnabled(pluginId) || plugins.isAwaitingActivation(pluginId));
       return available.get(pluginId) ? [{ pluginId, id: name.slice(prefix.length), title }] : [];
     });
   }
@@ -715,8 +844,18 @@ export class ExternalPlugins {
     return { result: result.data, ...(result.opId && { operationId: result.opId }) };
   }
 
-  private async runCommand(host: Host, command: ExternalCommandDescriptor, context: CapabilityContext, args: unknown): Promise<unknown> {
-    if (host.lifetime.signal.aborted || context.signal.aborted || (context.session && context.session.vaultInstance !== this.d.vaultInstance)) throw errors.permissionDenied(command.capability.name);
+  private async runCommand(
+    host: Host,
+    command: ExternalCommandDescriptor,
+    context: CapabilityContext,
+    args: unknown,
+  ): Promise<unknown> {
+    if (
+      host.lifetime.signal.aborted ||
+      context.signal.aborted ||
+      (context.session && context.session.vaultInstance !== this.d.vaultInstance)
+    )
+      throw errors.permissionDenied(command.capability.name);
     if (host.pending.size >= 8) throw errors.invalidInput("这个扩展正在执行的命令过多");
     const handle = randomBytes(32).toString("base64url");
     const controller = new AbortController();
@@ -727,9 +866,21 @@ export class ExternalPlugins {
     let cancel: (() => void) | undefined;
     try {
       const result = await new Promise<CapabilityResult<unknown>>((settle) => {
-        cancel = () => settle(failure(new HuhuError("INTERNAL", "命令委托已结束", { retryable: false, details: { outcome: "unknown" } })));
+        cancel = () =>
+          settle(
+            failure(new HuhuError("INTERNAL", "命令委托已结束", { retryable: false, details: { outcome: "unknown" } })),
+          );
         signal.addEventListener("abort", cancel, { once: true });
-        host.pending.set(handle, { context, command, vaultInstance: this.d.vaultInstance, expires, controller, childFailures: new Map(), inflight: 0, settle });
+        host.pending.set(handle, {
+          context,
+          command,
+          vaultInstance: this.d.vaultInstance,
+          expires,
+          controller,
+          childFailures: new Map(),
+          inflight: 0,
+          settle,
+        });
         host.child.send({ type: "run", handle, id: command.commandId, args }, (error) => {
           if (error) controller.abort();
         });
@@ -737,7 +888,11 @@ export class ExternalPlugins {
       if (!result.ok) return rethrow(result.error);
       this.d.dispatcher().assertCommandCurrent(context);
       const output = command.capability.output.safeParse(result.data);
-      if (!output.success) throw new HuhuError("INTERNAL", "扩展命令输出不符合声明", { retryable: false, details: { outcome: "unknown" } });
+      if (!output.success)
+        throw new HuhuError("INTERNAL", "扩展命令输出不符合声明", {
+          retryable: false,
+          details: { outcome: "unknown" },
+        });
       return output.data;
     } finally {
       clearTimeout(timer);
@@ -772,23 +927,39 @@ export class ExternalPlugins {
       if (invocation.uncertain) {
         invocation.settle(invocation.uncertain);
       } else if (invocation.inflight !== 0) {
-        invocation.settle(failure(new HuhuError("INTERNAL", "命令结束时仍有子调用", { retryable: false, details: { outcome: "unknown" } })));
+        invocation.settle(
+          failure(
+            new HuhuError("INTERNAL", "命令结束时仍有子调用", { retryable: false, details: { outcome: "unknown" } }),
+          ),
+        );
       } else if (m["ok"] === true) {
         invocation.settle({ ok: true, data: m["result"] });
       } else {
         const failedCallId = m["failedCallId"];
         const childFailure = typeof failedCallId === "string" ? invocation.childFailures.get(failedCallId) : undefined;
-        invocation.settle(childFailure ?? failure(new HuhuError("INTERNAL", "扩展命令失败", { retryable: false, details: { outcome: "unknown" } })));
+        invocation.settle(
+          childFailure ??
+            failure(new HuhuError("INTERNAL", "扩展命令失败", { retryable: false, details: { outcome: "unknown" } })),
+        );
       }
     }
   }
 
-  private async childCall(host: Host, invocation: Delegation, handle: string, callId: string, capability: string, input: unknown, step: unknown) {
+  private async childCall(
+    host: Host,
+    invocation: Delegation,
+    handle: string,
+    callId: string,
+    capability: string,
+    input: unknown,
+    step: unknown,
+  ) {
     const send = (result: CapabilityResult<unknown>) => {
       if (host.pending.get(handle) !== invocation || !host.child.connected) return;
       if (!result.ok) {
         if (result.error.details?.["outcome"] === "unknown") invocation.uncertain = result;
-        if (invocation.childFailures.size >= 40) invocation.childFailures.delete(invocation.childFailures.keys().next().value!);
+        if (invocation.childFailures.size >= 40)
+          invocation.childFailures.delete(invocation.childFailures.keys().next().value!);
         invocation.childFailures.set(callId, result);
       }
       host.child.send({ type: "child-result", handle, callId, result }, () => undefined);
@@ -804,15 +975,27 @@ export class ExternalPlugins {
     invocation.inflight++;
     try {
       const signal = AbortSignal.any([invocation.context.signal, invocation.controller.signal, host.lifetime.signal]);
-      send(await this.d.dispatcher().invokeCommandStep(invocation.context, capability, input, step, { signal, vaultInstance: invocation.vaultInstance }));
+      send(
+        await this.d.dispatcher().invokeCommandStep(invocation.context, capability, input, step, {
+          signal,
+          vaultInstance: invocation.vaultInstance,
+        }),
+      );
     } catch {
-      send(failure(new HuhuError("INTERNAL", "子调用结果待核实", { retryable: false, details: { outcome: "unknown" } })));
+      send(
+        failure(new HuhuError("INTERNAL", "子调用结果待核实", { retryable: false, details: { outcome: "unknown" } })),
+      );
     } finally {
       invocation.inflight--;
     }
   }
 
-  private async spawnHost(id: string, dir: string, main: string, descriptors: ExternalCommandDescriptor[]): Promise<Host> {
+  private async spawnHost(
+    id: string,
+    dir: string,
+    main: string,
+    descriptors: ExternalCommandDescriptor[],
+  ): Promise<Host> {
     this.d.assertWritable();
     const selected = this.installed.get(id);
     const trusted = this.trusted()[id];
@@ -823,7 +1006,11 @@ export class ExternalPlugins {
     let child: ChildProcess;
     try {
       cpSync(dir, snapshot, { recursive: true, dereference: false });
-      if (this.packageDigest(snapshot, selected.info.manifest.version) !== trusted || this.contentDigest(id) !== trusted) throw errors.permissionDenied("外部扩展内容已变化");
+      if (
+        this.packageDigest(snapshot, selected.info.manifest.version) !== trusted ||
+        this.contentDigest(id) !== trusted
+      )
+        throw errors.permissionDenied("外部扩展内容已变化");
       mkdirSync(data, { recursive: true });
       child = spawn(nodeBin, ["--input-type=module", "-e", PLUGIN_HOST_SCRIPT, "--", snapshot, main, data], {
         stdio: ["ignore", "ignore", "pipe", "ipc"],
@@ -835,7 +1022,14 @@ export class ExternalPlugins {
       throw error;
     }
     const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
-    const host: Host = { child, snapshot, commands: new Map(descriptors.map((command) => [command.commandId, command])), pending: new Map(), lifetime: new AbortController(), closed };
+    const host: Host = {
+      child,
+      snapshot,
+      commands: new Map(descriptors.map((command) => [command.commandId, command])),
+      pending: new Map(),
+      lifetime: new AbortController(),
+      closed,
+    };
     this.hosts.set(id, host);
     let stderr = "";
     child.stderr?.on("data", (d) => (stderr = (stderr + String(d)).slice(-2000)));
@@ -855,7 +1049,12 @@ export class ExternalPlugins {
             rejectStart(new Error(typeof message["error"] === "string" ? message["error"] : "扩展启动失败"));
           } else if (message["type"] === "ready") {
             const registered = message["commands"];
-            if (!Array.isArray(registered) || registered.length !== host.commands.size || new Set(registered).size !== registered.length || registered.some((command) => !host.commands.has(command))) {
+            if (
+              !Array.isArray(registered) ||
+              registered.length !== host.commands.size ||
+              new Set(registered).size !== registered.length ||
+              registered.some((command) => !host.commands.has(command))
+            ) {
               rejectStart(new Error("扩展注册的命令与清单不一致"));
               return;
             }
@@ -867,7 +1066,10 @@ export class ExternalPlugins {
         child.on("exit", (code) => {
           host.lifetime.abort();
           if (!ready) return rejectStart(new Error(stderr.trim() || `扩展进程退出（${code ?? "?"}）`));
-          if (!host.stop && this.hosts.get(id) === host) void this.d.plugins.markFailed(id, stderr.trim() || `扩展进程意外退出（${code ?? "?"}）`).catch(() => undefined);
+          if (!host.stop && this.hosts.get(id) === host)
+            void this.d.plugins
+              .markFailed(id, stderr.trim() || `扩展进程意外退出（${code ?? "?"}）`)
+              .catch(() => undefined);
         });
         child.once("disconnect", () => host.lifetime.abort());
       });
@@ -893,7 +1095,11 @@ export class ExternalPlugins {
         await Promise.race([
           host.closed,
           new Promise<never>((_, rejectStop) => {
-            deadline = setTimeout(() => rejectStop(new HuhuError("INTERNAL", "无法确认扩展进程已退出", { details: { outcome: "unknown" } })), 5_000);
+            deadline = setTimeout(
+              () =>
+                rejectStop(new HuhuError("INTERNAL", "无法确认扩展进程已退出", { details: { outcome: "unknown" } })),
+              5_000,
+            );
           }),
         ]);
         rmSync(host.snapshot, { recursive: true, force: true });

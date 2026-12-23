@@ -977,7 +977,10 @@
     }
 
     .hu-mail-compose {
-      margin-inline-start: min(calc(var(--mail-account-width) + var(--mail-contact-width) + 2 * var(--pane-separator-size)), 100% - 320px);
+      margin-inline-start: min(
+        calc(var(--mail-account-width) + var(--mail-contact-width) + 2 * var(--pane-separator-size)),
+        100% - 320px
+      );
     }
   }
 

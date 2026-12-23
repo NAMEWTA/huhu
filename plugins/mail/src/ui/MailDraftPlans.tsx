@@ -1,7 +1,17 @@
 import type { PlanListPageSchema } from "@huhu/contracts";
-import { formatVaultInstant, ScheduleSummary, ScheduledInstantField } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { ScheduleSummary, ScheduledInstantField } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { AutomationPlanLink, PlanPreviewSave, SourcePlanFields, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
+import {
+  AutomationPlanLink,
+  PlanPreviewSave,
+  SourcePlanFields,
+  useCapability,
+  useHasCapability,
+  usePlanSubmission,
+  useWorkbenchTimeZone,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import type { z } from "zod";
@@ -15,7 +25,17 @@ function SendSchedule({ plan, zone }: { plan: DraftPlan; zone: string | null }) 
   return <ScheduleSummary summary={at ? states[plan.state] + " · " + at : states[plan.state]} />;
 }
 
-export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { draftId: string; revision: string | null; writable: boolean; onNavigate: ModuleProps["onNavigate"] }) {
+export function MailDraftPlans({
+  draftId,
+  revision,
+  writable,
+  onNavigate,
+}: {
+  draftId: string;
+  revision: string | null;
+  writable: boolean;
+  onNavigate: ModuleProps["onNavigate"];
+}) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<string | null>(null);
@@ -26,21 +46,38 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
   const canConfirm = useHasCapability("mail.drafts.reconfirmSchedule");
   const plans = useCapability<z.infer<typeof PlanListPageSchema>>(
     "automations.plans.list",
-    { limit: 100, sourcePlugin: "mail", actionId: "mail.draft.send", sourceObject: { kind: "mail-draft", id: draftId } },
+    {
+      limit: 100,
+      sourcePlugin: "mail",
+      actionId: "mail.draft.send",
+      sourceObject: { kind: "mail-draft", id: draftId },
+    },
     { enabled: canRead && !!revision },
   );
-  const choice = useCapability<{ drafts: Choice[] }>("mail.drafts.automationChoices", { draftId }, { enabled: canRead && !!revision });
+  const choice = useCapability<{ drafts: Choice[] }>(
+    "mail.drafts.automationChoices",
+    { draftId },
+    { enabled: canRead && !!revision },
+  );
   const selected = choice.data?.drafts.find((d) => d.revision === revision);
 
   const activePlans = canRead && revision ? plans.data?.plans.filter((plan) => plan.state !== "retired") : undefined;
   return (
     <section>
       <div className="hu-mail-row">
-        <Button variant="ghost" icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        <Button
+          variant="ghost"
+          icon={open ? ChevronDown : ChevronRight}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+        >
           定时发送
         </Button>
         {!open && activePlans?.length === 1 && <SendSchedule plan={activePlans[0]!} zone={zone} />}
-        {!open && activePlans && activePlans.length > 1 && <span className="hu-mail-help">{activePlans.length} 个计划</span>}
+        {!open && activePlans && activePlans.length > 1 && (
+          <span className="hu-mail-help">{activePlans.length} 个计划</span>
+        )}
       </div>
       <div id={panelId} hidden={!open}>
         {!canRead ? (
@@ -64,7 +101,15 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
                 <h4>{p.title}</h4>
                 <SendSchedule plan={p} zone={zone} />
                 <SourcePlanFields planId={p.planId} writable={writable} changed={plans.refetch} />
-                {canConfirm && selected && <ConfirmDraft planId={p.planId} expectedRevision={p.revision} choice={selected} writable={writable} changed={plans.refetch} />}
+                {canConfirm && selected && (
+                  <ConfirmDraft
+                    planId={p.planId}
+                    expectedRevision={p.revision}
+                    choice={selected}
+                    writable={writable}
+                    changed={plans.refetch}
+                  />
+                )}
                 <AutomationPlanLink planId={p.planId} onNavigate={onNavigate} />
               </section>
             ))}
@@ -73,14 +118,26 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
                 <ScheduledInstantField label="发送时间" timeZone={zone} value={at} onChange={setAt} disabled={!zone} />
                 <label>
                   有效发送窗口（分钟）
-                  <input type="number" min={1} max={1440} value={minutes} onChange={(e) => setMinutes(Number(e.currentTarget.value))} />
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={minutes}
+                    onChange={(e) => setMinutes(Number(e.currentTarget.value))}
+                  />
                 </label>
                 <PlanPreviewSave
                   scope={draftId}
                   writable={writable && !!zone}
                   draft={
                     zone && at && minutes >= 1 && minutes <= 1440
-                      ? { actionId: "mail.draft.send", target: { kind: "mail-draft", id: draftId }, trigger: { kind: "once", at }, intent: "enabled", params: { draftId, confirmedRevision: selected.revision, sendWindowMinutes: minutes } }
+                      ? {
+                          actionId: "mail.draft.send",
+                          target: { kind: "mail-draft", id: draftId },
+                          trigger: { kind: "once", at },
+                          intent: "enabled",
+                          params: { draftId, confirmedRevision: selected.revision, sendWindowMinutes: minutes },
+                        }
                       : null
                   }
                   saved={() => {
@@ -97,14 +154,31 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
   );
 }
 
-function ConfirmDraft({ planId, expectedRevision, choice, writable, changed }: { planId: string; expectedRevision: string; choice: Choice; writable: boolean; changed(): Promise<unknown> }) {
+function ConfirmDraft({
+  planId,
+  expectedRevision,
+  choice,
+  writable,
+  changed,
+}: {
+  planId: string;
+  expectedRevision: string;
+  choice: Choice;
+  writable: boolean;
+  changed(): Promise<unknown>;
+}) {
   const write = usePlanSubmission("confirm:" + planId);
   return (
     <>
       <Button
         disabled={!writable || write.busy}
         onClick={async () => {
-          const r = await write.submit("mail.drafts.reconfirmSchedule", { planId, expectedRevision, draftId: choice.draftId, confirmedRevision: choice.revision });
+          const r = await write.submit("mail.drafts.reconfirmSchedule", {
+            planId,
+            expectedRevision,
+            draftId: choice.draftId,
+            confirmedRevision: choice.revision,
+          });
           if (r) await changed();
         }}
       >

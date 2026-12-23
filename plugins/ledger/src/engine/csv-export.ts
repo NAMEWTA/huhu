@@ -11,7 +11,24 @@ export function exportCsv(state: BookState, filters: RecordFilters) {
   const accounts = new Map(state.accounts.map(({ id, name }) => [id, name]));
   const dictionary = new Map(state.dictionary.map(({ id, name }) => [id, name]));
   const offsets = new Set(state.offsets.flatMap((group) => group.memberRecordIds));
-  const header = ["流水标识", "交易时间", "业务日", "类型", "事项", "转出或单边账户", "币种", "金额", "转入账户", "转入币种", "转入金额", "分类", "标签", "交易对方", "备注", "已平账"];
+  const header = [
+    "流水标识",
+    "交易时间",
+    "业务日",
+    "类型",
+    "事项",
+    "转出或单边账户",
+    "币种",
+    "金额",
+    "转入账户",
+    "转入币种",
+    "转入金额",
+    "分类",
+    "标签",
+    "交易对方",
+    "备注",
+    "已平账",
+  ];
   const content = rows.map((row) => {
     const transfer = row.type === "transfer";
     const account = transfer ? row.fromAccountId : row.accountId;

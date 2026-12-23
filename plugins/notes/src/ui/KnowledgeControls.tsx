@@ -4,10 +4,36 @@ import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export const memoryTypes = { fact: "事实", decision: "决定", preference: "偏好", experience: "经验", reference: "参考" } as const;
-export const memoryStates = { active: "已接纳", candidate: "待审核", deleted: "已遗忘", retracted: "已撤回", superseded: "已更正", disputed: "争议" } as const;
-const typeTones: Record<keyof typeof memoryTypes, BadgeTone> = { fact: "blue", decision: "success", preference: "violet", experience: "warning", reference: "neutral" };
-const stateTones: Record<keyof typeof memoryStates, BadgeTone> = { active: "success", candidate: "warning", deleted: "danger", retracted: "danger", superseded: "neutral", disputed: "warning" };
+export const memoryTypes = {
+  fact: "事实",
+  decision: "决定",
+  preference: "偏好",
+  experience: "经验",
+  reference: "参考",
+} as const;
+export const memoryStates = {
+  active: "已接纳",
+  candidate: "待审核",
+  deleted: "已遗忘",
+  retracted: "已撤回",
+  superseded: "已更正",
+  disputed: "争议",
+} as const;
+const typeTones: Record<keyof typeof memoryTypes, BadgeTone> = {
+  fact: "blue",
+  decision: "success",
+  preference: "violet",
+  experience: "warning",
+  reference: "neutral",
+};
+const stateTones: Record<keyof typeof memoryStates, BadgeTone> = {
+  active: "success",
+  candidate: "warning",
+  deleted: "danger",
+  retracted: "danger",
+  superseded: "neutral",
+  disputed: "warning",
+};
 
 /** Below this pane width (43rem) a memory or skill detail is pushed over its list instead of sitting beside it. */
 export const DETAIL_BREAKPOINT = 688;
@@ -111,7 +137,11 @@ export function KnowledgeFilter<T extends object>({
           ariaLabel={`筛选：${label}`}
           returnFocusRef={trigger}
           onClose={() => setOpen(false)}
-          main={<div className="notes-kn-stack">{children(draft, (next) => setDraft((current) => ({ ...current, ...next })))}</div>}
+          main={
+            <div className="notes-kn-stack">
+              {children(draft, (next) => setDraft((current) => ({ ...current, ...next })))}
+            </div>
+          }
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();

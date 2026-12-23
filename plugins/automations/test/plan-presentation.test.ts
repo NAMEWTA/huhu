@@ -1,21 +1,33 @@
 import { expect, test } from "vitest";
 import type { PlanFieldPolicy } from "@huhu/contracts";
-import { formatMoment, projectedScheduleSummary } from "../src/shared/schedule-summary.js";
+import { projectedScheduleSummary } from "../src/shared/schedule-summary.js";
 
 const instant = "2026-12-01T04:05:00Z";
 
 test("按资料库时区投影时间，不显示时区名称、偏移量或秒", () => {
+  const summary = (at: string, zone: string) =>
+    projectedScheduleSummary(
+      {
+        fixedFields: [
+          { path: "trigger.kind", safeValue: "once", reason: "一次性" },
+          { path: "trigger.at", safeValue: at, reason: "执行时刻" },
+        ],
+        fieldValues: {},
+        editableFields: [],
+        allowedOperations: [],
+      },
+      zone,
+    );
   for (const [zone, expected] of [
     ["Asia/Taipei", "12月1日 12:05"],
     ["America/New_York", "11月30日 23:05"],
     ["Asia/Kolkata", "12月1日 09:35"],
     ["Pacific/Chatham", "12月1日 17:50"],
   ] as const) {
-    expect(formatMoment(instant, zone).replace(/^2026年/, "")).toBe(expected);
+    expect(summary(instant, zone).replace("2026年", "")).toBe(`一次性 · ${expected}`);
   }
-  expect(formatMoment("2026-12-01T16:00:00Z", "Asia/Taipei")).toMatch(/12月2日 00:00$/);
-  expect(formatMoment(instant, null)).toBe("时间暂不可用");
-  expect(formatMoment(instant, "Not/AZone")).toBe("时间暂不可用");
+  expect(summary("2026-12-01T16:00:00Z", "Asia/Taipei")).toMatch(/12月2日 00:00$/);
+  expect(summary(instant, "Not/AZone")).toBe("一次性 · 时间暂不可用");
 });
 
 test("目录根据当前可见字段显示内置计划覆盖后的间隔，只读到类型时只显示类型", () => {

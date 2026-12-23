@@ -144,6 +144,13 @@ export class WindowsTree {
       presentAtEnd: present?.has(life.id) ?? null,
     }));
     const totals = fields(groups, (group) => ({ ...accumulated(processes, group), peaks: this.peaks[group] }));
-    return { root: this.root, sweeps: this.sweep, failedSweeps: this.failed, unresolved: this.unresolved, processes, totals };
+    return {
+      root: this.root,
+      sweeps: this.sweep,
+      failedSweeps: this.failed,
+      unresolved: this.unresolved,
+      processes,
+      totals,
+    };
   }
 }

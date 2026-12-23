@@ -16,7 +16,11 @@ export interface FileTreePage {
   empty?: boolean;
 }
 
-export type LoadFileTreePage = (directory: string, cursor: string | undefined, signal: AbortSignal) => Promise<FileTreePage>;
+export type LoadFileTreePage = (
+  directory: string,
+  cursor: string | undefined,
+  signal: AbortSignal,
+) => Promise<FileTreePage>;
 
 export interface FileTreeDirectory {
   page?: FileTreePage;
@@ -60,7 +64,11 @@ export function createFileTreeDirectories() {
       }
     } catch (error) {
       if (request.signal.aborted) return;
-      update(path, { pending: false, ...(previous && { page: previous }), error: error instanceof Error ? error.message : String(error) });
+      update(path, {
+        pending: false,
+        ...(previous && { page: previous }),
+        error: error instanceof Error ? error.message : String(error),
+      });
     } finally {
       if (requests.get(path) === request) requests.delete(path);
     }

@@ -52,7 +52,16 @@ import {
   type TaskTargetPreflight,
 } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapability,
+  defineCapabilityDescriptor,
+  ExposureStore,
+  systemDeletionOptions,
+  toolSelection,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
 import { newId, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
 import { AgentDispatchTargetInfoSchema, type SpaceStore } from "@huhu/plugin-homecli/engine";
@@ -63,9 +72,30 @@ import { createAgentDispatchExecutor } from "./agent-dispatch-executor.js";
 import { registerTaskAutomationPlans } from "./automation-plans.js";
 import { TaskAutomationReceiptView, TaskAutomationRuns } from "./automation-runs.js";
 import { TaskDispatch, type TaskDispatchExecutor } from "./dispatch.js";
-import { DispatchInput, DispatchLookup, DispatchReceipt, DispatchStore, fingerprint, RecentTaskRun, RetryDispatch, StopLookup, StopReceipt, TaskDispatchView, TaskRunSummary } from "./dispatch-store.js";
+import {
+  DispatchInput,
+  DispatchLookup,
+  DispatchReceipt,
+  DispatchStore,
+  fingerprint,
+  RecentTaskRun,
+  RetryDispatch,
+  StopLookup,
+  StopReceipt,
+  TaskDispatchView,
+  TaskRunSummary,
+} from "./dispatch-store.js";
 import { GitHubSources, githubSourceDescriptors } from "./github-sources.js";
-import { TaskNativeReplies, TaskReplyInput, TaskReplyLookup, TaskReplyView, TaskSupplementInput, TaskSupplementLookup, TaskSupplementView } from "./native-replies.js";
+import { draftDescriptors, registerLocalDrafts } from "./local-drafts.js";
+import {
+  TaskNativeReplies,
+  TaskReplyInput,
+  TaskReplyLookup,
+  TaskReplyView,
+  TaskSupplementInput,
+  TaskSupplementLookup,
+  TaskSupplementView,
+} from "./native-replies.js";
 import { TaskQuestionView, TaskReceiptInbox } from "./receipt-inbox.js";
 import { GitHubDeliveries, resultDeliveryDescriptors, TaskMailDeliveries } from "./result-delivery.js";
 import { ResponseActor } from "./response-actor.js";
@@ -99,12 +129,20 @@ const ListInput = z.strictObject({
 
 const Versioned = Id.extend({ expectedVersion: z.string() });
 const graphVersion = z.string();
-const taskMutation = { plugin: "tasks", scope: "write", risk: "high", exposable: true, defaultExposed: false, idempotency: "durable" } as const;
+const taskMutation = {
+  plugin: "tasks",
+  scope: "write",
+  risk: "high",
+  exposable: true,
+  defaultExposed: false,
+  idempotency: "durable",
+} as const;
 const count = z.int().nonnegative();
 const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() });
 
 export const taskToolDescriptors = {
   ...githubSourceDescriptors,
+  ...draftDescriptors,
   ...resultDeliveryDescriptors,
   automationReceipt: defineCapabilityDescriptor({
     name: "tasks.automation.receipt",
@@ -455,7 +493,10 @@ export const taskToolDescriptors = {
     risk: "normal",
     title: "核对任务工作目录",
     description: "核对本机临时目录，保存任务时才登记授权。",
-    input: z.union([z.strictObject({ root: z.string().min(1), taskId: Id.shape.id.optional() }), z.strictObject({ spaceId: z.string().min(1), taskId: Id.shape.id.optional() })]),
+    input: z.union([
+      z.strictObject({ root: z.string().min(1), taskId: Id.shape.id.optional() }),
+      z.strictObject({ spaceId: z.string().min(1), taskId: Id.shape.id.optional() }),
+    ]),
     output: SpaceSchema,
   }),
   dispatchTargets: defineCapabilityDescriptor({
@@ -474,7 +515,20 @@ export const taskToolDescriptors = {
       fast: z.boolean().optional(),
       mode: z.enum(["new", "existing", "resume"]).optional(),
     }),
-    output: z.array(AgentDispatchTargetInfoSchema.pick({ mode: true, provider: true, sessionId: true, nativeSessionId: true, history: true, historyTitle: true, available: true, reason: true, profile: true, capabilities: true })),
+    output: z.array(
+      AgentDispatchTargetInfoSchema.pick({
+        mode: true,
+        provider: true,
+        sessionId: true,
+        nativeSessionId: true,
+        history: true,
+        historyTitle: true,
+        available: true,
+        reason: true,
+        profile: true,
+        capabilities: true,
+      }),
+    ),
     title: "查看派遣目标",
     description: "查看指定 Space 可选的 Agent 与会话目标。",
     risk: "normal",
@@ -651,7 +705,10 @@ export const taskToolDescriptors = {
     scope: "write",
     exposable: true,
     defaultExposed: false,
-    input: Id.extend({ expectedVersion: z.string().optional(), confirmation: PermanentDeletionConfirmation.optional() }),
+    input: Id.extend({
+      expectedVersion: z.string().optional(),
+      confirmation: PermanentDeletionConfirmation.optional(),
+    }),
     output: SystemDeletionResult,
     title: "删除任务",
     description: "将任务移到系统回收站，系统拒收时返回永久删除确认。",
@@ -730,7 +787,11 @@ function toolOwner({ caller, subject }: CapabilityContext, desktopOnly = false):
 }
 
 function responseActor(context: CapabilityContext): ResponseActor {
-  return ResponseActor.parse({ caller: context.caller, subject: context.subject ?? context.caller, owner: toolOwner(context) });
+  return ResponseActor.parse({
+    caller: context.caller,
+    subject: context.subject ?? context.caller,
+    owner: toolOwner(context),
+  });
 }
 function agentWriteResult(caller: string, task: TaskDto, includesAgentInput = task.type === "agent"): TaskDto {
   if (!isExternalTool(caller) || !includesAgentInput) return task;
@@ -749,6 +810,7 @@ export interface TasksOptions {
 
 /** tasks 插件入口（architecture.md §5）：注册任务能力；资源随作用域释放。 */
 export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void {
+  registerLocalDrafts(api);
   const now = opts.now ?? (() => new Date());
   const svc = new TasksService({
     repo: api.vault.repo,
@@ -757,7 +819,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     publish: (t, p) => api.events.publish(t, p),
     zone: opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     now,
-    hasDispatchOccupancy: ({ id, inputRevision, inputHash }) => dispatch.summaries([{ taskId: id, inputRevision, inputHash }])[0]!.occupied,
+    hasDispatchOccupancy: ({ id, inputRevision, inputHash }) =>
+      dispatch.summaries([{ taskId: id, inputRevision, inputHash }])[0]!.occupied,
     pathKind: (rel) => {
       if (!rel || rel.startsWith("/") || rel.split("/").includes("..")) return null;
       try {
@@ -770,7 +833,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   });
   const machine = machineId();
   const files = new VaultFiles(api.vault.stateDir, undefined, api.vault.files.readOnly);
-  const publishRun = (runId: string, op: "created" | "updated" = "updated") => api.events.publish("entity.changed", { kind: "task-run", id: runId, op });
+  const publishRun = (runId: string, op: "created" | "updated" = "updated") =>
+    api.events.publish("entity.changed", { kind: "task-run", id: runId, op });
   const store = new DispatchStore(files, api.vault.vaultId, machine, ({ runId }, op) => publishRun(runId, op));
   const home = () => api.service<{ spaces: SpaceStore; taskDirectoryLive(id: string): boolean }>("homecli");
   const localSpaces = () => {
@@ -805,11 +869,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     if (!preview) {
       // Automatic read-only probes lack a task ID. Only inspect the saved owner of this unique binding.
       taskId ||= localSpaces().taskDirectoryOwner(id) ?? "";
-      if (!taskId || svc.read(taskId).execution?.spaceId !== id) throw new HuhuError("SPACE_INVALID", "原任务临时目录已被解除");
+      if (!taskId || svc.read(taskId).execution?.spaceId !== id)
+        throw new HuhuError("SPACE_INVALID", "原任务临时目录已被解除");
     }
     return localSpaces().withTaskDirectory(id, taskId, preview, run);
   };
-  const executor = opts.dispatchExecutor === undefined ? createAgentDispatchExecutor(api, machine, inDirectory) : opts.dispatchExecutor;
+  const executor =
+    opts.dispatchExecutor === undefined
+      ? createAgentDispatchExecutor(api, machine, inDirectory)
+      : opts.dispatchExecutor;
   const workspace = (spaceId: string | null, taskId?: string) =>
     temporary(spaceId)
       ? home()?.spaces.taskDirectory(spaceId, taskId ?? home()?.spaces.taskDirectoryOwner(spaceId) ?? "")
@@ -845,9 +913,22 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     (source, taskId) => api.service<TaskScheduleAdmission>("taskScheduleAdmission")?.(source, taskId) ?? false,
     (execution, target, taskId) => {
       const space = workspace(execution.spaceId, taskId);
-      if (temporary(execution.spaceId) && (!space || execution.profile === "workspace-write" || (target && (target.spaceId !== space.id || target.spaceRevision !== space.revision)))) return "任务临时目录已失效，请在原机器重新选择只读目录";
+      if (
+        temporary(execution.spaceId) &&
+        (!space ||
+          execution.profile === "workspace-write" ||
+          (target && (target.spaceId !== space.id || target.spaceRevision !== space.revision)))
+      )
+        return "任务临时目录已失效，请在原机器重新选择只读目录";
       if (!space || !spaceCanLaunch(space)) return "执行工作区不存在或需要重新绑定";
-      if (target && target.mode !== "resume" && target.host && (space.id !== target.spaceId || space.revision !== target.spaceRevision || space.machineId !== target.host.machineId)) {
+      if (
+        target &&
+        target.mode !== "resume" &&
+        target.host &&
+        (space.id !== target.spaceId ||
+          space.revision !== target.spaceRevision ||
+          space.machineId !== target.host.machineId)
+      ) {
         return "远端执行工作区已重新绑定，请重新选择目标";
       }
       if (space.machineId === machine) {
@@ -857,12 +938,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
           return "执行工作区不可访问";
         }
       }
-      if (execution.target?.mode !== "existing" && (!execution.provider || !agentById(execution.provider))) return "所选 CLI 配置已失效";
+      if (execution.target?.mode !== "existing" && (!execution.provider || !agentById(execution.provider)))
+        return "所选 CLI 配置已失效";
     },
     workspaceRevision,
   );
   const committedResult = (taskId: string, receiptId: string) => dispatch.committedResult(taskId, receiptId);
-  const automationRuns = new TaskAutomationRuns(files, svc, dispatch, () => api.service<TaskAutomationAdmission>(TASK_AUTOMATION_ADMISSION_SERVICE));
+  const automationRuns = new TaskAutomationRuns(files, svc, dispatch, () =>
+    api.service<TaskAutomationAdmission>(TASK_AUTOMATION_ADMISSION_SERVICE),
+  );
   registerTaskAutomationPlans(api, svc, automationRuns);
   api.defineCapability(
     bindCapability(taskToolDescriptors.automationReceipt, (caller, { operationRef }) => {
@@ -873,9 +957,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   const githubSources = new GitHubSources(files, svc, dispatch, now, new GitHubDeliveries(files, committedResult));
   const mailDeliveries = new TaskMailDeliveries(files, committedResult, () => api.service("mail.outbox"));
   api.defineCapability(bindCapability(taskToolDescriptors.githubCreate, (c, input) => githubSources.create(c, input)));
-  api.defineCapability(bindCapability(taskToolDescriptors.githubRetire, (c, { sourceId }) => githubSources.retire(c, sourceId)));
-  api.defineCapability(bindCapability(taskToolDescriptors.githubAllowReply, (c, input) => githubSources.allowReply(c, input)));
-  const deliveryChanged = (taskId: string) => api.events.publish("entity.changed", { kind: "task", id: taskId, op: "updated" });
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.githubRetire, (c, { sourceId }) => githubSources.retire(c, sourceId)),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.githubAllowReply, (c, input) => githubSources.allowReply(c, input)),
+  );
+  const deliveryChanged = (taskId: string) =>
+    api.events.publish("entity.changed", { kind: "task", id: taskId, op: "updated" });
   api.defineCapability(
     bindCapability(taskToolDescriptors.githubAccept, async (c, input) => {
       const result = await githubSources.accept(c, input);
@@ -884,7 +973,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(bindCapability(taskToolDescriptors.githubRead, (c, input) => githubSources.readEvent(c, input)));
-  api.defineCapability(bindCapability(taskToolDescriptors.githubAllowDelivery, (c, input) => githubSources.allowDelivery(c, input)));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.githubAllowDelivery, (c, input) => githubSources.allowDelivery(c, input)),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.githubClaimDelivery, async (c, input) => {
       const result = await githubSources.claimDelivery(c, input);
@@ -899,7 +990,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return result;
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.githubReadDelivery, (c, input) => githubSources.readDelivery(c, input)));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.githubReadDelivery, (c, input) => githubSources.readDelivery(c, input)),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.githubRequestVerification, async (c, input) => {
       const result = await githubSources.requestVerification(c, input);
@@ -907,7 +1000,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return result;
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.githubPendingVerification, (c, { sourceId }) => githubSources.pendingVerification(c, sourceId)));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.githubPendingVerification, (c, { sourceId }) =>
+      githubSources.pendingVerification(c, sourceId),
+    ),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.submitMailDelivery, async (c, input) => {
       if (c.caller !== "desktop") throw errors.permissionDenied("需要从本机提交对应邮件草稿");
@@ -928,29 +1025,71 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     if (!execution) throw errors.invalidInput("请配置 Agent 任务的执行目标");
     const { spaceId, target, provider, model, effort } = execution;
     const spaces = api.service<{ spaces: { list(): { id: string }[] } }>("homecli")?.spaces;
-    if (!spaceId || !spaces?.list().some(({ id }) => id === spaceId)) throw errors.invalidInput("请选择当前 Vault 已配置的工作区");
-    if (target?.mode !== "existing" && (!provider || !agentById(provider))) throw errors.invalidInput("请选择已知的 Agent");
-    if (model?.startsWith("-") || effort?.startsWith("-")) throw errors.invalidInput("模型或推理强度不能以命令选项开头");
+    if (!spaceId || !spaces?.list().some(({ id }) => id === spaceId))
+      throw errors.invalidInput("请选择当前 Vault 已配置的工作区");
+    if (target?.mode !== "existing" && (!provider || !agentById(provider)))
+      throw errors.invalidInput("请选择已知的 Agent");
+    if (model?.startsWith("-") || effort?.startsWith("-"))
+      throw errors.invalidInput("模型或推理强度不能以命令选项开头");
   };
-  const validateWorkspaceWriteSelection = (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null) => {
+  const validateWorkspaceWriteSelection = (
+    c: CapabilityContext,
+    execution: TaskExecution | null | undefined,
+    previous?: TaskExecution | null,
+  ) => {
     if (execution?.profile === "workspace-write") {
-      if (execution.provider !== "codex" || (execution.target && execution.target.mode !== "new")) throw errors.invalidInput("工作区写入只支持受控 Codex 新会话");
-      if (c.caller !== "desktop" && JSON.stringify(execution) !== JSON.stringify(previous)) throw errors.permissionDenied("需要在本机桌面选择工作区写入 profile");
+      if (execution.provider !== "codex" || (execution.target && execution.target.mode !== "new"))
+        throw errors.invalidInput("工作区写入只支持受控 Codex 新会话");
+      if (c.caller !== "desktop" && JSON.stringify(execution) !== JSON.stringify(previous))
+        throw errors.permissionDenied("需要在本机桌面选择工作区写入 profile");
     }
   };
-  const validateExecutionSelection = async (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null, taskId = "") => {
+  const validateExecutionSelection = async (
+    c: CapabilityContext,
+    execution: TaskExecution | null | undefined,
+    previous?: TaskExecution | null,
+    taskId = "",
+  ) => {
     validateWorkspaceWriteSelection(c, execution, previous);
     const target = execution?.target;
     if (execution?.spaceId && target?.mode === "existing" && !isWorkbenchCaller(c.caller)) {
-      const targets = z.array(AgentDispatchTargetInfoSchema).parse(await api.call("homecli.workspaces.targets", { vaultId: api.vault.vaultId, machineId: machine, spaceId: execution.spaceId, includeResume: false }, { signal: c.signal }));
-      const selected = targets.find((row) => row.mode === "existing" && row.sessionId === target.sessionId && (!execution.provider || row.provider === execution.provider));
-      if (!selected || (!selected.available && selected.reason !== "input_owned")) throw errors.permissionDenied("所选 Agent 会话不属于该工作区或不可使用");
+      const targets = z
+        .array(AgentDispatchTargetInfoSchema)
+        .parse(
+          await api.call(
+            "homecli.workspaces.targets",
+            { vaultId: api.vault.vaultId, machineId: machine, spaceId: execution.spaceId, includeResume: false },
+            { signal: c.signal },
+          ),
+        );
+      const selected = targets.find(
+        (row) =>
+          row.mode === "existing" &&
+          row.sessionId === target.sessionId &&
+          (!execution.provider || row.provider === execution.provider),
+      );
+      if (!selected || (!selected.available && selected.reason !== "input_owned"))
+        throw errors.permissionDenied("所选 Agent 会话不属于该工作区或不可使用");
     }
     if (!execution || target?.mode !== "resume") return;
-    if (execution.provider !== "codex" || target.history?.machineId !== machine || !execution.spaceId || target.history.spaceId !== execution.spaceId || execution.model || execution.effort || execution.fast) {
+    if (
+      execution.provider !== "codex" ||
+      target.history?.machineId !== machine ||
+      !execution.spaceId ||
+      target.history.spaceId !== execution.spaceId ||
+      execution.model ||
+      execution.effort ||
+      execution.fast
+    ) {
       throw errors.invalidInput("请重新选择受控 Codex 历史会话");
     }
-    if (previous?.target?.mode === "resume" && previous.spaceId === execution.spaceId && previous.provider === execution.provider && JSON.stringify(previous.target) === JSON.stringify(target)) return;
+    if (
+      previous?.target?.mode === "resume" &&
+      previous.spaceId === execution.spaceId &&
+      previous.provider === execution.provider &&
+      JSON.stringify(previous.target) === JSON.stringify(target)
+    )
+      return;
     const targets = z.array(AgentDispatchTargetInfoSchema).parse(
       await inDirectory(
         execution.spaceId,
@@ -980,15 +1119,23 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
         row.history?.machineId === target.history?.machineId &&
         row.history?.spaceId === target.history?.spaceId,
     );
-    if (selected.length !== 1 || (!selected[0]?.available && selected[0]?.reason !== "input_owned" && selected[0]?.reason !== "history_writer_busy")) throw errors.invalidInput("原生历史来源已变化或不可派遣，请重新选择");
+    if (
+      selected.length !== 1 ||
+      (!selected[0]?.available &&
+        selected[0]?.reason !== "input_owned" &&
+        selected[0]?.reason !== "history_writer_busy")
+    )
+      throw errors.invalidInput("原生历史来源已变化或不可派遣，请重新选择");
   };
   const assertStillExposed = (c: CapabilityContext, capability: string) => {
     c.signal.throwIfAborted();
-    if (isExternalTool(c.caller) && toolSelection(exposure.snapshot(), capability) !== true) throw errors.capabilityNotExposed(capability);
+    if (isExternalTool(c.caller) && toolSelection(exposure.snapshot(), capability) !== true)
+      throw errors.capabilityNotExposed(capability);
   };
   const authorizeAgentEdit = (c: CapabilityContext) => {
     toolOwner(c);
-    if (toolSelection(exposure.snapshot(), taskToolDescriptors.agentCreate.name) !== true) throw errors.permissionDenied("请先开放 Agent 任务工具");
+    if (toolSelection(exposure.snapshot(), taskToolDescriptors.agentCreate.name) !== true)
+      throw errors.permissionDenied("请先开放 Agent 任务工具");
   };
 
   api.defineCapability(
@@ -1006,7 +1153,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
         const result = await dispatch.consumeReceipt(input, signal);
         if (result.stage === "tasks_consumed") {
           publishRun(input.execution.runId);
-          if (input.kind === "result" || input.kind === "failed" || input.kind === "no_update") dispatch.wakeAfterReceipt();
+          if (input.kind === "result" || input.kind === "failed" || input.kind === "no_update")
+            dispatch.wakeAfterReceipt();
         }
         return result;
       },
@@ -1038,20 +1186,31 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
 
   api.defineCapability(
     bindCapability(taskToolDescriptors.supplement, async (c, input) => {
-      const accepted = await dispatch.acceptSupplement(input, responseActor(c), c.signal, () => assertStillExposed(c, taskToolDescriptors.supplement.name));
+      const accepted = await dispatch.acceptSupplement(input, responseActor(c), c.signal, () =>
+        assertStillExposed(c, taskToolDescriptors.supplement.name),
+      );
       void dispatch.check();
       return accepted;
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.supplementRead, (c, input) => dispatch.readSupplement(input, toolOwner(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.supplementRead, (c, input) => dispatch.readSupplement(input, toolOwner(c))),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatch, async (c, i) => {
-      if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true)) throw errors.permissionDenied("任务派遣或提前派遣");
-      if (c.caller !== "desktop" && temporary(svc.read(i.taskId).execution?.spaceId)) throw errors.permissionDenied("任务临时目录仅在原机器的桌面可派遣");
-      const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! }, c.signal, () => {
-        c.signal.throwIfAborted();
-        c.assertCapabilityCurrent?.();
-      });
+      if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true))
+        throw errors.permissionDenied("任务派遣或提前派遣");
+      if (c.caller !== "desktop" && temporary(svc.read(i.taskId).execution?.spaceId))
+        throw errors.permissionDenied("任务临时目录仅在原机器的桌面可派遣");
+      const receipt = await dispatch.accept(
+        i,
+        isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! },
+        c.signal,
+        () => {
+          c.signal.throwIfAborted();
+          c.assertCapabilityCurrent?.();
+        },
+      );
       void dispatch.check();
       return receipt;
     }),
@@ -1074,37 +1233,65 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(
-    bindCapability(taskToolDescriptors.dispatchTargets, async ({ caller, signal }, { spaceId, profile, taskId, model, effort, fast }) => {
-      if (!isTaskToolCaller(caller)) throw errors.permissionDenied("查看任务的会话目标");
-      const task = taskId && isWorkbenchCaller(caller) ? svc.read(taskId) : undefined;
-      const input = {
-        vaultId: api.vault.vaultId,
-        machineId: machineId(),
-        spaceId,
-        taskMcp: task?.execution?.spaceId === spaceId && !!task?.mcpAuthorization,
-        ...((profile || model || effort || fast) && { options: { ...(profile && { profile }), ...(model && { model }), ...(effort && { effort }), ...(fast && { fast }) } }),
-        ...(!isWorkbenchCaller(caller) && { mode: "snapshot" }),
-      };
-      if (temporary(spaceId) && caller !== "desktop") throw errors.permissionDenied("临时目录只在原机器的桌面可用");
-      const response = await inDirectory(spaceId, task?.id ?? "", () => api.call("homecli.workspaces.targets", input, { signal }), true).catch((error: unknown) => {
-        const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
-        if (code.success && error instanceof Error) throw new HuhuError(code.data, error.message);
-        throw error;
-      });
-      const targets = z.array(AgentDispatchTargetInfoSchema).parse(response);
-      return targets.map(({ mode, provider, sessionId, nativeSessionId, history, historyTitle, available, reason, profile, capabilities }) => ({
-        mode,
-        provider,
-        sessionId,
-        nativeSessionId,
-        history,
-        historyTitle,
-        available,
-        reason,
-        profile,
-        capabilities,
-      }));
-    }),
+    bindCapability(
+      taskToolDescriptors.dispatchTargets,
+      async ({ caller, signal }, { spaceId, profile, taskId, model, effort, fast }) => {
+        if (!isTaskToolCaller(caller)) throw errors.permissionDenied("查看任务的会话目标");
+        const task = taskId && isWorkbenchCaller(caller) ? svc.read(taskId) : undefined;
+        const input = {
+          vaultId: api.vault.vaultId,
+          machineId: machineId(),
+          spaceId,
+          taskMcp: task?.execution?.spaceId === spaceId && !!task?.mcpAuthorization,
+          ...((profile || model || effort || fast) && {
+            options: {
+              ...(profile && { profile }),
+              ...(model && { model }),
+              ...(effort && { effort }),
+              ...(fast && { fast }),
+            },
+          }),
+          ...(!isWorkbenchCaller(caller) && { mode: "snapshot" }),
+        };
+        if (temporary(spaceId) && caller !== "desktop") throw errors.permissionDenied("临时目录只在原机器的桌面可用");
+        const response = await inDirectory(
+          spaceId,
+          task?.id ?? "",
+          () => api.call("homecli.workspaces.targets", input, { signal }),
+          true,
+        ).catch((error: unknown) => {
+          const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
+          if (code.success && error instanceof Error) throw new HuhuError(code.data, error.message);
+          throw error;
+        });
+        const targets = z.array(AgentDispatchTargetInfoSchema).parse(response);
+        return targets.map(
+          ({
+            mode,
+            provider,
+            sessionId,
+            nativeSessionId,
+            history,
+            historyTitle,
+            available,
+            reason,
+            profile,
+            capabilities,
+          }) => ({
+            mode,
+            provider,
+            sessionId,
+            nativeSessionId,
+            history,
+            historyTitle,
+            available,
+            reason,
+            profile,
+            capabilities,
+          }),
+        );
+      },
+    ),
   );
   api.provide("taskMcpAuthorization", dispatch.currentMcpAuthorization.bind(dispatch));
   api.provide("taskFinalDispatchAdmission", dispatch.finalAdmission);
@@ -1121,7 +1308,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return dispatch.resources(retained ?? null);
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.dispatchList, (c, { taskId }) => dispatch.list(taskId, toolOwner(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dispatchList, (c, { taskId }) => dispatch.list(taskId, toolOwner(c))),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchSummaries, (c, { inputs }) => {
       if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("查看任务派遣摘要");
@@ -1131,13 +1320,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchRetry, async ({ caller, signal }, input) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("重试原任务输入需要工作台");
-      if (caller !== "desktop" && temporary(svc.read(input.taskId).execution?.spaceId)) throw errors.permissionDenied("任务临时目录仅在原机器的桌面可重试");
+      if (caller !== "desktop" && temporary(svc.read(input.taskId).execution?.spaceId))
+        throw errors.permissionDenied("任务临时目录仅在原机器的桌面可重试");
       const receipt = await dispatch.retry(input, signal);
       void dispatch.check();
       return receipt;
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.dispatchRecent, (c, { limit }) => dispatch.recent(limit, toolOwner(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dispatchRecent, (c, { limit }) => dispatch.recent(limit, toolOwner(c))),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchCancel, (c, i) => {
       if (!isTaskToolCaller(c.caller)) throw errors.permissionDenied("取消任务派遣");
@@ -1146,12 +1338,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchStop, async (c, input) => {
-      const receipt = await dispatch.acceptStop(input, c.signal, toolOwner(c, true), () => assertStillExposed(c, taskToolDescriptors.dispatchStop.name));
+      const receipt = await dispatch.acceptStop(input, c.signal, toolOwner(c, true), () =>
+        assertStillExposed(c, taskToolDescriptors.dispatchStop.name),
+      );
       void dispatch.check();
       return receipt;
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.dispatchStopRead, (c, input) => dispatch.readStop(input, toolOwner(c, true))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dispatchStopRead, (c, input) => dispatch.readStop(input, toolOwner(c, true))),
+  );
   api.provide("taskDispatch", {
     createFromRule: (input, beforeCommit) => svc.createFromRule(input, beforeCommit),
     readAcceptedRule: (input, source) => dispatch.readAcceptedRule(input, source),
@@ -1161,12 +1357,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return receipt;
     },
   } satisfies TaskRuleDispatch);
-  api.provide("taskResumeClaims", { abandoned: (key: Parameters<TaskDispatch["resumeAbandoned"]>[0]) => dispatch.resumeAbandoned(key) });
+  api.provide("taskResumeClaims", {
+    abandoned: (key: Parameters<TaskDispatch["resumeAbandoned"]>[0]) => dispatch.resumeAbandoned(key),
+  });
   api.events.subscribe((event) => {
     const payload = event.payload as { kind?: string; id?: string; sourcePlugin?: string };
     if (event.type === "entity.changed" && payload.kind === "task") collectTaskDirectories();
-    const taskPlanChanged = event.type === "entity.changed" && payload.sourcePlugin === "tasks" && (payload.kind === "automation-plan" || payload.kind === "automation-occurrence");
-    if ((event.type === "plugin.stateChanged" && payload.id === "automations") || taskPlanChanged) dispatch.wakeAfterReceipt();
+    const taskPlanChanged =
+      event.type === "entity.changed" &&
+      payload.sourcePlugin === "tasks" &&
+      (payload.kind === "automation-plan" || payload.kind === "automation-occurrence");
+    if ((event.type === "plugin.stateChanged" && payload.id === "automations") || taskPlanChanged)
+      dispatch.wakeAfterReceipt();
   });
   ctx.effect(() => {
     let stopped = false;
@@ -1202,36 +1404,65 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     context.signal.throwIfAborted();
     context.assertCapabilityCurrent?.();
   };
-  function bindDirectory(c: CapabilityContext, execution: TaskExecution | null | undefined, taskId: string, creating: boolean) {
+  function bindDirectory(
+    c: CapabilityContext,
+    execution: TaskExecution | null | undefined,
+    taskId: string,
+    creating: boolean,
+  ) {
     const id = execution?.spaceId;
     if (!temporary(id)) return;
-    if (c.caller !== "desktop" || execution?.profile === "workspace-write") throw errors.permissionDenied("请在本机桌面选择只读临时目录");
+    if (c.caller !== "desktop" || execution?.profile === "workspace-write")
+      throw errors.permissionDenied("请在本机桌面选择只读临时目录");
     localSpaces().bindTaskDirectory(id, taskId, creating);
     binding.add(id);
   }
   function finishDirectory(id?: string | null) {
     if (id && binding.delete(id)) collectTaskDirectories();
   }
-  const deletionOptions = (context: CapabilityContext) => systemDeletionOptions(context, taskToolDescriptors.delete.name, {});
+  const deletionOptions = (context: CapabilityContext) =>
+    systemDeletionOptions(context, taskToolDescriptors.delete.name, {});
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCopy, (c, input) => {
       if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("复制任务分类");
-      return svc.batch.copy(input, originOf(c.caller), (execution) => validateWorkspaceWriteSelection(c, execution), fence(c));
+      return svc.batch.copy(
+        input,
+        originOf(c.caller),
+        (execution) => validateWorkspaceWriteSelection(c, execution),
+        fence(c),
+      );
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.foldersDeletePreview, (_c, { folderId }) => svc.removal.preview(folderId)));
-  api.defineCapability(bindCapability(taskToolDescriptors.foldersDelete, (c, input) => svc.removal.folder(input, deletionOptions(c))));
-  api.defineCapability(bindCapability(taskToolDescriptors.batchSetStatus, (c, input) => svc.batch.setStatus(input, fence(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersDeletePreview, (_c, { folderId }) => svc.removal.preview(folderId)),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.foldersDelete, (c, input) => svc.removal.folder(input, deletionOptions(c))),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.batchSetStatus, (c, input) => svc.batch.setStatus(input, fence(c))),
+  );
   api.defineCapability(bindCapability(taskToolDescriptors.batchMove, (c, input) => svc.batch.move(input, fence(c))));
-  api.defineCapability(bindCapability(taskToolDescriptors.batchReorder, (c, input) => svc.batch.reorder(input, fence(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.batchReorder, (c, input) => svc.batch.reorder(input, fence(c))),
+  );
   api.defineCapability(bindCapability(taskToolDescriptors.batchChain, (c, input) => svc.batch.chain(input, fence(c))));
-  api.defineCapability(bindCapability(taskToolDescriptors.batchDelete, (c, input) => svc.removal.batch(input, deletionOptions(c))));
-  api.defineCapability(bindCapability(taskToolDescriptors.deletionList, (c) => svc.removal.list(deletionOptions(c).owner)));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.batchDelete, (c, input) => svc.removal.batch(input, deletionOptions(c))),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.deletionList, (c) => svc.removal.list(deletionOptions(c).owner)),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.deletionResume, (c, input) =>
       svc.removal.resume(input, deletionOptions(c), (kind) => {
         if (isWorkbenchCaller(c.caller)) return;
-        const cap = kind === "folder" ? taskToolDescriptors.foldersDelete.name : kind === "batch" ? taskToolDescriptors.batchDelete.name : taskToolDescriptors.delete.name;
+        const cap =
+          kind === "folder"
+            ? taskToolDescriptors.foldersDelete.name
+            : kind === "batch"
+              ? taskToolDescriptors.batchDelete.name
+              : taskToolDescriptors.delete.name;
         const access = new ExposureStore(api.vault.files).snapshot();
         if (toolSelection(access, cap) !== true) throw errors.capabilityNotExposed(cap);
       }),
@@ -1239,8 +1470,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesGraph, () => svc.dependencyGraph()));
   api.defineCapability(bindCapability(taskToolDescriptors.dependenciesReachable, (_c, i) => svc.reachable(i.id)));
-  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", fence(c))));
-  api.defineCapability(bindCapability(taskToolDescriptors.dependenciesRemove, (c, i) => svc.editDependency(i, "remove", fence(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dependenciesAdd, (c, i) => svc.editDependency(i, "add", fence(c))),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dependenciesRemove, (c, i) => svc.editDependency(i, "remove", fence(c))),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCreate, (context, input) => {
       if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("新建任务分类");
@@ -1266,15 +1501,23 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       return svc.list({ status: ["open"] }).flatMap((task): TaskAttention[] => {
         const base = { taskId: task.id, title: task.title };
         if (task.type === "agent") {
-          const attention = dispatch.questions(task.id).flatMap(({ status, reply, runId, requestId }): TaskAttention[] => {
-            if (status !== "awaiting" || reply?.status === "accepted") return [];
-            const state = !reply ? "awaiting" : reply.status === "not_sent" || reply.status === "unsupported" || reply.status === "expired" ? "answer-failed" : "answer-unconfirmed";
-            return [{ ...base, state, runId, questionId: requestId }];
-          });
+          const attention = dispatch
+            .questions(task.id)
+            .flatMap(({ status, reply, runId, requestId }): TaskAttention[] => {
+              if (status !== "awaiting" || reply?.status === "accepted") return [];
+              const state = !reply
+                ? "awaiting"
+                : reply.status === "not_sent" || reply.status === "unsupported" || reply.status === "expired"
+                  ? "answer-failed"
+                  : "answer-unconfirmed";
+              return [{ ...base, state, runId, questionId: requestId }];
+            });
           if (attention.length) return attention;
           const run = dispatch.activity(task).execution;
           if (run.state === "unknown" || run.state === "failed") {
-            return [{ ...base, state: run.state === "unknown" ? "run-unknown" : "run-failed", runId: run.identity.runId }];
+            return [
+              { ...base, state: run.state === "unknown" ? "run-unknown" : "run-failed", runId: run.identity.runId },
+            ];
           }
         }
         return [{ ...base, state: task.dispatchBlockers.length ? "blocked" : "pending" }];
@@ -1330,9 +1573,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
               includesAgentInput = true;
             }
             if (type === "agent" && (i.patch.execution !== undefined || current.type !== type)) {
-              selected = current.type !== type || current.execution?.spaceId !== execution?.spaceId ? execution : undefined;
-              if (temporary(execution?.spaceId) && (execution?.profile === "workspace-write" || c.caller !== "desktop")) throw errors.permissionDenied("临时目录仅支持本机只读派遣");
-              await validateExecutionSelection(c, execution, current.type === "agent" ? current.execution : undefined, i.id);
+              selected =
+                current.type !== type || current.execution?.spaceId !== execution?.spaceId ? execution : undefined;
+              if (temporary(execution?.spaceId) && (execution?.profile === "workspace-write" || c.caller !== "desktop"))
+                throw errors.permissionDenied("临时目录仅支持本机只读派遣");
+              await validateExecutionSelection(
+                c,
+                execution,
+                current.type === "agent" ? current.execution : undefined,
+                i.id,
+              );
             }
           },
           () => {
@@ -1360,11 +1610,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.delete, (c, i) => {
-      if (!isWorkbenchCaller(c.caller) && i.expectedVersion === undefined) throw errors.invalidInput("必须提供任务版本");
+      if (!isWorkbenchCaller(c.caller) && i.expectedVersion === undefined)
+        throw errors.invalidInput("必须提供任务版本");
       return svc.delete(i.id, systemDeletionOptions(c, taskToolDescriptors.delete.name, i));
     }),
   );
-  api.defineCapability(bindCapability(taskToolDescriptors.setStatus, (c, i) => svc.setStatus(i.id, i.status, i.expectedVersion, i.confirmEarlyCompletion, fence(c))));
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.setStatus, (c, i) =>
+      svc.setStatus(i.id, i.status, i.expectedVersion, i.confirmEarlyCompletion, fence(c)),
+    ),
+  );
   api.defineCapability(
     bindCapability(taskToolDescriptors.commentsAdd, (c, i) => {
       const internal = c.caller.startsWith("plugin:");
@@ -1400,30 +1655,41 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     agentDispatchBlocker,
     workspaceRevision,
     async targetEligibility(requests, signal) {
-      return executor?.targetEligibility?.(requests, signal) ?? requests.map(() => ({ state: "unsupported", reason: "target_unverified" }));
+      return (
+        executor?.targetEligibility?.(requests, signal) ??
+        requests.map(() => ({ state: "unsupported", reason: "target_unverified" }))
+      );
     },
   } satisfies TaskQuery);
-  api.useService<import("@huhu/contracts").ActivityObservationRegistration>("automations.activityPlans", (registration) =>
-    api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) =>
-      registration.register(host, {
-        kind: "task",
-        owns: (id) => {
-          try {
-            return svc.read(id).id === id;
-          } catch (error) {
-            if (error instanceof HuhuError && error.code === "NOT_FOUND") return false;
-            throw error;
-          }
-        },
-        async read(id, condition, signal) {
-          signal.throwIfAborted();
-          const fact = await dispatch.activity(svc.read(id));
-          if (condition === "change" || condition === "open" || condition === "completed") return fact.status;
-          const state = fact.execution.state;
-          return state === "none" ? "unknown" : state === "completed" ? "succeeded" : state === "waiting-input" ? "waiting_input" : state;
-        },
-      }),
-    ),
+  api.useService<import("@huhu/contracts").ActivityObservationRegistration>(
+    "automations.activityPlans",
+    (registration) =>
+      api.useService<import("@huhu/contracts").AutomationPlanHost>("automations.host", (host) =>
+        registration.register(host, {
+          kind: "task",
+          owns: (id) => {
+            try {
+              return svc.read(id).id === id;
+            } catch (error) {
+              if (error instanceof HuhuError && error.code === "NOT_FOUND") return false;
+              throw error;
+            }
+          },
+          async read(id, condition, signal) {
+            signal.throwIfAborted();
+            const fact = await dispatch.activity(svc.read(id));
+            if (condition === "change" || condition === "open" || condition === "completed") return fact.status;
+            const state = fact.execution.state;
+            return state === "none"
+              ? "unknown"
+              : state === "completed"
+                ? "succeeded"
+                : state === "waiting-input"
+                  ? "waiting_input"
+                  : state;
+          },
+        }),
+      ),
   );
   api.provide("taskObservation", {
     comment(taskId: string, id: string, body: string) {
@@ -1441,5 +1707,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       }
     },
   });
-  api.provide("taskRunAttention", { read: (refs) => dispatch.runAttention(refs) } satisfies import("@huhu/contracts").TaskRunAttentionQuery);
+  api.provide("taskRunAttention", {
+    read: (refs) => dispatch.runAttention(refs),
+  } satisfies import("@huhu/contracts").TaskRunAttentionQuery);
 }

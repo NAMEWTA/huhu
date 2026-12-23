@@ -67,10 +67,19 @@ test("同机检测共享一次在途更新，复读该目标版本并隔离本�
       return { error: { kind: "unavailable", message: "目标更新后重启了中继" } };
     }
     const stdout = argv[1] === "--version" ? `hc ${versions.get(id)}` : JSON.stringify({ now: versions.get(id) });
-    return { result: { code: 0, stdout: Buffer.from(stdout).toString("base64"), stderr: "", truncated: false, timed_out: false } };
+    return {
+      result: {
+        code: 0,
+        stdout: Buffer.from(stdout).toString("base64"),
+        stderr: "",
+        truncated: false,
+        timed_out: false,
+      },
+    };
   });
   try {
-    for (const name of ["box", "lab"]) await f.machines.add({ kind: "via", name, command: via }, requestId(name === "box" ? 95 : 96), false);
+    for (const name of ["box", "lab"])
+      await f.machines.add({ kind: "via", name, command: via }, requestId(name === "box" ? 95 : 96), false);
     const latestRelease = vi.fn(async () => "0.1.25");
     const inspectExecutable = vi.fn(async () => ({ version: "0.1.25" }));
     const update = vi.fn();
@@ -81,7 +90,11 @@ test("同机检测共享一次在途更新，复读该目标版本并隔离本�
     expect(operations.snapshot()[box.id]?.phase).toBe("checking");
     expect(operations.check(box)).toBe(check);
     await expect(check).resolves.toEqual({ phase: "updated", version: "0.1.25", latest: "0.1.25" });
-    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update").map(({ params }) => params.on)).toEqual(["host-box"]);
+    expect(
+      f.fake.calls
+        .filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update")
+        .map(({ params }) => params.on),
+    ).toEqual(["host-box"]);
     expect(versions.get("host-lab")).toBe("0.1.22");
     expect(update).not.toHaveBeenCalled();
     expect(inspectExecutable).not.toHaveBeenCalled();
@@ -91,19 +104,37 @@ test("同机检测共享一次在途更新，复读该目标版本并隔离本�
     inspectExecutable.mockResolvedValueOnce({ version: "0.1.26" });
     await expect(operations.check()).resolves.toMatchObject({ phase: "ahead", version: "0.1.26", latest: "0.1.25" });
     latestRelease.mockRejectedValueOnce(new Error("发行源不可达"));
-    await expect(operations.check(box)).resolves.toMatchObject({ phase: "failed", reason: "发行源不可达", version: "0.1.25" });
+    await expect(operations.check(box)).resolves.toMatchObject({
+      phase: "failed",
+      reason: "发行源不可达",
+      version: "0.1.25",
+    });
     await expect(operations.check(box)).resolves.toMatchObject({ phase: "latest" });
     f.fake.machines.get("box")!.state = "needs_login";
     await expect(operations.check(box)).resolves.toMatchObject({ phase: "failed", version: "0.1.25" });
-    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update")).toHaveLength(1);
+    expect(
+      f.fake.calls.filter(
+        ({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update",
+      ),
+    ).toHaveLength(1);
     f.fake.machines.get("box")!.state = "needs_update";
     const repair = operations.check(box);
-    await expect.poll(() => f.fake.calls.some(({ method, params }) => method === "terminal.run" && (params.argv as string[]).includes("update"))).toBe(true);
+    await expect
+      .poll(() =>
+        f.fake.calls.some(
+          ({ method, params }) => method === "terminal.run" && (params.argv as string[]).includes("update"),
+        ),
+      )
+      .toBe(true);
     const maintenance = [...f.fake.terminals.values()].find(({ argv }) => argv?.includes("update"))!;
     f.fake.machines.get("box")!.state = "unreachable";
     Object.assign(maintenance, { state: "finished", pid: null, finished_ms: maintenance.created_ms + 1, exit_code: 0 });
     await expect(repair).resolves.toMatchObject({ phase: "latest", version: "0.1.25" });
-    expect(f.fake.calls.filter(({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update")).toHaveLength(1);
+    expect(
+      f.fake.calls.filter(
+        ({ method, params }) => method === "machine.exec" && (params.argv as string[])[1] === "update",
+      ),
+    ).toHaveLength(1);
   } finally {
     await f.close();
   }
@@ -144,14 +175,30 @@ test("分别通过 Host 别名、带端口目标和原样 --via 添加，并在�
       { target: "user@some-host:2222", name: "box", temporary: false },
       { via, name: "sandbox", session: "test-session", temporary: true },
     ]);
-    expect(machineAddArgs(inputs[2]!)).toEqual(["machine", "add", "--name", "sandbox", "--session", "test-session", "--temp", "--via", via]);
+    expect(machineAddArgs(inputs[2]!)).toEqual([
+      "machine",
+      "add",
+      "--name",
+      "sandbox",
+      "--session",
+      "test-session",
+      "--temp",
+      "--via",
+      via,
+    ]);
 
     const status = (await f.machines.list(false)).machines;
     const selected = status.map(({ id, name }) => ({ id, name }));
     for (const [index, machine] of selected.entries()) {
       const result = await f.machines.shell(machine, homecliBaseline.workspaces.box.space.root, requestId(index + 5));
       const current = await f.machines.terminal(result.id);
-      const stream = await attachTerminal(f.fake.endpoint, { terminal: result.address, cols: 80, rows: 25, verify: current.verify, verifyTerminal: current.verifyTerminal });
+      const stream = await attachTerminal(f.fake.endpoint, {
+        terminal: result.address,
+        cols: 80,
+        rows: 25,
+        verify: current.verify,
+        verifyTerminal: current.verifyTerminal,
+      });
       try {
         const output: Buffer[] = [];
         stream.onData((bytes) => output.push(bytes));
@@ -185,13 +232,30 @@ test("首次指纹和 needs_login 可在可见终端继续，离线保留原错�
       [process.execPath, "machine", "login", "--", "box"],
       [process.execPath, "machine", "update", "--", "box"],
     ]);
-    expect(runs.every(({ env, no_parent }) => no_parent && JSON.stringify(env) === JSON.stringify(f.core.commandEnvironment()))).toBe(true);
+    expect(
+      runs.every(
+        ({ env, no_parent }) => no_parent && JSON.stringify(env) === JSON.stringify(f.core.commandEnvironment()),
+      ),
+    ).toBe(true);
     const first = machineAddInput.parse({ kind: "ssh", target: "first-key", name: "first" });
     const retry = requestId(21);
-    expect(await f.machines.add(first, retry, false)).toMatchObject({ kind: "requires-terminal", reason: /Host key verification failed/u });
+    expect(await f.machines.add(first, retry, false)).toMatchObject({
+      kind: "requires-terminal",
+      reason: /Host key verification failed/u,
+    });
     expect(await f.machines.add(first, retry, true)).toMatchObject({ kind: "terminal" });
-    expect(f.fake.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([process.execPath, "machine", "add", "--name", "first", "--", "first-key"]);
-    await expect(f.machines.add(machineAddInput.parse({ kind: "ssh", target: "offline", name: "offline" }), requestId(22), false)).rejects.toMatchObject({ kind: "unreachable", message: /Connection timed out/u });
+    expect(f.fake.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([
+      process.execPath,
+      "machine",
+      "add",
+      "--name",
+      "first",
+      "--",
+      "first-key",
+    ]);
+    await expect(
+      f.machines.add(machineAddInput.parse({ kind: "ssh", target: "offline", name: "offline" }), requestId(22), false),
+    ).rejects.toMatchObject({ kind: "unreachable", message: /Connection timed out/u });
     expect(f.fake.calls.filter(({ method }) => method === "machine.connect")).toHaveLength(1);
   } finally {
     await f.close();
@@ -203,10 +267,21 @@ test("丢失连接后按原地址重新附着，复用启动收据并拒绝进�
   try {
     const id = requestId(7);
     const machine = { id: "host-box", name: "box" };
-    await f.machines.add(machineAddInput.parse({ kind: "ssh", target: "user@host:2222", name: "box" }), requestId(1), false);
+    await f.machines.add(
+      machineAddInput.parse({ kind: "ssh", target: "user@host:2222", name: "box" }),
+      requestId(1),
+      false,
+    );
     const before = await f.machines.shell(machine, "/srv/app", id);
     const first = await f.machines.terminal(id);
-    const attach = () => attachTerminal(f.fake.endpoint, { terminal: first.view.address, cols: 80, rows: 25, verify: first.verify, verifyTerminal: first.verifyTerminal });
+    const attach = () =>
+      attachTerminal(f.fake.endpoint, {
+        terminal: first.view.address,
+        cols: 80,
+        rows: 25,
+        verify: first.verify,
+        verifyTerminal: first.verifyTerminal,
+      });
     const stream = await attach();
     stream.write(Buffer.from("exactly-once"));
     await expect.poll(() => f.fake.input.length).toBe(1);
@@ -243,7 +318,9 @@ test("拒绝删除本机、只读机器或同名替换的机器", async () => {
     await expect(readOnly.change("remove", target)).rejects.toThrow("可写");
     f.fake.machines.get("box")!.id = "replacement";
     await expect(f.machines.change("remove", target)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    await expect(f.machines.change("remove", { id: "replacement", name: "old" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(f.machines.change("remove", { id: "replacement", name: "old" })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
     expect(f.fake.calls.some(({ method }) => method === "machine.rm")).toBe(false);
   } finally {
     await f.close();
@@ -347,7 +424,9 @@ test("缺少宿主 OpenSSH 时保留自定义传输入口", async () => {
   try {
     expect((await f.machines.connectionOptions()).sshAvailable).toBe(false);
     await expect(f.machines.add({ kind: "ssh", target: "host" }, requestId(1), false)).rejects.toThrow("OpenSSH");
-    expect(await f.machines.add({ kind: "via", command: via, name: "box" }, requestId(2), false)).toEqual({ kind: "added" });
+    expect(await f.machines.add({ kind: "via", command: via, name: "box" }, requestId(2), false)).toEqual({
+      kind: "added",
+    });
   } finally {
     await f.close();
   }
@@ -402,7 +481,9 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
       expect(await peerClient.call("server.status")).toMatchObject({ version: "0.1.22" });
       const argument = '中文 "引号"';
       const command = `python3 ${quote(bridge)} ${quote(argument)}`;
-      expect(await machines.add({ kind: "via", name: "box", command, session: "peer" }, requestId(1), true)).toMatchObject({ kind: "terminal", terminal: { address: /^t[0-9a-z]+$/u } });
+      expect(
+        await machines.add({ kind: "via", name: "box", command, session: "peer" }, requestId(1), true),
+      ).toMatchObject({ kind: "terminal", terminal: { address: /^t[0-9a-z]+$/u } });
       let target: { name: string; id: string } | undefined;
       await expect
         .poll(async () => {
@@ -415,13 +496,23 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
       const directory = path.join(root, "peer-work");
       await mkdir(directory);
       await writeFile(path.join(directory, "site.txt"), "read through HC\n");
-      const spaces = new SpaceStore(path.join(vault.stateDir, "homecli", "spaces"), scope.deviceId, undefined, { vaultRoot: root });
+      const spaces = new SpaceStore(path.join(vault.stateDir, "homecli", "spaces"), scope.deviceId, undefined, {
+        vaultRoot: root,
+      });
       const workspaces = new TargetWorkspaces(origin, machines, spaces, vault.files, vault.id);
       const workspace = await workspaces.save({ machineId: target!.id, name: "peer workspace", directory });
       const selection = { spaceId: workspace.id, spaceRevision: workspace.revision };
       expect(await workspaces.file(selection, "site.txt")).toEqual({ kind: "text", text: "read through HC\n" });
-      expect(await workspaces.filesList(selection, "")).toMatchObject({ entries: [{ name: "site.txt", path: "site.txt", directory: false }] });
-      const { terminal: launched } = await workspaces.launch({ ...selection, baseVersion: 0, target: { kind: "tab" }, id: requestId(2), provider: "shell" });
+      expect(await workspaces.filesList(selection, "")).toMatchObject({
+        entries: [{ name: "site.txt", path: "site.txt", directory: false }],
+      });
+      const { terminal: launched } = await workspaces.launch({
+        ...selection,
+        baseVersion: 0,
+        target: { kind: "tab" },
+        id: requestId(2),
+        provider: "shell",
+      });
       const originClient = await origin.ensure();
       const binding = spaces.remote(workspace.id, workspace.revision);
       const name = targetDocument(vault.id, binding.machineId, binding.coreId, workspace.id);
@@ -439,7 +530,13 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
       try {
         for (const value of [41, 42]) {
           const verified = await borrowedMachines.terminal(launched.id);
-          const terminal = await attachTerminal(borrowed.endpoint, { terminal: verified.view.address, cols: 90, rows: 25, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
+          const terminal = await attachTerminal(borrowed.endpoint, {
+            terminal: verified.view.address,
+            cols: 90,
+            rows: 25,
+            verify: verified.verify,
+            verifyTerminal: verified.verifyTerminal,
+          });
           try {
             let output = "";
             terminal.onData((bytes) => {
@@ -452,20 +549,45 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
           }
           borrowed.dispose();
         }
-        const external = await peerClient.call<{ address: string }>("terminal.run", { argv: ["/bin/sh"], cwd: directory });
+        const external = await peerClient.call<{ address: string }>("terminal.run", {
+          argv: ["/bin/sh"],
+          cwd: directory,
+        });
         const address = `box/${external.address}`;
-        const snapshot = await originClient.call<Terminal & { cols: number; rows: number }>("terminal.get", { terminal: address });
+        const snapshot = await originClient.call<Terminal & { cols: number; rows: number }>("terminal.get", {
+          terminal: address,
+        });
         const externalBinding = processBinding(snapshot)!;
-        await expect(borrowedMachines.attachDiscovered("other-core", target!.id, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-        await expect(borrowedMachines.attachDiscovered(binding.coreId, null, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-        const discovered = await borrowedMachines.attachDiscovered(binding.coreId, target!.id, externalBinding, "外部 Shell");
+        await expect(
+          borrowedMachines.attachDiscovered("other-core", target!.id, externalBinding, "外部 Shell"),
+        ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+        await expect(
+          borrowedMachines.attachDiscovered(binding.coreId, null, externalBinding, "外部 Shell"),
+        ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+        const discovered = await borrowedMachines.attachDiscovered(
+          binding.coreId,
+          target!.id,
+          externalBinding,
+          "外部 Shell",
+        );
         expect(borrowedMachines.allowsInput(discovered.id)).toBe(false);
         const verified = await borrowedMachines.terminal(discovered.id);
-        const terminal = await attachTerminal(borrowed.endpoint, { terminal: address, cols: 0, rows: 0, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
+        const terminal = await attachTerminal(borrowed.endpoint, {
+          terminal: address,
+          cols: 0,
+          rows: 0,
+          verify: verified.verify,
+          verifyTerminal: verified.verifyTerminal,
+        });
         try {
-          expect(await peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({ cols: snapshot.cols, rows: snapshot.rows });
+          expect(await peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({
+            cols: snapshot.cols,
+            rows: snapshot.rows,
+          });
           terminal.resize(91, 26);
-          await expect.poll(() => peerClient.call("terminal.get", { terminal: external.address })).toMatchObject({ cols: 91, rows: 26 });
+          await expect
+            .poll(() => peerClient.call("terminal.get", { terminal: external.address }))
+            .toMatchObject({ cols: 91, rows: 26 });
           let output = "";
           terminal.onData((bytes) => {
             output += bytes.toString("utf8");

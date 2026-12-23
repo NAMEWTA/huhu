@@ -113,7 +113,9 @@ async function obstructedControls(bar: import("@playwright/test").Locator): Prom
       const { x, y, width, height } = control.getBoundingClientRect();
       if (!width || !height || getComputedStyle(control).visibility !== "visible") return [];
       const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-      return control.contains(hit) ? [] : [`${control.getAttribute("aria-label") ?? control.textContent}: ${hit?.outerHTML.slice(0, 160) ?? "视口外"}`];
+      return control.contains(hit)
+        ? []
+        : [`${control.getAttribute("aria-label") ?? control.textContent}: ${hit?.outerHTML.slice(0, 160) ?? "视口外"}`];
     }),
   );
 }
@@ -136,7 +138,9 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
         win.setSize(w, 960);
         win.webContents.setZoomFactor(1);
       }, width);
-      await expect.poll(() => window.evaluate((win) => win.getSize()[0]), { message: "原生窗口达到矩阵要求的宽度" }).toBe(width);
+      await expect
+        .poll(() => window.evaluate((win) => win.getSize()[0]), { message: "原生窗口达到矩阵要求的宽度" })
+        .toBe(width);
       // 标签是测试前置状态，矩阵中真实点击的是工具栏和详情控件。
       for (const title of [other, name]) {
         await openFileList(page);
@@ -166,7 +170,9 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
           win.webContents.setZoomFactor(factor);
           return win.getContentSize()[0];
         }, zoom);
-        await expect.poll(async () => Math.abs((await page.evaluate(() => innerWidth)) - contentWidth / zoom)).toBeLessThanOrEqual(1);
+        await expect
+          .poll(async () => Math.abs((await page.evaluate(() => innerWidth)) - contentWidth / zoom))
+          .toBeLessThanOrEqual(1);
         for (const commentTab of [false, true]) {
           for (const detailOpen of [false, true]) {
             // 批注是详情栏内的标签。关闭详情栏后仍保留最后选择的标签。

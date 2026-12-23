@@ -12,11 +12,23 @@ import { filesRoutes } from "../src/host/routes/files";
 import { coreRoutes } from "../src/host/routes/core";
 import { commentRoutes, toThreadMeta, type HuhuComment } from "../src/host/routes/comments";
 import { CommentsBoundary } from "../src/vendor/open-knowledge/app/src/comments/CommentsBoundary";
-import { CommentedDocProvider, useCommentedDocName } from "../src/vendor/open-knowledge/app/src/comments/CommentedDocContext";
+import {
+  CommentedDocProvider,
+  useCommentedDocName,
+} from "../src/vendor/open-knowledge/app/src/comments/CommentedDocContext";
 import { CommentsPanel } from "../src/vendor/open-knowledge/app/src/comments/CommentsPanel";
-import { CommentScopeProvider, createThread, deleteThread, replaceOrphan, editComment } from "../src/vendor/open-knowledge/app/src/comments/store";
+import {
+  CommentScopeProvider,
+  createThread,
+  deleteThread,
+  replaceOrphan,
+  editComment,
+} from "../src/vendor/open-knowledge/app/src/comments/store";
 import { setEditorDocName } from "../src/vendor/open-knowledge/app/src/editor/extensions/doc-context";
-import { scopeExtensionsToDocument, sharedExtensions } from "../src/vendor/open-knowledge/app/src/editor/extensions/shared";
+import {
+  scopeExtensionsToDocument,
+  sharedExtensions,
+} from "../src/vendor/open-knowledge/app/src/editor/extensions/shared";
 import { attachOkFetch, OkFetchContext } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
 import { emitDocumentsChanged } from "../src/vendor/open-knowledge/app/src/lib/documents-events";
 import { NewItemDialog } from "../src/vendor/open-knowledge/app/src/components/NewItemDialog";
@@ -36,156 +48,201 @@ const pages = [
 
 test.each([
   { path: "/api/pages", trigger: "[[", ok: ["Target note", "Alpha note"], error: "Failed to load pages" },
-  { path: "/api/page-headings", trigger: "[[target#", ok: ["Target heading"], error: "Failed to load headings for target" },
-  { path: "/api/forward-links", trigger: "[[", ok: ["Target note", "Alpha note"], fallback: ["Alpha note", "Target note"] },
+  {
+    path: "/api/page-headings",
+    trigger: "[[target#",
+    ok: ["Target heading"],
+    error: "Failed to load headings for target",
+  },
+  {
+    path: "/api/forward-links",
+    trigger: "[[",
+    ok: ["Target note", "Alpha note"],
+    fallback: ["Alpha note", "Target note"],
+  },
   { path: "/api/backlinks", trigger: "[[", ok: ["Target note", "Alpha note"], fallback: ["Alpha note", "Target note"] },
-])("H04 $path drives the editor suggestion UI in both route outcomes", async ({ path, trigger, ok, error, fallback }) => {
-  for (const failed of [false, true]) {
-    const guard = <T,>(route: string, value: T): T => {
-      if (failed && route === path) throw new Error("测试读取失败");
-      return value;
-    };
-    const routes = coreRoutes({
-      listPages: () => guard("/api/pages", pages),
-      listDocuments: () => [],
-      suggestions: {
-        readDocument: async (docName) => (docName === "source" ? guard("/api/forward-links", path === "/api/backlinks" ? "" : "[[target]]") : guard("/api/page-headings", "# Target heading")),
-        listBacklinks: async () => guard("/api/backlinks", path === "/api/backlinks" ? [{ source: "target", title: "Target note" }] : []),
-      },
-    });
-    const statuses: Response[] = [];
-    const removeRoutes = registerHostRoutes(routes);
-    const stopFetch = attachOkFetch(async (input, init) => {
-      const response = await hostFetch(input, init);
-      if (String(input).split("?")[0] === path) statuses.push(response.clone());
-      return response;
-    });
-    const editor = new Editor({ extensions: scopeExtensionsToDocument(sharedExtensions, "source"), content: "<p></p>" });
-    setEditorDocName(editor, "source");
-    const view = render(<EditorContent editor={editor} />);
-    try {
-      await act(async () => {
-        editor.view.focus();
-        editor.view.dispatch(editor.state.tr.insertText(trigger, 1));
+])(
+  "H04 $path drives the editor suggestion UI in both route outcomes",
+  async ({ path, trigger, ok, error, fallback }) => {
+    for (const failed of [false, true]) {
+      const guard = <T,>(route: string, value: T): T => {
+        if (failed && route === path) throw new Error("测试读取失败");
+        return value;
+      };
+      const routes = coreRoutes({
+        listPages: () => guard("/api/pages", pages),
+        listDocuments: () => [],
+        suggestions: {
+          readDocument: async (docName) =>
+            docName === "source"
+              ? guard("/api/forward-links", path === "/api/backlinks" ? "" : "[[target]]")
+              : guard("/api/page-headings", "# Target heading"),
+          listBacklinks: async () =>
+            guard("/api/backlinks", path === "/api/backlinks" ? [{ source: "target", title: "Target note" }] : []),
+        },
       });
-      if (failed && error) {
-        const feedback = await screen.findByText((text) => text.startsWith(error));
-        expect(feedback.getAttribute("role")).toBe("status");
-        expect(feedback.getAttribute("aria-live")).toBe("polite");
-      } else {
-        const list = await screen.findByRole("listbox");
-        for (const [index, text] of (failed ? fallback! : ok).entries()) {
-          expect(within(list).getAllByRole("option")[index]?.textContent).toContain(text);
+      const statuses: Response[] = [];
+      const removeRoutes = registerHostRoutes(routes);
+      const stopFetch = attachOkFetch(async (input, init) => {
+        const response = await hostFetch(input, init);
+        if (String(input).split("?")[0] === path) statuses.push(response.clone());
+        return response;
+      });
+      const editor = new Editor({
+        extensions: scopeExtensionsToDocument(sharedExtensions, "source"),
+        content: "<p></p>",
+      });
+      setEditorDocName(editor, "source");
+      const view = render(<EditorContent editor={editor} />);
+      try {
+        await act(async () => {
+          editor.view.focus();
+          editor.view.dispatch(editor.state.tr.insertText(trigger, 1));
+        });
+        if (failed && error) {
+          const feedback = await screen.findByText((text) => text.startsWith(error));
+          expect(feedback.getAttribute("role")).toBe("status");
+          expect(feedback.getAttribute("aria-live")).toBe("polite");
+        } else {
+          const list = await screen.findByRole("listbox");
+          for (const [index, text] of (failed ? fallback! : ok).entries()) {
+            expect(within(list).getAllByRole("option")[index]?.textContent).toContain(text);
+          }
         }
+        expect(statuses).toHaveLength(1);
+        const response = statuses[0]!;
+        expect(response.status).toBe(failed ? 500 : 200);
+        if (failed) expect(await response.json()).toMatchObject({ code: "HOST_ERROR" });
+      } finally {
+        await act(async () => editor.destroy());
+        view.unmount();
+        stopFetch();
+        removeRoutes();
       }
-      expect(statuses).toHaveLength(1);
-      const response = statuses[0]!;
-      expect(response.status).toBe(failed ? 500 : 200);
-      if (failed) expect(await response.json()).toMatchObject({ code: "HOST_ERROR" });
-    } finally {
-      await act(async () => editor.destroy());
-      view.unmount();
-      stopFetch();
-      removeRoutes();
     }
-  }
-});
+  },
+);
 
 test.each([
-  { method: "POST", path: "/api/comments", name: "create", run: (id: string) => createThread({ docName: id, quote: "选区", body: "新批注" }), toast: "Couldn't add that comment" },
-  { method: "POST", path: "/api/comment", name: "update", run: (id: string) => editComment(id, "编辑后的批注", undefined, "v1"), toast: "Couldn't save that edit" },
+  {
+    method: "POST",
+    path: "/api/comments",
+    name: "create",
+    run: (id: string) => createThread({ docName: id, quote: "选区", body: "新批注" }),
+    toast: "Couldn't add that comment",
+  },
+  {
+    method: "POST",
+    path: "/api/comment",
+    name: "update",
+    run: (id: string) => editComment(id, "编辑后的批注", undefined, "v1"),
+    toast: "Couldn't save that edit",
+  },
   { method: "DELETE", path: "/api/comment", name: "delete", run: deleteThread, toast: "Couldn't delete that comment" },
-  { method: "POST", path: "/api/comment", name: "relocate", run: (id: string) => replaceOrphan(id, "新引用"), toast: "Couldn't re-place that comment" },
-])("H04 comment $name renders the successful update or the rejected request toast", async ({ method, path, name, run, toast }) => {
-  const failure = "批注写入暂时不可用";
-  for (const failed of [true, false]) {
-    const id = `comment-${name}-${failed}`;
-    const at = "2026-11-20T12:00:00.000Z";
-    const base: HuhuComment = {
-      id,
-      documentPath: `${id}.md`,
-      target: "body",
-      property: null,
-      state: name === "relocate" ? "orphaned" : "anchored",
-      anchor: null,
-      version: "v1",
-      createdAt: at,
-      updatedAt: at,
-      author: "Huhu",
-      text: "已有批注",
-    };
-    let entries: HuhuComment[] = name === "create" ? [] : [base];
-    const change = (next: HuhuComment[]): void => {
-      if (failed) throw new Error(failure);
-      entries = next;
-    };
-    const remove = registerHostRoutes(
-      commentRoutes({
-        port: {
-          list: async () => entries,
-          create: async ({ text }) => {
-            const created = { ...base, text };
-            change([created]);
-            return created;
+  {
+    method: "POST",
+    path: "/api/comment",
+    name: "relocate",
+    run: (id: string) => replaceOrphan(id, "新引用"),
+    toast: "Couldn't re-place that comment",
+  },
+])(
+  "H04 comment $name renders the successful update or the rejected request toast",
+  async ({ method, path, name, run, toast }) => {
+    const failure = "批注写入暂时不可用";
+    for (const failed of [true, false]) {
+      const id = `comment-${name}-${failed}`;
+      const at = "2026-11-20T12:00:00.000Z";
+      const base: HuhuComment = {
+        id,
+        documentPath: `${id}.md`,
+        target: "body",
+        property: null,
+        state: name === "relocate" ? "orphaned" : "anchored",
+        anchor: null,
+        version: "v1",
+        createdAt: at,
+        updatedAt: at,
+        author: "Huhu",
+        text: "已有批注",
+      };
+      let entries: HuhuComment[] = name === "create" ? [] : [base];
+      const change = (next: HuhuComment[]): void => {
+        if (failed) throw new Error(failure);
+        entries = next;
+      };
+      const remove = registerHostRoutes(
+        commentRoutes({
+          port: {
+            list: async () => entries,
+            create: async ({ text }) => {
+              const created = { ...base, text };
+              change([created]);
+              return created;
+            },
+            update: async (_id, text, version) => {
+              expect(version).toBe("v1");
+              const updated = { ...base, text, version: "v2" };
+              change([updated]);
+              return updated;
+            },
+            delete: async () => change([]),
+            relocate: async (_id, { quote }) => {
+              const updated: HuhuComment = {
+                ...base,
+                state: "anchored",
+                anchor: { exact: quote!, prefix: "", suffix: "", start: 0, end: quote!.length },
+              };
+              change([updated]);
+              return updated;
+            },
           },
-          update: async (_id, text, version) => {
-            expect(version).toBe("v1");
-            const updated = { ...base, text, version: "v2" };
-            change([updated]);
-            return updated;
-          },
-          delete: async () => change([]),
-          relocate: async (_id, { quote }) => {
-            const updated: HuhuComment = { ...base, state: "anchored", anchor: { exact: quote!, prefix: "", suffix: "", start: 0, end: quote!.length } };
-            change([updated]);
-            return updated;
-          },
-        },
-        pathOf: (docName) => `${docName}.md`,
-        docNameOf: (documentPath) => documentPath.replace(/\.md$/, ""),
-        flush: async () => {},
-      }),
-    );
-    const responses: Response[] = [];
-    const stop = attachOkFetch(async (input, init) => {
-      const response = await hostFetch(input, init);
-      if (init?.method === method && String(input).split("?")[0] === path) responses.push(response.clone());
-      return response;
-    });
-    const view = render(
-      <>
-        <TooltipProvider>
-          <CommentsPanel docName={id} />
-        </TooltipProvider>
-        <Toaster />
-      </>,
-    );
-    try {
-      if (name !== "create") await screen.findByText("已有批注");
-      await act(async () => run(id));
-      if (failed) {
-        const notification = await screen.findByText((text) => text.startsWith(toast) && text.includes(failure));
-        expect(notification.closest("[data-sonner-toast]")).not.toBeNull();
-      } else if (name === "delete") {
-        await screen.findByText(/No comments yet/);
-        expect(screen.queryByText("已有批注")).toBeNull();
-      } else if (name === "relocate") {
-        await screen.findByText((text) => text.includes("新引用"));
-        expect(screen.getByTestId("comment-thread").getAttribute("data-state")).toBe("anchored");
-      } else if (name === "create") {
-        await screen.findByText("新批注");
-      } else {
-        expect((await screen.findByTestId("thread-comment-body")).textContent).toContain("编辑后的批注");
+          pathOf: (docName) => `${docName}.md`,
+          docNameOf: (documentPath) => documentPath.replace(/\.md$/, ""),
+          flush: async () => {},
+        }),
+      );
+      const responses: Response[] = [];
+      const stop = attachOkFetch(async (input, init) => {
+        const response = await hostFetch(input, init);
+        if (init?.method === method && String(input).split("?")[0] === path) responses.push(response.clone());
+        return response;
+      });
+      const view = render(
+        <>
+          <TooltipProvider>
+            <CommentsPanel docName={id} />
+          </TooltipProvider>
+          <Toaster />
+        </>,
+      );
+      try {
+        if (name !== "create") await screen.findByText("已有批注");
+        await act(async () => run(id));
+        if (failed) {
+          const notification = await screen.findByText((text) => text.startsWith(toast) && text.includes(failure));
+          expect(notification.closest("[data-sonner-toast]")).not.toBeNull();
+        } else if (name === "delete") {
+          await screen.findByText(/No comments yet/);
+          expect(screen.queryByText("已有批注")).toBeNull();
+        } else if (name === "relocate") {
+          await screen.findByText((text) => text.includes("新引用"));
+          expect(screen.getByTestId("comment-thread").getAttribute("data-state")).toBe("anchored");
+        } else if (name === "create") {
+          await screen.findByText("新批注");
+        } else {
+          expect((await screen.findByTestId("thread-comment-body")).textContent).toContain("编辑后的批注");
+        }
+        expect(responses.map(({ status }) => status)).toEqual([failed ? 500 : 200]);
+        if (failed) expect(await responses[0]!.json()).toMatchObject({ code: "HOST_ERROR" });
+      } finally {
+        view.unmount();
+        stop();
+        remove();
       }
-      expect(responses.map(({ status }) => status)).toEqual([failed ? 500 : 200]);
-      if (failed) expect(await responses[0]!.json()).toMatchObject({ code: "HOST_ERROR" });
-    } finally {
-      view.unmount();
-      stop();
-      remove();
     }
-  }
-});
+  },
+);
 
 function mountLinkPanel(url: string, linkPreviewsEnabled: boolean) {
   const editor = new Editor({
@@ -198,7 +255,13 @@ function mountLinkPanel(url: string, linkPreviewsEnabled: boolean) {
     <HostConfigProvider config={{ linkPreviewsEnabled }}>
       <TooltipProvider>
         <PageListProvider>
-          <InternalLinkPropPanel editor={editor} nodeId={nodeId!} sourceDocName="source" onClose={() => {}} onNavigate={() => true} />
+          <InternalLinkPropPanel
+            editor={editor}
+            nodeId={nodeId!}
+            sourceDocName="source"
+            onClose={() => {}}
+            onNavigate={() => true}
+          />
         </PageListProvider>
       </TooltipProvider>
     </HostConfigProvider>,
@@ -249,116 +312,122 @@ test.each([
   }
 });
 
-test.each([{ errorPath: null }, { errorPath: "/api/document" }, { errorPath: "/api/backlink-counts" }])("H04 internal preview renders metadata and handles failure at $errorPath", async ({ errorPath }) => {
-  const docName = errorPath?.split("/").at(-1) ?? "success";
-  const stopRoutes = registerHostRoutes(
-    coreRoutes({
-      listPages: () => [{ ...pages[0]!, docName, title: "Previewed document" }],
-      listDocuments: () => [],
-      suggestions: {
-        readDocument: async () => {
-          if (errorPath === "/api/document") throw new Error("无法读取文档");
-          return "Readable preview excerpt.";
+test.each([{ errorPath: null }, { errorPath: "/api/document" }, { errorPath: "/api/backlink-counts" }])(
+  "H04 internal preview renders metadata and handles failure at $errorPath",
+  async ({ errorPath }) => {
+    const docName = errorPath?.split("/").at(-1) ?? "success";
+    const stopRoutes = registerHostRoutes(
+      coreRoutes({
+        listPages: () => [{ ...pages[0]!, docName, title: "Previewed document" }],
+        listDocuments: () => [],
+        suggestions: {
+          readDocument: async () => {
+            if (errorPath === "/api/document") throw new Error("无法读取文档");
+            return "Readable preview excerpt.";
+          },
+          listBacklinks: async () => {
+            if (errorPath === "/api/backlink-counts") throw new Error("无法计算反向链接");
+            return [{ source: "source", title: "Source note" }];
+          },
         },
-        listBacklinks: async () => {
-          if (errorPath === "/api/backlink-counts") throw new Error("无法计算反向链接");
-          return [{ source: "source", title: "Source note" }];
-        },
-      },
-    }),
-  );
-  const responses = new Map<string, Response>();
-  const stop = attachOkFetch(async (input, init) => {
-    const response = await hostFetch(input, init);
-    const pathname = String(input).split("?")[0]!;
-    responses.set(pathname, response.clone());
-    return response;
-  });
-  const unmount = mountLinkPanel(`${docName}.md`, false);
-  try {
-    await screen.findByText("Previewed document");
-    await waitFor(() => {
-      expect(responses.get("/api/document")?.status).toBe(errorPath === "/api/document" ? 500 : 200);
-      expect(responses.get("/api/backlink-counts")?.status).toBe(errorPath === "/api/backlink-counts" ? 500 : 200);
-    });
-    if (errorPath) expect(await responses.get(errorPath)!.json()).toMatchObject({ code: "HOST_ERROR" });
-    if (errorPath === "/api/document") expect(screen.queryByText("Readable preview excerpt.")).toBeNull();
-    else await screen.findByText("Readable preview excerpt.");
-    if (errorPath === "/api/backlink-counts") expect(screen.queryByText("1 backlink")).toBeNull();
-    else await screen.findByText("1 backlink");
-  } finally {
-    unmount();
-    stop();
-    stopRoutes();
-  }
-});
-
-test.each([{ errorPath: null }, { errorPath: "/api/folder-config" }, { errorPath: "/api/create-page" }])("H04 new-note dialog handles $errorPath and keeps valid input", async ({ errorPath }) => {
-  const stopRoutes = registerHostRoutes(
-    filesRoutes({
-      list: async () => ({ entries: [] }),
-      listTemplates: async () => {
-        if (errorPath === "/api/folder-config") throw new Error("无法读取模板目录");
-        return ["模板/周报.md"];
-      },
-      createPage: async ({ path }) => {
-        if (errorPath === "/api/create-page") throw new Error("此目录已有同名笔记");
-        return { path };
-      },
-      hiddenPaths: () => [],
-      showHidden: () => true,
-      rename: async () => ({ moved: {} }),
-      duplicate: async () => ({ path: "", paths: [] }),
-      createFolder: async ({ path }) => ({ path }),
-      workspace: () => ({ root: "/vault", separator: "/" }),
-    }),
-  );
-  const responses = new Map<string, Response>();
-  const stop = attachOkFetch(async (input, init) => {
-    const response = await hostFetch(input, init);
-    responses.set(String(input).split("?")[0]!, response.clone());
-    return response;
-  });
-  const created = vi.fn();
-  function Dialog() {
-    const [open, setOpen] = useState(true);
-    return <NewItemDialog open={open} onOpenChange={setOpen} kind="file" initialDir="" onCreated={created} />;
-  }
-  try {
-    render(
-      <PageListProvider>
-        <Dialog />
-      </PageListProvider>,
+      }),
     );
-    if (errorPath === "/api/folder-config") {
-      expect((await screen.findByRole("alert")).textContent).toContain("无法读取模板目录");
-    } else {
-      await screen.findByText("Start from");
+    const responses = new Map<string, Response>();
+    const stop = attachOkFetch(async (input, init) => {
+      const response = await hostFetch(input, init);
+      const pathname = String(input).split("?")[0]!;
+      responses.set(pathname, response.clone());
+      return response;
+    });
+    const unmount = mountLinkPanel(`${docName}.md`, false);
+    try {
+      await screen.findByText("Previewed document");
+      await waitFor(() => {
+        expect(responses.get("/api/document")?.status).toBe(errorPath === "/api/document" ? 500 : 200);
+        expect(responses.get("/api/backlink-counts")?.status).toBe(errorPath === "/api/backlink-counts" ? 500 : 200);
+      });
+      if (errorPath) expect(await responses.get(errorPath)!.json()).toMatchObject({ code: "HOST_ERROR" });
+      if (errorPath === "/api/document") expect(screen.queryByText("Readable preview excerpt.")).toBeNull();
+      else await screen.findByText("Readable preview excerpt.");
+      if (errorPath === "/api/backlink-counts") expect(screen.queryByText("1 backlink")).toBeNull();
+      else await screen.findByText("1 backlink");
+    } finally {
+      unmount();
+      stop();
+      stopRoutes();
     }
-    const name = screen.getByRole("textbox", { name: "File name" });
-    fireEvent.change(name, { target: { value: "new-note" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    if (errorPath === "/api/create-page") {
-      const error = await screen.findByRole("alert");
-      expect(error.textContent).toContain("此目录已有同名笔记");
-      expect(name.getAttribute("aria-invalid")).toBe("true");
-      expect(name.getAttribute("aria-describedby")).toBe(error.id);
-      expect((name as HTMLInputElement).value).toBe("new-note");
-      expect(created).not.toHaveBeenCalled();
-    } else {
-      await waitFor(() => expect(created).toHaveBeenCalledWith("new-note"));
-      expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);
+
+test.each([{ errorPath: null }, { errorPath: "/api/folder-config" }, { errorPath: "/api/create-page" }])(
+  "H04 new-note dialog handles $errorPath and keeps valid input",
+  async ({ errorPath }) => {
+    const stopRoutes = registerHostRoutes(
+      filesRoutes({
+        list: async () => ({ entries: [] }),
+        listTemplates: async () => {
+          if (errorPath === "/api/folder-config") throw new Error("无法读取模板目录");
+          return ["模板/周报.md"];
+        },
+        createPage: async ({ path }) => {
+          if (errorPath === "/api/create-page") throw new Error("此目录已有同名笔记");
+          return { path };
+        },
+        hiddenPaths: () => [],
+        showHidden: () => true,
+        rename: async () => ({ moved: {} }),
+        duplicate: async () => ({ path: "", paths: [] }),
+        createFolder: async ({ path }) => ({ path }),
+        workspace: () => ({ root: "/vault", separator: "/" }),
+      }),
+    );
+    const responses = new Map<string, Response>();
+    const stop = attachOkFetch(async (input, init) => {
+      const response = await hostFetch(input, init);
+      responses.set(String(input).split("?")[0]!, response.clone());
+      return response;
+    });
+    const created = vi.fn();
+    function Dialog() {
+      const [open, setOpen] = useState(true);
+      return <NewItemDialog open={open} onOpenChange={setOpen} kind="file" initialDir="" onCreated={created} />;
     }
-    expect(responses.get("/api/folder-config")?.status).toBe(errorPath === "/api/folder-config" ? 500 : 200);
-    expect(responses.get("/api/create-page")?.status).toBe(errorPath === "/api/create-page" ? 500 : 200);
-    if (errorPath) expect(await responses.get(errorPath)!.json()).toMatchObject({ code: "HOST_ERROR" });
-  } finally {
-    cleanup();
-    stop();
-    stopRoutes();
-    window.location.hash = "";
-  }
-});
+    try {
+      render(
+        <PageListProvider>
+          <Dialog />
+        </PageListProvider>,
+      );
+      if (errorPath === "/api/folder-config") {
+        expect((await screen.findByRole("alert")).textContent).toContain("无法读取模板目录");
+      } else {
+        await screen.findByText("Start from");
+      }
+      const name = screen.getByRole("textbox", { name: "File name" });
+      fireEvent.change(name, { target: { value: "new-note" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      if (errorPath === "/api/create-page") {
+        const error = await screen.findByRole("alert");
+        expect(error.textContent).toContain("此目录已有同名笔记");
+        expect(name.getAttribute("aria-invalid")).toBe("true");
+        expect(name.getAttribute("aria-describedby")).toBe(error.id);
+        expect((name as HTMLInputElement).value).toBe("new-note");
+        expect(created).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(created).toHaveBeenCalledWith("new-note"));
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
+      expect(responses.get("/api/folder-config")?.status).toBe(errorPath === "/api/folder-config" ? 500 : 200);
+      expect(responses.get("/api/create-page")?.status).toBe(errorPath === "/api/create-page" ? 500 : 200);
+      if (errorPath) expect(await responses.get(errorPath)!.json()).toMatchObject({ code: "HOST_ERROR" });
+    } finally {
+      cleanup();
+      stop();
+      stopRoutes();
+      window.location.hash = "";
+    }
+  },
+);
 
 test("H04 comment list shows a load failure until a retry reads a nonempty list", async () => {
   let failed = true;
@@ -408,60 +477,63 @@ test("H04 comment list shows a load failure until a retry reads a nonempty list"
   }
 });
 
-test.each([false, true])("H04 comments share a pending read and ignore a stale settlement after switching tabs (old failure: %s)", async (oldFails) => {
-  type List = { threads: ReturnType<typeof toThreadMeta>[] };
-  const reads = [Promise.withResolvers<List>(), Promise.withResolvers<List>()];
-  let count = 0;
-  const dispose = registerHostRoutes({
-    "GET /api/comments": () => reads[count++]?.promise ?? { threads: [] },
-  });
-  const stop = attachOkFetch(hostFetch);
-  const at = "2026-11-20T12:00:00.000Z";
-  const meta = (text: string) =>
-    toThreadMeta(
-      {
-        id: text,
-        documentPath: "next-tab",
-        target: "property",
-        property: "status",
-        anchor: null,
-        state: "anchored",
-        version: "v1",
-        createdAt: at,
-        updatedAt: at,
-        author: "Huhu",
-        text,
-      },
-      (path) => path,
-    );
-  const panel = (docName: string) => (
-    <TooltipProvider>
-      <CommentsPanel docName={docName} />
-    </TooltipProvider>
-  );
-  try {
-    const view = render(panel("first-tab"));
-    await waitFor(() => expect(count).toBe(1));
-    view.rerender(panel("next-tab"));
-    expect(count).toBe(1);
-    act(() => emitDocumentsChanged(["comments"]));
-    await waitFor(() => expect(count).toBe(2));
-    await act(async () => reads[1]!.resolve({ threads: [meta("Current comment")] }));
-    expect(screen.getByText("Current comment")).toBeDefined();
-    await act(async () => {
-      if (oldFails) reads[0]!.reject(new Error("old error"));
-      else reads[0]!.resolve({ threads: [meta("Stale comment")] });
+test.each([false, true])(
+  "H04 comments share a pending read and ignore a stale settlement after switching tabs (old failure: %s)",
+  async (oldFails) => {
+    type List = { threads: ReturnType<typeof toThreadMeta>[] };
+    const reads = [Promise.withResolvers<List>(), Promise.withResolvers<List>()];
+    let count = 0;
+    const dispose = registerHostRoutes({
+      "GET /api/comments": () => reads[count++]?.promise ?? { threads: [] },
     });
-    expect(screen.queryByText("Couldn't load comments")).toBeNull();
-    expect(screen.queryByText("Stale comment")).toBeNull();
-    expect(screen.getByText("Current comment")).toBeDefined();
-  } finally {
-    reads.forEach((read) => read.resolve({ threads: [] }));
-    cleanup();
-    stop();
-    dispose();
-  }
-});
+    const stop = attachOkFetch(hostFetch);
+    const at = "2026-11-20T12:00:00.000Z";
+    const meta = (text: string) =>
+      toThreadMeta(
+        {
+          id: text,
+          documentPath: "next-tab",
+          target: "property",
+          property: "status",
+          anchor: null,
+          state: "anchored",
+          version: "v1",
+          createdAt: at,
+          updatedAt: at,
+          author: "Huhu",
+          text,
+        },
+        (path) => path,
+      );
+    const panel = (docName: string) => (
+      <TooltipProvider>
+        <CommentsPanel docName={docName} />
+      </TooltipProvider>
+    );
+    try {
+      const view = render(panel("first-tab"));
+      await waitFor(() => expect(count).toBe(1));
+      view.rerender(panel("next-tab"));
+      expect(count).toBe(1);
+      act(() => emitDocumentsChanged(["comments"]));
+      await waitFor(() => expect(count).toBe(2));
+      await act(async () => reads[1]!.resolve({ threads: [meta("Current comment")] }));
+      expect(screen.getByText("Current comment")).toBeDefined();
+      await act(async () => {
+        if (oldFails) reads[0]!.reject(new Error("old error"));
+        else reads[0]!.resolve({ threads: [meta("Stale comment")] });
+      });
+      expect(screen.queryByText("Couldn't load comments")).toBeNull();
+      expect(screen.queryByText("Stale comment")).toBeNull();
+      expect(screen.getByText("Current comment")).toBeDefined();
+    } finally {
+      reads.forEach((read) => read.resolve({ threads: [] }));
+      cleanup();
+      stop();
+      dispose();
+    }
+  },
+);
 
 test("H04 comment lists keep simultaneous Vault scopes and late unmount responses isolated", async () => {
   const held = Promise.withResolvers<Response>();
@@ -538,51 +610,57 @@ test.each([
   expect(window.okDesktop).toBeUndefined();
 });
 
-test.each(["missing", "rejected"] as const)("H04 image clipboard fallback reports a %s Clipboard API", async (failure) => {
-  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-  const write = vi.fn(async () => {
-    throw new DOMException("Clipboard denied", "NotAllowedError");
-  });
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: failure === "missing" ? undefined : { write } });
-  vi.stubGlobal(
-    "ClipboardItem",
-    class {
-      constructor(readonly items: Record<string, Blob>) {}
-    },
-  );
-  const fetchImage = vi.fn(async () => new Response(new Blob(["fixture"], { type: "image/png" })));
-  const stopFetch = attachOkFetch(fetchImage);
-  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-  try {
-    render(
-      <>
-        <div className="ProseMirror">
-          <img src="/fixtures/image.png" alt="Example" />
-        </div>
-        <Toaster />
-      </>,
+test.each(["missing", "rejected"] as const)(
+  "H04 image clipboard fallback reports a %s Clipboard API",
+  async (failure) => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const write = vi.fn(async () => {
+      throw new DOMException("Clipboard denied", "NotAllowedError");
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: failure === "missing" ? undefined : { write },
+    });
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(readonly items: Record<string, Blob>) {}
+      },
     );
-    const copy = new Event("copy", { bubbles: true, cancelable: true });
-    screen.getByRole("img", { name: "Example" }).dispatchEvent(copy);
-    expect(copy.defaultPrevented).toBe(true);
-    const message = await screen.findByText("Couldn't copy image");
-    expect(message.closest("[data-sonner-toast]")).not.toBeNull();
-    expect(warning).toHaveBeenCalledWith(
-      "[copy-image] browser clipboard write failed",
-      failure === "missing" ? "clipboard-unavailable" : "write-error",
-      failure === "missing" ? "navigator.clipboard.write unavailable" : expect.stringContaining("Clipboard denied"),
-    );
-    expect(fetchImage).toHaveBeenCalledTimes(failure === "missing" ? 0 : 1);
-    expect(write).toHaveBeenCalledTimes(failure === "missing" ? 0 : 1);
-  } finally {
-    cleanup();
-    stopFetch();
-    warning.mockRestore();
-    vi.unstubAllGlobals();
-    if (original) Object.defineProperty(navigator, "clipboard", original);
-    else Reflect.deleteProperty(navigator, "clipboard");
-  }
-});
+    const fetchImage = vi.fn(async () => new Response(new Blob(["fixture"], { type: "image/png" })));
+    const stopFetch = attachOkFetch(fetchImage);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      render(
+        <>
+          <div className="ProseMirror">
+            <img src="/fixtures/image.png" alt="Example" />
+          </div>
+          <Toaster />
+        </>,
+      );
+      const copy = new Event("copy", { bubbles: true, cancelable: true });
+      screen.getByRole("img", { name: "Example" }).dispatchEvent(copy);
+      expect(copy.defaultPrevented).toBe(true);
+      const message = await screen.findByText("Couldn't copy image");
+      expect(message.closest("[data-sonner-toast]")).not.toBeNull();
+      expect(warning).toHaveBeenCalledWith(
+        "[copy-image] browser clipboard write failed",
+        failure === "missing" ? "clipboard-unavailable" : "write-error",
+        failure === "missing" ? "navigator.clipboard.write unavailable" : expect.stringContaining("Clipboard denied"),
+      );
+      expect(fetchImage).toHaveBeenCalledTimes(failure === "missing" ? 0 : 1);
+      expect(write).toHaveBeenCalledTimes(failure === "missing" ? 0 : 1);
+    } finally {
+      cleanup();
+      stopFetch();
+      warning.mockRestore();
+      vi.unstubAllGlobals();
+      if (original) Object.defineProperty(navigator, "clipboard", original);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  },
+);
 
 test("B01 批注上下文取当前文档，边界隔离批注渲染故障并保留正文", () => {
   function Comment({ fail }: { fail: boolean }) {

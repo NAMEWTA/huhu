@@ -1,35 +1,115 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
-import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
+import {
+  decodeKnowledgeRef,
+  type EventPayload,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeRef,
+} from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  Select,
+  type DataTableColumn,
+} from "@huhu/ui";
+import {
+  useWorkbenchTimeZone,
+  createPlanIntentId,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  writeAutomationPlanLink,
+} from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
-import { lazy, Suspense, useId, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { ModelSettings } from "./KnowledgeJobs.js";
 import { generatedBlocks, wikiBuildStageNames, type WikiActivity, type WikiPages } from "../shared/wiki.js";
 
 const Article = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.CompactMarkdownView })));
-const Properties = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.ReadonlyPropertyPanel })));
+const Properties = lazy(() =>
+  import("@huhu/editor/rich").then((module) => ({ default: module.ReadonlyPropertyPanel })),
+);
 const EditorRoot = lazy(() => import("@huhu/editor/rich").then((module) => ({ default: module.OkRoot })));
 type Status = KnowledgeCapabilityOutput<"wiki.status">;
 type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Page = WikiPages["pages"][number];
 type Sources = KnowledgeCapabilityOutput<"knowledge.sources.list">;
 type Plan = { plan: { planId: string } | null; schedulerAvailable: boolean };
-const states = { pending: "等待", running: "构建中", success: "已发布", partial: "部分覆盖", "no-op": "无变化", failed: "失败", blocked: "受阻", cancelled: "已取消" } as const;
-const freshness = { current: "当前", stale: "待更新", unknown: "待核对", pending: "核对中", missing: "未构建" } as const;
-const category = { entity: "实体", topic: "主题", relation: "关系", metric: "指标", "open-question": "未解问题", index: "首页", schema: "页面规范", usage: "阅读指南" } as const;
+const states = {
+  pending: "等待",
+  running: "构建中",
+  success: "已发布",
+  partial: "部分覆盖",
+  "no-op": "无变化",
+  failed: "失败",
+  blocked: "受阻",
+  cancelled: "已取消",
+} as const;
+const freshness = {
+  current: "当前",
+  stale: "待更新",
+  unknown: "待核对",
+  pending: "核对中",
+  missing: "未构建",
+} as const;
+const category = {
+  entity: "实体",
+  topic: "主题",
+  relation: "关系",
+  metric: "指标",
+  "open-question": "未解问题",
+  index: "首页",
+  schema: "页面规范",
+  usage: "阅读指南",
+} as const;
 const groups = ["entity", "topic", "relation", "metric", "open-question"] as const;
 const buildColumns = (zone: string | null): DataTableColumn<BuildRow>[] => [
   { id: "at", header: "时间", cell: (build) => formatVaultInstant(build.at, zone) },
-  { id: "state", header: "状态", width: 105, cell: (row) => (row.build ? <BuildBadge build={row.build} /> : <Badge>{row.state}</Badge>) },
+  {
+    id: "state",
+    header: "状态",
+    width: 105,
+    cell: (row) => (row.build ? <BuildBadge build={row.build} /> : <Badge>{row.state}</Badge>),
+  },
 ];
 type Build = NonNullable<Status["latestAttempt"]>;
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.list">["jobs"][number];
 type BuildRow = { id: string; at: string | null; state: string; build?: Build };
-const jobStates: Record<Job["state"], string> = { pending: "等待", running: "构建中", committed: "已发布", "no-op": "已完成", retry: "待重试", "dead-letter": "失败", blocked: "受阻", cancelled: "已取消" };
+const jobStates: Record<Job["state"], string> = {
+  pending: "等待",
+  running: "构建中",
+  committed: "已发布",
+  "no-op": "已完成",
+  retry: "待重试",
+  "dead-letter": "失败",
+  blocked: "受阻",
+  cancelled: "已取消",
+};
 
 function BuildBadge({ build }: { build: Build }) {
-  return <Badge tone={build.state === "success" || build.state === "no-op" ? "success" : build.state === "failed" ? "danger" : build.state === "running" ? "blue" : "warning"}>{states[build.state]}</Badge>;
+  return (
+    <Badge
+      tone={
+        build.state === "success" || build.state === "no-op"
+          ? "success"
+          : build.state === "failed"
+            ? "danger"
+            : build.state === "running"
+              ? "blue"
+              : "warning"
+      }
+    >
+      {states[build.state]}
+    </Badge>
+  );
 }
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -71,18 +151,35 @@ export function KnowledgeWiki({
   const status = useCapability<Status>("wiki.status", selector);
   const catalog = useCapability<WikiPages>("wiki.pages", selector);
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "compile" }, { enabled: writable });
-  const sources = useCapability<Sources>("knowledge.sources.list", { ...selector, limit: 20 }, { enabled: writable && preview });
-  const fileSource = useCapability<Sources>("knowledge.sources.list", { ...selector, path: selectedFile, limit: 1 }, { enabled: writable && preview && !!selectedFile });
+  const sources = useCapability<Sources>(
+    "knowledge.sources.list",
+    { ...selector, limit: 20 },
+    { enabled: writable && preview },
+  );
+  const fileSource = useCapability<Sources>(
+    "knowledge.sources.list",
+    { ...selector, path: selectedFile, limit: 1 },
+    { enabled: writable && preview && !!selectedFile },
+  );
   const queuedJob = useCapability<Job>("knowledge.jobs.read", { jobId: queued }, { enabled: !!queued });
-  const lint = useCapability<KnowledgeCapabilityOutput<"wiki.lint">>("wiki.lint", selector, { enabled: view === "build" });
+  const lint = useCapability<KnowledgeCapabilityOutput<"wiki.lint">>("wiki.lint", selector, {
+    enabled: view === "build",
+  });
   const activity = useCapability<WikiActivity>("wiki.activity", selector, { enabled: writable && view === "build" });
-  const jobs = useCapability<KnowledgeCapabilityOutput<"knowledge.jobs.list">>("knowledge.jobs.list", { stage: "compile", ...selector, limit: 10 }, { enabled: writable && view === "build" });
+  const jobs = useCapability<KnowledgeCapabilityOutput<"knowledge.jobs.list">>(
+    "knowledge.jobs.list",
+    { stage: "compile", ...selector, limit: 10 },
+    { enabled: writable && view === "build" },
+  );
   const rows = catalog.error ? [] : (catalog.data?.pages ?? []);
   const pages = rows.filter((row) => groups.some((kind) => kind === row.category));
   const current = rows.find((row) => row.id === pageId);
   const latest = status.error ? undefined : status.data?.latestAttempt;
   const successful = status.error ? undefined : status.data?.lastSuccessful;
-  const inQueue = !!queued && !queuedJob.error && (!queuedJob.data || queuedJob.data.state === "pending" || queuedJob.data.state === "running");
+  const inQueue =
+    !!queued &&
+    !queuedJob.error &&
+    (!queuedJob.data || queuedJob.data.state === "pending" || queuedJob.data.state === "running");
   const running = inQueue || latest?.state === "running" || latest?.state === "pending";
   const cancelId = inQueue ? queued : running ? latest?.occurrenceId.replace(/^periodic-/, "job-") : undefined;
   const model = useCapability<{ configured: boolean }>("knowledge.model.read", {}, { enabled: writable });
@@ -91,29 +188,44 @@ export function KnowledgeWiki({
   const pending = pages.filter((page) => page.freshness.state !== "current").length;
   const conflicts = pages.reduce((count, page) => count + page.conflictCount, 0);
   const gaps = pages.reduce((count, page) => count + page.gapCount, 0);
-  const coverage = lastCoverage?.coverage.state === "partial" ? `部分覆盖 · ${lastCoverage.manifest.failed} 失败 ${lastCoverage.manifest.skipped} 跳过` : lastCoverage?.coverage.state === "complete" ? "覆盖完整" : "未核对";
+  const coverage =
+    lastCoverage?.coverage.state === "partial"
+      ? `部分覆盖 · ${lastCoverage.manifest.failed} 失败 ${lastCoverage.manifest.skipped} 跳过`
+      : lastCoverage?.coverage.state === "complete"
+        ? "覆盖完整"
+        : "未核对";
   const focusPage = (id: string | null) => {
     setView("home");
     select(id);
   };
   const comparePage = rows.find((page) => page.id === previewPage && page.override);
-  const measured = latest && !activity.error && latest.occurrenceId === activity.data?.occurrenceId ? activity.data : undefined;
+  const measured =
+    latest && !activity.error && latest.occurrenceId === activity.data?.occurrenceId ? activity.data : undefined;
   const buildRows: BuildRow[] = [];
   for (const build of [latest, successful]) {
-    if (build && !buildRows.some(({ id }) => id === build.occurrenceId)) buildRows.push({ id: build.occurrenceId, at: build.freshness.checkedAt, state: states[build.state], build });
+    if (build && !buildRows.some(({ id }) => id === build.occurrenceId))
+      buildRows.push({ id: build.occurrenceId, at: build.freshness.checkedAt, state: states[build.state], build });
   }
   if (!jobs.error)
     for (const job of jobs.data?.jobs ?? []) {
       const id = job.occurrenceId ?? job.jobId;
-      if (!buildRows.some((row) => row.id === id)) buildRows.push({ id, at: job.updatedAt, state: jobStates[job.state] });
+      if (!buildRows.some((row) => row.id === id))
+        buildRows.push({ id, at: job.updatedAt, state: jobStates[job.state] });
     }
   buildRows.sort((left, right) => (right.at ?? "").localeCompare(left.at ?? ""));
   const selectedSource = fileSource.error ? undefined : fileSource.data?.sources[0];
-  const available = sources.error ? [] : (sources.data?.sources.filter((source) => source.locator.kind === "vault" && source.permissions.wiki && source.permissions.model) ?? []);
+  const available = sources.error
+    ? []
+    : (sources.data?.sources.filter(
+        (source) => source.locator.kind === "vault" && source.permissions.wiki && source.permissions.model,
+      ) ?? []);
   const selected = sources.error ? [] : checked;
   const refresh = () =>
     cache.invalidateQueries({
-      predicate: ({ queryKey: [vaultId, name] }) => vaultId === engine.vaultId && typeof name === "string" && (name.startsWith("wiki.") || name === "knowledge.read" || name === "knowledge.sources.list"),
+      predicate: ({ queryKey: [vaultId, name] }) =>
+        vaultId === engine.vaultId &&
+        typeof name === "string" &&
+        (name.startsWith("wiki.") || name === "knowledge.read" || name === "knowledge.sources.list"),
     });
   useEngineEvents((event) => {
     if (event.type === "entity.changed") {
@@ -124,7 +236,12 @@ export function KnowledgeWiki({
         void cache.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.read"] });
       }
     }
-    if (event.type === "knowledge.policyChanged" || event.type === "vault.fileChanged" || event.type === "vault.dirChanged" || (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build"))
+    if (
+      event.type === "knowledge.policyChanged" ||
+      event.type === "vault.fileChanged" ||
+      event.type === "vault.dirChanged" ||
+      (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")
+    )
       void refresh();
   });
 
@@ -148,7 +265,11 @@ export function KnowledgeWiki({
   const enqueue = (mode: "incremental" | "rebuild") => {
     setView("build");
     return act(async () => {
-      const receipt = await engine.call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", { ...selector, ...(selected.length && { sourceIds: selected }), mode }, { write: true, intentKey: createPlanIntentId() });
+      const receipt = await engine.call<KnowledgeCapabilityOutput<"wiki.compile">>(
+        "wiki.compile",
+        { ...selector, ...(selected.length && { sourceIds: selected }), mode },
+        { write: true, intentKey: createPlanIntentId() },
+      );
       setQueued(receipt.runId);
     }, "已安排 Wiki 构建。");
   };
@@ -167,7 +288,9 @@ export function KnowledgeWiki({
         )}
         {conflicts > 0 && <Badge tone="danger">{conflicts} 冲突</Badge>}
         {gaps > 0 && <Badge>{gaps} 缺口</Badge>}
-        {successful && <span className="notes-kn-meta">最后成功构建 {formatVaultInstant(successful.freshness.checkedAt, zone)}</span>}
+        {successful && (
+          <span className="notes-kn-meta">最后成功构建 {formatVaultInstant(successful.freshness.checkedAt, zone)}</span>
+        )}
         {latest && (
           <span className="notes-kn-meta">
             最近尝试 <BuildBadge build={latest} /> {formatVaultInstant(latest.freshness.checkedAt, zone)}
@@ -184,7 +307,13 @@ export function KnowledgeWiki({
             更新预览…
           </Button>
           {writable && (
-            <Button variant="primary" icon={RefreshCw} loading={busy && !rebuild} disabled={running} onClick={() => void enqueue("incremental")}>
+            <Button
+              variant="primary"
+              icon={RefreshCw}
+              loading={busy && !rebuild}
+              disabled={running}
+              onClick={() => void enqueue("incremental")}
+            >
               {latest?.work && (latest.work.backlog || latest.work.pendingTopics) ? "继续构建" : "立即更新"}
             </Button>
           )}
@@ -192,7 +321,11 @@ export function KnowledgeWiki({
       </div>
       <div className="notes-kn-wiki-layout">
         <nav className="notes-kn-wiki-nav" aria-label="Wiki 目录">
-          <ContentButton variant="navigation" aria-current={view === "home" && !current ? "page" : undefined} onClick={() => focusPage(null)}>
+          <ContentButton
+            variant="navigation"
+            aria-current={view === "home" && !current ? "page" : undefined}
+            onClick={() => focusPage(null)}
+          >
             <Home size={14} aria-hidden /> 总览
           </ContentButton>
           <ContentButton
@@ -214,7 +347,12 @@ export function KnowledgeWiki({
                   {category[kind]} · {group.length}
                 </h3>
                 {group.map((page) => (
-                  <ContentButton key={page.id} variant="navigation" aria-current={current?.id === page.id ? "page" : undefined} onClick={() => focusPage(page.id)}>
+                  <ContentButton
+                    key={page.id}
+                    variant="navigation"
+                    aria-current={current?.id === page.id ? "page" : undefined}
+                    onClick={() => focusPage(page.id)}
+                  >
                     {page.title}
                   </ContentButton>
                 ))}
@@ -242,7 +380,11 @@ export function KnowledgeWiki({
                     <BuildBadge build={latest} />
                   </div>
                   {latest.coverage.state !== "complete" && (
-                    <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}。`}</Banner>
+                    <Banner>
+                      {latest.reason === "MODEL_UNAVAILABLE"
+                        ? "尚未配置知识模型"
+                        : `本次构建${states[latest.state]}。最后成功构建 ${successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}。`}
+                    </Banner>
                   )}
                   <WikiStages build={latest} activity={measured} />
                   <dl className="notes-kn-metrics">
@@ -260,7 +402,8 @@ export function KnowledgeWiki({
                   </dl>
                   {latest.work && (
                     <p className="notes-kn-meta">
-                      本批提取 {latest.work.extracted} · 复用 {latest.work.reused} · 待处理 {latest.work.backlog} · 待核主题批次 {latest.work.pendingTopics} · 重核主题 {latest.work.reviewedTopics}
+                      本批提取 {latest.work.extracted} · 复用 {latest.work.reused} · 待处理 {latest.work.backlog} ·
+                      待核主题批次 {latest.work.pendingTopics} · 重核主题 {latest.work.reviewedTopics}
                     </p>
                   )}
                   {latest.coverage.state !== "complete" && latest.coverage.gaps.length > 0 && (
@@ -281,7 +424,15 @@ export function KnowledgeWiki({
               )}
               <div className="notes-knowledge-memory-actions">
                 {cancelId && writable && (
-                  <Button disabled={busy} onClick={() => void act(() => engine.call("knowledge.jobs.cancel", { jobId: cancelId }, { write: true }), "已请求取消。")}>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        () => engine.call("knowledge.jobs.cancel", { jobId: cancelId }, { write: true }),
+                        "已请求取消。",
+                      )
+                    }
+                  >
                     取消构建
                   </Button>
                 )}
@@ -309,7 +460,13 @@ export function KnowledgeWiki({
               {buildRows.length > 0 && (
                 <section className="notes-kn-card">
                   <h3>构建记录</h3>
-                  <DataTable label="Wiki 构建记录" density="compact" columns={buildColumns(zone)} rows={buildRows} rowKey={({ id }) => id} />
+                  <DataTable
+                    label="Wiki 构建记录"
+                    density="compact"
+                    columns={buildColumns(zone)}
+                    rows={buildRows}
+                    rowKey={({ id }) => id}
+                  />
                 </section>
               )}
               <section className="notes-kn-card">
@@ -332,18 +489,33 @@ export function KnowledgeWiki({
                     })}
                   </ul>
                 ) : (
-                  lint.data && <p>{lint.data.coverage.state === "unknown" ? "还没有可检查的发布。" : "已检查页面结构和证据锚点。"}</p>
+                  lint.data && (
+                    <p>
+                      {lint.data.coverage.state === "unknown" ? "还没有可检查的发布。" : "已检查页面结构和证据锚点。"}
+                    </p>
+                  )
                 )}
               </section>
             </>
           ) : current ? (
-            <WikiArticle key={current.ref + current.freshness.state} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
+            <WikiArticle
+              key={current.ref}
+              page={current}
+              pages={rows}
+              open={open}
+              select={focusPage}
+              writable={writable}
+            />
           ) : !rows.length && !catalog.isLoading && !catalog.error ? (
             <div className="notes-kn-wiki-empty" data-testid="wiki-empty">
               <EmptyState
                 icon={BookOpen}
                 title={blocked ? "尚未配置知识模型" : latest?.state === "failed" ? "首次构建失败" : "尚未发布 Wiki"}
-                hint={blocked ? "生成 Wiki 需要先配置知识模型。原件不会被修改。" : "原件都在，只是还没有编译 Wiki 页面。生成不会修改任何原文件。"}
+                hint={
+                  blocked
+                    ? "生成 Wiki 需要先配置知识模型。原件不会被修改。"
+                    : "原件都在，只是还没有编译 Wiki 页面。生成不会修改任何原文件。"
+                }
                 action={
                   writable ? (
                     blocked ? (
@@ -351,7 +523,13 @@ export function KnowledgeWiki({
                         配置知识模型
                       </Button>
                     ) : (
-                      <Button variant="primary" icon={RefreshCw} loading={busy && !rebuild} disabled={running} onClick={() => void enqueue("incremental")}>
+                      <Button
+                        variant="primary"
+                        icon={RefreshCw}
+                        loading={busy && !rebuild}
+                        disabled={running}
+                        onClick={() => void enqueue("incremental")}
+                      >
                         立即生成
                       </Button>
                     )
@@ -412,7 +590,11 @@ export function KnowledgeWiki({
           )}
         </div>
       </div>
-      <DialogPresence>{(presentation) => modelSettings && <ModelSettings presentation={presentation} close={() => setModelSettings(false)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          modelSettings && <ModelSettings presentation={presentation} close={() => setModelSettings(false)} />
+        }
+      </DialogPresence>
       <Dialog
         compact
         open={rebuild}
@@ -478,29 +660,39 @@ export function KnowledgeWiki({
               placeholder="当前资料库"
             />
           </Field>
-          {writable && !fileSource.isLoading && !fileSource.error && selectedFile && /\.(md|txt)$/i.test(selectedFile) && (!selectedSource?.permissions.wiki || !selectedSource?.permissions.model) && (
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () =>
-                    engine.call(
-                      "knowledge.sources.configure",
-                      {
-                        ...selector,
-                        ...(selectedSource ? { sourceId: selectedSource.sourceId, expectedRevision: selectedSource.configurationRevision } : { registration: { kind: "vault", path: selectedFile }, expectedRevision: "r0" }),
-                        permissions: { ...selectedSource?.permissions, wiki: true, model: true, evidence: true },
-                        retain: selectedSource?.retain ?? false,
-                      },
-                      { write: true, intentKey: createPlanIntentId() },
-                    ),
-                  "已允许当前笔记参与 Wiki 编译。",
-                )
-              }
-            >
-              允许当前笔记用于 Wiki、模型和引用
-            </Button>
-          )}
+          {writable &&
+            !fileSource.isLoading &&
+            !fileSource.error &&
+            selectedFile &&
+            /\.(md|txt)$/i.test(selectedFile) &&
+            (!selectedSource?.permissions.wiki || !selectedSource?.permissions.model) && (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () =>
+                      engine.call(
+                        "knowledge.sources.configure",
+                        {
+                          ...selector,
+                          ...(selectedSource
+                            ? {
+                                sourceId: selectedSource.sourceId,
+                                expectedRevision: selectedSource.configurationRevision,
+                              }
+                            : { registration: { kind: "vault", path: selectedFile }, expectedRevision: "r0" }),
+                          permissions: { ...selectedSource?.permissions, wiki: true, model: true, evidence: true },
+                          retain: selectedSource?.retain ?? false,
+                        },
+                        { write: true, intentKey: createPlanIntentId() },
+                      ),
+                    "已允许当前笔记参与 Wiki 编译。",
+                  )
+                }
+              >
+                允许当前笔记用于 Wiki、模型和引用
+              </Button>
+            )}
           {writable && (
             <fieldset className="notes-kn-card">
               <legend>构建范围</legend>
@@ -508,7 +700,17 @@ export function KnowledgeWiki({
               <p className="notes-kn-meta">未选择时沿用集合现有范围。</p>
               {available.map((source) => (
                 <label key={source.sourceId} className="notes-kn-switch-row">
-                  <input type="checkbox" checked={checked.includes(source.sourceId)} onChange={(event) => setChecked(event.target.checked ? [...checked, source.sourceId] : checked.filter((value) => value !== source.sourceId))} />
+                  <input
+                    type="checkbox"
+                    checked={checked.includes(source.sourceId)}
+                    onChange={(event) =>
+                      setChecked(
+                        event.target.checked
+                          ? [...checked, source.sourceId]
+                          : checked.filter((value) => value !== source.sourceId),
+                      )
+                    }
+                  />
                   {source.locator.kind === "vault" && source.locator.path}
                 </label>
               ))}
@@ -517,7 +719,11 @@ export function KnowledgeWiki({
           )}
           {rows.some(({ override }) => override) && (
             <Field label="人工覆盖冲突" htmlFor={id + "-override"}>
-              <Select id={id + "-override"} value={comparePage?.id ?? ""} onChange={(event) => setPreviewPage(event.target.value)}>
+              <Select
+                id={id + "-override"}
+                value={comparePage?.id ?? ""}
+                onChange={(event) => setPreviewPage(event.target.value)}
+              >
                 <option value="">选择页面</option>
                 {rows
                   .filter(({ override }) => override)
@@ -536,7 +742,13 @@ export function KnowledgeWiki({
   );
 }
 
-function WikiBuildTimes({ successful, latest }: { successful?: Build | null | undefined; latest?: Build | null | undefined }) {
+function WikiBuildTimes({
+  successful,
+  latest,
+}: {
+  successful?: Build | null | undefined;
+  latest?: Build | null | undefined;
+}) {
   const { zone } = useWorkbenchTimeZone();
   return (
     <div className="notes-kn-two-columns">
@@ -568,26 +780,49 @@ function WikiStages({ build, activity }: { build: Build; activity?: WikiActivity
     <div className="notes-kn-stack">
       <ol className="notes-kn-stages" aria-label="构建阶段">
         {stages.map(([key, stage], index) => (
-          <li key={key} data-done={build.state === "success" || (current >= 0 && index < current) || undefined} aria-current={current === index && build.state === "running" ? "step" : undefined}>
+          <li
+            key={key}
+            data-done={build.state === "success" || (current >= 0 && index < current) || undefined}
+            aria-current={current === index && build.state === "running" ? "step" : undefined}
+          >
             <span>{stage}</span>
             {build.state === "success" || (current >= 0 && index < current) ? (
               <span className="notes-kn-stage-state">完成</span>
             ) : (
-              current === index && build.state !== "no-op" && <Badge tone={build.state === "running" ? "blue" : "warning"}>{states[build.state]}</Badge>
+              current === index &&
+              build.state !== "no-op" && (
+                <Badge tone={build.state === "running" ? "blue" : "warning"}>{states[build.state]}</Badge>
+              )
             )}
           </li>
         ))}
       </ol>
-      {build.state === "running" && <progress aria-label="构建来源处理进度" max={build.manifest.expected || 1} value={build.manifest.expected ? build.manifest.processed + build.manifest.failed + build.manifest.skipped : undefined} />}
+      {build.state === "running" && (
+        <progress
+          aria-label="构建来源处理进度"
+          max={build.manifest.expected || 1}
+          value={
+            build.manifest.expected
+              ? build.manifest.processed + build.manifest.failed + build.manifest.skipped
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }
 
 function WikiOverride({ page }: { page: Page }) {
-  const result = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff", { pageId: page.id, fromRevision: page.revision, toRevision: page.revision });
+  const result = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff", {
+    pageId: page.id,
+    fromRevision: page.revision,
+    toRevision: page.revision,
+  });
   if (result.error) return <Banner tone="danger">{message(result.error)}</Banner>;
   if (!result.data) return <p role="status">读取三方差异…</p>;
-  const parts = result.data.diff.match(/^--- 共同底稿\r?\n([\s\S]*?)\r?\n--- 人工版本\r?\n([\s\S]*?)\r?\n\+\+\+ 最新生成\r?\n([\s\S]*)$/);
+  const parts = result.data.diff.match(
+    /^--- 共同底稿\r?\n([\s\S]*?)\r?\n--- 人工版本\r?\n([\s\S]*?)\r?\n\+\+\+ 最新生成\r?\n([\s\S]*)$/,
+  );
   return (
     <>
       {parts ? (
@@ -607,7 +842,19 @@ function WikiOverride({ page }: { page: Page }) {
   );
 }
 
-function WikiArticle({ page, pages, writable, select, open }: { page: Page; pages: Page[]; writable: boolean; select(id: string | null): void; open(path: string, locate?: string): void }) {
+function WikiArticle({
+  page,
+  pages,
+  writable,
+  select,
+  open,
+}: {
+  page: Page;
+  pages: Page[];
+  writable: boolean;
+  select(id: string | null): void;
+  open(path: string, locate?: string): void;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const [ref, setRef] = useState<KnowledgeRef | undefined>();
   const engine = useEngine();
@@ -619,8 +866,14 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const versions = useCapability<KnowledgeCapabilityOutput<"wiki.history">>("wiki.history", { pageId: page.id }, { enabled: compare });
-  const older = versions.data?.find(({ revision, current }) => !current && revision === selectedRevision) ?? versions.data?.find(({ current }) => !current);
+  const versions = useCapability<KnowledgeCapabilityOutput<"wiki.history">>(
+    "wiki.history",
+    { pageId: page.id },
+    { enabled: compare },
+  );
+  const older =
+    versions.data?.find(({ revision, current }) => !current && revision === selectedRevision) ??
+    versions.data?.find(({ current }) => !current);
   const historical = page.freshness.state !== "current";
   const [showHistory, setShowHistory] = useState(false);
   const document = useCapability<Read>(
@@ -632,6 +885,35 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     { enabled: !historical || showHistory },
   );
   const article = (!historical || showHistory) && !document.error && !document.isFetching ? document.data : undefined;
+  const articleRoot = useRef<HTMLElement>(null);
+  const scrollTop = useRef(0);
+  useLayoutEffect(() => {
+    const pane = articleRoot.current?.closest<HTMLElement>(".notes-wiki-content");
+    if (!pane) return;
+    if (!article) return;
+    // Reading permission and freshness may temporarily remove the body. Restore
+    // only the position, never the old content, once the new body has layout.
+    const restore = () => {
+      pane.scrollTop = scrollTop.current;
+      if (pane.scrollTop >= scrollTop.current) observer.disconnect();
+    };
+    const observer = new ResizeObserver(restore);
+    if (scrollTop.current && articleRoot.current) observer.observe(articleRoot.current);
+    restore();
+    const remember = () => {
+      scrollTop.current = pane.scrollTop;
+    };
+    pane.addEventListener("scroll", remember);
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener("scroll", remember);
+    };
+  }, [article]);
+  useLayoutEffect(() => {
+    setConfirm(false);
+    setRef(undefined);
+    setShowHistory(false);
+  }, [page.freshness.state]);
   const editable = writable && !historical && !!article && !article.historical && article.freshness.state === "current";
   const restorable = editable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
   async function restore() {
@@ -639,17 +921,34 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     setBusy(true);
     setError(null);
     try {
-      await engine.call("wiki.restore", { ref: older.ref, expectedRevision: page.revision }, { write: true, intentKey: createPlanIntentId() });
+      await engine.call(
+        "wiki.restore",
+        { ref: older.ref, expectedRevision: page.revision },
+        { write: true, intentKey: createPlanIntentId() },
+      );
       setConfirm(false);
       setRevision("");
-      await cache.invalidateQueries({ predicate: ({ queryKey: [vaultId, name] }) => vaultId === engine.vaultId && typeof name === "string" && (name.startsWith("wiki.") || name === "knowledge.read") });
+      await cache.invalidateQueries({
+        predicate: ({ queryKey: [vaultId, name] }) =>
+          vaultId === engine.vaultId &&
+          typeof name === "string" &&
+          (name.startsWith("wiki.") || name === "knowledge.read"),
+      });
     } catch (failure) {
       setError(message(failure));
     } finally {
       setBusy(false);
     }
   }
-  const diff = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff", { pageId: page.id, fromRevision: older?.revision ?? page.previousRevision ?? page.revision, toRevision: page.revision }, { enabled: compare });
+  const diff = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>(
+    "wiki.diff",
+    {
+      pageId: page.id,
+      fromRevision: older?.revision ?? page.previousRevision ?? page.revision,
+      toRevision: page.revision,
+    },
+    { enabled: compare },
+  );
   const text = article?.content;
   const sources = article?.sourceRefs ?? [];
   useEngineEvents(({ type }) => {
@@ -667,23 +966,31 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     if (target) select(target.id);
   };
   return (
-    <article className="notes-kn-stack" aria-label={page.title}>
+    <article ref={articleRoot} className="notes-kn-stack" aria-label={page.title}>
       <header className="notes-kn-stack">
         <div className="notes-knowledge-memory-actions">
           <Badge tone="blue">{category[page.category]}</Badge>
-          <Badge tone={page.freshness.state === "current" ? "success" : "warning"}>{freshness[page.freshness.state]}</Badge>
+          <Badge tone={page.freshness.state === "current" ? "success" : "warning"}>
+            {freshness[page.freshness.state]}
+          </Badge>
           {article?.coverage.state === "partial" && <Badge tone="warning">编译集合部分覆盖</Badge>}
         </div>
         <h2>{page.title}</h2>
         <p className="notes-kn-meta">生成于 {formatVaultInstant(page.generatedAt, zone)}</p>
         {page.checkedReason && <p className="notes-kn-meta">{page.checkedReason}</p>}
-        {page.freshness.state !== "current" && <Banner>此页需要核对最新来源。最近检查 {formatVaultInstant(page.freshness.checkedAt, zone)}。</Banner>}
+        {page.freshness.state !== "current" && (
+          <Banner>此页需要核对最新来源。最近检查 {formatVaultInstant(page.freshness.checkedAt, zone)}。</Banner>
+        )}
         {page.override && <Banner>生成区有人工改动，更新预览中可查三方差异。</Banner>}
         <div className="notes-knowledge-memory-actions">
           {historical && !showHistory && <Button onClick={() => setShowHistory(true)}>查看历史修订</Button>}
           {historical && showHistory && <Badge tone="warning">历史修订 · 只读</Badge>}
-          {editable && page.category !== "schema" && page.category !== "usage" && <Button onClick={() => open(page.path)}>打开笔记编辑</Button>}
-          {(page.previousRevision || page.override) && <Button onClick={() => setCompare(!compare)}>{compare ? "关闭版本比较" : "版本比较"}</Button>}
+          {editable && page.category !== "schema" && page.category !== "usage" && (
+            <Button onClick={() => open(page.path)}>打开笔记编辑</Button>
+          )}
+          {(page.previousRevision || page.override) && (
+            <Button onClick={() => setCompare(!compare)}>{compare ? "关闭版本比较" : "版本比较"}</Button>
+          )}
         </div>
       </header>
       {compare && (
@@ -713,7 +1020,13 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
               恢复此修订…
             </Button>
           )}
-          {page.override ? <WikiOverride page={page} /> : diff.error ? <Banner tone="danger">{message(diff.error)}</Banner> : diff.data && <pre className="notes-knowledge-memory-text">{diff.data.diff}</pre>}
+          {page.override ? (
+            <WikiOverride page={page} />
+          ) : diff.error ? (
+            <Banner tone="danger">{message(diff.error)}</Banner>
+          ) : (
+            diff.data && <pre className="notes-knowledge-memory-text">{diff.data.diff}</pre>
+          )}
         </section>
       )}
       {restorable && older && (
@@ -741,7 +1054,9 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           <p>将核对 {older.revision} 的来源和当前许可。通过后发布新生成区，保留当前人工段落。</p>
         </Dialog>
       )}
-      {(!historical || showHistory) && document.error && <p role="alert">{message(document.error)} 请刷新 Wiki 目录后重新选择。</p>}
+      {(!historical || showHistory) && document.error && (
+        <p role="alert">{message(document.error)} 请刷新 Wiki 目录后重新选择。</p>
+      )}
       {document.isLoading && <p role="status">正在读取页面…</p>}
       <Suspense fallback={<p role="status">正在读取页面…</p>}>
         {generated
@@ -752,8 +1067,15 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
             const markdown = refs.reduce((body, reference) => body.replaceAll(`[原句](${reference})`, ""), section);
             return (
               <section key={index} className="notes-kn-card notes-kn-wiki-block" data-picture={picture || undefined}>
-                <Badge tone={page.override ? "warning" : "blue"}>{picture ? "Current picture" : page.override ? "人工覆盖" : "生成"}</Badge>
-                <Article id={page.ref + "-" + index} value={picture ? markdown.replace(/^## Current picture\s*/, "") : markdown} pages={pages} onOpenPath={openPage} />
+                <Badge tone={page.override ? "warning" : "blue"}>
+                  {picture ? "Current picture" : page.override ? "人工覆盖" : "生成"}
+                </Badge>
+                <Article
+                  id={page.ref + "-" + index}
+                  value={picture ? markdown.replace(/^## Current picture\s*/, "") : markdown}
+                  pages={pages}
+                  onOpenPath={openPage}
+                />
                 {refs.length > 0 && (
                   <div className="notes-knowledge-memory-actions">
                     {refs.map((reference) => (
@@ -773,33 +1095,61 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           </section>
         )}
       </Suspense>
-      {sources.length > 0 && !generated.some((section) => sources.some((reference) => section.includes(`[原句](${reference})`))) && (
-        <section className="notes-kn-card">
-          <h3>来源与修订</h3>
-          <div className="notes-knowledge-memory-actions">
-            {sources.map((reference, index) => (
-              <Button key={reference} onClick={() => setRef(reference)}>
-                打开来源 {index + 1}
-              </Button>
-            ))}
-          </div>
-        </section>
-      )}
+      {sources.length > 0 &&
+        !generated.some((section) => sources.some((reference) => section.includes(`[原句](${reference})`))) && (
+          <section className="notes-kn-card">
+            <h3>来源与修订</h3>
+            <div className="notes-knowledge-memory-actions">
+              {sources.map((reference, index) => (
+                <Button key={reference} onClick={() => setRef(reference)}>
+                  打开来源 {index + 1}
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
       {article?.truncated && <p role="status">预览已达到默认读取上限。{editable && "打开笔记可查看全文。"}</p>}
       <DialogPresence>
-        {(presentation) => ref && sources.includes(ref) && <SourcePanel presentation={presentation} key={ref} reference={ref} historical={historical || !!article?.historical} close={() => setRef(undefined)} open={open} />}
+        {(presentation) =>
+          ref &&
+          sources.includes(ref) && (
+            <SourcePanel
+              presentation={presentation}
+              key={ref}
+              reference={ref}
+              historical={historical || !!article?.historical}
+              close={() => setRef(undefined)}
+              open={open}
+            />
+          )
+        }
       </DialogPresence>
     </article>
   );
 }
 
-function SourcePanel({ presentation, reference, close, open, historical }: { reference: KnowledgeRef; historical: boolean; close(): void; open(path: string, locate?: string): void } & { presentation?: DialogPresentation }) {
-  const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required" });
+function SourcePanel({
+  presentation,
+  reference,
+  close,
+  open,
+  historical,
+}: { reference: KnowledgeRef; historical: boolean; close(): void; open(path: string, locate?: string): void } & {
+  presentation?: DialogPresentation;
+}) {
+  const result = useCapability<Read>("knowledge.read", {
+    ref: reference,
+    freshness: historical ? "allow_stale" : "required",
+  });
   const item = result.error ? undefined : result.data;
   const properties = item?.sourceProperties;
   const [original, setOriginal] = useState(false);
   const sourceRef = item?.contentKind === "evidence" ? item.sourceRefs[0] : undefined;
-  const source = useCapability<Read>("knowledge.read", { ref: sourceRef, freshness: historical || item?.historical ? "allow_stale" : "required" }, { enabled: original && !!sourceRef });
+  const source = useCapability<Read>(
+    "knowledge.read",
+    { ref: sourceRef, freshness: historical || item?.historical ? "allow_stale" : "required" },
+    { enabled: original && !!sourceRef },
+  );
   return (
     <Dialog
       compact
@@ -821,17 +1171,32 @@ function SourcePanel({ presentation, reference, close, open, historical }: { ref
         {properties && (
           <Suspense fallback={null}>
             <EditorRoot>
-              <Properties text={properties.text} heading="属性" managedKeys={properties.managedKeys} managedHint="知识系统受管属性" />
+              <Properties
+                text={properties.text}
+                heading="属性"
+                managedKeys={properties.managedKeys}
+                managedHint="知识系统受管属性"
+              />
             </EditorRoot>
           </Suspense>
         )}
         {item?.freshness.state === "stale" && <p>引用来自旧修订。</p>}
-        {item?.content && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content}</blockquote>}
-        {original && source.error && <Banner tone="danger">{message(source.error)}</Banner>}
-        {original && !source.error && source.data?.content && <pre className="notes-knowledge-memory-text">{source.data.content}</pre>}
-        {original && !historical && !item?.historical && !source.error && source.data?.path && !source.data.historical && source.data.freshness.state === "current" && (
-          <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>
+        {item?.content && (
+          <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content}</blockquote>
         )}
+        {original && source.error && <Banner tone="danger">{message(source.error)}</Banner>}
+        {original && !source.error && source.data?.content && (
+          <pre className="notes-knowledge-memory-text">{source.data.content}</pre>
+        )}
+        {original &&
+          !historical &&
+          !item?.historical &&
+          !source.error &&
+          source.data?.path &&
+          !source.data.historical &&
+          source.data.freshness.state === "current" && (
+            <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>
+          )}
       </div>
     </Dialog>
   );

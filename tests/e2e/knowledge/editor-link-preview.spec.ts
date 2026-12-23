@@ -22,7 +22,9 @@ test("Q3 外链预览默认关闭，开启后使用桌面请求并在失败时�
     await toggle.click();
     await expect(toggle).toBeChecked();
     const settingsFile = path.join(vault, ".huhu", "settings.json");
-    await expect.poll(() => JSON.parse(readFileSync(settingsFile, "utf8"))).toMatchObject({ editor: { linkPreviews: true } });
+    await expect
+      .poll(() => JSON.parse(readFileSync(settingsFile, "utf8")))
+      .toMatchObject({ editor: { linkPreviews: true } });
     await expect(request()).resolves.toMatchObject({ ok: false, reason: /dns-failure|timeout/ });
     await notes.click();
     await treeSettled(page);

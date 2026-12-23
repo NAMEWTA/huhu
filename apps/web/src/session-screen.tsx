@@ -2,7 +2,19 @@ import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from 
 import { BrandMark, clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy: boolean; message: string; retryAt: number; keyRejected: number; login(key: string): void }) {
+export function WebLogin({
+  busy,
+  message,
+  retryAt,
+  keyRejected,
+  login,
+}: {
+  busy: boolean;
+  message: string;
+  retryAt: number;
+  keyRejected: number;
+  login(key: string): void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);
@@ -130,7 +142,21 @@ export function PreviousDrafts({ open, keep, discard }: { open: boolean; keep():
   );
 }
 
-export function WebLogout({ count, busy, error, close, onClosed, logout }: { count: number | null; busy: boolean; error: string; close(): void; onClosed(): void; logout(policy: LogoutDraftPolicy): void }) {
+export function WebLogout({
+  count,
+  busy,
+  error,
+  close,
+  onClosed,
+  logout,
+}: {
+  count: number | null;
+  busy: boolean;
+  error: string;
+  close(): void;
+  onClosed(): void;
+  logout(policy: LogoutDraftPolicy): void;
+}) {
   const [policy, setPolicy] = useState<LogoutDraftPolicy>("keep");
   const visibleCount = useRetainedValue(count);
   useLayoutEffect(() => {
@@ -166,7 +192,15 @@ export function WebLogout({ count, busy, error, close, onClosed, logout }: { cou
             ] as const
           ).map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name="logout-policy" value={value} checked={policy === value} disabled={busy} onChange={() => setPolicy(value)} /> {label}
+              <input
+                type="radio"
+                name="logout-policy"
+                value={value}
+                checked={policy === value}
+                disabled={busy}
+                onChange={() => setPolicy(value)}
+              />{" "}
+              {label}
             </label>
           ))}
         </fieldset>

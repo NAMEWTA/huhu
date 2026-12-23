@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { automationId } from "./automation-plan-identity.js";
-import { PlanFieldPathSchema, PlanFieldSchema, PlanFieldViewSchema, PlanObjectSelectorSchema, PlanParamsSchema, PlanScheduleSchema, PlanTriggerKindSchema } from "./automation-plan-fields.js";
+import {
+  PlanFieldPathSchema,
+  PlanFieldSchema,
+  PlanFieldViewSchema,
+  PlanObjectSelectorSchema,
+  PlanParamsSchema,
+  PlanScheduleSchema,
+  PlanTriggerKindSchema,
+} from "./automation-plan-fields.js";
 
 export const PlanOperationSchema = z.enum(["update", "pause", "resume", "runNow", "delete", "restoreDefaults"]);
 export type PlanOperation = z.infer<typeof PlanOperationSchema>;
@@ -41,11 +49,24 @@ export const ActionDefinitionSchema = z
     }
     const paths = value.fields.map(({ path }) => path);
     value.fields.forEach((field, index) => {
-      if (!/^(params|trigger)\./.test(field.path) || paths.some((other, otherIndex) => index !== otherIndex && (field.path === other || other.startsWith(`${field.path}.`)))) {
-        context.addIssue({ code: "custom", path: ["fields", index, "path"], message: "字段须声明唯一、互不重叠的参数或触发叶路径" });
+      if (
+        !/^(params|trigger)\./.test(field.path) ||
+        paths.some(
+          (other, otherIndex) => index !== otherIndex && (field.path === other || other.startsWith(`${field.path}.`)),
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["fields", index, "path"],
+          message: "字段须声明唯一、互不重叠的参数或触发叶路径",
+        });
       }
       if (field.kind === "object" && !selectors.has(field.selectorId)) {
-        context.addIssue({ code: "custom", path: ["fields", index, "selectorId"], message: "字段必须使用已声明的选择器" });
+        context.addIssue({
+          code: "custom",
+          path: ["fields", index, "selectorId"],
+          message: "字段必须使用已声明的选择器",
+        });
       }
     });
     if (!value.missed.allowed.some((option) => JSON.stringify(option) === JSON.stringify(value.missed.default))) {
@@ -68,15 +89,22 @@ export const BuiltinPlanDefinitionSchema = z
     defaults: PlanDefaultsSchema,
     fixed: z.record(PlanFieldPathSchema, z.strictObject({ value: z.json(), reason: z.string().min(1) })),
     overridable: z.array(PlanFieldPathSchema).refine((paths) => new Set(paths).size === paths.length),
-    overrideChoices: z.record(PlanFieldPathSchema, z.array(z.strictObject({ value: z.json(), label: z.string().min(1) })).min(1)).optional(),
+    overrideChoices: z
+      .record(PlanFieldPathSchema, z.array(z.strictObject({ value: z.json(), label: z.string().min(1) })).min(1))
+      .optional(),
     operations: z.array(PlanOperationSchema.exclude(["delete"])),
   })
   .superRefine((value, context) => {
     if (value.deviceOwner && value.instanceScope !== "vault") {
-      context.addIssue({ code: "custom", path: ["deviceOwner"], message: "只有每 Vault 唯一的实例需要单独指定执行设备" });
+      context.addIssue({
+        code: "custom",
+        path: ["deviceOwner"],
+        message: "只有每 Vault 唯一的实例需要单独指定执行设备",
+      });
     }
     for (const path of Object.keys(value.overrideChoices ?? {})) {
-      if (!value.overridable.includes(path)) context.addIssue({ code: "custom", path: ["overrideChoices", path], message: "选项字段须允许覆盖" });
+      if (!value.overridable.includes(path))
+        context.addIssue({ code: "custom", path: ["overrideChoices", path], message: "选项字段须允许覆盖" });
     }
     value.overridable.forEach((path, index) => {
       if (!/^(params|trigger)\./.test(path) || Object.hasOwn(value.fixed, path)) {

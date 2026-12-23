@@ -1,4 +1,4 @@
-import type { HistoryCommit, HistoryRef } from "../git-history/read.js";
+import type { HistoryCommit, HistoryRef } from "@huhu/contracts/git-history";
 
 type Lane = { id: string; color: number };
 
@@ -29,11 +29,22 @@ export function graphRows(commits: readonly HistoryCommit[], refs: readonly Hist
     }
     for (let parent = continued ? 1 : 0; parent < commit.parents.length; parent++) {
       const id = commit.parents[parent]!;
-      outgoing.push({ id, color: refColors.get(parent === 0 ? commit.id : id) ?? (index === 0 && parent === 0 ? 0 : 1 + (colorIndex++ % 4)) });
+      outgoing.push({
+        id,
+        color:
+          refColors.get(parent === 0 ? commit.id : id) ?? (index === 0 && parent === 0 ? 0 : 1 + (colorIndex++ % 4)),
+      });
     }
     frontier = outgoing;
     const color = (firstParent ? outgoing[index]?.color : incoming[index]?.color) ?? refColors.get(commit.id) ?? 0;
-    return { commit, incoming, outgoing, index, color, kind: commit.id === head ? "head" : commit.parents.length > 1 ? "merge" : "commit" } as const;
+    return {
+      commit,
+      incoming,
+      outgoing,
+      index,
+      color,
+      kind: commit.id === head ? "head" : commit.parents.length > 1 ? "merge" : "commit",
+    } as const;
   });
 }
 

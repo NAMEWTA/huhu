@@ -16,7 +16,8 @@ export function routeForHost<T extends RouteNode>(hosts: Pick<ReadonlyMap<string
   let id: string | undefined = hostId;
   while (id !== undefined) {
     const path = [...visiting, id];
-    const invalid = (message: string) => new HuhuError("INVALID_INPUT", `${message}（${path.join(" → ")}）`, { details: { path } });
+    const invalid = (message: string) =>
+      new HuhuError("INVALID_INPUT", `${message}（${path.join(" → ")}）`, { details: { path } });
     if (visiting.has(id)) throw invalid("SSH 跳板链不能形成循环");
     const host = hosts.get(id);
     if (!host) throw new HuhuError("NOT_FOUND", `SSH 主机或跳板已移除（${path.join(" → ")}）`, { details: { path } });

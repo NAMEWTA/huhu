@@ -4,7 +4,16 @@ import path from "node:path";
 /** 确定性的固定 Vault：所有时间与 id 都写死，保证两次运行得到同样的界面数据。 */
 const T0 = "2026-11-10T08:00:00Z";
 
-type Seed = { id: string; title: string; type?: "human" | "agent"; status?: "open" | "completed"; folderId?: string; due?: string; tags?: string[]; body?: string };
+type Seed = {
+  id: string;
+  title: string;
+  type?: "human" | "agent";
+  status?: "open" | "completed";
+  folderId?: string;
+  due?: string;
+  tags?: string[];
+  body?: string;
+};
 
 function taskFile(s: Seed): string {
   const done = s.status === "completed";
@@ -36,8 +45,21 @@ ${s.body ?? "固定正文。"}
 }
 
 export const TASKS: Seed[] = [
-  { id: "task-fix000001", title: "整理本周计划", folderId: "fixture-daily", due: "2026-11-20", tags: ["计划"], body: "列出三件最重要的事。\n\n- [ ] 周一\n- [ ] 周二" },
-  { id: "task-fix000002", title: "回复客户邮件", folderId: "fixture-clients", due: "2026-11-09", tags: ["邮件", "紧急"] },
+  {
+    id: "task-fix000001",
+    title: "整理本周计划",
+    folderId: "fixture-daily",
+    due: "2026-11-20",
+    tags: ["计划"],
+    body: "列出三件最重要的事。\n\n- [ ] 周一\n- [ ] 周二",
+  },
+  {
+    id: "task-fix000002",
+    title: "回复客户邮件",
+    folderId: "fixture-clients",
+    due: "2026-11-09",
+    tags: ["邮件", "紧急"],
+  },
   { id: "task-fix000003", title: "撰写发布说明", folderId: "fixture-release", status: "open", due: "2026-11-25" },
   { id: "task-fix000004", title: "代码审查：任务模块", type: "agent", folderId: "fixture-release", status: "open" },
   { id: "task-fix000005", title: "整理笔记", folderId: "fixture-daily", status: "completed" },
@@ -64,9 +86,15 @@ export function seedVault(vault: string): void {
     createdAt: T0,
     updatedAt: T0,
   }));
-  writeFileSync(path.join(tasksState, "folder-tree.json"), JSON.stringify({ schema: 1, nextColorSlot: folders.length, folders }));
+  writeFileSync(
+    path.join(tasksState, "folder-tree.json"),
+    JSON.stringify({ schema: 1, nextColorSlot: folders.length, folders }),
+  );
   for (const t of TASKS) writeFileSync(path.join(vault, ".huhu/tasks/items", `${t.title}--${t.id}.md`), taskFile(t));
-  writeFileSync(path.join(vault, "示例笔记.md"), "# 示例笔记\n\n这是一段**固定**的正文，含 [[欢迎]] 链接与 `代码`。\n\n- 列表一\n- 列表二\n\n> 引用\n");
+  writeFileSync(
+    path.join(vault, "示例笔记.md"),
+    "# 示例笔记\n\n这是一段**固定**的正文，含 [[欢迎]] 链接与 `代码`。\n\n- 列表一\n- 列表二\n\n> 引用\n",
+  );
   writeFileSync(path.join(vault, "欢迎.md"), "# 欢迎\n\n回到 [[示例笔记]]。\n");
   fixMtimes(vault);
 }

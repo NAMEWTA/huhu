@@ -1,6 +1,6 @@
 import { FileInput, Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
-import { browserSessionLifetime } from "../engine-client/client.js";
+import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { downloadBrowserTransfer } from "../engine-client/transfers.js";
 
@@ -21,8 +21,13 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   const [pending, setPending] = useState<"export" | "import">();
   const [message, setMessage] = useState<{ kind: "export" | "import"; text: string; error?: boolean }>();
   const active = useRef<AbortController | null>(null);
-  const supported = (name: string) => !available.isError && available.data?.some((entry) => entry.name === name) === true;
-  const archives = useCapability<Archive[]>("vault.browserPackage.list", {}, { enabled: source === "server" && supported("vault.browserPackage.list") });
+  const supported = (name: string) =>
+    !available.isError && available.data?.some((entry) => entry.name === name) === true;
+  const archives = useCapability<Archive[]>(
+    "vault.browserPackage.list",
+    {},
+    { enabled: source === "server" && supported("vault.browserPackage.list") },
+  );
   const chosenArchive = archives.data?.find((entry) => entry.filename === archiveName);
   const canExport = supported(destination === "client" ? "vault.browserPackage.download" : "vault.browserPackage.save");
   const canImport = supported(source === "client" ? "vault.browserPackage.upload" : "vault.browserPackage.restore");
@@ -38,7 +43,17 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
     try {
       setMessage({ kind, text: await work(controller.signal) });
     } catch (cause) {
-      setMessage({ kind, error: !controller.signal.aborted, text: controller.signal.aborted ? "请求已取消。已完成的写入可在服务器上核对。" : cause instanceof Error ? cause.message : "操作失败，请重试。" });
+      const unknown = cause instanceof CapabilityError && cause.details?.["outcome"] === "unknown";
+      const text = cause instanceof Error ? cause.message : "操作失败。";
+      setMessage({
+        kind,
+        error: !controller.signal.aborted,
+        text: controller.signal.aborted
+          ? "请求已取消。已完成的写入可在服务器上核对。"
+          : unknown
+            ? text + " 操作结果未知，请先在服务器核对。"
+            : text,
+      });
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -55,7 +70,10 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
         void queries.invalidateQueries({ queryKey: [engine.vaultId, "vault.browserPackage.list"] });
         return "已保存到服务器 " + saved.path;
       }
-      const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.download", input, { write: true, signal });
+      const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.download", input, {
+        write: true,
+        signal,
+      });
       signal.throwIfAborted();
       downloadBrowserTransfer(handle);
       return "已提交浏览器下载，可在下载列表查看进度。";
@@ -67,24 +85,24 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
       const name = restoreName.trim();
       let result: Restore;
       if (source === "client" && file) {
-        const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.upload", { filename: file.name, bytes: file.size, restoreName: name }, { write: true, signal });
-        const lifetime = browserSessionLifetime(engine.endpoint)!;
-        const response = await fetch("/api/v1/transfers/" + encodeURIComponent(handle), {
-          method: "PUT",
-          credentials: "same-origin",
-          redirect: "error",
-          headers: { "content-type": "application/octet-stream" },
-          body: file,
-          signal: AbortSignal.any([signal, lifetime.signal]),
-        });
-        if (response.status === 401) lifetime.abort();
-        const body = (await response.json()) as { ok?: boolean; data?: Restore; error?: string };
-        if (!response.ok || !body.ok || !body.data) throw new Error(body.error ?? "数据包上传未完成。");
-        result = body.data;
+        const { handle } = await engine.call<{ handle: string }>(
+          "vault.browserPackage.upload",
+          { filename: file.name, bytes: file.size, restoreName: name },
+          { write: true, signal },
+        );
+        result = await engine.uploadBrowserTransfer<Restore>(handle, file, signal);
+        if (!result || typeof result.targetDir !== "string" || !Number.isSafeInteger(result.files))
+          throw new CapabilityError("INTERNAL", "数据包上传未收到有效回执。", { outcome: "unknown", handle });
       } else if (source === "server" && chosenArchive) {
-        result = await engine.call<Restore>("vault.browserPackage.restore", { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name }, { write: true, signal });
+        result = await engine.call<Restore>(
+          "vault.browserPackage.restore",
+          { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name },
+          { write: true, signal },
+        );
       } else throw new Error("请选择 ZIP 数据包。");
-      return ["已导入 " + result.files + " 个文件至服务器新 Vault " + result.targetDir, result.knowledge?.warning].filter(Boolean).join("。");
+      return ["已导入 " + result.files + " 个文件至服务器新 Vault " + result.targetDir, result.knowledge?.warning]
+        .filter(Boolean)
+        .join("。");
     });
   }
 
@@ -106,19 +124,37 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
           }}
         >
           <Field label="导出去向">
-            <Select aria-label="导出去向" data-testid="package-destination" value={destination} disabled={!!pending} onChange={(event) => setDestination(event.target.value)}>
+            <Select
+              aria-label="导出去向"
+              data-testid="package-destination"
+              value={destination}
+              disabled={!!pending}
+              onChange={(event) => setDestination(event.target.value)}
+            >
               <option value="client">下载到本机</option>
               <option value="server">保存到服务器</option>
             </Select>
           </Field>
           <Field label={destination === "server" ? "服务器保存文件名" : "下载文件名"}>
-            <input aria-label="ZIP 文件名" data-testid="package-filename" required value={filename} disabled={!!pending} onChange={(event) => setFilename(event.target.value)} />
+            <input
+              aria-label="ZIP 文件名"
+              data-testid="package-filename"
+              required
+              value={filename}
+              disabled={!!pending}
+              onChange={(event) => setFilename(event.target.value)}
+            />
           </Field>
           <SettingsRow title="包含附件">
             <ChoiceSwitch label="包含附件" checked={attachments} disabled={!!pending} onChange={setAttachments} />
           </SettingsRow>
           <div className="row">
-            <Button type="submit" variant="primary" disabled={!canExport || readOnly || !!pending || !filename.trim()} loading={pending === "export"}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canExport || readOnly || !!pending || !filename.trim()}
+              loading={pending === "export"}
+            >
               {destination === "client" ? "下载到本机" : "保存到服务器"}
             </Button>
             {pending === "export" && (
@@ -155,11 +191,25 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
           </Field>
           {source === "client" ? (
             <Field label="选择本机 ZIP 文件">
-              <FileInput aria-label="选择本机 ZIP 文件" data-testid="package-file" accept=".zip,application/zip" required disabled={!!pending} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+              <FileInput
+                aria-label="选择本机 ZIP 文件"
+                data-testid="package-file"
+                accept=".zip,application/zip"
+                required
+                disabled={!!pending}
+                onChange={(event) => setFile(event.currentTarget.files?.[0])}
+              />
             </Field>
           ) : (
             <Field label="服务器上的数据包">
-              <Select aria-label="服务器上的数据包" data-testid="package-server-source" value={archiveName} required disabled={!!pending || archives.isPending} onChange={(event) => setArchiveName(event.target.value)}>
+              <Select
+                aria-label="服务器上的数据包"
+                data-testid="package-server-source"
+                value={archiveName}
+                required
+                disabled={!!pending || archives.isPending}
+                onChange={(event) => setArchiveName(event.target.value)}
+              >
                 <option value="">请选择数据包</option>
                 {archives.data?.map(({ filename }) => (
                   <option key={filename} value={filename}>
@@ -171,10 +221,28 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
             </Field>
           )}
           <Field label="服务器新 Vault 目录名">
-            <input aria-label="服务器新 Vault 目录名" data-testid="package-restore-name" required value={restoreName} disabled={!!pending} onChange={(event) => setRestoreName(event.target.value)} />
+            <input
+              aria-label="服务器新 Vault 目录名"
+              data-testid="package-restore-name"
+              required
+              value={restoreName}
+              disabled={!!pending}
+              onChange={(event) => setRestoreName(event.target.value)}
+            />
           </Field>
           <div className="row">
-            <Button type="submit" variant="primary" disabled={!canImport || readOnly || !!pending || !restoreName.trim() || (source === "client" ? !file?.size : !chosenArchive)} loading={pending === "import"}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                !canImport ||
+                readOnly ||
+                !!pending ||
+                !restoreName.trim() ||
+                (source === "client" ? !file?.size : !chosenArchive)
+              }
+              loading={pending === "import"}
+            >
               导入到服务器新 Vault
             </Button>
             {pending === "import" && (

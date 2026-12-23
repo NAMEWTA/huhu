@@ -310,7 +310,16 @@ export function SwipeActionRow({
         ) : null}
         <div className="hu-swipe-row-face" onClickCapture={guardClick}>
           <div className="hu-swipe-row-content">{children}</div>
-          {onEdit && !open && <IconButton icon={Pencil} rowAction="always" label={`编辑 ${label}`} onClick={onEdit} disabled={disabled} title={disabled ? disabledReason : undefined} />}
+          {onEdit && !open && (
+            <IconButton
+              icon={Pencil}
+              rowAction="always"
+              label={`编辑 ${label}`}
+              onClick={onEdit}
+              disabled={disabled}
+              title={disabled ? disabledReason : undefined}
+            />
+          )}
           <button
             ref={moreRef}
             type="button"
@@ -333,7 +342,9 @@ export function SwipeActionRow({
           tabIndex={open && !disabled ? 0 : -1}
           aria-hidden={open ? undefined : true}
           disabled={disabled}
-          onClick={(event) => onDelete(returnFocus === "trigger" ? (moreRef.current ?? event.currentTarget) : event.currentTarget)}
+          onClick={(event) =>
+            onDelete(returnFocus === "trigger" ? (moreRef.current ?? event.currentTarget) : event.currentTarget)
+          }
         >
           <Trash2 size={16} aria-hidden />
           <span className="hu-swipe-row-delete-label">删除</span>

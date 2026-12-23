@@ -1,4 +1,14 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -26,9 +36,25 @@ function fixture() {
   mkdirSync(cwd);
   const spaces = new SpaceStore(path.join(root, "spaces"), "machine-1");
   const space = spaces.save({ name: "Workspace", root: cwd });
-  const target = { spaceId: space.id, spaceRevision: space.revision, cwd, provider: "claude", requestId: "request-v1", prompt: "two words" } satisfies LaunchInput;
+  const target = {
+    spaceId: space.id,
+    spaceRevision: space.revision,
+    cwd,
+    provider: "claude",
+    requestId: "request-v1",
+    prompt: "two words",
+  } satisfies LaunchInput;
   const params = { cwd, argv: ["synthetic.cmd", "two words"], labels: {} as Record<string, string> };
-  const terminal = { ...params, address: "t1", created_ms: 101, pid: 123 as number | null, state: "live" as string | undefined, reason: null as string | null, finished_ms: null as number | null, exit_code: null as number | null };
+  const terminal = {
+    ...params,
+    address: "t1",
+    created_ms: 101,
+    pid: 123 as number | null,
+    state: "live" as string | undefined,
+    reason: null as string | null,
+    finished_ms: null as number | null,
+    exit_code: null as number | null,
+  };
   const terminals: (typeof terminal)[] = [];
   const fake = {
     tries: 0,
@@ -61,9 +87,16 @@ function fixture() {
       }
       if (method === "terminal.run") {
         fake.tries++;
-        if (fake.fail === "rejected") throw new HerdrError({ code: -32602, data: { kind: "invalid_params" }, message: "invalid params" });
-        if (fake.fail === "spawn-timeout") throw new HerdrError({ code: -32000, data: { kind: "spawn_failed" }, message: "the holder did not answer" });
-        const result = { ...terminal, ...input, address: `t${terminals.length + 1}`, ...(input?.argv?.[0] === "reviewer" && { argv: ["/bin/sh", "-c", "fixture agent"] }) };
+        if (fake.fail === "rejected")
+          throw new HerdrError({ code: -32602, data: { kind: "invalid_params" }, message: "invalid params" });
+        if (fake.fail === "spawn-timeout")
+          throw new HerdrError({ code: -32000, data: { kind: "spawn_failed" }, message: "the holder did not answer" });
+        const result = {
+          ...terminal,
+          ...input,
+          address: `t${terminals.length + 1}`,
+          ...(input?.argv?.[0] === "reviewer" && { argv: ["/bin/sh", "-c", "fixture agent"] }),
+        };
         terminals.push(result);
         if (fake.fail === "lost") throw new Error("run reply lost");
         return result;
@@ -84,7 +117,15 @@ function fixture() {
     now: () => new Date("2026-11-20T00:00:00Z"),
   };
   const reopen = (over: Partial<SessionsDeps> = {}) => new SessionsService({ ...deps, ...over });
-  const layout = () => new WorkspaceLayoutService({ documentName: "fixture", spaces, sessions: reopen(), core: deps.core, readOnly: false, signal: new AbortController().signal });
+  const layout = () =>
+    new WorkspaceLayoutService({
+      documentName: "fixture",
+      spaces,
+      sessions: reopen(),
+      core: deps.core,
+      readOnly: false,
+      signal: new AbortController().signal,
+    });
   return { dir, target, terminal, terminals, fake, reopen, spaces, layout };
 }
 
@@ -115,7 +156,12 @@ test("按最新检测结果发现可执行文件，仅在受控根下创建私�
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", "explicit-bin");
     vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", "explicit-helper");
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", dir);
-    expect(resolveCodexOptions({ root: dir }, () => command)).toMatchObject({ binary: "explicit-bin", helper: "explicit-helper", home: dir, privateHome: false });
+    expect(resolveCodexOptions({ root: dir }, () => command)).toMatchObject({
+      binary: "explicit-bin",
+      helper: "explicit-helper",
+      home: dir,
+      privateHome: false,
+    });
   } finally {
     vi.unstubAllEnvs();
   }
@@ -142,14 +188,22 @@ test("多个受控驱动按提供者路由，投影冲突与重复请求只放�
     configStamp: null,
     nativeChoiceBridge: false,
   });
-  const request = { ...target, provider: "pi" as const, controlled: "pi" as const, prompt: undefined, requestId: "dispatch-" + "a".repeat(64) };
+  const request = {
+    ...target,
+    provider: "pi" as const,
+    controlled: "pi" as const,
+    prompt: undefined,
+    requestId: "dispatch-" + "a".repeat(64),
+  };
   const session = await reopen({ drivers }).launch(request);
   const view = layout();
   const signal = new AbortController().signal;
   fake.conflict = { format: 1, spaces: { [target.spaceId]: { tabs: [] } }, revisions: { [target.spaceId]: 1 } };
   const place = () => view.projectControlled(target.spaceId, session.id, request.requestId, signal);
   await Promise.all([place(), place()]);
-  expect((await view.read(target.spaceId)).layout.tabs).toMatchObject([{ id: "tab-" + request.requestId, pane: { sessionId: session.id } }]);
+  expect((await view.read(target.spaceId)).layout.tabs).toMatchObject([
+    { id: "tab-" + request.requestId, pane: { sessionId: session.id } },
+  ]);
   expect(start).toHaveBeenCalledTimes(1);
   expect(terminals).toHaveLength(1);
 });
@@ -157,21 +211,53 @@ test("多个受控驱动按提供者路由，投影冲突与重复请求只放�
 test("workspace receipts preserve the real checkout across concurrent launch, layout conflict and retry", async () => {
   const { target, fake, layout, terminals } = fixture();
   const checkoutRoot = path.join(path.dirname(target.cwd), "linked review");
-  const git = (...args: string[]) => execFileSync("git", ["-C", target.cwd, ...args], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", target.cwd, ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    });
   git("init", "-b", "main");
-  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "initial");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "commit",
+    "--allow-empty",
+    "-m",
+    "initial",
+  );
   git("worktree", "add", "-b", "review", checkoutRoot);
   const view = layout();
   const placement = { kind: "tab" } as const;
   const signal = new AbortController().signal;
   const shell = await view.launch({ ...target, provider: "shell", prompt: undefined }, placement, 0, signal);
-  expect(shell.receipt).toMatchObject({ address: "t1", machineId: "machine-1", coreId: "core-id", spaceId: target.spaceId, checkoutRoot: target.cwd });
+  expect(shell.receipt).toMatchObject({
+    address: "t1",
+    machineId: "machine-1",
+    coreId: "core-id",
+    spaceId: target.spaceId,
+    checkoutRoot: target.cwd,
+  });
   const input = { ...target, cwd: undefined, checkoutRoot, requestId: "linked-review", name: "Review" };
-  fake.conflict = { format: 1, spaces: { [target.spaceId]: shell.workspace.layout }, revisions: { [target.spaceId]: 2 } };
-  const [failedLayout, replay] = await Promise.all([view.launch(input, placement, 1, signal), view.launch(input, placement, 1, signal)]);
+  fake.conflict = {
+    format: 1,
+    spaces: { [target.spaceId]: shell.workspace.layout },
+    revisions: { [target.spaceId]: 2 },
+  };
+  const [failedLayout, replay] = await Promise.all([
+    view.launch(input, placement, 1, signal),
+    view.launch(input, placement, 1, signal),
+  ]);
   expect(replay).toEqual(failedLayout);
   expect(replay.placement).toBeNull();
-  expect(replay.receipt).toMatchObject({ address: "t2", machineId: "machine-1", coreId: "core-id", spaceId: target.spaceId, checkoutRoot });
+  expect(replay.receipt).toMatchObject({
+    address: "t2",
+    machineId: "machine-1",
+    coreId: "core-id",
+    spaceId: target.spaceId,
+    checkoutRoot,
+  });
   expect(replay.receipt.processGeneration).not.toBe(shell.receipt.processGeneration);
   git("worktree", "remove", checkoutRoot);
   expect(await layout().launch(input, placement, 1, signal)).toEqual(replay);
@@ -183,7 +269,9 @@ test("the original template receipt survives response loss and expansion by Core
   const input = { ...target, provider: "shell" as const, prompt: undefined, template: "reviewer" };
   const placement = { kind: "tab" } as const;
   const signal = new AbortController().signal;
-  await expect(layout().launch({ ...input, template: "absent", requestId: "missing-template" }, placement, 0, signal)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    layout().launch({ ...input, template: "absent", requestId: "missing-template" }, placement, 0, signal),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(fake.tries).toBe(0);
   fake.fail = "lost";
   fake.listFails = true;
@@ -192,7 +280,10 @@ test("the original template receipt survives response loss and expansion by Core
   fake.listFails = false;
   fake.templates = [];
   const result = await layout().launch(input, placement, 0, signal);
-  expect(result).toMatchObject({ receipt: { address: "t1", checkoutRoot: target.cwd, spaceId: target.spaceId }, placement: expect.any(Object) });
+  expect(result).toMatchObject({
+    receipt: { address: "t1", checkoutRoot: target.cwd, spaceId: target.spaceId },
+    placement: expect.any(Object),
+  });
   expect(await layout().launch(input, placement, 0, signal)).toEqual(result);
   expect(terminals).toHaveLength(1);
 });
@@ -200,7 +291,10 @@ test("the original template receipt survives response loss and expansion by Core
 test("same intent dedupes across reopens, while target, cwd, provider and resolved argv changes conflict", async () => {
   const { dir, fake, reopen, spaces, target, terminals } = fixture();
   const original = await reopen().launch(target);
-  expect(await reopen().launch({ ...target, cwd: path.toNamespacedPath(target.cwd) })).toMatchObject({ id: original.id, terminalId: original.terminalId });
+  expect(await reopen().launch({ ...target, cwd: path.toNamespacedPath(target.cwd) })).toMatchObject({
+    id: original.id,
+    terminalId: original.terminalId,
+  });
   const sub = path.join(target.cwd, "sub");
   mkdirSync(sub);
   const other = spaces.save({ name: "Other", root: sub });
@@ -236,7 +330,11 @@ test("a transient Pi help probe failure replays the original terminal and native
   expect(original.nativeSessionId).toMatch(/^huhu-[a-f0-9]{64}$/);
   expect(terminals[0]?.argv).toEqual(["synthetic-pi.cmd", "--session-id", original.nativeSessionId]);
   supportsSessionId = false;
-  expect(await reopen({ resolve }).launch(input)).toMatchObject({ id: original.id, terminalId: original.terminalId, nativeSessionId: original.nativeSessionId });
+  expect(await reopen({ resolve }).launch(input)).toMatchObject({
+    id: original.id,
+    terminalId: original.terminalId,
+    nativeSessionId: original.nativeSessionId,
+  });
   expect(fake.tries).toBe(1);
 });
 
@@ -302,7 +400,10 @@ test("a candidate needs an explicit lifecycle compatible with its exit fields", 
     { ...real!, state: "finished" },
   ]) {
     terminals.splice(0, terminals.length, terminal);
-    await expect(reopen().launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { reason: "process_unverified" } });
+    await expect(reopen().launch(target)).rejects.toMatchObject({
+      code: "RUN_UNKNOWN",
+      details: { reason: "process_unverified" },
+    });
   }
   terminals.splice(0, terminals.length, { ...real!, state: "finished", finished_ms: 202, exit_code: 7 });
   expect(await reopen().launch(target)).toMatchObject({ terminalId: real!.address, state: "exited", exitCode: 7 });
@@ -322,7 +423,9 @@ test("replays the literal directory link spelling only when the old target can n
   expect(original.cwd).toBe(first);
   rmSync(junction);
   expect(await reopen().launch(input)).toMatchObject({ id: original.id, terminalId: original.terminalId, cwd: first });
-  await expect(reopen().launch({ ...input, cwd: junction + "-other" })).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
+  await expect(reopen().launch({ ...input, cwd: junction + "-other" })).rejects.toMatchObject({
+    code: "IDEMPOTENCY_MISMATCH",
+  });
   symlinkSync(other, junction, process.platform === "win32" ? "junction" : "dir");
   await expect(reopen().launch(input)).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
   expect(fake.tries).toBe(1);
@@ -334,34 +437,53 @@ test("an unreadable pre-index receipt cannot be treated as proof of a fresh requ
   const index = path.join(path.dirname(dir), "launch-requests");
   for (const name of readdirSync(index)) rmSync(path.join(index, name));
   writeFileSync(path.join(dir, original.id + ".json"), '{"id":');
-  await expect(reopen().launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { reason: "launch_receipt_unavailable" } });
+  await expect(reopen().launch(target)).rejects.toMatchObject({
+    code: "RUN_UNKNOWN",
+    details: { reason: "launch_receipt_unavailable" },
+  });
   expect(fake.tries).toBe(1);
 });
 
-test.each(["empty", "list failure", "multiple", "spawn pending", "holder timeout"] as const)("leaves %s unresolved across reopen and only binds a unique verified process", async (scenario) => {
-  const { fake, target, terminals, reopen } = fixture();
-  fake.fail = scenario === "holder timeout" ? "spawn-timeout" : "lost";
-  fake.listFails = true;
-  const first = reopen();
-  await expect(first.launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN", retryable: true });
-  const [record] = first.list();
-  expect(record).toMatchObject({ state: "unknown", terminalId: null });
-  fake.listFails = scenario === "list failure";
-  const [created] = terminals.splice(0);
-  if (scenario === "multiple") terminals.push(created!, { ...created!, address: "t2", pid: 125 });
-  if (scenario === "spawn pending") terminals.push({ ...created!, reason: "spawn_pending", pid: null });
-  const second = reopen();
-  await second.reconcile();
-  expect(second.list()).toMatchObject([{ id: record!.id, state: "unknown", terminalId: null }]);
-  const reason = { empty: "no_match", "list failure": "snapshot_unavailable", multiple: "multiple_matches", "spawn pending": "spawn_pending", "holder timeout": "no_match" }[scenario];
-  await expect(second.launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { sessionId: record!.id, reason } });
-  expect(fake.tries).toBe(1);
-  if (!created) return;
-  fake.listFails = false;
-  terminals.splice(0, terminals.length, created);
-  expect(await reopen().launch(target)).toMatchObject({ id: record!.id, state: "running", terminalId: created.address });
-  expect(fake.tries).toBe(1);
-});
+test.each(["empty", "list failure", "multiple", "spawn pending", "holder timeout"] as const)(
+  "leaves %s unresolved across reopen and only binds a unique verified process",
+  async (scenario) => {
+    const { fake, target, terminals, reopen } = fixture();
+    fake.fail = scenario === "holder timeout" ? "spawn-timeout" : "lost";
+    fake.listFails = true;
+    const first = reopen();
+    await expect(first.launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN", retryable: true });
+    const [record] = first.list();
+    expect(record).toMatchObject({ state: "unknown", terminalId: null });
+    fake.listFails = scenario === "list failure";
+    const [created] = terminals.splice(0);
+    if (scenario === "multiple") terminals.push(created!, { ...created!, address: "t2", pid: 125 });
+    if (scenario === "spawn pending") terminals.push({ ...created!, reason: "spawn_pending", pid: null });
+    const second = reopen();
+    await second.reconcile();
+    expect(second.list()).toMatchObject([{ id: record!.id, state: "unknown", terminalId: null }]);
+    const reason = {
+      empty: "no_match",
+      "list failure": "snapshot_unavailable",
+      multiple: "multiple_matches",
+      "spawn pending": "spawn_pending",
+      "holder timeout": "no_match",
+    }[scenario];
+    await expect(second.launch(target)).rejects.toMatchObject({
+      code: "RUN_UNKNOWN",
+      details: { sessionId: record!.id, reason },
+    });
+    expect(fake.tries).toBe(1);
+    if (!created) return;
+    fake.listFails = false;
+    terminals.splice(0, terminals.length, created);
+    expect(await reopen().launch(target)).toMatchObject({
+      id: record!.id,
+      state: "running",
+      terminalId: created.address,
+    });
+    expect(fake.tries).toBe(1);
+  },
+);
 
 test.each(["before-send", "rejected"] as const)("same operation can create after %s proves no spawn", async (kind) => {
   const { target, fake, terminals, reopen } = fixture();
@@ -402,7 +524,10 @@ test("a reused address or copied Vault record cannot be treated as the original 
   const [original] = terminals;
   terminals[0] = { ...original!, created_ms: 500, pid: 178 };
   const second = reopen();
-  await expect(second.kill(session.id)).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { reason: "binding_lost" } });
+  await expect(second.kill(session.id)).rejects.toMatchObject({
+    code: "RUN_UNKNOWN",
+    details: { reason: "binding_lost" },
+  });
   await expect(second.launch(target)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
   expect(second.list()[0]).toMatchObject({ id: session.id, state: "unknown", terminalId: null });
   expect(fake.tries).toBe(1);

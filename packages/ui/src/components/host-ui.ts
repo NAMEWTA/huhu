@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import { z } from "zod";
-import { isValidVaultTimeZone } from "../vault-time.js";
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 
 /** Nested modals can join the top layer once their containing dialog is open. */
 export const NativeDialogActive = createContext(true);
@@ -19,10 +19,17 @@ export function invokerOverlayContainer(invoker: HTMLElement): HTMLElement | nul
 }
 
 export function canRestoreOverlayFocus(element: Element | null | undefined): element is HTMLElement {
-  return element instanceof HTMLElement && element.isConnected && !element.closest("[inert], [hidden], [aria-hidden='true'], :disabled");
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    !element.closest("[inert], [hidden], [aria-hidden='true'], :disabled")
+  );
 }
 
-export function restoreOverlayFocus(target: Element | null | undefined, fallback?: (() => HTMLElement | null) | undefined): void {
+export function restoreOverlayFocus(
+  target: Element | null | undefined,
+  fallback?: (() => HTMLElement | null) | undefined,
+): void {
   const next = canRestoreOverlayFocus(target) ? target : fallback?.();
   if (canRestoreOverlayFocus(next) && next.ownerDocument.activeElement !== next) next.focus({ preventScroll: true });
 }

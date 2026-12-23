@@ -1,5 +1,20 @@
-import { KnowledgePurpose, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Button, DataTable, Dialog, Field, Select, type DataTableColumn } from "@huhu/ui";
+import {
+  KnowledgePurpose,
+  type KnowledgeCapabilityInput,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeVaultPurposeRule,
+} from "@huhu/contracts";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  Field,
+  Select,
+  type DataTableColumn,
+} from "@huhu/ui";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 
@@ -23,7 +38,15 @@ const columns: DataTableColumn<KnowledgeVaultPurposeRule>[] = [
     id: purpose,
     header: knowledgePurposeLabels[purpose],
     cell: (rule: KnowledgeVaultPurposeRule) => (
-      <Badge tone={rule.permissions[purpose] ? "success" : "neutral"}>{rule.permissions[purpose] === undefined ? (rule.path === null ? "默认关闭" : "继承") : rule.permissions[purpose] ? "开启" : "关闭"}</Badge>
+      <Badge tone={rule.permissions[purpose] ? "success" : "neutral"}>
+        {rule.permissions[purpose] === undefined
+          ? rule.path === null
+            ? "默认关闭"
+            : "继承"
+          : rule.permissions[purpose]
+            ? "开启"
+            : "关闭"}
+      </Badge>
     ),
   })),
 ];
@@ -41,7 +64,9 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   if (!allowed) return null;
   const data = policy.error ? undefined : policy.data;
   const rules = data?.vaultRules;
-  const rows = rules ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)] : [];
+  const rows = rules
+    ? [rules.find((rule) => rule.path === null) ?? vaultRule, ...rules.filter((rule) => rule.path !== null)]
+    : [];
   return (
     <section className="notes-knowledge-notes-section" aria-label="资料范围与用途">
       <div className="notes-kn-toolbar">
@@ -52,7 +77,9 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
           </div>
         )}
       </div>
-      <p className="notes-kn-meta">范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。</p>
+      <p className="notes-kn-meta">
+        范围只包含当前 Vault。文件明确设置的用途优先。关闭一项目录用途后，继承该用途的下级目录与文件会立即停止使用。
+      </p>
       {policy.error && <p role="alert">{policy.error.message}</p>}
       <div className="notes-kn-table-card">
         <DataTable
@@ -62,7 +89,8 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
           columns={columns}
           density="compact"
           loading={policy.isLoading}
-          {...(writable && data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
+          {...(writable &&
+            data && { onSelect: (rule: KnowledgeVaultPurposeRule) => setEditing({ rule, revision: data.revision }) })}
         />
       </div>
       <DialogPresence>
@@ -84,7 +112,15 @@ export function KnowledgeVaultPurposes({ writable }: { writable: boolean }) {
   );
 }
 
-function VaultPurposeForm({ presentation, rule, revision, close, saved }: { rule?: KnowledgeVaultPurposeRule; revision: string; close(): void; saved(): void } & { presentation?: DialogPresentation }) {
+function VaultPurposeForm({
+  presentation,
+  rule,
+  revision,
+  close,
+  saved,
+}: { rule?: KnowledgeVaultPurposeRule; revision: string; close(): void; saved(): void } & {
+  presentation?: DialogPresentation;
+}) {
   const api = useEngine();
   const id = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -151,11 +187,22 @@ function VaultPurposeForm({ presentation, rule, revision, close, saved }: { rule
       >
         {!rule && (
           <Field label="资料库内目录路径" htmlFor={id + "-directory"}>
-            <input className="hu-input" id={id + "-directory"} required value={directory} onChange={(event) => setDirectory(event.target.value)} />
+            <input
+              className="hu-input"
+              id={id + "-directory"}
+              required
+              value={directory}
+              onChange={(event) => setDirectory(event.target.value)}
+            />
           </Field>
         )}
         <Field label="授权作用域 ID（可选）" htmlFor={id + "-scope"}>
-          <input className="hu-input" id={id + "-scope"} value={scopeId} onChange={(event) => setScopeId(event.target.value)} />
+          <input
+            className="hu-input"
+            id={id + "-scope"}
+            value={scopeId}
+            onChange={(event) => setScopeId(event.target.value)}
+          />
         </Field>
         <fieldset className="notes-knowledge-fields">
           <legend>用途</legend>

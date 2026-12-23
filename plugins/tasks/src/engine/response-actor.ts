@@ -23,7 +23,11 @@ export type ResponseActor = z.infer<typeof ResponseActor>;
 
 export function sameResponseActor(prior: ResponseActor | undefined, actor: ResponseActor): boolean {
   if (!prior) return !actor.github;
-  return prior.caller === actor.caller && prior.subject === actor.subject && JSON.stringify(prior.github) === JSON.stringify(actor.github);
+  return (
+    prior.caller === actor.caller &&
+    prior.subject === actor.subject &&
+    JSON.stringify(prior.github) === JSON.stringify(actor.github)
+  );
 }
 
 export function responseCommentActor(actor: ResponseActor | undefined, legacyExternal = false) {

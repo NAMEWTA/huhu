@@ -5,7 +5,9 @@ import { open, first, second } from "./plan-runtime-fixture.js";
 import { AutomationHomeWidget } from "../src/ui/AutomationHomeWidget.js";
 import { automationSummaryWidget } from "../src/shared/home-widget.js";
 
-const { renderToStaticMarkup } = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url))("react-dom/server") as { renderToStaticMarkup(node: ReactNode): string };
+const { renderToStaticMarkup } = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/server",
+) as { renderToStaticMarkup(node: ReactNode): string };
 const query = vi.hoisted(() => ({ name: "", vaultId: "", data: undefined as unknown }));
 vi.mock("@huhu/workbench", async (original) => {
   const actual = await original<typeof import("@huhu/workbench")>();

@@ -1,6 +1,15 @@
 import { getCoreRowModel, useReactTable, type ColumnDef, type Row } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 export interface DataTableColumn<T> {
   id: string;
@@ -54,7 +63,8 @@ interface DataTableOptions<T> {
   height?: number;
 }
 
-export type DataTableProps<T> = DataTableOptions<T> & ({ rows: readonly T[]; groups?: never } | { groups: readonly DataTableGroup<T>[]; rows?: never });
+export type DataTableProps<T> = DataTableOptions<T> &
+  ({ rows: readonly T[]; groups?: never } | { groups: readonly DataTableGroup<T>[]; rows?: never });
 
 type DisplayRow<T> = { kind: "data"; row: Row<T> } | { kind: "group" | "empty"; key: string; content: ReactNode };
 
@@ -64,12 +74,31 @@ function displayKey<T>(entry: DisplayRow<T>) {
   return entry.kind === "data" ? `row:${entry.row.id}` : entry.key;
 }
 
-function SelectAll({ checked, mixed, disabled, onChange }: { checked: boolean; mixed: boolean; disabled: boolean; onChange(): void }) {
+function SelectAll({
+  checked,
+  mixed,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  mixed: boolean;
+  disabled: boolean;
+  onChange(): void;
+}) {
   const ref = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (ref.current) ref.current.indeterminate = mixed;
   }, [mixed]);
-  return <input ref={ref} type="checkbox" aria-label="选择全部行" checked={checked} disabled={disabled} onChange={onChange} />;
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label="选择全部行"
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  );
 }
 
 export function DataTable<T>({
@@ -108,7 +137,14 @@ export function DataTable<T>({
       })),
     [columns],
   );
-  const table = useReactTable<T>({ data, columns: defs, getCoreRowModel: getCoreRowModel(), getRowId: rowKey, columnResizeMode: "onChange", enableColumnResizing: true });
+  const table = useReactTable<T>({
+    data,
+    columns: defs,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: rowKey,
+    columnResizeMode: "onChange",
+    enableColumnResizing: true,
+  });
   const scroller = useRef<HTMLDivElement>(null);
   const tableElement = useRef<HTMLTableElement>(null);
   const focusRequest = useRef(0);
@@ -119,13 +155,25 @@ export function DataTable<T>({
     if (!groups) return body.map((row) => ({ kind: "data", row }));
     let offset = 0;
     return groups.flatMap<DisplayRow<T>>((group) => {
-      const groupRows = body.slice(offset, offset + group.rows.length).map((row): DisplayRow<T> => ({ kind: "data", row }));
+      const groupRows = body
+        .slice(offset, offset + group.rows.length)
+        .map((row): DisplayRow<T> => ({ kind: "data", row }));
       offset += group.rows.length;
-      return [{ kind: "group", key: `group:${group.id}`, content: group.label }, ...groupRows, ...(!groupRows.length && group.empty != null ? [{ kind: "empty" as const, key: `empty:${group.id}`, content: group.empty }] : [])];
+      return [
+        { kind: "group", key: `group:${group.id}`, content: group.label },
+        ...groupRows,
+        ...(!groupRows.length && group.empty != null
+          ? [{ kind: "empty" as const, key: `empty:${group.id}`, content: group.empty }]
+          : []),
+      ];
     });
   }, [body, groups]);
   const virtual = !loading && shownBody.length > virtualizeAfter;
-  const focusedIndex = useMemo(() => (focusedRow === null ? -1 : shownBody.findIndex((entry) => entry.kind === "data" && entry.row.id === focusedRow)), [focusedRow, shownBody]);
+  const focusedIndex = useMemo(
+    () =>
+      focusedRow === null ? -1 : shownBody.findIndex((entry) => entry.kind === "data" && entry.row.id === focusedRow),
+    [focusedRow, shownBody],
+  );
   const itemKeys = useMemo(() => shownBody.map(displayKey), [shownBody]);
   const itemKey = useCallback((index: number) => itemKeys[index]!, [itemKeys]);
   const visibleIndexes = useCallback(
@@ -172,7 +220,13 @@ export function DataTable<T>({
   const items = virtual ? virt.getVirtualItems() : [];
   const last = items.at(-1);
   const padBottom = virtual ? virt.getTotalSize() - (last?.end ?? HEADER_HEIGHT) : 0;
-  const shown = virtual ? items.map(({ index, start }, position) => ({ entry: shownBody[index]!, index, gap: start - (items[position - 1]?.end ?? HEADER_HEIGHT) })) : shownBody.map((entry, index) => ({ entry, index, gap: 0 }));
+  const shown = virtual
+    ? items.map(({ index, start }, position) => ({
+        entry: shownBody[index]!,
+        index,
+        gap: start - (items[position - 1]?.end ?? HEADER_HEIGHT),
+      }))
+    : shownBody.map((entry, index) => ({ entry, index, gap: 0 }));
   const firstVisibleRow = shown.find(({ entry }) => entry.kind === "data")?.entry;
   const focusedVisible = shown.some(({ entry }) => entry.kind === "data" && entry.row.id === focusedRow);
   const tabbable = focusedVisible ? focusedRow : firstVisibleRow?.kind === "data" ? firstVisibleRow.row.id : null;
@@ -182,7 +236,10 @@ export function DataTable<T>({
   const minWidth = headers.reduce(
     (total, header) => {
       const column = header.column.columnDef.meta as DataTableColumn<T>;
-      return total + (column.width !== undefined || table.getState().columnSizing[header.id] !== undefined ? header.getSize() : 60);
+      return (
+        total +
+        (column.width !== undefined || table.getState().columnSizing[header.id] !== undefined ? header.getSize() : 60)
+      );
     },
     Number(!!selection) * 36 + (rowActions ? (rowActionsWidth ?? 96) : 0),
   );
@@ -190,7 +247,12 @@ export function DataTable<T>({
   const fixedActions = Boolean(rowActions && rowActionsWidth !== undefined);
 
   function measuredWidths() {
-    return Object.fromEntries(Array.from(tableElement.current?.querySelectorAll<HTMLTableCellElement>("th[data-column]") ?? [], (cell) => [cell.dataset.column!, cell.getBoundingClientRect().width]));
+    return Object.fromEntries(
+      Array.from(tableElement.current?.querySelectorAll<HTMLTableCellElement>("th[data-column]") ?? [], (cell) => [
+        cell.dataset.column!,
+        cell.getBoundingClientRect().width,
+      ]),
+    );
   }
 
   function spacer(size: number) {
@@ -278,7 +340,11 @@ export function DataTable<T>({
             aria-label={label}
             aria-rowcount={virtual ? shownBody.length + 1 : undefined}
             aria-busy={loading || undefined}
-            style={resized ? { minWidth, width: minWidth, tableLayout: "fixed" } : { minWidth, ...(fixedActions && { tableLayout: "fixed" }) }}
+            style={
+              resized
+                ? { minWidth, width: minWidth, tableLayout: "fixed" }
+                : { minWidth, ...(fixedActions && { tableLayout: "fixed" }) }
+            }
           >
             <colgroup>
               {selection ? <col style={{ width: 36 }} /> : null}
@@ -287,7 +353,12 @@ export function DataTable<T>({
                 const width = table.getState().columnSizing[header.id] ?? column.width;
                 // The first data column absorbs free space so the explicit actions width stays fixed.
                 const flexible = fixedActions && !resized && index === 0;
-                return <col key={header.id} style={width !== undefined && !flexible ? { width: header.getSize() } : undefined} />;
+                return (
+                  <col
+                    key={header.id}
+                    style={width !== undefined && !flexible ? { width: header.getSize() } : undefined}
+                  />
+                );
               })}
               {rowActions ? <col style={{ width: rowActionsWidth ?? 96 }} /> : null}
             </colgroup>
@@ -313,7 +384,13 @@ export function DataTable<T>({
                 {headers.map((header) => {
                   const column = header.column.columnDef.meta as DataTableColumn<T>;
                   return (
-                    <th key={header.id} scope="col" aria-label={column.header} data-column={header.id} data-compact={column.compact || undefined}>
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-label={column.header}
+                      data-column={header.id}
+                      data-compact={column.compact || undefined}
+                    >
                       {column.headerContent ?? column.header}
                       <button
                         type="button"
@@ -336,15 +413,22 @@ export function DataTable<T>({
                           }
                           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
                             event.preventDefault();
-                            const handles = Array.from(tableElement.current?.querySelectorAll<HTMLButtonElement>(".hu-col-resizer") ?? []);
-                            handles[handles.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+                            const handles = Array.from(
+                              tableElement.current?.querySelectorAll<HTMLButtonElement>(".hu-col-resizer") ?? [],
+                            );
+                            handles[
+                              handles.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)
+                            ]?.focus();
                             return;
                           }
                           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                           event.preventDefault();
                           const widths = measuredWidths();
                           const direction = event.key === "ArrowRight" ? 1 : -1;
-                          widths[header.id] = Math.max(header.column.columnDef.minSize ?? 60, (widths[header.id] || header.getSize()) + direction * 8);
+                          widths[header.id] = Math.max(
+                            header.column.columnDef.minSize ?? 60,
+                            (widths[header.id] || header.getSize()) + direction * 8,
+                          );
                           table.setColumnSizing(widths);
                         }}
                       />
@@ -406,7 +490,15 @@ export function DataTable<T>({
                           onKeyDown={(event) => onKey(event, row, index)}
                           onClick={(event) => {
                             if (!onActivate) return onSelect?.(row.original);
-                            if (event.defaultPrevented || event.detail > 1 || (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,summary,[role=button],.hu-data-table-check"))) return;
+                            if (
+                              event.defaultPrevented ||
+                              event.detail > 1 ||
+                              (event.target instanceof Element &&
+                                event.target.closest(
+                                  "button,a,input,select,textarea,summary,[role=button],.hu-data-table-check",
+                                ))
+                            )
+                              return;
                             const text = window.getSelection();
                             if (text && !text.isCollapsed && text.containsNode(event.currentTarget, true)) return;
                             event.currentTarget.focus({ preventScroll: true });
@@ -429,13 +521,21 @@ export function DataTable<T>({
                           {row.getVisibleCells().map((cell) => {
                             const column = cell.column.columnDef.meta as DataTableColumn<T>;
                             return (
-                              <td key={cell.id} data-compact={column.compact || undefined} data-cell-format={column.format}>
+                              <td
+                                key={cell.id}
+                                data-compact={column.compact || undefined}
+                                data-cell-format={column.format}
+                              >
                                 {column.cell(row.original)}
                               </td>
                             );
                           })}
                           {rowActions ? (
-                            <td className="hu-data-table-action-cell" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+                            <td
+                              className="hu-data-table-action-cell"
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
                               <div className="hu-data-table-actions">{rowActions(row.original)}</div>
                             </td>
                           ) : null}

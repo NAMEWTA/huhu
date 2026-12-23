@@ -7,7 +7,9 @@ import { Hono } from "hono";
 
 const bundleDirectory = "assets";
 const assetDirectories = [bundleDirectory, "cmaps", "standard_fonts", "wasm"];
-const emojiPaths = ["en", "zh"].flatMap((language) => ["data", "messages"].map((name) => `/api/local-emoji/${language}/${name}.json`));
+const emojiPaths = ["en", "zh"].flatMap((language) =>
+  ["data", "messages"].map((name) => `/api/local-emoji/${language}/${name}.json`),
+);
 const modulePaths = WEB_MODULE_ROUTES.map(({ module }) => formatWebLocation({ module }));
 const spaPaths = ["/", "/index.html", ...modulePaths.flatMap((base) => [base, `${base}/*`])];
 const buildOrigin = "http://workbench.invalid";
@@ -27,7 +29,9 @@ export function webEntryAssetsAvailable(root: string | undefined): boolean {
     for (const [, element, source] of html.matchAll(/<!--[\s\S]*?-->|<(script|link)\b([^<>]*)>/gi)) {
       if (!element || !source) continue;
       const attributes = new Map<string, string>();
-      for (const [, name, doubleQuoted, singleQuoted, unquoted] of source.matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g)) {
+      for (const [, name, doubleQuoted, singleQuoted, unquoted] of source.matchAll(
+        /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g,
+      )) {
         attributes.set(name!.toLowerCase(), doubleQuoted ?? singleQuoted ?? unquoted ?? "");
       }
       const script = element.toLowerCase() === "script";
@@ -36,10 +40,16 @@ export function webEntryAssetsAvailable(root: string | undefined): boolean {
       if (!ref) continue;
       const url = new URL(ref, buildOrigin);
       const extension = script ? /\.m?js$/i : /\.css$/i;
-      if (url.origin !== buildOrigin || !url.pathname.startsWith(`/${bundleDirectory}/`) || !extension.test(url.pathname)) continue;
+      if (
+        url.origin !== buildOrigin ||
+        !url.pathname.startsWith(`/${bundleDirectory}/`) ||
+        !extension.test(url.pathname)
+      )
+        continue;
 
       const file = path.resolve(root, `.${decodeURIComponent(url.pathname)}`);
-      if (!file.startsWith(`${bundleRoot}${path.sep}`) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+      if (!file.startsWith(`${bundleRoot}${path.sep}`) || !statSync(file, { throwIfNoEntry: false })?.isFile())
+        return false;
       accessSync(file, constants.R_OK);
     }
     return true;
@@ -67,7 +77,12 @@ export function webAssetRoutes(root: string) {
 
   const asset = serveStatic({ root });
   const missingAsset = (c: Parameters<typeof asset>[0]) => c.text("Web 资源不存在", 404);
-  app.on(["GET", "HEAD"], [...emojiPaths, ...assetDirectories.map((directory) => `/${directory}/*`)], asset, missingAsset);
+  app.on(
+    ["GET", "HEAD"],
+    [...emojiPaths, ...assetDirectories.map((directory) => `/${directory}/*`)],
+    asset,
+    missingAsset,
+  );
 
   const index = serveStatic({ root, path: "index.html" });
   app.on(

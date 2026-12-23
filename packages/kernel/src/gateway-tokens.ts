@@ -1,7 +1,28 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, type Stats } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  type Stats,
+} from "node:fs";
 import path from "node:path";
-import { AccessKeyCreateInputSchema, AccessKeyMetadataSchema, HuhuError, errors, newId, type AccessKeyCreateInput, type AccessKeyCreateResult, type AccessKeyMetadata } from "@huhu/contracts";
+import {
+  AccessKeyCreateInputSchema,
+  AccessKeyMetadataSchema,
+  HuhuError,
+  errors,
+  newId,
+  type AccessKeyCreateInput,
+  type AccessKeyCreateResult,
+  type AccessKeyMetadata,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { TokenTable } from "./server/tokens.js";
 import type { AuthenticatedAccessKey } from "./server/web-sessions.js";
@@ -13,7 +34,11 @@ const GatewayDocument = z
     tokens: z.array(StoredKey),
     mcp: z.strictObject({ enabled: z.boolean(), generation: z.uuidv4() }).optional(),
   })
-  .refine(({ tokens }) => new Set(tokens.map(({ id }) => id)).size === tokens.length && new Set(tokens.map(({ hash }) => hash)).size === tokens.length);
+  .refine(
+    ({ tokens }) =>
+      new Set(tokens.map(({ id }) => id)).size === tokens.length &&
+      new Set(tokens.map(({ hash }) => hash)).size === tokens.length,
+  );
 type GatewayDocument = z.infer<typeof GatewayDocument>;
 type StoredKey = z.infer<typeof StoredKey>;
 type Snapshot = { document: GatewayDocument; entry: Stats | undefined };
@@ -91,7 +116,10 @@ export class GatewayTokens {
     const previous = this.read();
     const key = previous.document.tokens.find((entry) => entry.id === id);
     if (!key) return false;
-    this.write({ ...previous.document, tokens: previous.document.tokens.filter((entry) => entry.id !== id) }, previous.entry);
+    this.write(
+      { ...previous.document, tokens: previous.document.tokens.filter((entry) => entry.id !== id) },
+      previous.entry,
+    );
     if (key.purpose === "tool") {
       this.table.removeHash(key.hash);
     } else {
@@ -179,7 +207,8 @@ export class GatewayTokens {
     try {
       mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
       writeFileSync(temporary, JSON.stringify(next.data, null, 2) + "\n", { flag: "wx", mode: 0o600, flush: true });
-      if (!sameEntry(expected, lstatSync(this.file, { throwIfNoEntry: false }))) throw new GatewayFileProblem("changed");
+      if (!sameEntry(expected, lstatSync(this.file, { throwIfNoEntry: false })))
+        throw new GatewayFileProblem("changed");
       renameSync(temporary, this.file);
     } catch (error) {
       try {

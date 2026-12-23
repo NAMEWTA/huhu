@@ -26,7 +26,8 @@ async function addComment(page: Page, editor: Locator, quote: string, body: stri
 test("D02：两条边缘按钮定位对应正文，可鼠标和键盘打开，窄窗详情开关时仍可点击", async () => {
   const { app, page, vault, close } = await openApp();
   try {
-    const resize = (width: number) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size, 900), width);
+    const resize = (width: number) =>
+      app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size, 900), width);
     await resize(1500);
     const filename = "edge-rail.md";
     writeFileSync(path.join(vault, filename), "# 评论边缘按钮\n\n第一处选区。\n\n无评论内容。\n\n第二处选区。\n");

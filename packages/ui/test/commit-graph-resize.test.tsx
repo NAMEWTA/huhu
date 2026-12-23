@@ -5,7 +5,9 @@ import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { CommitGraph, type LoadGitHistory } from "../src/components/CommitGraph.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -13,13 +15,35 @@ test("提交图谱仅跟随发起拖动的触点，失去捕获后仍可用键�
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  const load: LoadGitHistory = async () => ({ kind: "history", head: null, branch: null, refs: [], commits: [], more: false });
+  const load: LoadGitHistory = async () => ({
+    kind: "history",
+    head: null,
+    branch: null,
+    refs: [],
+    commits: [],
+    more: false,
+  });
   try {
-    await act(async () => root.render(<CommitGraph root="/fixture" source="工作区" returnLabel="返回" load={load} onClose={vi.fn()} />));
+    await act(async () =>
+      root.render(<CommitGraph root="/fixture" source="工作区" returnLabel="返回" load={load} onClose={vi.fn()} />),
+    );
     const handle = host.querySelector<HTMLElement>('[role="separator"][aria-label="调整图谱列宽"]')!;
     const capture = vi.fn();
     Object.assign(handle, { setPointerCapture: capture });
-    const pointer = (type: string, pointerId: number, clientX: number) => act(() => void handle.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: "touch", isPrimary: pointerId === 1, button: 0, clientX })));
+    const pointer = (type: string, pointerId: number, clientX: number) =>
+      act(
+        () =>
+          void handle.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerId,
+              pointerType: "touch",
+              isPrimary: pointerId === 1,
+              button: 0,
+              clientX,
+            }),
+          ),
+      );
     const value = () => Number(handle.getAttribute("aria-valuenow"));
     await pointer("pointerdown", 1, 100);
     await pointer("pointerdown", 2, 30);

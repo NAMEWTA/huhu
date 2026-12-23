@@ -11,7 +11,13 @@ import { useDevicePreferences } from "./device-preferences.js";
 export function SshWorkspaceWindow({ target }: { target: SshWorkspaceWindowTarget }) {
   const runs = useCapability<WorkspaceRun[]>("ssh.workspace.runs.list", {});
   const run = runs.data?.find(({ id }) => id === target.runId);
-  if (!run || (run.layoutRevision ?? run.id) !== target.layoutRevision || !run.panes.some(({ paneId }) => paneId === target.focusedPaneId) || !run.panes.every(({ phase, sessionId }) => phase === "ready" && sessionId)) return null;
+  if (
+    !run ||
+    (run.layoutRevision ?? run.id) !== target.layoutRevision ||
+    !run.panes.some(({ paneId }) => paneId === target.focusedPaneId) ||
+    !run.panes.every(({ phase, sessionId }) => phase === "ready" && sessionId)
+  )
+    return null;
   return <MovedWorkspace run={run} target={target} />;
 }
 
@@ -28,7 +34,13 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
   };
 
   return (
-    <main className="ssh-pad ssh-workspace-native-window" data-testid="ssh-workspace-window" data-run-id={run.id} data-generation={run.generation} data-layout-revision={target.layoutRevision}>
+    <main
+      className="ssh-pad ssh-workspace-native-window"
+      data-testid="ssh-workspace-window"
+      data-run-id={run.id}
+      data-generation={run.generation}
+      data-layout-revision={target.layoutRevision}
+    >
       <PageHead
         title={run.name}
         actions={
@@ -52,7 +64,13 @@ function MovedWorkspace({ run, target }: { run: WorkspaceRun; target: SshWorkspa
         onSwap={() => undefined}
         onResize={async () => undefined}
         render={(pane, visible) => (
-          <article className="ssh-workspace-run-pane" data-testid="ssh-workspace-run-pane" data-pane-id={pane.paneId} data-session-id={pane.sessionId} aria-label={pane.label}>
+          <article
+            className="ssh-workspace-run-pane"
+            data-testid="ssh-workspace-run-pane"
+            data-pane-id={pane.paneId}
+            data-session-id={pane.sessionId}
+            aria-label={pane.label}
+          >
             <header>
               <strong>{pane.label}</strong>
             </header>

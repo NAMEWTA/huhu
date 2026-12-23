@@ -22,10 +22,18 @@ function downloadFixture(currentSize = size) {
   const call = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as (typeof requests)[number];
     requests.push(body);
-    const data = body.capability === "ssh.fileSessions.properties" ? { revision, type: "file", size: currentSize } : { handle };
+    const data =
+      body.capability === "ssh.fileSessions.properties" ? { revision, type: "file", size: currentSize } : { handle };
     return Response.json({ ok: true, data });
   });
-  const engine = new EngineClient({ baseUrl: "http://lan.test", vaultId: "vault", host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" } }, call);
+  const engine = new EngineClient(
+    {
+      baseUrl: "http://lan.test",
+      vaultId: "vault",
+      host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" },
+    },
+    call,
+  );
   return { call, requests, downloads: browserDownloads(engine) };
 }
 
@@ -43,8 +51,14 @@ test.each([undefined, "NotAllowedError"])("无保存选择器时把大文件交�
   const { downloads, requests } = downloadFixture();
   await downloads.start(session, "/tmp/test.bin", "test.bin", size);
   expect(requests).toMatchObject([
-    { capability: "ssh.fileSessions.properties", input: { fileSessionId: session.fileSessionId, path: "/tmp/test.bin" } },
-    { capability: "ssh.sftp.download.grant", input: { fileSessionId: session.fileSessionId, remotePath: "/tmp/test.bin", expectedRevision: revision } },
+    {
+      capability: "ssh.fileSessions.properties",
+      input: { fileSessionId: session.fileSessionId, path: "/tmp/test.bin" },
+    },
+    {
+      capability: "ssh.sftp.download.grant",
+      input: { fileSessionId: session.fileSessionId, remotePath: "/tmp/test.bin", expectedRevision: revision },
+    },
   ]);
   expect(downloads.snapshot()).toMatchObject([{ state: "submitted", bytes: 0 }]);
   expect(link.href).toBe("/api/v1/transfers/" + handle);
@@ -67,6 +81,8 @@ test("文件列表中的大小失效时不签发下载", async () => {
   vi.stubGlobal("window", {});
   const { call, downloads } = downloadFixture(size + 1);
   await downloads.start(session, "/tmp/changed.bin", "changed.bin", size);
-  expect(downloads.snapshot()).toMatchObject([{ state: "failed", bytes: 0, error: expect.stringContaining("远端文件已变化") }]);
+  expect(downloads.snapshot()).toMatchObject([
+    { state: "failed", bytes: 0, error: expect.stringContaining("远端文件已变化") },
+  ]);
   expect(call).toHaveBeenCalledOnce();
 });

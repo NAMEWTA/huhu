@@ -8,7 +8,11 @@ export const OPENSSH_ED25519_CERT = "ssh-ed25519-cert-v01@openssh.com";
 const ed25519 = Buffer.from("ssh-ed25519");
 const ed25519KeyBytes = 32;
 const ed25519SignatureBytes = 64;
-const bareKeyPrefix = Buffer.concat([Buffer.from([0, 0, 0, ed25519.length]), ed25519, Buffer.from([0, 0, 0, ed25519KeyBytes])]);
+const bareKeyPrefix = Buffer.concat([
+  Buffer.from([0, 0, 0, ed25519.length]),
+  ed25519,
+  Buffer.from([0, 0, 0, ed25519KeyBytes]),
+]);
 const bareKeyBytes = bareKeyPrefix.length + ed25519KeyBytes;
 const maxCertificateBytes = 64 * 1024;
 const maxPrincipalCount = 256;
@@ -32,7 +36,9 @@ export type HostCertificateFailure =
   | "invalid-signature"
   | "revoked";
 
-export type HostCertificateResult = { ok: true; leafKey: Buffer; authorityKey: Buffer } | { ok: false; reason: HostCertificateFailure };
+export type HostCertificateResult =
+  | { ok: true; leafKey: Buffer; authorityKey: Buffer }
+  | { ok: false; reason: HostCertificateFailure };
 
 /** Parse a single bare CA public-key line, without known_hosts markers or host patterns. */
 export function parseEd25519Authority(line: string): Buffer {
@@ -143,7 +149,13 @@ function checkExtensions(bytes: Buffer) {
   }
 }
 
-export function verifyHostCertificate(blob: Buffer, host: string, now: Date, trustedAuthorities: readonly Buffer[], revoked: readonly Buffer[]): HostCertificateResult {
+export function verifyHostCertificate(
+  blob: Buffer,
+  host: string,
+  now: Date,
+  trustedAuthorities: readonly Buffer[],
+  revoked: readonly Buffer[],
+): HostCertificateResult {
   try {
     if (blob.length > maxCertificateBytes) reject("certificate-too-large");
     if (isHostKeyRevoked(blob, revoked)) reject("revoked");
@@ -151,7 +163,8 @@ export function verifyHostCertificate(blob: Buffer, host: string, now: Date, tru
     const reader = new SshFields(blob, invalidCertificate);
     const leafKey = readLeaf(reader);
     if (isHostKeyRevoked(leafKey, revoked)) reject("revoked");
-    const { type, identifier, principals, validAfter, validBefore, critical, extensions, authorityKey } = readSignedFields(reader);
+    const { type, identifier, principals, validAfter, validBefore, critical, extensions, authorityKey } =
+      readSignedFields(reader);
     const signedBytes = blob.subarray(0, reader.position);
     if (isHostKeyRevoked(authorityKey, revoked)) reject("revoked");
 
@@ -178,7 +191,10 @@ export function verifyHostCertificate(blob: Buffer, host: string, now: Date, tru
     if (!algorithm.equals(ed25519) || signature.length !== ed25519SignatureBytes) invalidSignature();
     let signatureValid: boolean;
     try {
-      const publicKey = createPublicKey({ format: "jwk", key: { kty: "OKP", crv: "Ed25519", x: authorityBytes.toString("base64url") } });
+      const publicKey = createPublicKey({
+        format: "jwk",
+        key: { kty: "OKP", crv: "Ed25519", x: authorityBytes.toString("base64url") },
+      });
       signatureValid = verify(null, signedBytes, publicKey, signature);
     } catch {
       return invalidSignature();

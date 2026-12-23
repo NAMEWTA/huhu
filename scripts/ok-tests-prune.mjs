@@ -12,7 +12,8 @@ const ED = join(ROOT, "packages/editor");
 const NA_FILE = join(okParitySource, "vendor-tests-na.json");
 // 加载成功但断言的是“上游仓库其他包的源码”的测试：不适用
 const NA_ASSERT = {
-  "core/src/logging/renderer-capture-scrub-coverage.uncached.test.ts": "扫描上游 app/ 与 desktop/ 的渲染进程日志源码；这些源码不在 Huhu 闭包里",
+  "core/src/logging/renderer-capture-scrub-coverage.uncached.test.ts":
+    "扫描上游 app/ 与 desktop/ 的渲染进程日志源码；这些源码不在 Huhu 闭包里",
 };
 const r = JSON.parse(readFileSync(join(ED, "test-results/vendor.json"), "utf8"));
 const prev = existsSync(NA_FILE) ? JSON.parse(readFileSync(NA_FILE, "utf8")) : [];
@@ -22,7 +23,8 @@ function reasonOf(file, msg) {
   const miss = /Cannot find (?:module|package) '([^']+)'/.exec(msg);
   if (miss) {
     const m = miss[1];
-    if (/test-support|\/scripts\//.test(m)) return `依赖上游仓库的 ${m.includes("test-support") ? "test-support" : "scripts"}（${m}），Huhu 不携带`;
+    if (/test-support|\/scripts\//.test(m))
+      return `依赖上游仓库的 ${m.includes("test-support") ? "test-support" : "scripts"}（${m}），Huhu 不携带`;
     if (!m.startsWith(".")) return `依赖未安装的包 ${m}（所测功能不在闭包里）`;
     return `被测模块 ${m} 不在编辑器闭包里（所测功能 Huhu 不使用）`;
   }

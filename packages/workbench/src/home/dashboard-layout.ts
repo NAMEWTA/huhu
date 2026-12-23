@@ -35,13 +35,23 @@ export function movePlacement(layout: readonly Placement[], candidate: Placement
   return orderPlacements(placed);
 }
 
-export function resizePlacement(layout: readonly Placement[], candidate: Placement, { minSize, maxSize }: Pick<HomeWidgetDefinition, "minSize" | "maxSize">, narrow: boolean): Placement[] | undefined {
+export function resizePlacement(
+  layout: readonly Placement[],
+  candidate: Placement,
+  { minSize, maxSize }: Pick<HomeWidgetDefinition, "minSize" | "maxSize">,
+  narrow: boolean,
+): Placement[] | undefined {
   if (candidate.w < minSize.w || candidate.w > maxSize.w || candidate.h < minSize.h || candidate.h > maxSize.h) return;
   if (!narrow) return movePlacement(layout, candidate);
-  return packPlacements(orderPlacements(layout).map((item) => (item.instanceId === candidate.instanceId ? candidate : item)));
+  return packPlacements(
+    orderPlacements(layout).map((item) => (item.instanceId === candidate.instanceId ? candidate : item)),
+  );
 }
 
-export function appendPlacement(layout: readonly Placement[], item: Pick<Placement, "instanceId" | "w" | "h">): Placement {
+export function appendPlacement(
+  layout: readonly Placement[],
+  item: Pick<Placement, "instanceId" | "w" | "h">,
+): Placement {
   // Keep the new card last in reading order without repacking the user's layout.
   const last = orderPlacements(layout).at(-1);
   if (last) {

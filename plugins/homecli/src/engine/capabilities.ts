@@ -4,7 +4,12 @@ import { z } from "zod";
 import { AgentSettingsEntry, AgentSettingsFile } from "../shared/settings.js";
 import { SpaceSchema } from "../shared/space.js";
 import { RegisteredSpaceSchema } from "./project-worktrees.js";
-import { LaunchArgumentsSchema, LaunchDisplayNameSchema, WorkspaceLaunchViewSchema, WorkspaceTargetSchema } from "../shared/workspace-layout.js";
+import {
+  LaunchArgumentsSchema,
+  LaunchDisplayNameSchema,
+  WorkspaceLaunchViewSchema,
+  WorkspaceTargetSchema,
+} from "../shared/workspace-layout.js";
 import { agentEnvironmentDescriptors } from "./launch-environment.js";
 import { publicAgentTool } from "./tool-access.js";
 import { agentWorkspaceFileDescriptors } from "./workspace-files.js";
@@ -29,7 +34,9 @@ const DetectOut = z.object({
   via: z.enum(["path", "installDir", "override"]).optional(),
   headless: z.boolean(),
   detectedAt: z.string(),
-  models: z.array(z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()), fast: z.boolean() })).optional(),
+  models: z
+    .array(z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()), fast: z.boolean() }))
+    .optional(),
 });
 const SettingsOut = z.object({
   settings: AgentSettingsFile,
@@ -52,7 +59,9 @@ const SessionLaunchInput = LaunchTarget.extend({ requestId: z.string().min(8) })
 export const ShellLaunchInput = SessionLaunchInput.extend({ provider: z.literal("shell") });
 const EnvironmentSelection = z.strictObject({ id: z.uuidv4(), revision: z.uuidv4() });
 const optionalEnvironment = { environment: EnvironmentSelection.optional() };
-const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({ checkoutRoot: z.string().min(1).max(4096).optional() });
+const InteractiveTarget = LaunchTarget.omit({ command: true, shell: true }).extend({
+  checkoutRoot: z.string().min(1).max(4096).optional(),
+});
 const WorkspaceProgram = InteractiveTarget.extend({
   name: LaunchDisplayNameSchema.optional(),
   args: LaunchArgumentsSchema.optional(),
@@ -62,7 +71,12 @@ const WorkspaceLaunch = WorkspaceProgram.extend({
   baseVersion: z.int().nonnegative(),
   target: WorkspaceTargetSchema,
 }).strict();
-const SessionPreview = z.object({ machineId: z.string(), cwd: z.string(), command: z.string().nullable(), argv: z.array(z.string()) });
+const SessionPreview = z.object({
+  machineId: z.string(),
+  cwd: z.string(),
+  command: z.string().nullable(),
+  argv: z.array(z.string()),
+});
 const Session = z.object({
   id: z.string(),
   spaceId: z.string(),
@@ -101,10 +115,25 @@ const Session = z.object({
 });
 const Id = z.object({ id: z.string() });
 const Ok = z.object({ ok: z.literal(true) });
-export const SessionSelection = z.object({ spaceId: z.string().optional(), spaceRevision: z.int().positive().optional(), generation: z.string().optional(), expectedRevision: z.string().optional() });
-const CoreStatus = z.object({ state: z.string(), version: z.string().nullable(), coreId: z.string().optional(), pid: z.int().positive().optional(), error: z.string().optional() });
+export const SessionSelection = z.object({
+  spaceId: z.string().optional(),
+  spaceRevision: z.int().positive().optional(),
+  generation: z.string().optional(),
+  expectedRevision: z.string().optional(),
+});
+const CoreStatus = z.object({
+  state: z.string(),
+  version: z.string().nullable(),
+  coreId: z.string().optional(),
+  pid: z.int().positive().optional(),
+  error: z.string().optional(),
+});
 const HistoryProvider = z.enum(agentIds);
-export const HistoryScope = z.object({ spaceId: z.string(), allSpaces: z.boolean().default(false), checkoutRoot: z.string().min(1).max(4096).optional() });
+export const HistoryScope = z.object({
+  spaceId: z.string(),
+  allSpaces: z.boolean().default(false),
+  checkoutRoot: z.string().min(1).max(4096).optional(),
+});
 export const HistoryReference = HistoryScope.extend({
   provider: HistoryProvider,
   nativeSessionId: z.string(),
@@ -139,8 +168,21 @@ export const HistoryLaunchInput = HistoryReference.required({ historyId: true, h
   requestId: z.string(),
   action: z.enum(["resume", "fork"]).default("resume"),
 });
-const Line = z.object({ kind: z.enum(["ctx", "add", "del"]), oldLine: z.number().nullable(), newLine: z.number().nullable(), text: z.string(), noNewline: z.boolean().optional() });
-const Hunk = z.object({ header: z.string(), oldStart: z.number(), oldLines: z.number(), newStart: z.number(), newLines: z.number(), lines: z.array(Line) });
+const Line = z.object({
+  kind: z.enum(["ctx", "add", "del"]),
+  oldLine: z.number().nullable(),
+  newLine: z.number().nullable(),
+  text: z.string(),
+  noNewline: z.boolean().optional(),
+});
+const Hunk = z.object({
+  header: z.string(),
+  oldStart: z.number(),
+  oldLines: z.number(),
+  newStart: z.number(),
+  newLines: z.number(),
+  lines: z.array(Line),
+});
 const ReviewFile = z.object({
   path: z.string(),
   oldPath: z.string().nullable(),
@@ -151,7 +193,16 @@ const ReviewFile = z.object({
   tooLarge: z.boolean(),
   hunks: z.array(Hunk),
 });
-const Comment = z.object({ id: z.string(), path: z.string(), side: z.enum(["old", "new"]), line: z.number(), text: z.string(), createdAt: z.string(), sentAt: z.string().nullable(), sending: z.boolean().optional() });
+const Comment = z.object({
+  id: z.string(),
+  path: z.string(),
+  side: z.enum(["old", "new"]),
+  line: z.number(),
+  text: z.string(),
+  createdAt: z.string(),
+  sentAt: z.string().nullable(),
+  sending: z.boolean().optional(),
+});
 const SessionId = SessionSelection.extend({ sessionId: z.string() });
 
 export const mainAgentDescriptors = {
@@ -173,7 +224,12 @@ export const mainAgentDescriptors = {
     title: "保存 Space",
     description: "在获准的工作目录创建或更新 Space。",
     ...durableExternal,
-    input: z.object({ id: z.string().optional(), name: z.string(), root: z.string(), expectedRevision: z.number().optional() }),
+    input: z.object({
+      id: z.string().optional(),
+      name: z.string(),
+      root: z.string(),
+      expectedRevision: z.number().optional(),
+    }),
     output: RegisteredSpaceSchema,
   }),
   dispatchWriteApproval: defineCapabilityDescriptor({
@@ -251,7 +307,11 @@ export const mainAgentDescriptors = {
     title: "更新 Agent 设置",
     description: "按版本更新 homecli 设置。",
     ...durableExternal,
-    input: z.object({ expectedRevision: z.number(), defaultAgent: z.enum(agentIds).nullable(), agents: z.record(z.string(), AgentSettingsEntry) }),
+    input: z.object({
+      expectedRevision: z.number(),
+      defaultAgent: z.enum(agentIds).nullable(),
+      agents: z.record(z.string(), AgentSettingsEntry),
+    }),
     output: SettingsOut.shape.settings,
   }),
   launchResolve: defineCapabilityDescriptor({
@@ -276,7 +336,14 @@ export const mainAgentDescriptors = {
     }),
     output: z.union([
       SessionPreview,
-      z.object({ command: z.string(), argv: z.array(z.string()), env: z.record(z.string(), z.string()), stdin: z.string().optional(), warnings: z.array(z.string()), unsupported: z.literal("headless").optional() }),
+      z.object({
+        command: z.string(),
+        argv: z.array(z.string()),
+        env: z.record(z.string(), z.string()),
+        stdin: z.string().optional(),
+        warnings: z.array(z.string()),
+        unsupported: z.literal("headless").optional(),
+      }),
     ]),
   }),
   sessionsRecover: defineCapabilityDescriptor({
@@ -402,7 +469,13 @@ export const mainAgentDescriptors = {
       offset: z.number().int().min(0).default(0),
       limit: z.number().int().min(1).max(500).default(100),
     }),
-    output: z.object({ entries: z.array(Entry), skipped: z.number(), total: z.number(), nextOffset: z.number().nullable(), limitedProviders: z.array(HistoryProvider) }),
+    output: z.object({
+      entries: z.array(Entry),
+      skipped: z.number(),
+      total: z.number(),
+      nextOffset: z.number().nullable(),
+      limitedProviders: z.array(HistoryProvider),
+    }),
   }),
   historyRead: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -412,7 +485,10 @@ export const mainAgentDescriptors = {
     title: "读取 Agent 历史",
     description: "读取已选原生会话的历史正文。",
     input: HistoryReference,
-    output: z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string(), at: z.string().nullable() })), truncated: z.boolean() }),
+    output: z.object({
+      messages: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string(), at: z.string().nullable() })),
+      truncated: z.boolean(),
+    }),
   }),
   historyPin: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -457,7 +533,14 @@ export const mainAgentDescriptors = {
     title: "定位历史会话",
     description: "查看已核实的会话及其原分栏。",
     input: HistoryReference,
-    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), generation: z.string(), tab: z.string().nullable(), leaf: z.string().nullable() }),
+    output: z.object({
+      spaceId: z.string(),
+      sessionId: z.string(),
+      terminalId: z.string(),
+      generation: z.string(),
+      tab: z.string().nullable(),
+      leaf: z.string().nullable(),
+    }),
   }),
   reviewDiff: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -467,8 +550,19 @@ export const mainAgentDescriptors = {
     title: "读取变更审查快照",
     description: "查看工作台最近读取的 Git 变更。",
     timeoutMs: 60_000,
-    input: z.object({ spaceId: z.string(), spaceRevision: z.int().positive().optional(), checkoutRoot: z.string().min(1).max(4096).optional() }),
-    output: z.object({ isRepo: z.boolean(), hasHead: z.boolean(), truncated: z.boolean(), files: z.array(ReviewFile), observedAt: z.string().optional(), diffRevision: z.string().optional() }),
+    input: z.object({
+      spaceId: z.string(),
+      spaceRevision: z.int().positive().optional(),
+      checkoutRoot: z.string().min(1).max(4096).optional(),
+    }),
+    output: z.object({
+      isRepo: z.boolean(),
+      hasHead: z.boolean(),
+      truncated: z.boolean(),
+      files: z.array(ReviewFile),
+      observedAt: z.string().optional(),
+      diffRevision: z.string().optional(),
+    }),
   }),
   reviewComments: defineCapabilityDescriptor({
     ...publicAgentTool,
@@ -488,7 +582,13 @@ export const mainAgentDescriptors = {
     title: "添加审查意见",
     description: "在选定会话的文件和行上添加意见。",
     ...durableExternal,
-    input: SessionId.extend({ path: z.string(), side: z.enum(["old", "new"]), line: z.number().int(), text: z.string(), diffRevision: z.string().optional() }),
+    input: SessionId.extend({
+      path: z.string(),
+      side: z.enum(["old", "new"]),
+      line: z.number().int(),
+      text: z.string(),
+      diffRevision: z.string().optional(),
+    }),
     output: Comment.partial({ text: true }),
   }),
   reviewCommentDelete: defineCapabilityDescriptor({
@@ -511,7 +611,11 @@ export const mainAgentDescriptors = {
     description: "向原会话提交已选的审查意见。",
     ...durableExternal,
     timeoutMs: 90_000,
-    input: SessionId.extend({ commentIds: z.array(z.string()).optional(), dryRun: z.boolean().default(false), controlId: z.uuid().optional() }),
+    input: SessionId.extend({
+      commentIds: z.array(z.string()).optional(),
+      dryRun: z.boolean().default(false),
+      controlId: z.uuid().optional(),
+    }),
     output: z.object({ sent: z.number(), text: z.string().optional() }),
   }),
 };

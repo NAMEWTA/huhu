@@ -47,7 +47,13 @@ export class TestProtection implements LocalCredentialProtection {
   }
 }
 
-export function owner(vault: Vault, base: string, localVaultInstanceId = "instance-a", pluginId = "test.ssh", protection = new TestProtection(path.join(base, "backend"))) {
+export function owner(
+  vault: Vault,
+  base: string,
+  localVaultInstanceId = "instance-a",
+  pluginId = "test.ssh",
+  protection = new TestProtection(path.join(base, "backend")),
+) {
   return new ModuleCredentials({
     vault,
     localRoot: path.join(base, "private"),

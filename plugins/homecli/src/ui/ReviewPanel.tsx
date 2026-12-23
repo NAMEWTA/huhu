@@ -120,7 +120,8 @@ export function ReviewPanel({
   const file = diff.files.find((f) => f.path === sel) ?? diff.files[0] ?? null;
   const pending = comments.filter((x) => x.sentAt === null && !x.sending);
   const unknown = comments.filter((x) => x.sending);
-  const forFile = (side: "old" | "new", line: number) => comments.filter((x) => x.path === file?.path && x.side === side && x.line === line);
+  const forFile = (side: "old" | "new", line: number) =>
+    comments.filter((x) => x.path === file?.path && x.side === side && x.line === line);
   const statusLabel: Record<RFile["status"], string> = c.status;
 
   return (
@@ -146,14 +147,22 @@ export function ReviewPanel({
           data-testid="review-send"
           onClick={() =>
             void act(async () => {
-              const r = await engine.call<{ text: string }>("homecli.workspaces.review.send", { sessionId, dryRun: true }, { write: true });
+              const r = await engine.call<{ text: string }>(
+                "homecli.workspaces.review.send",
+                { sessionId, dryRun: true },
+                { write: true },
+              );
               setPreview(r.text);
             })
           }
         >
           {c.send(pending.length)}
         </Button>
-        {!running ? <span>{c.notRunning}</span> : pending.length > 0 && !control?.canInput ? <span>{c.noInputControl}</span> : null}
+        {!running ? (
+          <span>{c.notRunning}</span>
+        ) : pending.length > 0 && !control?.canInput ? (
+          <span>{c.noInputControl}</span>
+        ) : null}
       </div>
       {preview !== null ? (
         <div role="alertdialog" aria-label={c.confirmTitle} data-testid="review-confirm">
@@ -173,7 +182,11 @@ export function ReviewPanel({
             onClick={() => {
               if (!control?.canInput) return;
               void act(async () => {
-                const r = await engine.call<{ sent: number }>("homecli.workspaces.review.send", { sessionId, controlId: control.id }, { write: true });
+                const r = await engine.call<{ sent: number }>(
+                  "homecli.workspaces.review.send",
+                  { sessionId, controlId: control.id },
+                  { write: true },
+                );
                 setPreview(null);
                 setNote(c.sent(r.sent));
               });
@@ -192,7 +205,11 @@ export function ReviewPanel({
             onClick={() => {
               if (!control) return;
               void act(async () => {
-                await engine.call("homecli.workspaces.review.send", { sessionId, controlId: control.id, commentIds: unknown.map((x) => x.id) }, { write: true });
+                await engine.call(
+                  "homecli.workspaces.review.send",
+                  { sessionId, controlId: control.id, commentIds: unknown.map((x) => x.id) },
+                  { write: true },
+                );
               });
             }}
           >
@@ -282,7 +299,9 @@ export function ReviewPanel({
                                       <span aria-hidden="true">💬 </span>
                                       {x.text}
                                     </span>{" "}
-                                    <Badge tone={x.sentAt ? "success" : "neutral"}>{x.sentAt ? c.sentBadge : x.sending ? c.sendingBadge : c.pendingBadge}</Badge>
+                                    <Badge tone={x.sentAt ? "success" : "neutral"}>
+                                      {x.sentAt ? c.sentBadge : x.sending ? c.sendingBadge : c.pendingBadge}
+                                    </Badge>
                                     <Button
                                       variant="ghost"
                                       aria-label={c.deleteComment(x.text)}
@@ -305,7 +324,11 @@ export function ReviewPanel({
                                         ev.preventDefault();
                                         if (text.trim())
                                           void act(async () => {
-                                            await engine.call("homecli.workspaces.review.comment.add", { sessionId, path: file.path, side, line: n, text }, { write: true });
+                                            await engine.call(
+                                              "homecli.workspaces.review.comment.add",
+                                              { sessionId, path: file.path, side, line: n, text },
+                                              { write: true },
+                                            );
                                             setDraft(null);
                                             setText("");
                                           });
@@ -323,7 +346,11 @@ export function ReviewPanel({
                                           if (ev.key === "Escape") setDraft(null);
                                         }}
                                       />
-                                      <Button type="submit" disabled={!text.trim() || busy} data-testid="review-comment-save">
+                                      <Button
+                                        type="submit"
+                                        disabled={!text.trim() || busy}
+                                        data-testid="review-comment-save"
+                                      >
                                         {c.addComment}
                                       </Button>
                                       <Button type="button" onClick={() => setDraft(null)}>
@@ -363,7 +390,11 @@ export function ReviewPanel({
               onClick={() => {
                 if (!removing) return;
                 void act(async () => {
-                  await engine.call("homecli.workspaces.review.comment.delete", { sessionId, commentId: removing.id }, { write: true });
+                  await engine.call(
+                    "homecli.workspaces.review.comment.delete",
+                    { sessionId, commentId: removing.id },
+                    { write: true },
+                  );
                   setRemoving(undefined);
                 });
               }}

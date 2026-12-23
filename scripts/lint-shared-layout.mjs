@@ -1,12 +1,21 @@
-const sharedPageClasses = new Set(["hu-page", "hu-page-head", "hu-page-actions", "hu-page-body", "hu-toolbar-start", "hu-toolbar-end"]);
+const sharedPageClasses = new Set([
+  "hu-page",
+  "hu-page-head",
+  "hu-page-actions",
+  "hu-page-body",
+  "hu-toolbar-start",
+  "hu-toolbar-end",
+]);
 
 function classParts(value) {
   if (!value) return [];
   if (value.type === "JSXExpressionContainer") return classParts(value.expression);
   if (value.type === "Literal") return typeof value.value === "string" ? [value.value] : [];
-  if (value.type === "TemplateLiteral") return [...value.quasis.map(({ value }) => value.cooked ?? ""), ...value.expressions.flatMap(classParts)];
+  if (value.type === "TemplateLiteral")
+    return [...value.quasis.map(({ value }) => value.cooked ?? ""), ...value.expressions.flatMap(classParts)];
   if (value.type === "ConditionalExpression") return [...classParts(value.consequent), ...classParts(value.alternate)];
-  if (value.type === "LogicalExpression" || value.type === "BinaryExpression") return [...classParts(value.left), ...classParts(value.right)];
+  if (value.type === "LogicalExpression" || value.type === "BinaryExpression")
+    return [...classParts(value.left), ...classParts(value.right)];
   return [];
 }
 

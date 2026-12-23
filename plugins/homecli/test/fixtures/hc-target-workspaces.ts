@@ -11,7 +11,15 @@ const transferRoot = "/srv/temp";
 const hostIds = ["host-box", "host-lab"] as const;
 
 function execResult(code: number | null, stdout: string, stderr = "") {
-  return { result: { code, stdout: Buffer.from(stdout).toString("base64"), stderr: Buffer.from(stderr).toString("base64"), truncated: false, timed_out: false } };
+  return {
+    result: {
+      code,
+      stdout: Buffer.from(stdout).toString("base64"),
+      stderr: Buffer.from(stderr).toString("base64"),
+      truncated: false,
+      timed_out: false,
+    },
+  };
 }
 
 export async function startHcTargetWorkspaces(projectRoot = shared) {
@@ -25,7 +33,8 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
       encoding: "utf8",
       env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
     });
-  const write = (id: string, relative: string, contents: string) => writeFileSync(path.join(hostname(id), relative), contents);
+  const write = (id: string, relative: string, contents: string) =>
+    writeFileSync(path.join(hostname(id), relative), contents);
   const runGit = (id: string, args: string[], directory = "app") => {
     const result = git(path.join(hostname(id), directory), args);
     if (result.status !== 0) throw new Error(result.stderr || result.error?.message);
@@ -51,10 +60,12 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
       }
       if (method !== "machine.exec" && method !== "file.read" && method !== "file.write") return undefined;
       const id = String(params.on);
-      if (!hostIds.some((candidate) => candidate === id)) return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };
+      if (!hostIds.some((candidate) => candidate === id))
+        return { error: { kind: "unavailable", message: "fixture requires an explicit target machine" } };
       const machine = hostname(id);
       const translate = (value: string) => {
-        if (value === projectRoot || value.startsWith(projectRoot + "/")) return path.join(machine, "app", value.slice(projectRoot.length));
+        if (value === projectRoot || value.startsWith(projectRoot + "/"))
+          return path.join(machine, "app", value.slice(projectRoot.length));
         return value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value;
       };
       // Git for Windows prints forward slashes, while realpath returns native separators.
@@ -62,7 +73,8 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
       const back = (value: string) => value.replaceAll(gitRoot, "/srv");
       const cwd = translate(String(params.cwd ?? shared));
       try {
-        if (method === "file.read") return { result: { text: readFileSync(path.join(cwd, String(params.path)), "utf8") } };
+        if (method === "file.read")
+          return { result: { text: readFileSync(path.join(cwd, String(params.path)), "utf8") } };
         if (method === "file.write") {
           const file = String(params.path);
           if (!file.startsWith(temp(id) + path.sep)) throw new Error("unexpected transfer path");
@@ -71,10 +83,15 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
           return { result: { path: file, bytes: bytes.length } };
         }
         const argv = params.argv as string[];
-        if (argv[0] === "hc" && argv[1] === "templates") return execResult(0, JSON.stringify({ templates: fixtureHcTemplates }));
+        if (argv[0] === "hc" && argv[1] === "templates")
+          return execResult(0, JSON.stringify({ templates: fixtureHcTemplates }));
         if (argv[0] === "uname") return execResult(0, id === "host-box" ? "Linux x86_64\n" : "Linux aarch64\n");
         if (argv[0] === "git") {
-          const result = git(cwd, argv.slice(1).map(translate), typeof params.input === "string" ? Buffer.from(params.input, "base64") : undefined);
+          const result = git(
+            cwd,
+            argv.slice(1).map(translate),
+            typeof params.input === "string" ? Buffer.from(params.input, "base64") : undefined,
+          );
           return execResult(result.status, back(result.stdout), back(result.stderr));
         }
         const script = argv[2] ?? "";
@@ -86,7 +103,9 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
         if (argv[0] === "/bin/sh" && script.includes("TMPDIR")) return execResult(0, transferRoot + "\n");
         if (argv[0] === "/bin/sh" && argv[4]?.startsWith(transferRoot + "/")) {
           // The target reports POSIX paths. Execute the original script in the fixture's sandbox.
-          const args = argv.slice(1).map((arg) => (arg.startsWith(transferRoot + "/") ? translate(arg).split(path.sep).join("/") : arg));
+          const args = argv
+            .slice(1)
+            .map((arg) => (arg.startsWith(transferRoot + "/") ? translate(arg).split(path.sep).join("/") : arg));
           const result = spawnSync(shell, args, {
             cwd,
             encoding: "utf8",
@@ -94,7 +113,8 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
           });
           return execResult(result.status, result.stdout, result.stderr);
         }
-        if (script.includes("command -v")) return execResult(0, id === "host-box" ? "/opt/box/codex\n\n\n" : "\n/opt/lab/claude\n\n");
+        if (script.includes("command -v"))
+          return execResult(0, id === "host-box" ? "/opt/box/codex\n\n\n" : "\n/opt/lab/claude\n\n");
         if (argv[0] === "/bin/sh" && script.startsWith("total=0\nfor file do")) {
           const result = spawnSync(shell, argv.slice(1), { cwd, encoding: "utf8" });
           return execResult(result.status, result.stdout, result.stderr);
@@ -115,7 +135,8 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
     return {
       ...fake,
       write,
-      makeDirectory: (id: string, relative: string) => mkdirSync(path.join(hostname(id), relative), { recursive: true }),
+      makeDirectory: (id: string, relative: string) =>
+        mkdirSync(path.join(hostname(id), relative), { recursive: true }),
       runGit,
       temp,
       readTransfer(id: string, file: string) {

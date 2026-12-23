@@ -6,7 +6,8 @@ import { engineReady } from "../knowledge/session-slow-bridge.js";
 // P01：窗控叠层透明合成 + WCO 几何；全仓选择框垂直居中。判据见 v001-ux-repair spec §2 R1、§3 R2。
 // Linux / 独立 Web 可运行；Windows 原生窗控命中见 tests/e2e/window-chrome.spec.ts。
 
-const openTasks = (page: Page) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+const openTasks = (page: Page) =>
+  page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
 
 interface Box {
   left: number;
@@ -15,7 +16,9 @@ interface Box {
   bottom: number;
 }
 
-const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 /** 记录主进程对本窗口叠层的每次更新，建窗时的初值由 nativeTitleOptions 单测核对。 */
 function trackOverlay(app: ElectronApplication) {
@@ -31,20 +34,42 @@ function trackOverlay(app: ElectronApplication) {
   });
 }
 
-const overlayUpdates = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow & { overlayUpdates?: Electron.TitleBarOverlayOptions[] }).overlayUpdates ?? []);
+const overlayUpdates = (app: ElectronApplication) =>
+  app.evaluate(
+    ({ BrowserWindow }) =>
+      (
+        BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow & {
+          overlayUpdates?: Electron.TitleBarOverlayOptions[];
+        }
+      ).overlayUpdates ?? [],
+  );
 
 /** 窗控热区（WCO 之外的右上角）与顶栏、下排标签栏控件的矩形交叠面积。 */
 async function overlapAreas(page: Page) {
   return page.evaluate(() => {
-    const wco = (navigator as Navigator & { windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay;
+    const wco = (
+      navigator as Navigator & { windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect } }
+    ).windowControlsOverlay;
     const area = wco?.visible ? wco.getTitlebarAreaRect() : null;
     const hot = area ? { left: area.x + area.width, right: innerWidth, top: 0, bottom: area.y + area.height } : null;
     const box = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
     const controls = [
-      ...document.querySelectorAll<HTMLElement>('[data-testid="window-titlebar"] button, [data-testid="window-titlebar"] [role="button"], [data-testid="workbench-tabs"] button, [data-testid="workbench-tabs"] [role="tab"]'),
-    ].map((element) => ({ name: element.getAttribute("aria-label") ?? element.textContent?.trim() ?? element.tagName, box: box(element.getBoundingClientRect()) }));
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="window-titlebar"] button, [data-testid="window-titlebar"] [role="button"], [data-testid="workbench-tabs"] button, [data-testid="workbench-tabs"] [role="tab"]',
+      ),
+    ].map((element) => ({
+      name: element.getAttribute("aria-label") ?? element.textContent?.trim() ?? element.tagName,
+      box: box(element.getBoundingClientRect()),
+    }));
     const titlebar = document.querySelector<HTMLElement>('[data-testid="window-titlebar"]')!.getBoundingClientRect();
-    return { visible: wco?.visible ?? false, area: area && { x: area.x, y: area.y, width: area.width, height: area.height }, hot, controls, titlebarBottom: titlebar.bottom, viewport: innerWidth };
+    return {
+      visible: wco?.visible ?? false,
+      area: area && { x: area.x, y: area.y, width: area.width, height: area.height },
+      hot,
+      controls,
+      titlebarBottom: titlebar.bottom,
+      viewport: innerWidth,
+    };
   });
 }
 
@@ -65,7 +90,8 @@ test("P01 模态窗控与两排操作的安全区", async () => {
 
     const safe = await overlapAreas(page);
     if (safe.visible && safe.hot) {
-      for (const control of safe.controls) expect(overlap(control.box, safe.hot), `${control.name} 与原生窗控热区交叠`).toBe(0);
+      for (const control of safe.controls)
+        expect(overlap(control.box, safe.hot), `${control.name} 与原生窗控热区交叠`).toBe(0);
       expect(safe.titlebarBottom).toBeGreaterThanOrEqual(safe.area!.y + safe.area!.height);
     }
 
@@ -76,7 +102,12 @@ test("P01 模态窗控与两排操作的安全区", async () => {
     // 原生 <dialog>.showModal()：背景惰性，::backdrop 铺满整个视口（含右上角窗控区）。
     const backdrop = await editor.evaluate((dialog) => {
       const style = getComputedStyle(dialog, "::backdrop");
-      return { modal: dialog.matches(":modal"), position: style.position, inset: [style.top, style.right, style.bottom, style.left], alpha: Number(/rgba?\([^)]*?(?:,\s*|\/\s*)([\d.]+)\)$/.exec(style.backgroundColor)?.[1] ?? 1) };
+      return {
+        modal: dialog.matches(":modal"),
+        position: style.position,
+        inset: [style.top, style.right, style.bottom, style.left],
+        alpha: Number(/rgba?\([^)]*?(?:,\s*|\/\s*)([\d.]+)\)$/.exec(style.backgroundColor)?.[1] ?? 1),
+      };
     });
     expect(backdrop).toMatchObject({ modal: true, position: "fixed", inset: ["0px", "0px", "0px", "0px"] });
     expect(backdrop.alpha).toBeGreaterThan(0);
@@ -92,7 +123,8 @@ test("P01 模态窗控与两排操作的安全区", async () => {
     await expect(editor).toBeHidden();
     await expect(trigger).toBeFocused();
     const closed = await overlapAreas(page);
-    if (closed.visible && closed.hot) for (const control of closed.controls) expect(overlap(control.box, closed.hot), control.name).toBe(0);
+    if (closed.visible && closed.hot)
+      for (const control of closed.controls) expect(overlap(control.box, closed.hot), control.name).toBe(0);
   } finally {
     await close();
   }
@@ -159,7 +191,10 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
         expect(measured, measured.name).toMatchObject({ alignItems: "center", paddingTop: 0, paddingBottom: 0 });
         expect(measured.display, measured.name).toMatch(/^(inline-)?flex$/);
         expect(measured.iconDisplay, measured.name).toMatch(/^(inline-)?flex$/);
-        expect(measured.iconMarginStart === "auto" || parseFloat(measured.iconMarginStart) >= 0, `${measured.name} 箭头 margin-inline-start=${measured.iconMarginStart}`).toBe(true);
+        expect(
+          measured.iconMarginStart === "auto" || parseFloat(measured.iconMarginStart) >= 0,
+          `${measured.name} 箭头 margin-inline-start=${measured.iconMarginStart}`,
+        ).toBe(true);
         expect(measured.paddingInlineEnd, measured.name).toBeLessThan(25);
       } else {
         expect(measured.paddingInlineEnd, measured.name).toBe(25);
@@ -181,15 +216,26 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await calendarTrigger(due).click();
     const month = page.locator(".hu-date-navigation select.hu-date-month-picker");
     await expect(month).toBeVisible();
-    await expect.poll(() => month.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(28);
+    await expect
+      .poll(() => month.evaluate((element) => element.getBoundingClientRect().height))
+      .toBeGreaterThanOrEqual(28);
     const nav = await month.evaluate((element) => {
       const style = getComputedStyle(element);
-      return { alignItems: style.alignItems, paddingTop: parseFloat(style.paddingTop), paddingBottom: parseFloat(style.paddingBottom) };
+      return {
+        alignItems: style.alignItems,
+        paddingTop: parseFloat(style.paddingTop),
+        paddingBottom: parseFloat(style.paddingBottom),
+      };
     });
     if (supported) expect(nav).toMatchObject({ alignItems: "center", paddingTop: 0, paddingBottom: 0 });
-    const yearOf = (select: Locator) => select.evaluate((element) => Number((element as HTMLSelectElement).selectedOptions[0]!.textContent!.match(/\d{4}/)![0]));
+    const yearOf = (select: Locator) =>
+      select.evaluate((element) =>
+        Number((element as HTMLSelectElement).selectedOptions[0]!.textContent!.match(/\d{4}/)![0]),
+      );
     const currentYear = await yearOf(month);
-    const lastOption = await month.evaluate((element) => (element as HTMLSelectElement).options[(element as HTMLSelectElement).options.length - 1]!.value);
+    const lastOption = await month.evaluate(
+      (element) => (element as HTMLSelectElement).options[(element as HTMLSelectElement).options.length - 1]!.value,
+    );
     // 月份下拉只列出当前显示年份的 12 个月（React Aria CalendarMonthPicker），跨年只能靠「下个月」按钮：
     // 先选该年最后一个月，再翻到下一年，与运行日期（含 12 月）无关。
     await month.selectOption(lastOption);
@@ -211,7 +257,8 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。
     const narrow = await page.evaluate(() => {
       const host = document.createElement("div");
-      host.style.cssText = "container: notes-doc / inline-size; width: 300px; position: fixed; inset-block-start: 8px; inset-inline-start: 8px;";
+      host.style.cssText =
+        "container: notes-doc / inline-size; width: 300px; position: fixed; inset-block-start: 8px; inset-inline-start: 8px;";
       host.innerHTML =
         '<div class="notes-document-toolbar"><div class="notes-toolbar-mode-select"><select class="hu-select" data-control-size="compact" aria-label="窄容器模式"><option>编辑</option><option>预览</option></select></div></div>';
       document.body.append(host);
@@ -239,7 +286,8 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     // 原生回退路径：强制回退到 appearance: auto，核对同一类名的选择框在表单中键盘改值、聚焦、提交。
     const submitted = await page.evaluate(() => {
       const form = document.createElement("form");
-      form.innerHTML = '<select class="hu-select" style="appearance: auto" name="mode" aria-label="回退检查"><option value="a">甲</option><option value="b">乙</option><option value="c">丙</option></select>';
+      form.innerHTML =
+        '<select class="hu-select" style="appearance: auto" name="mode" aria-label="回退检查"><option value="a">甲</option><option value="b">乙</option><option value="c">丙</option></select>';
       document.body.append(form);
       const select = form.querySelector("select")!;
       select.focus();

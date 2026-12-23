@@ -9,10 +9,16 @@ export async function deliver(github, huhu, { repository, repositoryId, issueNum
   await github.verify(repositoryId);
   const issuePath = await verifyDeliveryIssue(github, { repository, issueNumber, issueId: key.issueId });
   const { value: actor } = await github.request("/user");
-  if (!Number.isSafeInteger(actor.id) || actor.id <= 0) throw new Error("Could not identify the outgoing GitHub account");
+  if (!Number.isSafeInteger(actor.id) || actor.id <= 0)
+    throw new Error("Could not identify the outgoing GitHub account");
 
   const reservation = await huhu("tasks.github.deliveries.claim", { ...key, actorId: actor.id });
-  if (reservation.repositoryId !== repositoryId || reservation.repository !== repository || reservation.issueNumber !== issueNumber || reservation.actorId !== actor.id) {
+  if (
+    reservation.repositoryId !== repositoryId ||
+    reservation.repository !== repository ||
+    reservation.issueNumber !== issueNumber ||
+    reservation.actorId !== actor.id
+  ) {
     throw new Error("Huhu delivery does not match the configured GitHub target");
   }
   if (reservation.state === "accepted") return reservation;
@@ -72,7 +78,9 @@ async function main() {
     !values.task ||
     !values.receipt
   ) {
-    throw new Error("Specify --repository OWNER/REPO --repository-id ID --issue-id ID --issue-number NUMBER --source UUID --engine URL --task ID --receipt ID and the connector tokens");
+    throw new Error(
+      "Specify --repository OWNER/REPO --repository-id ID --issue-id ID --issue-number NUMBER --source UUID --engine URL --task ID --receipt ID and the connector tokens",
+    );
   }
   const github = githubClient(endpoint(values.api, true), githubToken, repository);
   const huhu = huhuClient(endpoint(values.engine), huhuToken);

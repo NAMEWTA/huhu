@@ -22,25 +22,53 @@ export { NOTE_LIMIT, NO_EXT_TEXT_PROBE_LIMIT, TEXT_LIMIT } from "../../shared/te
 export const IMAGE_LIMIT = 10 * 1024 * 1024;
 export { HTML_LIMIT } from "../../shared/text-encoding.js";
 
-export const IMAGE_MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml", avif: "image/avif", ico: "image/x-icon" };
+export const IMAGE_MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  avif: "image/avif",
+  ico: "image/x-icon",
+};
 
 export function chooseViewer(path: string, size: number): ViewerChoice {
   const name = path.split("/").at(-1) ?? path;
   const ext = extensionOf(name);
   const icon = fileIconKind(name);
   if (ext === "pdf") return { kind: "pdf", ext }; // 按范围读取，不受内存上限约束（上限在查看器内判断）
-  if (ext === "html" || ext === "htm") return size > HTML_LIMIT ? { kind: "unknown", reason: "too-large", ext } : { kind: "html", ext };
-  if (icon === "image" && ext in IMAGE_MIME) return size > IMAGE_LIMIT ? { kind: "unknown", reason: "too-large", ext } : { kind: "image", ext };
+  if (ext === "html" || ext === "htm")
+    return size > HTML_LIMIT ? { kind: "unknown", reason: "too-large", ext } : { kind: "html", ext };
+  if (icon === "image" && ext in IMAGE_MIME)
+    return size > IMAGE_LIMIT ? { kind: "unknown", reason: "too-large", ext } : { kind: "image", ext };
   const limit = textViewerLimit(name);
-  if (limit && limit !== NO_EXT_TEXT_PROBE_LIMIT) return size > limit ? { kind: "unknown", reason: "too-large", ext } : { kind: ext === "json" ? "json" : "text", ext };
+  if (limit && limit !== NO_EXT_TEXT_PROBE_LIMIT)
+    return size > limit
+      ? { kind: "unknown", reason: "too-large", ext }
+      : { kind: ext === "json" ? "json" : "text", ext };
   // 无扩展名：小文件探测内容（含 NUL / 非 UTF-8 则按未知处理）
   if (ext === "" && size <= NO_EXT_TEXT_PROBE_LIMIT) return { kind: "text", probe: true, ext };
   return { kind: "unknown", reason: "unsupported", ext };
 }
 
-export const humanSize = (b: number): string => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GiB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MiB` : b >= 1024 ? `${(b / 1024).toFixed(1)} KiB` : `${b} B`);
+export const humanSize = (b: number): string =>
+  b >= 1024 ** 3
+    ? `${(b / 1024 ** 3).toFixed(2)} GiB`
+    : b >= 1024 ** 2
+      ? `${(b / 1024 ** 2).toFixed(1)} MiB`
+      : b >= 1024
+        ? `${(b / 1024).toFixed(1)} KiB`
+        : `${b} B`;
 
 /** 超限提示里的上限文字（与上面的常量一一对应）。 */
 export function limitLabel(ext: string): string {
-  return ext === "html" || ext === "htm" ? "8 MiB" : ext in IMAGE_MIME ? "10 MiB" : MARKDOWN_EXT.has(ext) ? "16 MiB" : "1 MiB";
+  return ext === "html" || ext === "htm"
+    ? "8 MiB"
+    : ext in IMAGE_MIME
+      ? "10 MiB"
+      : MARKDOWN_EXT.has(ext)
+        ? "16 MiB"
+        : "1 MiB";
 }

@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { SettingsSchema, mergeSettings } from "@huhu/contracts";
 import { afterEach, describe, expect, test } from "vitest";
-import { CapabilityRegistry, Dispatcher, GatewayAudit, IdempotencyStore, NotificationStore, registerNotificationAndSettings } from "../src/index.js";
+import {
+  CapabilityRegistry,
+  Dispatcher,
+  GatewayAudit,
+  IdempotencyStore,
+  NotificationStore,
+  registerNotificationAndSettings,
+} from "../src/index.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -55,7 +62,9 @@ describe("设置", () => {
   test("缺省补全；非法值回退默认；深度合并只改补丁里的键", () => {
     const d = SettingsSchema.parse({});
     expect(d.appearance).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "default" });
-    expect(SettingsSchema.parse({ appearance: { fontSize: 99, theme: "nope", density: "tight" } }).appearance).toMatchObject({ fontSize: 14, theme: "claude", density: "default" });
+    expect(
+      SettingsSchema.parse({ appearance: { fontSize: 99, theme: "nope", density: "tight" } }).appearance,
+    ).toMatchObject({ fontSize: 14, theme: "claude", density: "default" });
     const next = mergeSettings(d, { appearance: { theme: "apple" }, editor: { autosave: false } });
     expect(next.appearance).toMatchObject({ theme: "apple", fontSize: 14 });
     expect(next.editor.autosave).toBe(false);
@@ -76,9 +85,18 @@ describe("设置", () => {
       grantedPermissions: () => [],
       pluginOrigin: () => "external",
     });
-    const r = await d.call("desktop", { capability: "settings.update", input: { patch: { appearance: { theme: "vercel", mode: "dark", density: "touch" } } }, requestId: "r", idempotencyKey: "key-settings-1" });
+    const r = await d.call("desktop", {
+      capability: "settings.update",
+      input: { patch: { appearance: { theme: "vercel", mode: "dark", density: "touch" } } },
+      requestId: "r",
+      idempotencyKey: "key-settings-1",
+    });
     expect(r.ok).toBe(true);
-    expect(JSON.parse(readFileSync(file, "utf8")).appearance).toMatchObject({ theme: "vercel", mode: "dark", density: "touch" });
+    expect(JSON.parse(readFileSync(file, "utf8")).appearance).toMatchObject({
+      theme: "vercel",
+      mode: "dark",
+      density: "touch",
+    });
     expect(existsSync(file)).toBe(true);
     const got = await d.call("desktop", { capability: "settings.get", input: {}, requestId: "r" });
     expect(got.ok && got.data).toMatchObject({ appearance: { theme: "vercel", mode: "dark", density: "touch" } });
@@ -90,8 +108,14 @@ describe("设置", () => {
 describe("设置范围（规格 modules/system.md §3）", () => {
   test("编辑器字号 14–20、行高 1.4–2.0：越界回退默认；范围内保留", async () => {
     const { SettingsSchema } = await import("@huhu/contracts");
-    expect(SettingsSchema.parse({ editor: { fontSize: 12, lineHeight: 2.4 } }).editor).toMatchObject({ fontSize: 16, lineHeight: 1.8 });
-    expect(SettingsSchema.parse({ editor: { fontSize: 20, lineHeight: 1.4 } }).editor).toMatchObject({ fontSize: 20, lineHeight: 1.4 });
+    expect(SettingsSchema.parse({ editor: { fontSize: 12, lineHeight: 2.4 } }).editor).toMatchObject({
+      fontSize: 16,
+      lineHeight: 1.8,
+    });
+    expect(SettingsSchema.parse({ editor: { fontSize: 20, lineHeight: 1.4 } }).editor).toMatchObject({
+      fontSize: 20,
+      lineHeight: 1.4,
+    });
   });
   test("readSettingsFile：缺失或损坏的文件按默认值", async () => {
     const { readSettingsFile } = await import("../src/capabilities/system.js");
@@ -120,7 +144,12 @@ describe("设置范围（规格 modules/system.md §3）", () => {
       grantedPermissions: () => [],
       pluginOrigin: () => "external",
     });
-    const r = await d.call("desktop", { capability: "settings.update", input: { patch: { editor: { autosave: false } } }, requestId: "r", idempotencyKey: "key-corrupt-1" });
+    const r = await d.call("desktop", {
+      capability: "settings.update",
+      input: { patch: { editor: { autosave: false } } },
+      requestId: "r",
+      idempotencyKey: "key-corrupt-1",
+    });
     expect(r.ok).toBe(true);
     const copies = (await import("node:fs")).readdirSync(dir).filter((f) => f.startsWith("settings.json.corrupt-"));
     expect(copies).toHaveLength(1);

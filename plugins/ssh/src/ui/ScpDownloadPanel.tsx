@@ -37,10 +37,16 @@ function ScpDownload({ fileSessionId, desktop }: ScpProps) {
     setError("");
     setResult("");
     try {
-      const saved = await engine.call<{ size: number }>("ssh.fileSessions.scp.download", { fileSessionId, remote, local }, { write: true, signal: controller.signal });
+      const saved = await engine.call<{ size: number }>(
+        "ssh.fileSessions.scp.download",
+        { fileSessionId, remote, local },
+        { write: true, signal: controller.signal },
+      );
       setResult(`已下载 ${saved.size} 字节至 ${local}`);
     } catch (failure) {
-      setError(controller.signal.aborted ? "已取消 SCP 下载" : failure instanceof Error ? failure.message : "SCP 下载失败");
+      setError(
+        controller.signal.aborted ? "已取消 SCP 下载" : failure instanceof Error ? failure.message : "SCP 下载失败",
+      );
     } finally {
       setBusy(false);
       inFlight.current = undefined;
@@ -50,12 +56,25 @@ function ScpDownload({ fileSessionId, desktop }: ScpProps) {
   return (
     <section aria-label="SCP 单文件下载" className="hu-card hu-stack">
       <h3>SCP 单文件下载</h3>
-      <p role="status">{support.isPending ? "正在探测原连接的 SCP…" : support.data?.available ? "原连接支持 SCP 下载" : "无法通过原连接运行 SCP"}</p>
+      <p role="status">
+        {support.isPending
+          ? "正在探测原连接的 SCP…"
+          : support.data?.available
+            ? "原连接支持 SCP 下载"
+            : "无法通过原连接运行 SCP"}
+      </p>
       {support.data?.available && (
         <form method="post" className="hu-stack" onSubmit={(event) => void download(event)}>
           <label className="hu-field">
             远端文件绝对路径
-            <input name="remote" value={remote} onChange={(event) => setRemote(event.currentTarget.value)} disabled={busy} maxLength={4096} required />
+            <input
+              name="remote"
+              value={remote}
+              onChange={(event) => setRemote(event.currentTarget.value)}
+              disabled={busy}
+              maxLength={4096}
+              required
+            />
           </label>
           <Button
             type="button"
@@ -113,10 +132,20 @@ function ScpUpload({ fileSessionId, desktop }: ScpProps) {
     setError("");
     setResult("");
     try {
-      const saved = await engine.call<{ size: number }>("ssh.fileSessions.scp.upload", { fileSessionId, remote, local }, { write: true, signal: controller.signal });
+      const saved = await engine.call<{ size: number }>(
+        "ssh.fileSessions.scp.upload",
+        { fileSessionId, remote, local },
+        { write: true, signal: controller.signal },
+      );
       setResult(`已上传 ${saved.size} 字节至 ${remote}`);
     } catch (failure) {
-      setError(controller.signal.aborted ? "SCP 上传已停止。请在原主机核对目标是否已提交。" : failure instanceof Error ? failure.message : "SCP 上传失败");
+      setError(
+        controller.signal.aborted
+          ? "SCP 上传已停止。请在原主机核对目标是否已提交。"
+          : failure instanceof Error
+            ? failure.message
+            : "SCP 上传失败",
+      );
     } finally {
       setBusy(false);
       inFlight.current = undefined;
@@ -126,12 +155,26 @@ function ScpUpload({ fileSessionId, desktop }: ScpProps) {
   return (
     <section aria-label="SCP 单文件上传" className="hu-card hu-stack">
       <h3>SCP 单文件上传</h3>
-      <p role="status">{support.isPending ? "正在探测原连接的 SCP…" : support.data?.available ? "原连接支持 SCP 上传" : "远端缺少 SCP 接收程序或无覆盖提交工具"}</p>
+      <p role="status">
+        {support.isPending
+          ? "正在探测原连接的 SCP…"
+          : support.data?.available
+            ? "原连接支持 SCP 上传"
+            : "远端缺少 SCP 接收程序或无覆盖提交工具"}
+      </p>
       {support.data?.available && (
         <form method="post" className="hu-stack" onSubmit={(event) => void upload(event)}>
           <div className="hu-field">
             <label htmlFor={remoteId}>新建远端文件绝对路径</label>
-            <input id={remoteId} name="remote" value={remote} onChange={(event) => setRemote(event.currentTarget.value)} disabled={busy} maxLength={4096} required />
+            <input
+              id={remoteId}
+              name="remote"
+              value={remote}
+              onChange={(event) => setRemote(event.currentTarget.value)}
+              disabled={busy}
+              maxLength={4096}
+              required
+            />
           </div>
           <Button
             type="button"

@@ -47,7 +47,12 @@ const saving = credentials.save({
   entityId: "host",
   expectedRevision: phase === "key-create" ? null : revision,
   definition,
-  actions: [phase === "cleanup" ? { purpose: "password", action: "clear" } : { purpose: "password", action: "replace", value: "new synthetic credential" }, { purpose: "passphrase", action: "keep" }],
+  actions: [
+    phase === "cleanup"
+      ? { purpose: "password", action: "clear" }
+      : { purpose: "password", action: "replace", value: "new synthetic credential" },
+    { purpose: "passphrase", action: "keep" },
+  ],
 });
 if (phase === "initial-proof-publish-error") await assert.rejects(saving, { code: "storage-failed" });
 else await saving;

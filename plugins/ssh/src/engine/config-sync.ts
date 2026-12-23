@@ -6,7 +6,13 @@ import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { ApplyConfigSync, ConfigSyncPreview, ConfigSyncSource, configFields, type ConfigField } from "../shared/config-sync.js";
+import {
+  ApplyConfigSync,
+  ConfigSyncPreview,
+  ConfigSyncSource,
+  configFields,
+  type ConfigField,
+} from "../shared/config-sync.js";
 import type { ConfigureHost } from "./auth-profile.js";
 import type { HostConfigurations, ManagedHost } from "./host-configurations.js";
 import { argumentsOf, matchesBlock } from "./import/openssh.js";
@@ -40,7 +46,8 @@ export function readSyncBlock(text: string, alias: string) {
     const key = directive[1]!.toLowerCase();
     const valuesOnLine = argumentsOf(directive[2]!);
     if (valuesOnLine.length === 0) invalidLine(line, "缺少参数或引号未闭合");
-    if (key === "include" || key === "match") invalidLine(line, "同步只处理源文件本身的 Host 块，Include 或 Match 的生效顺序需先核对");
+    if (key === "include" || key === "match")
+      invalidLine(line, "同步只处理源文件本身的 Host 块，Include 或 Match 的生效顺序需先核对");
     if (key === "host") {
       if (current) blockEnd = line;
       const patterns = valuesOnLine.map((value) => value.toLowerCase());
@@ -53,14 +60,22 @@ export function readSyncBlock(text: string, alias: string) {
       inherited = !exact && matchesBlock(alias.toLowerCase(), patterns);
       continue;
     }
-    if (key === "proxycommand" && (current || inherited) && valuesOnLine[0]?.toLowerCase() !== "none") invalidLine(line, "ProxyCommand 保留为文本，此 Host 块不能用 ProxyJump 同步");
+    if (key === "proxycommand" && (current || inherited) && valuesOnLine[0]?.toLowerCase() !== "none")
+      invalidLine(line, "ProxyCommand 保留为文本，此 Host 块不能用 ProxyJump 同步");
     const field = fieldNames.get(key);
     if (inherited && field) invalidLine(line, `${field} 也由映射的 Host 块之外的指令设置`);
     if (!current || !field) continue;
     if (valuesOnLine.length !== 1 || values.has(field)) invalidLine(line, `${field} 必须有且仅有一个值`);
     const value = valuesOnLine[0]!;
-    if (field === "ProxyJump" && value.toLowerCase() !== "none" && !aliasPattern.safeParse(value).success) invalidLine(line, "ProxyJump 只接受一个已映射的跳板别名");
-    if (field === "IdentityFile" && value.toLowerCase() !== "none" && !path.isAbsolute(value) && !value.startsWith("~/")) invalidLine(line, "IdentityFile 需要绝对或 ~/ 路径");
+    if (field === "ProxyJump" && value.toLowerCase() !== "none" && !aliasPattern.safeParse(value).success)
+      invalidLine(line, "ProxyJump 只接受一个已映射的跳板别名");
+    if (
+      field === "IdentityFile" &&
+      value.toLowerCase() !== "none" &&
+      !path.isAbsolute(value) &&
+      !value.startsWith("~/")
+    )
+      invalidLine(line, "IdentityFile 需要绝对或 ~/ 路径");
     if (field === "ServerAliveInterval" || field === "ServerAliveCountMax") {
       const max = field === "ServerAliveInterval" ? 3600 : 1000;
       if (!/^\d+$/u.test(value) || Number(value) > max) invalidLine(line, `${field} 超出 Huhu 支持的范围`);
@@ -79,7 +94,11 @@ function fromFile(field: ConfigField, value: string | undefined): string | null 
   return field.startsWith("ServerAlive") ? String(Number(value)) : value;
 }
 
-function changeKind(file: string | null, huhu: string | null, base: string | undefined): ConfigSyncPreview["rows"][number]["change"] {
+function changeKind(
+  file: string | null,
+  huhu: string | null,
+  base: string | undefined,
+): ConfigSyncPreview["rows"][number]["change"] {
   if (file === huhu) return "same";
   if (!base) return "unbound";
   if (base === fieldDigest(file)) return "huhu";
@@ -88,12 +107,14 @@ function changeKind(file: string | null, huhu: string | null, base: string | und
 }
 
 async function readSource(file: string) {
-  if (!path.isAbsolute(file) || file.startsWith("//") || file.startsWith("\\\\")) throw errors.invalidInput("请选择本机 OpenSSH 配置文件");
+  if (!path.isAbsolute(file) || file.startsWith("//") || file.startsWith("\\\\"))
+    throw errors.invalidInput("请选择本机 OpenSSH 配置文件");
   let handle;
   try {
     handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > MAX_SOURCE || stat.nlink !== 1) throw errors.invalidInput("SSH 配置需为 1 MiB 以内的普通文件");
+    if (!stat.isFile() || stat.size > MAX_SOURCE || stat.nlink !== 1)
+      throw errors.invalidInput("SSH 配置需为 1 MiB 以内的普通文件");
     const buffer = Buffer.alloc(MAX_SOURCE + 1);
     let offset = 0;
     while (offset < buffer.length) {
@@ -107,7 +128,8 @@ async function readSource(file: string) {
     if (text.includes("\0")) throw errors.invalidInput("SSH 配置包含无效字符");
     return { text, fingerprint: digest(bytes), mode: stat.mode & 0o777 };
   } catch (error) {
-    if (error instanceof Error && "code" in error && String(error.code).startsWith("E")) throw errors.invalidInput("无法读取 OpenSSH 配置");
+    if (error instanceof Error && "code" in error && String(error.code).startsWith("E"))
+      throw errors.invalidInput("无法读取 OpenSSH 配置");
     if (error instanceof TypeError) throw errors.invalidInput("SSH 配置需要 UTF-8 编码");
     throw error;
   } finally {
@@ -146,13 +168,32 @@ export class SshConfigSync {
       const file = fromFile(field, parsed.values.get(field)?.value);
       const huhu = working[field];
       const row = { field, file, huhu, change: changeKind(file, huhu, previous[field]) };
-      if (field === "ProxyJump" && host.viaShell) return { ...row, unavailable: "ViaShell 路由无法用 OpenSSH ProxyJump 表示" };
-      if (field !== "IdentityFile" || !identityState || identityState === "configured" || identityState === "unconfigured") return row;
-      if (restoreIdentity && file) return { ...row, huhuToFileUnavailable: "身份文件需要在本机重新配置，可采用配置文件中的路径" };
+      if (field === "ProxyJump" && host.viaShell)
+        return { ...row, unavailable: "ViaShell 路由无法用 OpenSSH ProxyJump 表示" };
+      if (
+        field !== "IdentityFile" ||
+        !identityState ||
+        identityState === "configured" ||
+        identityState === "unconfigured"
+      )
+        return row;
+      if (restoreIdentity && file)
+        return { ...row, huhuToFileUnavailable: "身份文件需要在本机重新配置，可采用配置文件中的路径" };
       return { ...row, unavailable: "无法读取本机身份文件引用，请先在主机编辑中重新配置" };
     });
     const comparison = digest(JSON.stringify(rows));
-    return { fingerprint, comparison, mode, parsed, directory, host, baseFile, previous, stateRevision: saved?.version ?? null, rows };
+    return {
+      fingerprint,
+      comparison,
+      mode,
+      parsed,
+      directory,
+      host,
+      baseFile,
+      previous,
+      stateRevision: saved?.version ?? null,
+      rows,
+    };
   }
 
   async preview(source: Source): Promise<ConfigSyncPreview> {
@@ -168,10 +209,17 @@ export class SshConfigSync {
 
   private async update(input: Apply, signal: AbortSignal) {
     const rec = await this.snapshot(input);
-    if (rec.fingerprint !== input.fingerprint || rec.comparison !== input.comparison || rec.host.revision !== input.hostRevision || rec.stateRevision !== input.stateRevision) throw errors.versionConflict(rec.fingerprint);
+    if (
+      rec.fingerprint !== input.fingerprint ||
+      rec.comparison !== input.comparison ||
+      rec.host.revision !== input.hostRevision ||
+      rec.stateRevision !== input.stateRevision
+    )
+      throw errors.versionConflict(rec.fingerprint);
     const row = rec.rows.find(({ field }) => field === input.field)!;
     if (row.unavailable) throw errors.invalidInput(row.unavailable);
-    if (row.huhuToFileUnavailable && input.direction !== "file-to-huhu") throw errors.invalidInput(row.huhuToFileUnavailable);
+    if (row.huhuToFileUnavailable && input.direction !== "file-to-huhu")
+      throw errors.invalidInput(row.huhuToFileUnavailable);
     const value = input.direction === "file-to-huhu" ? row.file : row.huhu;
     signal.throwIfAborted();
     if (row.file !== row.huhu) {
@@ -181,13 +229,27 @@ export class SshConfigSync {
     }
     signal.throwIfAborted();
     const fields = { ...rec.previous, [row.field]: fieldDigest(value) };
-    await this.files.write(rec.baseFile, Buffer.from(JSON.stringify({ format: 1, fields }) + "\n"), { expectedVersion: rec.stateRevision });
+    await this.files.write(rec.baseFile, Buffer.from(JSON.stringify({ format: 1, fields }) + "\n"), {
+      expectedVersion: rec.stateRevision,
+    });
     return this.preview(input);
   }
 
-  private async toHost(host: ManagedHost, directory: ManagedHost[], field: ConfigField, value: string | null, signal: AbortSignal) {
+  private async toHost(
+    host: ManagedHost,
+    directory: ManagedHost[],
+    field: ConfigField,
+    value: string | null,
+    signal: AbortSignal,
+  ) {
     const { id, revision, auth, authState, configured: _configured, keyId: _keyId, ...profile } = host;
-    const input: ConfigureHost = { ...profile, hostId: id, expectedRevision: revision, authKind: auth.kind, credentials: [] };
+    const input: ConfigureHost = {
+      ...profile,
+      hostId: id,
+      expectedRevision: revision,
+      authKind: auth.kind,
+      credentials: [],
+    };
     switch (field) {
       case "ProxyJump": {
         const matches = value ? directory.filter(({ name }) => name.toLowerCase() === value.toLowerCase()) : [];
@@ -200,7 +262,16 @@ export class SshConfigSync {
       case "IdentityFile":
         if (auth.kind !== "identity-file") throw errors.invalidInput("请先在主机编辑中选择本机身份文件认证");
         if (value && !path.isAbsolute(value)) throw errors.invalidInput("写入 Huhu 前，请把身份文件路径改为绝对路径");
-        input.credentials = [value ? { purpose: "identityFile", action: "replace", value, ...(authState.identityFile === "needs-reconfiguration" && { reconfigure: true as const }) } : { purpose: "identityFile", action: "clear" }];
+        input.credentials = [
+          value
+            ? {
+                purpose: "identityFile",
+                action: "replace",
+                value,
+                ...(authState.identityFile === "needs-reconfiguration" && { reconfigure: true as const }),
+              }
+            : { purpose: "identityFile", action: "clear" },
+        ];
         break;
       case "ServerAliveInterval":
         if (value === null) delete input.keepaliveIntervalSec;
@@ -214,8 +285,15 @@ export class SshConfigSync {
     await this.hosts.configure(input, signal);
   }
 
-  private async toFile(file: string, rec: Awaited<ReturnType<SshConfigSync["snapshot"]>>, field: ConfigField, value: string | null, signal: AbortSignal) {
-    if (field === "ProxyJump" && value && !aliasPattern.safeParse(value).success) throw errors.invalidInput("Huhu 跳板名称需要是有效的 OpenSSH 别名");
+  private async toFile(
+    file: string,
+    rec: Awaited<ReturnType<SshConfigSync["snapshot"]>>,
+    field: ConfigField,
+    value: string | null,
+    signal: AbortSignal,
+  ) {
+    if (field === "ProxyJump" && value && !aliasPattern.safeParse(value).success)
+      throw errors.invalidInput("Huhu 跳板名称需要是有效的 OpenSSH 别名");
     // Control bytes cannot be represented in an OpenSSH field value.
     // eslint-disable-next-line no-control-regex
     if (value && /[\x00-\x1f\x7f]/u.test(value)) throw errors.invalidInput("配置值包含无法保存的控制字符");
@@ -243,7 +321,13 @@ export class SshConfigSync {
   }
 }
 
-const descriptor = { plugin: "ssh", desktopOnly: true, exposable: false, defaultExposed: false, risk: "normal" } as const;
+const descriptor = {
+  plugin: "ssh",
+  desktopOnly: true,
+  exposable: false,
+  defaultExposed: false,
+  risk: "normal",
+} as const;
 export const sshConfigSyncDescriptors = {
   configSyncPreview: defineCapabilityDescriptor({
     ...descriptor,

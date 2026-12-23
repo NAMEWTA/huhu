@@ -28,7 +28,21 @@ import {
   type PlanSchedule,
   type PluginReasonCode,
 } from "@huhu/contracts";
-import { configurationFields, declaredFields, fieldError, fieldValueProblem, getField, isDeclaredActionField, isFieldPath, isReset, parameterLeaves, scheduleProblem, setField, triggerPaths, viewField } from "./policy-fields.js";
+import {
+  configurationFields,
+  declaredFields,
+  fieldError,
+  fieldValueProblem,
+  getField,
+  isDeclaredActionField,
+  isFieldPath,
+  isReset,
+  parameterLeaves,
+  scheduleProblem,
+  setField,
+  triggerPaths,
+  viewField,
+} from "./policy-fields.js";
 
 type FieldValue = PlanParams[string];
 type Permission = AutomationPolicyPrincipal["permissions"][number];
@@ -74,7 +88,9 @@ const reasonUnavailable = "当前状态不允许修改";
 export function planSourceAvailability(reason: PluginReasonCode | undefined): PlanAvailability {
   if (reason === undefined || reason === "awaiting-activation") return { state: "ready" };
   const diagnostic = PluginDiagnosticReasonCodeSchema.safeParse(reason);
-  return diagnostic.success ? { state: "blocked", reason: "plugin-disabled", sourceReason: diagnostic.data } : { state: "blocked", reason: "plugin-disabled" };
+  return diagnostic.success
+    ? { state: "blocked", reason: "plugin-disabled", sourceReason: diagnostic.data }
+    : { state: "blocked", reason: "plugin-disabled" };
 }
 
 function isVisible(principal: PolicyPrincipal, path: string): boolean {
@@ -84,7 +100,10 @@ function isVisible(principal: PolicyPrincipal, path: string): boolean {
 function allowsPluginSource(principal: PolicyPrincipal, matches: (pluginId: string) => boolean): boolean {
   const caller = principal.identity[1];
   const prefix = "plugin:";
-  return (!caller.startsWith(prefix) || matches(caller.slice(prefix.length))) && (!principal.actingPlugin || matches(principal.actingPlugin));
+  return (
+    (!caller.startsWith(prefix) || matches(caller.slice(prefix.length))) &&
+    (!principal.actingPlugin || matches(principal.actingPlugin))
+  );
 }
 
 export function canReadPlan(plan: Plan, principal: PolicyPrincipal, action?: ActionDefinition | null): boolean {
@@ -102,8 +121,17 @@ function canRead({ plan, principal, action }: PlanPolicyInput): boolean {
   return canReadPlan(plan, principal, action);
 }
 
-function hasWriteGrant(action: Pick<ActionDescriptor, "actionId" | "externalUse" | "workbenchUse">, principal: PolicyPrincipal, operation: Permission): boolean {
-  if (principal.vaultReadOnly || !principal.permissions.includes(operation) || (action.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && principal.actingPlugin)) return false;
+function hasWriteGrant(
+  action: Pick<ActionDescriptor, "actionId" | "externalUse" | "workbenchUse">,
+  principal: PolicyPrincipal,
+  operation: Permission,
+): boolean {
+  if (
+    principal.vaultReadOnly ||
+    !principal.permissions.includes(operation) ||
+    (action.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && principal.actingPlugin)
+  )
+    return false;
   switch (principal.identity[1]) {
     case "desktop":
       return true;
@@ -119,7 +147,12 @@ function hasWriteGrant(action: Pick<ActionDescriptor, "actionId" | "externalUse"
 }
 
 export function canReplayPlanMutation(input: PlanPolicyInput, operation: "createUser" | PlanOperation): boolean {
-  return canRead(input) && (allowsBuiltinRun(input, operation) || (hasWriteGrant(input.plan.actionSnapshot, input.principal, operation) && (!input.action || hasWriteGrant(input.action, input.principal, operation))));
+  return (
+    canRead(input) &&
+    (allowsBuiltinRun(input, operation) ||
+      (hasWriteGrant(input.plan.actionSnapshot, input.principal, operation) &&
+        (!input.action || hasWriteGrant(input.action, input.principal, operation))))
+  );
 }
 
 function allowsBuiltinRun({ plan, principal }: PlanPolicyInput, operation: "createUser" | PlanOperation): boolean {
@@ -135,19 +168,38 @@ function allowsBuiltinRun({ plan, principal }: PlanPolicyInput, operation: "crea
 }
 
 function activeDefinition({ plan, definition }: PlanPolicyInput): BuiltinPlanDefinition | null {
-  if (plan.managementKind !== "builtin" || definition?.definitionId !== plan.definitionId || definition.actionId !== plan.actionId || definition.version !== plan.definitionVersion) return null;
+  if (
+    plan.managementKind !== "builtin" ||
+    definition?.definitionId !== plan.definitionId ||
+    definition.actionId !== plan.actionId ||
+    definition.version !== plan.definitionVersion
+  )
+    return null;
   return definition;
 }
 
 function mayUseOperation(input: PlanPolicyInput, operation: PlanOperation): boolean {
   const { plan, action, principal, availability } = input;
-  if (!canRead(input) || plan.retiredAt || !(allowsBuiltinRun(input, operation) || hasWriteGrant(action ?? plan.actionSnapshot, principal, operation))) return false;
+  if (
+    !canRead(input) ||
+    plan.retiredAt ||
+    !(allowsBuiltinRun(input, operation) || hasWriteGrant(action ?? plan.actionSnapshot, principal, operation))
+  )
+    return false;
   if (action && action.actionId !== plan.actionId) return false;
   const actionOperations = (action ?? plan.actionSnapshot).operations ?? userOperations;
   if (operation !== "restoreDefaults" && !actionOperations.some((item) => item === operation)) return false;
   if (availability.state === "blocked" && ["read-only", "foreign-owner"].includes(availability.reason)) return false;
   if (plan.managementKind === "user" && operation === "delete") return true;
-  if (operation === "pause" && !action && plan.managementKind === "user" && plan.intent === "enabled" && availability.state === "blocked" && availability.reason === "plugin-disabled" && availability.sourceReason === "plugin-disabled") {
+  if (
+    operation === "pause" &&
+    !action &&
+    plan.managementKind === "user" &&
+    plan.intent === "enabled" &&
+    availability.state === "blocked" &&
+    availability.reason === "plugin-disabled" &&
+    availability.sourceReason === "plugin-disabled"
+  ) {
     return !principal.actingPlugin && ["desktop", "web"].includes(principal.identity[1]);
   }
   if (operation === "delete" || !action) return false;
@@ -156,7 +208,11 @@ function mayUseOperation(input: PlanPolicyInput, operation: PlanOperation): bool
     // A resume records the user's scheduling intent. The new terminal revision
     // stays blocked until it is approved, so there is no reason to approve the paused revision first.
     const resumeFixedTerminal = plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && operation === "resume";
-    if (availability.reason !== "needs-adjustment" || (!resumeFixedTerminal && !["update", "restoreDefaults", "pause"].includes(operation))) return false;
+    if (
+      availability.reason !== "needs-adjustment" ||
+      (!resumeFixedTerminal && !["update", "restoreDefaults", "pause"].includes(operation))
+    )
+      return false;
   }
   switch (operation) {
     case "pause":
@@ -189,8 +245,24 @@ function fieldWritable(input: PlanPolicyInput, field: PlanField, operation: "upd
 }
 
 /** A snapshot contains the action's public metadata and comes from its authenticated registry entry. */
-export function describeAction(action: ActionDefinition, pluginId: string, principal?: PolicyPrincipal): ActionDescriptor {
-  const { actionId, version, title, description, triggers, selectors, targetSelectorId, missed, externalUse, workbenchUse, operations } = action;
+export function describeAction(
+  action: ActionDefinition,
+  pluginId: string,
+  principal?: PolicyPrincipal,
+): ActionDescriptor {
+  const {
+    actionId,
+    version,
+    title,
+    description,
+    triggers,
+    selectors,
+    targetSelectorId,
+    missed,
+    externalUse,
+    workbenchUse,
+    operations,
+  } = action;
   return {
     actionId,
     version,
@@ -204,8 +276,12 @@ export function describeAction(action: ActionDefinition, pluginId: string, princ
     externalUse,
     workbenchUse,
     operations,
-    fields: [...declaredFields(action).values()].filter(({ path }) => !principal || isVisible(principal, path)).map(viewField),
-    userCreationAllowed: action.userCreation !== false && (!principal || (principal.permissions.includes("preview") && hasWriteGrant(action, principal, "createUser"))),
+    fields: [...declaredFields(action).values()]
+      .filter(({ path }) => !principal || isVisible(principal, path))
+      .map(viewField),
+    userCreationAllowed:
+      action.userCreation !== false &&
+      (!principal || (principal.permissions.includes("preview") && hasWriteGrant(action, principal, "createUser"))),
   };
 }
 
@@ -235,8 +311,12 @@ export function resolvePlanConfiguration(plan: Plan, action: ActionDefinition): 
     const values = configurationFields(plan, fields);
     if (
       parameterLeaves(plan.params, fields).some(([path]) => !fields.has(path)) ||
-      Object.entries(values).some(([path, value]) => !fields.has(path) || fieldValueProblem(fields.get(path)!, value)) ||
-      [...fields].some(([path, field]) => path.startsWith("params.") && field.required && !Object.hasOwn(values, path)) ||
+      Object.entries(values).some(
+        ([path, value]) => !fields.has(path) || fieldValueProblem(fields.get(path)!, value),
+      ) ||
+      [...fields].some(
+        ([path, field]) => path.startsWith("params.") && field.required && !Object.hasOwn(values, path),
+      ) ||
       scheduleProblem(plan.trigger, action).length
     )
       return null;
@@ -263,7 +343,10 @@ export function resolvePlanConfiguration(plan: Plan, action: ActionDefinition): 
   return { trigger: PlanScheduleSchema.parse(trigger), params };
 }
 
-function fieldsForDefinition(action: ActionDefinition, definition: BuiltinPlanDefinition | null): Map<string, PlanField> {
+function fieldsForDefinition(
+  action: ActionDefinition,
+  definition: BuiltinPlanDefinition | null,
+): Map<string, PlanField> {
   const fields = declaredFields(action);
   for (const [path, choices] of Object.entries(definition?.overrideChoices ?? {})) {
     const field = fields.get(path);
@@ -272,13 +355,22 @@ function fieldsForDefinition(action: ActionDefinition, definition: BuiltinPlanDe
   return fields;
 }
 
-export function computePolicy(plan: Plan, action: ActionDefinition | null, definition: BuiltinPlanDefinition | null, principal: PolicyPrincipal, availability: PlanAvailability): PlanFieldPolicy {
+export function computePolicy(
+  plan: Plan,
+  action: ActionDefinition | null,
+  definition: BuiltinPlanDefinition | null,
+  principal: PolicyPrincipal,
+  availability: PlanAvailability,
+): PlanFieldPolicy {
   const policy: PlanFieldPolicy = { editableFields: [], fixedFields: [], fieldValues: {}, allowedOperations: [] };
   const input = { plan, action, definition, principal, availability };
   if (!canRead(input)) return policy;
   const currentAction = action?.actionId === plan.actionId ? action : null;
-  const fields = currentAction ? fieldsForDefinition(currentAction, activeDefinition(input)) : new Map<string, PlanField>();
-  const fixedDefinitions = plan.managementKind === "builtin" ? (activeDefinition(input) ?? plan.definitionSnapshot).fixed : {};
+  const fields = currentAction
+    ? fieldsForDefinition(currentAction, activeDefinition(input))
+    : new Map<string, PlanField>();
+  const fixedDefinitions =
+    plan.managementKind === "builtin" ? (activeDefinition(input) ?? plan.definitionSnapshot).fixed : {};
   const fieldsByPath = new Map(plan.actionSnapshot.fields.map((field) => [field.path, field]));
   for (const [path, field] of fields) {
     const view = viewField(field);
@@ -296,15 +388,28 @@ export function computePolicy(plan: Plan, action: ActionDefinition | null, defin
     if (!isVisible(principal, path)) continue;
     const field = fields.get(path);
     const hasOverride = plan.managementKind === "builtin" && Object.hasOwn(plan.overrides, path);
-    const safeValue = viewValue(hasOverride && (!field || !activeDefinition(input)?.overridable.includes(path)) ? plan.overrides[path] : values[path], view);
+    const safeValue = viewValue(
+      hasOverride && (!field || !activeDefinition(input)?.overridable.includes(path))
+        ? plan.overrides[path]
+        : values[path],
+      view,
+    );
     if (field && fieldWritable(input, field, "update")) {
       policy.editableFields.push(view);
       if (values[path] !== undefined) {
-        const source = plan.managementKind === "user" ? "user" : Object.hasOwn(plan.overrides, path) ? "override" : "default";
+        const source =
+          plan.managementKind === "user" ? "user" : Object.hasOwn(plan.overrides, path) ? "override" : "default";
         policy.fieldValues[path] = { safeValue, source };
       }
     } else if (values[path] !== undefined || path.startsWith("params.")) {
-      const reason = fixedDefinitions[path]?.reason ?? field?.fixedReason ?? (principal.writableFields?.has(path) === false ? reasonForbidden : plan.managementKind === "builtin" || path === "trigger.kind" ? reasonFixed : reasonUnavailable);
+      const reason =
+        fixedDefinitions[path]?.reason ??
+        field?.fixedReason ??
+        (principal.writableFields?.has(path) === false
+          ? reasonForbidden
+          : plan.managementKind === "builtin" || path === "trigger.kind"
+            ? reasonFixed
+            : reasonUnavailable);
       policy.fixedFields.push({ path, safeValue, reason });
     }
   }
@@ -324,9 +429,16 @@ function restorableFields(input: PlanPolicyInput, fields: ReadonlyMap<string, Pl
 
 function canRemoveOverride(input: PlanPolicyInput, fields: ReadonlyMap<string, PlanField>, path: string): boolean {
   if (input.plan.managementKind !== "builtin" || !Object.hasOwn(input.plan.overrides, path)) return false;
-  if (!isVisible(input.principal, path) || input.principal.writableFields?.has(path) === false || !mayUseOperation(input, "restoreDefaults")) return false;
+  if (
+    !isVisible(input.principal, path) ||
+    input.principal.writableFields?.has(path) === false ||
+    !mayUseOperation(input, "restoreDefaults")
+  )
+    return false;
   const field = fields.get(path);
-  return !field || !activeDefinition(input)?.overridable.includes(path) || fieldWritable(input, field, "restoreDefaults");
+  return (
+    !field || !activeDefinition(input)?.overridable.includes(path) || fieldWritable(input, field, "restoreDefaults")
+  );
 }
 
 function verifyWrite(input: PlanPolicyInput, request: { planId: string; expectedRevision: string }): Validation<void> {
@@ -336,20 +448,39 @@ function verifyWrite(input: PlanPolicyInput, request: { planId: string; expected
     return reject({ kind: "read-only" });
   }
   if (plan.retiredAt) return reject({ kind: "unavailable" });
-  if (request.expectedRevision !== plan.revision) return reject({ kind: "revision-conflict", currentRevision: plan.revision });
+  if (request.expectedRevision !== plan.revision)
+    return reject({ kind: "revision-conflict", currentRevision: plan.revision });
   return accept(undefined);
 }
 
 /** A service checks successful intent replays before invoking this current-revision guard. */
-export function validatePlanOperation(input: PlanPolicyInput, operation: Exclude<PlanOperation, "update" | "restoreDefaults">, raw: unknown): Validation<void> {
+export function validatePlanOperation(
+  input: PlanPolicyInput,
+  operation: Exclude<PlanOperation, "update" | "restoreDefaults">,
+  raw: unknown,
+): Validation<void> {
   const request = PlanOperationInputSchema.safeParse(raw);
   if (!request.success) return reject({ kind: "invalid" });
   const access = verifyWrite(input, request.data);
   if (!access.ok) return access;
-  return computePolicy(input.plan, input.action, input.definition, input.principal, input.availability).allowedOperations.includes(operation) ? accept(undefined) : reject({ kind: "forbidden" });
+  return computePolicy(
+    input.plan,
+    input.action,
+    input.definition,
+    input.principal,
+    input.availability,
+  ).allowedOperations.includes(operation)
+    ? accept(undefined)
+    : reject({ kind: "forbidden" });
 }
 
-async function objectProblem(action: ActionDefinition, principal: PolicyPrincipal, selectorId: string, verifyObject: VerifyPlanObject, value: FieldValue): Promise<PlanFieldError["reason"] | undefined> {
+async function objectProblem(
+  action: ActionDefinition,
+  principal: PolicyPrincipal,
+  selectorId: string,
+  verifyObject: VerifyPlanObject,
+  value: FieldValue,
+): Promise<PlanFieldError["reason"] | undefined> {
   const object = AutomationObjectRefSchema.safeParse(value);
   const selector = action.selectors.find((entry) => entry.selectorId === selectorId);
   if (!object.success || object.data.kind !== selector?.kind) return "invalid";
@@ -357,22 +488,48 @@ async function objectProblem(action: ActionDefinition, principal: PolicyPrincipa
   return verdict === "allowed" ? undefined : verdict;
 }
 
-async function checkField(action: ActionDefinition, principal: PolicyPrincipal, field: PlanField, value: FieldValue, verifyObject: VerifyPlanObject): Promise<PlanFieldError | undefined> {
-  const problem = fieldValueProblem(field, value) ?? (field.kind === "object" && value !== null ? await objectProblem(action, principal, field.selectorId, verifyObject, value) : undefined);
+async function checkField(
+  action: ActionDefinition,
+  principal: PolicyPrincipal,
+  field: PlanField,
+  value: FieldValue,
+  verifyObject: VerifyPlanObject,
+): Promise<PlanFieldError | undefined> {
+  const problem =
+    fieldValueProblem(field, value) ??
+    (field.kind === "object" && value !== null
+      ? await objectProblem(action, principal, field.selectorId, verifyObject, value)
+      : undefined);
   return problem ? fieldError(field.path, problem) : undefined;
 }
 
-function patchFieldProblem(input: PlanPolicyInput, fields: ReadonlyMap<string, PlanField>, path: string, operation: "update" | "restoreDefaults"): PlanFieldError | undefined {
+function patchFieldProblem(
+  input: PlanPolicyInput,
+  fields: ReadonlyMap<string, PlanField>,
+  path: string,
+  operation: "update" | "restoreDefaults",
+): PlanFieldError | undefined {
   if (!isFieldPath(path)) return fieldError(path, "unknown");
   if (!isVisible(input.principal, path)) return fieldError(path, "forbidden");
   const field = fields.get(path);
   const root = path.split(".")[0]!;
   if (Object.hasOwn(immutableReasons, root) && Object.hasOwn(input.plan, root)) return fieldError(path, "fixed");
   if (!field) return fieldError(path, "unknown");
-  if (field.fixedReason && operation === "update" && input.plan.managementKind === "user" && input.confirmedFields?.has(path)) {
-    return mayUseOperation(input, operation) && input.principal.writableFields?.has(path) !== false ? undefined : fieldError(path, "forbidden");
+  if (
+    field.fixedReason &&
+    operation === "update" &&
+    input.plan.managementKind === "user" &&
+    input.confirmedFields?.has(path)
+  ) {
+    return mayUseOperation(input, operation) && input.principal.writableFields?.has(path) !== false
+      ? undefined
+      : fieldError(path, "forbidden");
   }
-  if (field.fixedReason || (path === "trigger.kind" && input.action?.triggers.length === 1) || (input.plan.managementKind === "builtin" && !activeDefinition(input)?.overridable.includes(path))) {
+  if (
+    field.fixedReason ||
+    (path === "trigger.kind" && input.action?.triggers.length === 1) ||
+    (input.plan.managementKind === "builtin" && !activeDefinition(input)?.overridable.includes(path))
+  ) {
     return fieldError(path, "fixed");
   }
   if (!fieldWritable(input, field, operation)) return fieldError(path, "forbidden");
@@ -386,7 +543,9 @@ function daysPath(frequency: FieldValue | undefined): string | undefined {
 }
 
 function applicableTriggerPaths(kind: PlanSchedule["kind"], frequency: FieldValue | undefined): readonly string[] {
-  return triggerPaths(kind).filter((path) => !["trigger.weekdays", "trigger.dayOfMonth"].includes(path) || path === daysPath(frequency));
+  return triggerPaths(kind).filter(
+    (path) => !["trigger.weekdays", "trigger.dayOfMonth"].includes(path) || path === daysPath(frequency),
+  );
 }
 
 function assembleConfiguration(
@@ -411,9 +570,12 @@ function assembleConfiguration(
     if (applicablePaths.includes(path)) trigger[path.slice("trigger.".length)] = value;
   }
   for (const [path, value] of Object.entries(writeSet)) {
-    if (path.startsWith("trigger.") && !isReset(value) && !applicablePaths.includes(path)) problems.push(fieldError(path, "invalid"));
+    if (path.startsWith("trigger.") && !isReset(value) && !applicablePaths.includes(path))
+      problems.push(fieldError(path, "invalid"));
   }
-  const previousPaths = currentKind.success ? applicableTriggerPaths(currentKind.data, previous["trigger.frequency"]) : [];
+  const previousPaths = currentKind.success
+    ? applicableTriggerPaths(currentKind.data, previous["trigger.frequency"])
+    : [];
   for (const path of previousPaths) {
     if (applicablePaths.includes(path) || !fields.has(path) || !Object.hasOwn(previous, path)) continue;
     const problem = patchFieldProblem(input, fields, path, operation);
@@ -424,7 +586,12 @@ function assembleConfiguration(
   return accept({ trigger: PlanScheduleSchema.parse(trigger), params });
 }
 
-async function prepareUpdate(input: PlanPolicyInput, patch: PlanParams, operation: "update" | "restoreDefaults", verifyObject: VerifyPlanObject): Promise<Validation<PreparedUpdate>> {
+async function prepareUpdate(
+  input: PlanPolicyInput,
+  patch: PlanParams,
+  operation: "update" | "restoreDefaults",
+  verifyObject: VerifyPlanObject,
+): Promise<Validation<PreparedUpdate>> {
   const action = input.action;
   if (!action || action.actionId !== input.plan.actionId) return reject({ kind: "unavailable" });
   if (!mayUseOperation(input, operation)) return reject({ kind: "forbidden" });
@@ -483,7 +650,11 @@ async function prepareUpdate(input: PlanPolicyInput, patch: PlanParams, operatio
   return accept({ writeSet: patch, configuration: configuration.value, overrides });
 }
 
-export async function validatePlanUpdate(input: PlanPolicyInput, raw: unknown, verifyObject: VerifyPlanObject): Promise<Validation<PreparedUpdate>> {
+export async function validatePlanUpdate(
+  input: PlanPolicyInput,
+  raw: unknown,
+  verifyObject: VerifyPlanObject,
+): Promise<Validation<PreparedUpdate>> {
   const request = PlanUpdateInputSchema.safeParse(raw);
   if (!request.success) return reject({ kind: "invalid" });
   const access = verifyWrite(input, request.data);
@@ -491,13 +662,23 @@ export async function validatePlanUpdate(input: PlanPolicyInput, raw: unknown, v
   return prepareUpdate(input, request.data.patch, "update", verifyObject);
 }
 
-export async function validatePlanRestoreDefaults(input: PlanPolicyInput, raw: unknown, verifyObject: VerifyPlanObject): Promise<Validation<PreparedUpdate>> {
+export async function validatePlanRestoreDefaults(
+  input: PlanPolicyInput,
+  raw: unknown,
+  verifyObject: VerifyPlanObject,
+): Promise<Validation<PreparedUpdate>> {
   const request = PlanRestoreDefaultsInputSchema.safeParse(raw);
   if (!request.success) return reject({ kind: "invalid" });
   const access = verifyWrite(input, request.data);
   if (!access.ok) return access;
-  const fields = request.data.fields ?? restorableFields(input, input.action ? declaredFields(input.action) : new Map());
-  return prepareUpdate(input, Object.fromEntries(fields.map((path) => [path, { reset: true }])), "restoreDefaults", verifyObject);
+  const fields =
+    request.data.fields ?? restorableFields(input, input.action ? declaredFields(input.action) : new Map());
+  return prepareUpdate(
+    input,
+    Object.fromEntries(fields.map((path) => [path, { reset: true }])),
+    "restoreDefaults",
+    verifyObject,
+  );
 }
 
 export async function validatePlanDraft(
@@ -516,7 +697,9 @@ export async function validatePlanDraft(
     action.userCreation === false ||
     !allowsPluginSource(principal, (pluginId) => action.actionId.startsWith(`${pluginId}.`)) ||
     (operation === "createUser" && !hasWriteGrant(action, principal, operation)) ||
-    (operation === "preview" && ["cli", "http", "mcp"].includes(principal.identity[1]) && action.externalUse === "none") ||
+    (operation === "preview" &&
+      ["cli", "http", "mcp"].includes(principal.identity[1]) &&
+      action.externalUse === "none") ||
     (principal.identity[1] === "web" && action.workbenchUse === "desktop")
   )
     return reject({ kind: "forbidden" });
@@ -534,7 +717,10 @@ export async function validatePlanDraft(
   for (const [path, field] of fields) {
     const value = Object.hasOwn(values, path) ? values[path] : field.defaultValue;
     if (path.startsWith("params.") && value !== undefined) {
-      if (Object.hasOwn(values, path) && (!isVisible(principal, path) || principal.writableFields?.has(path) === false)) {
+      if (
+        Object.hasOwn(values, path) &&
+        (!isVisible(principal, path) || principal.writableFields?.has(path) === false)
+      ) {
         problems.push(fieldError(path, "forbidden"));
         continue;
       }
@@ -561,7 +747,8 @@ export function actionRegistrationProblems(action: ActionDefinition, pluginId: s
   }
   for (const field of action.fields) {
     if (!isDeclaredActionField(action, field)) problems.push(fieldError(field.path, "unknown"));
-    if (field.kind === "enum" && field.choices.some(({ value }) => isReset(value))) problems.push(fieldError(field.path, "invalid"));
+    if (field.kind === "enum" && field.choices.some(({ value }) => isReset(value)))
+      problems.push(fieldError(field.path, "invalid"));
     if (field.defaultValue !== undefined) {
       const problem = fieldValueProblem(field, field.defaultValue);
       if (problem) problems.push(fieldError(field.path, problem));
@@ -570,7 +757,11 @@ export function actionRegistrationProblems(action: ActionDefinition, pluginId: s
   return problems;
 }
 
-export function builtinRegistrationProblems(definition: BuiltinPlanDefinition, action: ActionDefinition, pluginId: string): PlanFieldError[] {
+export function builtinRegistrationProblems(
+  definition: BuiltinPlanDefinition,
+  action: ActionDefinition,
+  pluginId: string,
+): PlanFieldError[] {
   const problems = scheduleProblem(definition.defaults.trigger, action);
   if (!definition.definitionId.startsWith(`${pluginId}.`) || definition.definitionId.length === pluginId.length + 1) {
     problems.push(fieldError("definitionId", "not-owned"));
@@ -579,7 +770,12 @@ export function builtinRegistrationProblems(definition: BuiltinPlanDefinition, a
   const base = declaredFields(action);
   for (const [path, choices] of Object.entries(definition.overrideChoices ?? {})) {
     const field = base.get(path);
-    if (!field || field.kind === "object" || choices.some(({ value }) => isReset(value) || fieldValueProblem(field, value))) problems.push(fieldError(path, "invalid"));
+    if (
+      !field ||
+      field.kind === "object" ||
+      choices.some(({ value }) => isReset(value) || fieldValueProblem(field, value))
+    )
+      problems.push(fieldError(path, "invalid"));
   }
   const fields = fieldsForDefinition(action, definition);
   const values = presetFields(definition, fields);
@@ -593,7 +789,8 @@ export function builtinRegistrationProblems(definition: BuiltinPlanDefinition, a
     if (problem) problems.push(fieldError(path, problem));
   }
   for (const [path, field] of fields) {
-    if (path.startsWith("params.") && field.required && !Object.hasOwn(values, path)) problems.push(fieldError(path, "invalid"));
+    if (path.startsWith("params.") && field.required && !Object.hasOwn(values, path))
+      problems.push(fieldError(path, "invalid"));
   }
   for (const path of definition.overridable) {
     const field = fields.get(path);

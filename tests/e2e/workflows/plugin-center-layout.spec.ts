@@ -14,18 +14,35 @@ async function expectCompleteActions(header: Locator, names: string[], singleRow
         const firstRect = first.getBoundingClientRect();
         return elements.every((button) => {
           const rect = button.getBoundingClientRect();
-          const label = Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          const label = Array.from(button.childNodes).find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+          );
           if (!label || rect.width <= 2 || rect.height <= 2) return false;
           const range = document.createRange();
           range.selectNodeContents(label);
           const text = range.getBoundingClientRect();
-          if (!text.width || !text.height || text.left < rect.left || text.right > rect.right || text.top < rect.top || text.bottom > rect.bottom) return false;
-          if (rect.left < Math.max(0, view.left, head.left) || rect.right > Math.min(innerWidth, view.right, head.right) || rect.top < Math.max(0, view.top, head.top) || rect.bottom > Math.min(innerHeight, view.bottom, head.bottom))
+          if (
+            !text.width ||
+            !text.height ||
+            text.left < rect.left ||
+            text.right > rect.right ||
+            text.top < rect.top ||
+            text.bottom > rect.bottom
+          )
+            return false;
+          if (
+            rect.left < Math.max(0, view.left, head.left) ||
+            rect.right > Math.min(innerWidth, view.right, head.right) ||
+            rect.top < Math.max(0, view.top, head.top) ||
+            rect.bottom > Math.min(innerHeight, view.bottom, head.bottom)
+          )
             return false;
           if (oneRow && Math.abs(rect.top + rect.bottom - (firstRect.top + firstRect.bottom)) > 2) return false;
           // Hit-test both ends inside the rounded border as well as the label itself.
           const midY = (rect.top + rect.bottom) / 2;
-          return [rect.left + 2, (text.left + text.right) / 2, rect.right - 2].every((x) => button.contains(document.elementFromPoint(x, midY)));
+          return [rect.left + 2, (text.left + text.right) / 2, rect.right - 2].every((x) =>
+            button.contains(document.elementFromPoint(x, midY)),
+          );
         });
       }, singleRow),
     )
@@ -61,7 +78,18 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
         await expect(page.locator("html")).toHaveAttribute("data-density", appliedDensity);
         await rail.getByRole("button", { name: "插件中心", exact: true }).click();
         await expect(center.getByTestId("plugin-detail")).toBeVisible();
-        await expect(center.getByTestId("plugin-row")).toHaveText(["任务", "知识库", "账本", "邮件", "保险箱", "HomeCLI", "自动化", "版本与同步", "远程连接", "MCP 管理"]);
+        await expect(center.getByTestId("plugin-row")).toHaveText([
+          "任务",
+          "知识库",
+          "账本",
+          "邮件",
+          "保险箱",
+          "HomeCLI",
+          "自动化",
+          "版本与同步",
+          "远程连接",
+          "MCP 管理",
+        ]);
         await expectCompleteActions(header, actions, true);
       }
     }
@@ -84,7 +112,11 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
     await expect(drawer.getByRole("switch").nth(5)).toBeInViewport({ ratio: 1 });
     await drawer.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
     await expect(drawer).toBeHidden();
-    await expect(center.getByTestId("plugin-detail").filter({ has: page.getByRole("heading", { name: "任务", level: 2, exact: true }) })).toBeVisible();
+    await expect(
+      center
+        .getByTestId("plugin-detail")
+        .filter({ has: page.getByRole("heading", { name: "任务", level: 2, exact: true }) }),
+    ).toBeVisible();
     await expectCompleteActions(header, actions, false);
     await header.getByRole("button", { name: "发现插件" }).click();
     await expect(tabs.getByRole("tab", { name: "发现插件" })).toHaveAttribute("aria-selected", "true");
@@ -126,7 +158,9 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await expect(search).toHaveValue("");
     const rowSwitch = center.getByRole("switch", { name: "启用任务", exact: true });
     await expect(rowSwitch).not.toBeChecked();
-    const selected = center.getByRole("tabpanel", { name: "全部", exact: true }).locator('[data-testid="plugin-row"][aria-current="true"]');
+    const selected = center
+      .getByRole("tabpanel", { name: "全部", exact: true })
+      .locator('[data-testid="plugin-row"][aria-current="true"]');
     const selectedId = await selected.getAttribute("data-plugin");
     await rowSwitch.press("Space");
     await expect(rowSwitch).toBeChecked();
@@ -134,7 +168,10 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await rowSwitch.click();
     await expect(rowSwitch).not.toBeChecked();
     await center.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
-    const toggle = center.locator('[data-pane="plugin:tasks"][data-layer="active"]').getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
+    const toggle = center
+      .locator('[data-pane="plugin:tasks"][data-layer="active"]')
+      .getByTestId("plugin-detail")
+      .getByRole("switch", { name: "在此资料库启用" });
     await expect(toggle).not.toBeChecked();
     await toggle.press("Space");
     await expect(toggle).toBeChecked();

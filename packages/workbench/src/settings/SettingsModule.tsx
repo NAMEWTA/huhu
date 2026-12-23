@@ -1,4 +1,15 @@
-import { SettingsGroup, SettingsRow, Button, Combobox, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  SettingsGroup,
+  SettingsRow,
+  Button,
+  Combobox,
+  ChoiceSwitch,
+  CrossfadeSwitch,
+  PageHead,
+  Select,
+  appearanceController,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import "./settings.css";
 import { RangeField } from "./RangeField.js";
 import { SettingsSchema, type AppearanceDensity, type Settings } from "@huhu/contracts";
@@ -20,7 +31,10 @@ export interface SettingsData {
   densitySave: DensitySave | null;
 }
 type AppearanceRange = "fontSize" | "navWidth";
-type DensitySave = { phase: "pending"; value: AppearanceDensity } | { phase: "saved" } | { phase: "error"; message: string };
+type DensitySave =
+  | { phase: "pending"; value: AppearanceDensity }
+  | { phase: "saved" }
+  | { phase: "error"; message: string };
 
 interface SettingsWrites {
   latest: number;
@@ -120,7 +134,8 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
       } catch (e) {
         errorMessage = e instanceof Error ? e.message : String(e);
       }
-      if (density !== undefined) writes.densityResult = errorMessage === null ? { phase: "saved" } : { phase: "error", message: errorMessage };
+      if (density !== undefined)
+        writes.densityResult = errorMessage === null ? { phase: "saved" } : { phase: "error", message: errorMessage };
 
       const saved = writes.saved;
       if (request === writes.latest) {
@@ -144,7 +159,10 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
         writes.densityResult = null;
       }
       if (errorMessage === null && saved) {
-        refresh = invalidateForEvent(qc, engine.vaultId, { type: "entity.changed", payload: { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" } }).then(() => {
+        refresh = invalidateForEvent(qc, engine.vaultId, {
+          type: "entity.changed",
+          payload: { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" },
+        }).then(() => {
           if (view.active && zoneChanged) feedback(`全局时区已设为 ${saved.dateTime.zone}，规则预览与账本归集已重算`);
         });
       }
@@ -169,21 +187,39 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
                 placeholder="查找设置…"
                 emptyText="没有匹配的设置页"
                 value=""
-                options={pages.map(({ id, title, plugin }) => ({ value: id, label: title, hint: plugin === "kernel" ? "系统" : "插件" }))}
+                options={pages.map(({ id, title, plugin }) => ({
+                  value: id,
+                  label: title,
+                  hint: plugin === "kernel" ? "系统" : "插件",
+                }))}
                 onChange={onSection}
               />
             </div>
           }
         />
-        <div ref={content} role="region" aria-label={`${page?.title ?? "设置"}内容`} tabIndex={0} className="hu-scroll hu-page-gutter shell-settings-content">
+        <div
+          ref={content}
+          role="region"
+          aria-label={`${page?.title ?? "设置"}内容`}
+          tabIndex={0}
+          className="hu-scroll hu-page-gutter shell-settings-content"
+        >
           {!page && <p role="status">当前设置页不可用，请选择其他设置。</p>}
           {error ? (
             <div role="alert" className="hu-field-error">
               {error}
             </div>
           ) : null}
-          <SettingsDataContext.Provider value={{ s, update, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave }}>
-            <CrossfadeSwitch activeKey={page?.id ?? null} paneClassName="hu-stack" panes={pages.filter(({ id }) => visited.has(id)).map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))} />
+          <SettingsDataContext.Provider
+            value={{ s, update, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave }}
+          >
+            <CrossfadeSwitch
+              activeKey={page?.id ?? null}
+              paneClassName="hu-stack"
+              panes={pages
+                .filter(({ id }) => visited.has(id))
+                .map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))}
+            />
           </SettingsDataContext.Provider>
         </div>
       </div>
@@ -211,7 +247,11 @@ export function EditorPage() {
     <div data-testid="settings-editor">
       <SettingsGroup title="阅读与编辑">
         <SettingsRow title={<label htmlFor="knowledge-editor-language">知识库编辑器语言</label>}>
-          <Select id="knowledge-editor-language" value={e.knowledgeLocale} onChange={(ev) => void set({ knowledgeLocale: ev.target.value })}>
+          <Select
+            id="knowledge-editor-language"
+            value={e.knowledgeLocale}
+            onChange={(ev) => void set({ knowledgeLocale: ev.target.value })}
+          >
             <option value="zh-Hans" lang="zh-Hans">
               简体中文
             </option>
@@ -221,10 +261,20 @@ export function EditorPage() {
           </Select>
         </SettingsRow>
         <SettingsRow title={t.settings.editorFontSize} description="同步到 Markdown 编辑与阅读区域。">
-          <RangeField label={t.settings.editorFontSize} value={e.fontSize} min={14} max={20} onCommit={(n) => set({ fontSize: n })} />
+          <RangeField
+            label={t.settings.editorFontSize}
+            value={e.fontSize}
+            min={14}
+            max={20}
+            onCommit={(n) => set({ fontSize: n })}
+          />
         </SettingsRow>
         <SettingsRow title={t.settings.editorLineHeight} description="调整阅读节奏。">
-          <Select aria-label={t.settings.editorLineHeight} value={String(e.lineHeight)} onChange={(ev) => void set({ lineHeight: Number(ev.target.value) })}>
+          <Select
+            aria-label={t.settings.editorLineHeight}
+            value={String(e.lineHeight)}
+            onChange={(ev) => void set({ lineHeight: Number(ev.target.value) })}
+          >
             {[1.5, 1.65, 1.8, 2].map((v) => (
               <option key={v} value={String(v)}>
                 {v.toFixed(v === 1.65 ? 2 : 1)}
@@ -233,7 +283,11 @@ export function EditorPage() {
           </Select>
         </SettingsRow>
         <SettingsRow title={t.settings.editorWidth} description="阅读区域的最大宽度。">
-          <Select aria-label={t.settings.editorWidth} value={e.readableWidth} onChange={(ev) => void set({ readableWidth: ev.target.value })}>
+          <Select
+            aria-label={t.settings.editorWidth}
+            value={e.readableWidth}
+            onChange={(ev) => void set({ readableWidth: ev.target.value })}
+          >
             <option value="680">680</option>
             <option value="760">760</option>
             <option value="880">880</option>
@@ -244,14 +298,22 @@ export function EditorPage() {
           <ChoiceSwitch checked={e.autosave} onChange={(v) => set({ autosave: v })} label={t.settings.autosave} />
         </SettingsRow>
         <SettingsRow title={t.settings.lineNumbers} description="只影响 Markdown 源码视图。">
-          <ChoiceSwitch checked={e.lineNumbers} onChange={(v) => set({ lineNumbers: v })} label={t.settings.lineNumbers} />
+          <ChoiceSwitch
+            checked={e.lineNumbers}
+            onChange={(v) => set({ lineNumbers: v })}
+            label={t.settings.lineNumbers}
+          />
         </SettingsRow>
         <SettingsRow title={t.settings.spellcheck} description="使用浏览器当前语言的拼写检查。">
           <ChoiceSwitch checked={e.spellcheck} onChange={(v) => set({ spellcheck: v })} label={t.settings.spellcheck} />
         </SettingsRow>
         {typeof window !== "undefined" && "huhuHost" in window ? (
           <SettingsRow title={t.settings.linkPreviews} description={t.settings.linkPreviewsNote}>
-            <ChoiceSwitch checked={e.linkPreviews} onChange={(v) => set({ linkPreviews: v })} label={t.settings.linkPreviews} />
+            <ChoiceSwitch
+              checked={e.linkPreviews}
+              onChange={(v) => set({ linkPreviews: v })}
+              label={t.settings.linkPreviews}
+            />
           </SettingsRow>
         ) : null}
         <div className="row">
@@ -279,7 +341,9 @@ export function DateTimePage() {
   };
   const today = (z: string) => {
     try {
-      return new Intl.DateTimeFormat("zh-CN", { timeZone: z, dateStyle: "full", timeStyle: "medium" }).format(new Date());
+      return new Intl.DateTimeFormat("zh-CN", { timeZone: z, dateStyle: "full", timeStyle: "medium" }).format(
+        new Date(),
+      );
     } catch {
       return "";
     }
@@ -289,7 +353,13 @@ export function DateTimePage() {
       <SettingsGroup title="工作台全局时区">
         <SettingsRow title={<label htmlFor={zoneId}>{t.settings.zone}</label>}>
           <div className="row">
-            <Select id={zoneId} data-testid="settings-zone" value={s.dateTime.zone} disabled={pending} onChange={(event) => void changeZone(event.currentTarget.value)}>
+            <Select
+              id={zoneId}
+              data-testid="settings-zone"
+              value={s.dateTime.zone}
+              disabled={pending}
+              onChange={(event) => void changeZone(event.currentTarget.value)}
+            >
               {list.map((zone) => (
                 <option key={zone} value={zone}>
                   {zone}

@@ -1,32 +1,24 @@
 import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
-import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { formatVaultInstant, controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
-import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { damagedSafeMessage, useSafeStatus, type Session } from "./useSafeStatus.js";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  controlMotion,
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  PageHead,
+  useCrossfadePaneActive,
+} from "@huhu/ui";
+import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { PersonalWorkspace } from "./PersonalWorkspace.js";
 import { t } from "./i18n.js";
 
-interface Status {
-  initialized: boolean;
-  locked: boolean;
-  corrupt: boolean;
-  cooldownSeconds: number;
-  autoLockMinutes: number;
-  lockOnLeave: boolean;
-  instanceId: string;
-  generation: number;
-}
-type Session = Pick<Status, "instanceId" | "generation">;
-
-// Lock requests outlive the exit layer. Reopening must still reject the old status cache until the session changes.
-type LeaveLock = { session: Session; result: Promise<string | null> };
-const leaveLocks = new WeakMap<ReturnType<typeof useEngine>, LeaveLock>();
-
-function invalidates(session: Session, locked: Session): boolean {
-  return session.instanceId === locked.instanceId && session.generation <= locked.generation;
-}
 interface AuditRow {
   at: string;
   action: string;
@@ -61,78 +53,46 @@ const ACTION_TEXT: Record<string, string> = {
 /** 保险箱条目、账号和访问记录。锁定策略与主密码在设置页。 */
 export function SafeModule(props: ModuleProps) {
   const engine = useEngine();
-  return <SafeWorkspace key={`${engine.vaultId}:${engine.endpoint.baseUrl}`} {...props} />;
+  return <SafeWorkspace key={engine.connectionGeneration} {...props} />;
 }
 
 function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
-  const qc = useQueryClient();
-  const status = useCapability<Status>("safe.status", {});
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+  const {
+    status,
+    refresh,
+    reread,
+    locked,
+    unlocked,
+    unlockGeneration,
+    awaitingStatus,
+    setLastLock,
+    lock,
+    lockSession,
+  } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
-  const [lastLock, setLastLock] = useState<Session | null>(null);
-  const [locking, setLocking] = useState(false);
-  const [leaveFailure, setLeaveFailure] = useState<{ lock: LeaveLock; message: string }>();
-  useEngineEvents((event) => {
-    if (event.type !== "safe.locked" || event.vaultId !== engine.vaultId || !status.data) return;
-    const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
-    if (lock.success && invalidates(status.data, lock.data)) setLastLock(lock.data);
-  });
-  const locked = !status.data || status.data.locked || (lastLock !== null && invalidates(status.data, lastLock));
-  const unlockedNow = !!status.data?.initialized && !locked;
-  const leaveSession = unlockedNow && status.data?.lockOnLeave ? status.data : null;
-  const priorLeaveLock = leaveLocks.get(engine);
-  const leaveLock = unlockedNow && status.data && priorLeaveLock && invalidates(status.data, priorLeaveLock.session) ? priorLeaveLock : undefined;
-  const leaving = !active && leaveSession !== null;
-  const leaveError = leaveFailure && leaveFailure.lock === leaveLock ? leaveFailure.message : undefined;
-  // 事件流断开时仍定期读取真实锁定状态。
-  useEffect(() => {
-    if (!unlockedNow) return;
-    const id = setInterval(() => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "safe.status" }), 5000);
-    return () => clearInterval(id);
-  }, [unlockedNow, qc, engine.vaultId]);
-  const requestLeaveLock = useCallback(
-    (session: Session) => {
-      const lock: LeaveLock = {
-        session,
-        result: engine.call("safe.lock", { reason: "leave", session }, { write: true }).then(
-          () => null,
-          (cause: unknown) => (cause instanceof Error ? cause.message : "无法锁定保险箱"),
-        ),
-      };
-      leaveLocks.set(engine, lock);
-      void lock.result.then(() => qc.invalidateQueries({ queryKey: [engine.vaultId, "safe.status"] }));
-    },
-    [engine, qc],
-  );
+  const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
 
-  // The active signal reaches the retained tree before paint. Unmount covers instant navigation and Vault changes.
+  // Only an active pane can arm leave. A skipped request must not re-arm its own exit layer.
   const leaveRef = useRef<Session | null>(null);
   useLayoutEffect(() => {
-    leaveRef.current = !leaveLock && leaveSession ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation } : null;
-    if (leaving && leaveRef.current) {
-      requestLeaveLock(leaveRef.current);
+    if (active) {
+      leaveRef.current = leaveSession
+        ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation }
+        : null;
+    } else if (leaveRef.current) {
+      void lockSession(leaveRef.current, true);
       leaveRef.current = null;
     }
   });
   useLayoutEffect(
     () => () => {
-      if (leaveRef.current) requestLeaveLock(leaveRef.current);
+      if (leaveRef.current) void lockSession(leaveRef.current, true);
       leaveRef.current = null;
     },
-    [requestLeaveLock],
+    [lockSession],
   );
-  useEffect(() => {
-    if (!leaveLock) return;
-    let live = true;
-    void leaveLock.result.then((message) => {
-      if (live && message) setLeaveFailure({ lock: leaveLock, message });
-    });
-    return () => {
-      live = false;
-    };
-  }, [leaveLock]);
   async function act<T>(capability: string, input: unknown): Promise<T | null> {
     setError(null);
     try {
@@ -160,25 +120,23 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     );
   const st = status.data;
   const session = { instanceId: st.instanceId, generation: st.generation };
-  const usable = unlockedNow && !st.corrupt && !locking && !leaving && !leaveLock;
-  async function lockNow() {
-    setLocking(true);
-    try {
-      await act("safe.lock", { session });
-    } finally {
-      setLocking(false);
-    }
-  }
-  const personal = usable && section !== "audit";
+  const formKey = `${st.instanceId}:${unlockGeneration}`;
+  const personal = unlocked && section !== "audit";
   const actions = (
     <>
       {onNavigate && (
-        <Button icon={Settings} aria-label="设置" title="设置" data-testid="safe-open-settings" onClick={() => onNavigate("settings", "safe")}>
+        <Button
+          icon={Settings}
+          aria-label="设置"
+          title="设置"
+          data-testid="safe-open-settings"
+          onClick={() => onNavigate("settings", "safe")}
+        >
           <span className="safe-action-label">设置</span>
         </Button>
       )}
-      {usable && (
-        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockNow()}>
+      {unlocked && (
+        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockSession(session)}>
           <span className="safe-action-label">{t.lock}</span>
         </Button>
       )}
@@ -189,33 +147,44 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
       <div className="hu-view-content safe-content">
         {!personal && <PageHead title="保险箱" actions={actions} />}
         <div className={personal ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
+          {(lock?.phase === "read" || (awaitingStatus && !lock)) && (
+            <div role={status.error ? "alert" : "status"}>
+              {status.error ? "读取保险箱状态失败。" : (lock?.message ?? "正在核对保险箱状态…")}
+              <Button onClick={() => void reread()}>重新读取状态</Button>
+            </div>
+          )}
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
-              <p>保险箱数据损坏，暂时无法打开。</p>
+              <p>{damagedSafeMessage(st)}</p>
             </div>
-          ) : !st.initialized ? (
-            <Setup onSetup={(password) => act("safe.setup", { password, session })} error={error} />
-          ) : locking || leaving || leaveLock ? (
-            leaveError ? (
+          ) : lock ? (
+            lock.phase === "read" ? null : lock.phase === "rejected" ? (
               <>
-                <p role="alert">{leaveError}</p>
-                <Button
-                  onClick={() => {
-                    if (!leaveLock || leaveLocks.get(engine) !== leaveLock) return;
-                    requestLeaveLock(leaveLock.session);
-                    setLeaveFailure(undefined);
-                  }}
-                >
-                  重试锁定
-                </Button>
+                <p role="alert">{lock.message}</p>
+                <Button onClick={() => void lockSession(lock.session, lock.leave)}>重试锁定</Button>
               </>
             ) : (
               <p role="status">正在锁定保险箱…</p>
             )
+          ) : !st.initialized ? (
+            <Setup
+              key={formKey}
+              awaitingStatus={awaitingStatus}
+              onSetup={(password) => act("safe.setup", { password, session })}
+              error={error}
+            />
           ) : section === "audit" ? (
             <Audit />
           ) : locked ? (
-            <UnlockScreen onUnlock={(password) => act("safe.unlock", { password, session })} error={error} cooldown={st.cooldownSeconds} statusTime={status.dataUpdatedAt} refreshStatus={status.refetch} />
+            <UnlockScreen
+              key={formKey}
+              awaitingStatus={awaitingStatus}
+              onUnlock={(password) => act<{ ok: true }>("safe.unlock", { password, session })}
+              error={error}
+              cooldown={st.cooldownSeconds}
+              statusTime={status.dataUpdatedAt}
+              refreshStatus={status.refetch}
+            />
           ) : (
             <>
               {error ? (
@@ -242,7 +211,15 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
   );
 }
 
-function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error: string | null }) {
+function Setup({
+  onSetup,
+  error,
+  awaitingStatus,
+}: {
+  onSetup(p: string): Promise<unknown>;
+  error: string | null;
+  awaitingStatus: boolean;
+}) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [ok, setOk] = useState(false);
@@ -253,7 +230,7 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
   const short = [...pw].length < 10;
   const invalid = short && seen.first;
   const mismatch = seen.second && pw !== pw2;
-  const valid = !short && pw === pw2 && ok;
+  const valid = !awaitingStatus && !short && pw === pw2 && ok;
   return (
     <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-setup">
       <div className="safe-lock-icon">
@@ -301,7 +278,15 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
           />
         </Field>
         <label className="row">
-          <input type="checkbox" aria-label={t.understood} aria-describedby={id + "-warning"} disabled={saving} checked={ok} onChange={(e) => setOk(e.target.checked)} /> {t.understood}
+          <input
+            type="checkbox"
+            aria-label={t.understood}
+            aria-describedby={id + "-warning"}
+            disabled={saving}
+            checked={ok}
+            onChange={(e) => setOk(e.target.checked)}
+          />{" "}
+          {t.understood}
         </label>
         <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!valid} loading={saving}>
           {t.create}
@@ -315,7 +300,12 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
       <Button variant="ghost" disabled={saving} onClick={() => setExample(true)}>
         打开多账号示例
       </Button>
-      <Dialog open={example} title="多账号示例" onClose={() => setExample(false)} actions={<Button onClick={() => setExample(false)}>返回初设</Button>}>
+      <Dialog
+        open={example}
+        title="多账号示例"
+        onClose={() => setExample(false)}
+        actions={<Button onClick={() => setExample(false)}>返回初设</Button>}
+      >
         {example && <AccountExample />}
       </Dialog>
     </div>
@@ -350,13 +340,28 @@ function AccountExample() {
   );
 }
 
-function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: { onUnlock(p: string): Promise<unknown>; error: string | null; cooldown: number; statusTime: number; refreshStatus(): Promise<unknown> }) {
+function UnlockScreen({
+  onUnlock,
+  awaitingStatus,
+  error,
+  cooldown,
+  statusTime,
+  refreshStatus,
+}: {
+  onUnlock(p: string): Promise<{ ok: true } | null>;
+  awaitingStatus: boolean;
+  error: string | null;
+  cooldown: number;
+  statusTime: number;
+  refreshStatus(): Promise<unknown>;
+}) {
   const [pw, setPw] = useState("");
   const passwordId = useId();
   const [unlocking, setUnlocking] = useState(false);
   const [seconds, setSeconds] = useState(cooldown);
   const pending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const canSubmit = !awaitingStatus && !!pw && seconds === 0;
   useControlErrorMotion(input, unlocking ? null : error);
   useEffect(() => {
     if (!cooldown) {
@@ -388,25 +393,40 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
         className="safe-auth-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (pending.current || !pw || seconds > 0) return;
+          if (pending.current || !canSubmit) return;
           pending.current = true;
           setUnlocking(true);
-          void onUnlock(pw).finally(() => {
-            pending.current = false;
-            setUnlocking(false);
-          });
-          setPw("");
+          void onUnlock(pw)
+            .then((result) => {
+              if (result?.ok) setPw("");
+            })
+            .finally(() => {
+              pending.current = false;
+              setUnlocking(false);
+            });
         }}
       >
         <Field label={t.password} htmlFor={passwordId} error={error}>
-          <input ref={input} id={passwordId} aria-invalid={!!error} aria-describedby={error ? passwordId + "-error" : undefined} autoFocus type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input
+            ref={input}
+            id={passwordId}
+            aria-invalid={!!error}
+            aria-describedby={error ? passwordId + "-error" : undefined}
+            autoFocus
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            readOnly={unlocking}
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
         </Field>
         {seconds > 0 ? (
           <p role="timer" className="hu-field-error safe-time" data-testid="safe-unlock-cooldown">
             {t.cooldown}（{seconds} 秒）
           </p>
         ) : null}
-        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!pw || seconds > 0} loading={unlocking}>
+        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!canSubmit} loading={unlocking}>
           {t.unlock}
         </Button>
       </form>
@@ -448,7 +468,16 @@ function Audit() {
             },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
-            { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },
+            {
+              id: "result",
+              header: "结果",
+              width: 100,
+              cell: (a) => (
+                <Badge tone={a.result === "ok" ? "success" : "danger"}>
+                  {a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}
+                </Badge>
+              ),
+            },
           ]}
         />
       ) : (

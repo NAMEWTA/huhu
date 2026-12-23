@@ -1,4 +1,11 @@
-import { DashboardBoardSchema, type DashboardBoard, type DashboardRecoveryIntent, type DashboardRecoveryPreview, type DashboardRecoveryResult, type DashboardView } from "@huhu/contracts";
+import {
+  DashboardBoardSchema,
+  type DashboardBoard,
+  type DashboardRecoveryIntent,
+  type DashboardRecoveryPreview,
+  type DashboardRecoveryResult,
+  type DashboardView,
+} from "@huhu/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { CapabilityError, createRequestId } from "../engine-client/client.js";
@@ -10,7 +17,8 @@ import { registerModuleLeaveGuard, type UiState } from "../state/ui-store.js";
 
 const capability = "home.dashboard.get";
 const editable = (board: DashboardBoard) => ({ instances: board.instances, layout: board.layout });
-const matchLayout = (a: DashboardBoard, b: DashboardBoard) => JSON.stringify(editable(a)) === JSON.stringify(editable(b));
+const matchLayout = (a: DashboardBoard, b: DashboardBoard) =>
+  JSON.stringify(editable(a)) === JSON.stringify(editable(b));
 
 interface Draft {
   base: DashboardBoard;
@@ -156,7 +164,11 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
     setBusy(true);
     setNotice({ text: "正在保存布局…" });
     const operation = engine
-      .call<DashboardView>("home.dashboard.update", { ...editable(current.board), baseRevision: current.base.revision }, { write: true, idempotencyKey: current.requestId })
+      .call<DashboardView>(
+        "home.dashboard.update",
+        { ...editable(current.board), baseRevision: current.base.revision },
+        { write: true, idempotencyKey: current.requestId },
+      )
       .then((view) => wrote(view))
       .catch((error: unknown) => {
         if (!isCurrent()) return false;
@@ -188,7 +200,11 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
         setNotice({ ...notice, text: "无法读取当前布局原件。草稿仍在。", error: true });
         return;
       }
-      if (notice?.action === "verify" && view.board.revision !== draft.base.revision && matchLayout(view.board, draft.board)) {
+      if (
+        notice?.action === "verify" &&
+        view.board.revision !== draft.base.revision &&
+        matchLayout(view.board, draft.board)
+      ) {
         await wrote(view);
       } else if (notice?.action === "verify" && view.board.revision === draft.base.revision) {
         unverified.current = false;
@@ -221,7 +237,8 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
       const preview = await engine.call<DashboardRecoveryPreview>("home.dashboard.recovery.preview", intent);
       if (isCurrent() && preview.confirmation.vaultId === engine.vaultId) setRecovery({ intent, preview });
     } catch (error) {
-      if (isCurrent()) setNotice({ text: error instanceof CapabilityError ? error.message : "无法读取布局恢复预览。", error: true });
+      if (isCurrent())
+        setNotice({ text: error instanceof CapabilityError ? error.message : "无法读取布局恢复预览。", error: true });
     } finally {
       if (isCurrent()) setBusy(false);
     }
@@ -279,11 +296,16 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
   }
 
   function confirmRecovery() {
-    if (!recovery?.preview.writable || inFlight.current || (liveDraft.current && recovery.intent.action !== "restore")) return;
+    if (!recovery?.preview.writable || inFlight.current || (liveDraft.current && recovery.intent.action !== "restore"))
+      return;
     const { intent, preview } = recovery;
     setBusy(true);
     const operation = engine
-      .call<DashboardRecoveryResult>("home.dashboard.recovery.commit", { intent, confirmation: preview.confirmation }, { write: true })
+      .call<DashboardRecoveryResult>(
+        "home.dashboard.recovery.commit",
+        { intent, confirmation: preview.confirmation },
+        { write: true },
+      )
       .then(async ({ view, preservedPath }) => {
         const saved = await wrote(view, preservedPath ? `布局已恢复。原件保存在 ${preservedPath}。` : "布局已恢复。");
         if (saved && intent.action === "restore") changeDraft(undefined);

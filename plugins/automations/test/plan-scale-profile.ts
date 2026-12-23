@@ -15,7 +15,11 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
   // A database-file copy excludes connection-local change tracking. Recreate
   // that schema and replay its transaction boundaries and cleanup on the copy.
   const tempSchema = db.prepare("SELECT sql FROM temp.sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
-  const script = [".bail on", ".mode off", ...tempSchema.map((row) => String(row["sql"]).replace(/^CREATE /, "CREATE TEMP ") + ";")];
+  const script = [
+    ".bail on",
+    ".mode off",
+    ...tempSchema.map((row) => String(row["sql"]).replace(/^CREATE /, "CREATE TEMP ") + ";"),
+  ];
   const exec = db.exec.bind(db);
   const execSpy = vi.spyOn(db, "exec").mockImplementation((sql) => {
     exec(sql);
@@ -49,7 +53,11 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
     const result = await run();
     let scans: string[][] | undefined;
     if (cli) {
-      const output = execFileSync(cli, ["-batch", copy], { input: script.join("\n"), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+      const output = execFileSync(cli, ["-batch", copy], {
+        input: script.join("\n"),
+        encoding: "utf8",
+        maxBuffer: 32 * 1024 * 1024,
+      });
       scans = output
         .split(/^__statement_\d+\s*$/m)
         .slice(1)
@@ -61,15 +69,32 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
         );
       if (scans.length !== trace.length) throw new Error("Missing scanstatus statements");
     }
-    const queries = new Map<string, { sql: string; queryPlan: string[]; calls: number; sqliteResultRows: number; scanLoops: string[][] }>();
+    const queries = new Map<
+      string,
+      { sql: string; queryPlan: string[]; calls: number; sqliteResultRows: number; scanLoops: string[][] }
+    >();
     trace.forEach((entry, i) => {
-      const group = queries.get(entry.sql) ?? { sql: entry.sql.trim(), queryPlan: entry.plan, calls: 0, sqliteResultRows: 0, scanLoops: [] };
+      const group = queries.get(entry.sql) ?? {
+        sql: entry.sql.trim(),
+        queryPlan: entry.plan,
+        calls: 0,
+        sqliteResultRows: 0,
+        scanLoops: [],
+      };
       group.calls++;
       group.sqliteResultRows += entry.rows;
       if (scans) group.scanLoops.push(scans[i]!);
       queries.set(entry.sql, group);
     });
-    return { result, diagnostics: { planDecodes: plans.mock.calls.length, occurrenceDecodes: occurrences.mock.calls.length, scanstatus: Boolean(cli), queries: [...queries.values()] } };
+    return {
+      result,
+      diagnostics: {
+        planDecodes: plans.mock.calls.length,
+        occurrenceDecodes: occurrences.mock.calls.length,
+        scanstatus: Boolean(cli),
+        queries: [...queries.values()],
+      },
+    };
   } finally {
     spy.mockRestore();
     execSpy.mockRestore();

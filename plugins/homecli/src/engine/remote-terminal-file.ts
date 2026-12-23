@@ -18,7 +18,11 @@ type PendingFile = z.infer<typeof pendingFile>;
 function paths(record: PendingFile) {
   const style = targetPath(record.os);
   const { directory } = record;
-  if (!style.isAbsolute(directory) || /\p{Cc}/u.test(directory) || style.basename(directory) !== "huhu-terminal-" + record.id) {
+  if (
+    !style.isAbsolute(directory) ||
+    /\p{Cc}/u.test(directory) ||
+    style.basename(directory) !== "huhu-terminal-" + record.id
+  ) {
     throw errors.invalidInput("目标机未返回可用的临时目录");
   }
   return [directory, style.join(directory, "file-" + record.id + record.extension)] as const;
@@ -77,10 +81,16 @@ export class RemoteTerminalFiles {
     }
   }
 
-  async write(target: TargetMachine, request: Omit<PendingFile, "directory" | "coreId" | "machineId"> & { encoded: string; bytes: number }, verify: () => Promise<void>, signal: AbortSignal) {
+  async write(
+    target: TargetMachine,
+    request: Omit<PendingFile, "directory" | "coreId" | "machineId"> & { encoded: string; bytes: number },
+    verify: () => Promise<void>,
+    signal: AbortSignal,
+  ) {
     const { id, os, extension, encoded, bytes } = request;
     const temp = (await target.command(os, 'printf "%s\n" "${TMPDIR:-/tmp}"', "[IO.Path]::GetTempPath()", [])).trim();
-    if (!targetPath(os).isAbsolute(temp) || /\p{Cc}/u.test(temp)) throw errors.invalidInput("目标机未返回可用的临时根目录");
+    if (!targetPath(os).isAbsolute(temp) || /\p{Cc}/u.test(temp))
+      throw errors.invalidInput("目标机未返回可用的临时根目录");
     const record: PendingFile = {
       id,
       os,
@@ -97,7 +107,12 @@ export class RemoteTerminalFiles {
       await writeFile(this.receipt(id), JSON.stringify(record), { flag: "wx", mode: 0o600, flush: true });
       recorded = true;
       signal.throwIfAborted();
-      await target.command(os, 'umask 077; mkdir -- "$1"', 'if(Test-Path -LiteralPath $args[0]){throw "Staging directory exists"}; [IO.Directory]::CreateDirectory($args[0]) | Out-Null', [directory]);
+      await target.command(
+        os,
+        'umask 077; mkdir -- "$1"',
+        'if(Test-Path -LiteralPath $args[0]){throw "Staging directory exists"}; [IO.Directory]::CreateDirectory($args[0]) | Out-Null',
+        [directory],
+      );
       // A write arriving after cleanup must fail instead of recreating its parent.
       const written = await target.command(
         os,

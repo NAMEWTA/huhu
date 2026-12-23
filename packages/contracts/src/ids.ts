@@ -1,4 +1,22 @@
-export const ID_PREFIXES = ["note", "task", "run", "rule", "arun", "cap", "cmt", "space", "host", "item", "src", "evd", "clm", "frag", "scope", "mem", "wiki"] as const;
+export const ID_PREFIXES = [
+  "note",
+  "task",
+  "run",
+  "rule",
+  "arun",
+  "cap",
+  "cmt",
+  "space",
+  "host",
+  "item",
+  "src",
+  "evd",
+  "clm",
+  "frag",
+  "scope",
+  "mem",
+  "wiki",
+] as const;
 export type IdPrefix = (typeof ID_PREFIXES)[number];
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";

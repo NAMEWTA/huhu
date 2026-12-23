@@ -11,11 +11,18 @@ import path from "node:path";
 import { inventory, prefix, prefixFailures, schedule, sha256, summarize, treeBudgetMs } from "./scale-baseline.ts";
 
 const [mode, layer, profile = "fresh"] = process.argv.slice(2);
-assert(["aa", "diagnostic"].includes(mode) && ["copied", "settled"].includes(layer) && ["fresh", "reuse"].includes(profile), "Expected: aa|diagnostic copied|settled [fresh|reuse]");
-assert(process.platform !== "win32" && existsSync(process.env.HUHU_HOMECLI_HC_BIN ?? ""), "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN");
+assert(
+  ["aa", "diagnostic"].includes(mode) && ["copied", "settled"].includes(layer) && ["fresh", "reuse"].includes(profile),
+  "Expected: aa|diagnostic copied|settled [fresh|reuse]",
+);
+assert(
+  process.platform !== "win32" && existsSync(process.env.HUHU_HOMECLI_HC_BIN ?? ""),
+  "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN",
+);
 const base = path.resolve("temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants");
 const source = process.env.HUHU_SCALE_SEED;
-if (source) assert(/^run-[A-Za-z0-9]{6}$/.test(source), "HUHU_SCALE_SEED must name a previous run in the evidence directory");
+if (source)
+  assert(/^run-[A-Za-z0-9]{6}$/.test(source), "HUHU_SCALE_SEED must name a previous run in the evidence directory");
 mkdirSync(base, { recursive: true });
 const run = mkdtempSync(path.join(base, "run-"));
 const seed = source ? path.join(base, source) : run;
@@ -50,11 +57,19 @@ publish();
 function checkHeadroom(dir, scratch) {
   for (const volume of [dir, scratch, "node_modules", "apps/desktop/out"]) {
     const fs = statfsSync(volume);
-    assert(fs.bavail * fs.bsize >= 40 * 1024 ** 3 && fs.blocks - fs.bfree <= (fs.bavail * 85) / 15 && fs.ffree >= fs.files * 0.1, `Disk or inode limit: ${volume}`);
+    assert(
+      fs.bavail * fs.bsize >= 40 * 1024 ** 3 &&
+        fs.blocks - fs.bfree <= (fs.bavail * 85) / 15 &&
+        fs.ffree >= fs.files * 0.1,
+      `Disk or inode limit: ${volume}`,
+    );
   }
   if (process.platform !== "linux") return;
   const minimum = 20 * 1024 ** 3;
-  assert(Number(readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s*(\d+)/m)?.[1]) * 1024 >= minimum, "Low MemAvailable");
+  assert(
+    Number(readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s*(\d+)/m)?.[1]) * 1024 >= minimum,
+    "Low MemAvailable",
+  );
   const group = readFileSync("/proc/self/cgroup", "utf8").match(/^0::(\/.*)$/m)?.[1];
   if (!group) return;
   const root = "/sys/fs/cgroup";
@@ -63,7 +78,11 @@ function checkHeadroom(dir, scratch) {
       const file = path.join(current, key);
       if (!existsSync(file)) continue;
       const limit = readFileSync(file, "utf8").trim();
-      if (limit !== "max") assert(Number(limit) - Number(readFileSync(path.join(current, "memory.current"), "utf8")) >= minimum, `Low headroom: ${file}`);
+      if (limit !== "max")
+        assert(
+          Number(limit) - Number(readFileSync(path.join(current, "memory.current"), "utf8")) >= minimum,
+          `Low headroom: ${file}`,
+        );
     }
   }
 }
@@ -75,14 +94,37 @@ function invoke(dir, phase, scratch, profileDir) {
   // perf.spec.ts uses process.env directly, including the history roots and
   // USER_DATA_ARG under tmpdir(). Keep them private even for the prefix.
   const env = { ...process.env };
-  for (const key of Object.keys(env)) if (/^(HC_|HUHU_|ELECTRON_RENDERER_URL)/.test(key) && key !== "HUHU_ACCEPTANCE_DBUS_ADDRESS") delete env[key];
-  for (const key of ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR", "ANTIGRAVITY_CLI_HOME"]) {
+  for (const key of Object.keys(env))
+    if (/^(HC_|HUHU_|ELECTRON_RENDERER_URL)/.test(key) && key !== "HUHU_ACCEPTANCE_DBUS_ADDRESS") delete env[key];
+  for (const key of [
+    "HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "CODEX_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "PI_CODING_AGENT_DIR",
+    "PI_CODING_AGENT_SESSION_DIR",
+    "ANTIGRAVITY_CLI_HOME",
+  ]) {
     env[key] = path.join(scratch, key);
     mkdirSync(env[key], { recursive: true });
   }
-  const args = ["node_modules/@playwright/test/cli.js", "test", before ? "tests/e2e/perf.spec.ts" : "tests/e2e/perf-scale-baseline.spec.ts"];
+  const args = [
+    "node_modules/@playwright/test/cli.js",
+    "test",
+    before ? "tests/e2e/perf.spec.ts" : "tests/e2e/perf-scale-baseline.spec.ts",
+  ];
   if (before) args.push("-g", prefix.join("|"));
-  args.push("--workers=1", "--retries=0", "--trace=off", "--reporter=list,json", "--output", path.join(dir, phase + "-results"));
+  args.push(
+    "--workers=1",
+    "--retries=0",
+    "--trace=off",
+    "--reporter=list,json",
+    "--output",
+    path.join(dir, phase + "-results"),
+  );
   const result = spawnSync(process.execPath, args, {
     stdio: "inherit",
     env: {
@@ -104,14 +146,22 @@ function invoke(dir, phase, scratch, profileDir) {
   const report = read(json);
   assert.deepEqual(report.errors, []);
   const specs = report.suites.flatMap((s) => s.specs);
-  const records = specs.flatMap((spec) => spec.tests.flatMap((t) => t.results.map((r) => ({ title: spec.title, status: r.status, error: r.error, errors: r.errors }))));
+  const records = specs.flatMap((spec) =>
+    spec.tests.flatMap((t) =>
+      t.results.map((r) => ({ title: spec.title, status: r.status, error: r.error, errors: r.errors })),
+    ),
+  );
   const failures = before ? prefixFailures(records) : [];
   if (!before)
     assert.deepEqual(
       records.map((r) => r.status),
       ["passed"],
     );
-  assert.equal(result.status, failures.length ? 1 : 0, `${phase} stopped (${result.signal ?? result.status}), see ${json}`);
+  assert.equal(
+    result.status,
+    failures.length ? 1 : 0,
+    `${phase} stopped (${result.signal ?? result.status}), see ${json}`,
+  );
   return failures;
 }
 

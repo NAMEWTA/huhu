@@ -13,7 +13,9 @@ import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
 import { appearanceController } from "../src/theme.js";
 import { CopyFeedbackButton, showWorkbenchFeedback, WorkbenchToaster } from "../src/components/feedback.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -211,7 +213,11 @@ test("等待真实结果，重复触发只执行一次，成功使用原槽并�
 });
 
 test("返回失败或拒绝时给出错误，重试成功后清除错误", async () => {
-  const onCopy = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(true);
+  const onCopy = vi
+    .fn<() => Promise<boolean>>()
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error("denied"))
+    .mockResolvedValueOnce(true);
   await act(async () => root.render(<CopyFeedbackButton label="复制路径" onCopy={onCopy} />));
   const button = host.querySelector("button")!;
   const status = host.querySelector('[role="status"]');
@@ -227,7 +233,17 @@ test("带文字的按钮支持原生禁用和局部成功、拒绝文案", async
   const denied = new DOMException("denied", "NotAllowedError");
   const onCopy = vi.fn<() => Promise<void>>().mockRejectedValueOnce(denied).mockResolvedValueOnce(undefined);
   const errorMessage = vi.fn(() => "剪贴板权限不足。");
-  const render = (disabled: boolean) => root.render(<CopyFeedbackButton label="复制地址" text="本机地址" disabled={disabled} onCopy={onCopy} successMessage="已复制地址。" errorMessage={errorMessage} />);
+  const render = (disabled: boolean) =>
+    root.render(
+      <CopyFeedbackButton
+        label="复制地址"
+        text="本机地址"
+        disabled={disabled}
+        onCopy={onCopy}
+        successMessage="已复制地址。"
+        errorMessage={errorMessage}
+      />,
+    );
   await act(async () => render(true));
   const button = host.querySelector("button")!;
   const status = host.querySelector('[role="status"]')!;

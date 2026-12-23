@@ -1,4 +1,15 @@
-import { badFile, fieldIssues, intValue, line, MAX_RECORDS, sessionHost, sshProtocol, type ImportIssue, type ParsedHosts, type RawHost } from "./input.js";
+import {
+  badFile,
+  fieldIssues,
+  intValue,
+  line,
+  MAX_RECORDS,
+  sessionHost,
+  sshProtocol,
+  type ImportIssue,
+  type ParsedHosts,
+  type RawHost,
+} from "./input.js";
 
 type Section = { name: string; at: number; fields: Map<string, { key: string; value: string; at: number }> };
 
@@ -76,7 +87,11 @@ export function parsePutty(text: string, name: string): ParsedHosts {
       continue;
     }
     const field = /^"([^"]+)"\s*=\s*(?:"((?:\\.|[^"\\])*)"|dword:([0-9a-f]{8}))$/i.exec(row);
-    if (field && current) current.settings.set(field[1]!.toLowerCase(), field[2] === undefined ? String(Number.parseInt(field[3]!, 16)) : registryText(field[2]));
+    if (field && current)
+      current.settings.set(
+        field[1]!.toLowerCase(),
+        field[2] === undefined ? String(Number.parseInt(field[3]!, 16)) : registryText(field[2]),
+      );
   }
   flush();
   return records.length ? { records, issues: [] } : badFile("unrecognized-format");
@@ -93,7 +108,10 @@ export function parseXshell(text: string, name: string): ParsedHosts {
     location,
     ...sessionHost(settings.get("host"), auth.get("username")),
     port: intValue(settings.get("port")),
-    issues: [...fieldIssues(settings, new Set(["host", "port", "protocol"]), location), ...fieldIssues(auth, new Set(["username"]), location)],
+    issues: [
+      ...fieldIssues(settings, new Set(["host", "port", "protocol"]), location),
+      ...fieldIssues(auth, new Set(["username"]), location),
+    ],
     ...(!sshProtocol(settings.get("protocol")) && { blocked: "unsupported-protocol" }),
   });
 }
@@ -111,7 +129,15 @@ export function parseMobaXterm(text: string): ParsedHosts {
       if (!parts || parts.length < 4) records.push({ name, location, blocked: "malformed-record" });
       else {
         const [protocol, host, port, user] = parts;
-        records.push({ location, name, group: fields.get("subrep")?.value, host, user, port: intValue(port), ...(protocol !== "0" && { blocked: "unsupported-protocol" }) });
+        records.push({
+          location,
+          name,
+          group: fields.get("subrep")?.value,
+          host,
+          user,
+          port: intValue(port),
+          ...(protocol !== "0" && { blocked: "unsupported-protocol" }),
+        });
       }
       if (records.length > MAX_RECORDS) return { records, issues: [] };
     }
@@ -136,12 +162,17 @@ export function parseSecureCRT(text: string, name: string): ParsedHosts {
   const portKey = ["[ssh2] port", "port"].find((key) => settings.has(key));
   const port = portKey && settings.get(portKey);
   const mapped = new Set(["hostname", "username", "session name", "protocol name", "port", "[ssh2] port"]);
-  const issues = fieldIssues(settings, mapped, location).map((issue): ImportIssue => (issue.field?.includes("password") ? { ...issue, code: "encrypted-credential" } : issue));
+  const issues = fieldIssues(settings, mapped, location).map((issue): ImportIssue =>
+    issue.field?.includes("password") ? { ...issue, code: "encrypted-credential" } : issue,
+  );
   return single({
     location,
     name: settings.get("session name") || name,
     ...sessionHost(settings.get("hostname"), settings.get("username")),
-    port: portKey && port && numeric.has(portKey) && /^[0-9a-f]{8}$/i.test(port) ? Number.parseInt(port, 16) : intValue(port),
+    port:
+      portKey && port && numeric.has(portKey) && /^[0-9a-f]{8}$/i.test(port)
+        ? Number.parseInt(port, 16)
+        : intValue(port),
     issues,
     ...(!sshProtocol(settings.get("protocol name")) && { blocked: "unsupported-protocol" }),
   });

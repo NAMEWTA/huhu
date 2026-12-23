@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { HistoryRef } from "../git-history/read.js";
+import type { HistoryRef } from "@huhu/contracts/git-history";
 import { graphPaths, laneX, type GraphRow } from "./commit-graph-model.js";
 
 const ink = (color: number) => `var(--lane-${color})`;
@@ -30,7 +30,15 @@ interface TableProps {
   onWidthChange(width: number): void;
 }
 
-export function CommitGraphTable({ rows, refsByCommit, matches, selected, select, columnWidth, onWidthChange }: TableProps) {
+export function CommitGraphTable({
+  rows,
+  refsByCommit,
+  matches,
+  selected,
+  select,
+  columnWidth,
+  onWidthChange,
+}: TableProps) {
   const heading = useId();
   const table = useRef<HTMLTableElement>(null);
   const gesture = useRef<{ pointer: number; x: number; width: number } | null>(null);
@@ -50,7 +58,12 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
     onWidthChange(Math.max(44, Math.min(220, Math.round(next))));
   }
   return (
-    <table ref={table} aria-label="Git 提交历史" className="hu-graph-table" style={{ "--graph-width": `${width}px`, "--graph-lanes": `${laneX(lanes) + 10}px` } as CSSProperties}>
+    <table
+      ref={table}
+      aria-label="Git 提交历史"
+      className="hu-graph-table"
+      style={{ "--graph-width": `${width}px`, "--graph-lanes": `${laneX(lanes) + 10}px` } as CSSProperties}
+    >
       <thead>
         <tr>
           <th scope="col">分支 / 标签</th>
@@ -73,14 +86,20 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={(event) => {
-                  if (gesture.current?.pointer === event.pointerId) resize(gesture.current.width + event.clientX - gesture.current.x);
+                  if (gesture.current?.pointer === event.pointerId)
+                    resize(gesture.current.width + event.clientX - gesture.current.x);
                 }}
                 onLostPointerCapture={(event) => {
                   if (gesture.current?.pointer === event.pointerId) gesture.current = null;
                 }}
                 onDoubleClick={() => resize(132)}
                 onKeyDown={(event) => {
-                  const step: Record<string, number> = { ArrowLeft: width - 11, ArrowRight: width + 11, Home: 132, End: 220 };
+                  const step: Record<string, number> = {
+                    ArrowLeft: width - 11,
+                    ArrowRight: width + 11,
+                    Home: 132,
+                    End: 220,
+                  };
                   const next = step[event.key];
                   if (next === undefined) return;
                   event.preventDefault();
@@ -124,9 +143,21 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
                   aria-pressed={id === selected}
                   aria-describedby={`${description} ${description}-time ${description}-refs`}
                   onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    if (
+                      event.nativeEvent.isComposing ||
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey
+                    )
+                      return;
                     const tr = event.currentTarget.closest("tr");
-                    const next = event.key === "ArrowDown" ? tr?.nextElementSibling : event.key === "ArrowUp" ? tr?.previousElementSibling : null;
+                    const next =
+                      event.key === "ArrowDown"
+                        ? tr?.nextElementSibling
+                        : event.key === "ArrowUp"
+                          ? tr?.previousElementSibling
+                          : null;
                     if (!next) return;
                     event.preventDefault();
                     next.querySelector("button")?.focus();

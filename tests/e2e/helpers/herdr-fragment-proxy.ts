@@ -136,7 +136,9 @@ control.on("end", () => { if (reply !== "ready") failed(reply); });
     boundaries,
     async close() {
       for (const socket of sockets) socket.destroy();
-      await Promise.all([control, ...listeners.values()].map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+      await Promise.all(
+        [control, ...listeners.values()].map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
+      );
     },
   };
 }

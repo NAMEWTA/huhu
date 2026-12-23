@@ -10,12 +10,19 @@ import { FileHistory } from "../src/engine/history.js";
 import { PendingHistory } from "../src/engine/pending-history.js";
 
 async function call(engine: RunningEngine, capability: string, input: unknown) {
-  const result = await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const result = await engine.dispatcher.call("desktop", {
+    capability,
+    input,
+    requestId: randomUUID(),
+    idempotencyKey: randomUUID(),
+  });
   expect(result).toMatchObject({ ok: true });
 }
 
 async function versions(history: FileHistory, rel: string) {
-  return Promise.all((await history.timeline(rel)).map(async (entry) => ({ source: entry.source, text: await history.read(entry) })));
+  return Promise.all(
+    (await history.timeline(rel)).map(async (entry) => ({ source: entry.source, text: await history.read(entry) })),
+  );
 }
 
 test("保存后立即退出或停用 Versioning，末次已保存版本各记录一次", async () => {
@@ -53,7 +60,8 @@ test("Git 引用锁保留原字节，重开恢复；提交后未清理回执也�
   const files = new VaultFiles(root);
   const history = new FileHistory(files);
   const observed: string[] = [];
-  const open = (h = new FileHistory(files)) => new PendingHistory(files, state, h, 60_000, (_id, message) => observed.push(message));
+  const open = (h = new FileHistory(files)) =>
+    new PendingHistory(files, state, h, 60_000, (_id, message) => observed.push(message));
   try {
     writeFileSync(file, "原版");
     await history.record(rel, "edit");

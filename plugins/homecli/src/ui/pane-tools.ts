@@ -4,7 +4,12 @@ import { leaves, removePane, type PaneLeaf, type Pane, type SpaceLayout } from "
 import { worktreeForDirectory } from "./WorkspaceWorktrees.js";
 import type { SpaceFocus } from "./space-navigation.js";
 
-export type PaneContext = { leaf: string; sessionId: string | null; cwd?: string | undefined; generation?: string | undefined };
+export type PaneContext = {
+  leaf: string;
+  sessionId: string | null;
+  cwd?: string | undefined;
+  generation?: string | undefined;
+};
 
 export function workspaceTabLabel(pane: Pane, sessionLabel: (id: string) => string, focused?: string | null) {
   const sessions = leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []));
@@ -14,12 +19,34 @@ export function workspaceTabLabel(pane: Pane, sessionLabel: (id: string) => stri
   return sessions.length > 1 ? `${title} · ${sessions.length} 栏` : title;
 }
 
-export function paneToolKey(vault: string, space: Space, context: PaneContext | undefined, checkoutRoot: string | undefined) {
-  return JSON.stringify([vault, space.machineId, space.id, space.revision, context?.leaf ?? null, context?.sessionId ?? null, context?.generation ?? null, checkoutRoot ?? space.root]);
+export function paneToolKey(
+  vault: string,
+  space: Space,
+  context: PaneContext | undefined,
+  checkoutRoot: string | undefined,
+) {
+  return JSON.stringify([
+    vault,
+    space.machineId,
+    space.id,
+    space.revision,
+    context?.leaf ?? null,
+    context?.sessionId ?? null,
+    context?.generation ?? null,
+    checkoutRoot ?? space.root,
+  ]);
 }
 
-export function paneCheckout(root: string, cwd: string | undefined, worktrees: readonly Worktree[] | undefined, explicit?: Worktree) {
-  const tree = explicit ? (worktrees?.find((entry) => entry.root === explicit.root) ?? (worktrees ? { ...explicit, availability: "missing" as const } : explicit)) : worktreeForDirectory(worktrees ?? [], cwd ?? root);
+export function paneCheckout(
+  root: string,
+  cwd: string | undefined,
+  worktrees: readonly Worktree[] | undefined,
+  explicit?: Worktree,
+) {
+  const tree = explicit
+    ? (worktrees?.find((entry) => entry.root === explicit.root) ??
+      (worktrees ? { ...explicit, availability: "missing" as const } : explicit))
+    : worktreeForDirectory(worktrees ?? [], cwd ?? root);
   const withinRoot = cwd ? Boolean(worktreeForDirectory([{ root }], cwd)) : true;
   return {
     tree,
@@ -41,7 +68,9 @@ export function resolveSavedFocus(layout: SpaceLayout, saved: SpaceFocus | undef
   if (!saved) return undefined;
   if (saved.sessionId) return locatePane(layout, saved.sessionId);
   const tab = layout.tabs.find(({ id }) => id === saved.tab);
-  return tab && leaves(tab.pane).some(({ id, sessionId }) => id === saved.leaf && !sessionId) ? { tab: saved.tab, leaf: saved.leaf } : undefined;
+  return tab && leaves(tab.pane).some(({ id, sessionId }) => id === saved.leaf && !sessionId)
+    ? { tab: saved.tab, leaf: saved.leaf }
+    : undefined;
 }
 
 export function detachPane(layout: SpaceLayout, source: string, leaf: PaneLeaf, id: string): SpaceLayout | null {

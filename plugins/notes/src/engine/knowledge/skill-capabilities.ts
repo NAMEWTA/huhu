@@ -8,11 +8,41 @@ const write = { ...exposed, ...durableExternal, scope: "write", risk: "high", in
 const owner = { ...write, exposable: false, desktopOnly: true } as const;
 
 const definitions = {
-  propose: describe({ ...write, ...contracts["memory.skills.propose"], name: "memory.skills.propose", title: "提交技能草案", description: "从有证据的经验建立私有待审草案。使用稳定意图键。需要人工审核才能生效。" }),
-  update: describe({ ...owner, ...contracts["memory.skills.update"], name: "memory.skills.update", title: "编辑技能草案", description: "按草案当前 hash 和修订保存，保持已批准版本。" }),
-  review: describe({ ...owner, ...contracts["memory.skills.review"], name: "memory.skills.review", title: "审核技能版本", description: "批准或拒绝准确草案 hash，或启用、停用、撤销已批准版本。" }),
-  list: describe({ ...read, ...contracts["memory.skills.list"], name: "memory.skills.list", title: "发现可用技能", description: "外部主体只发现当前授权的生效版本。使用版本化能力读取；由外部 Harness 决定是否加载。" }),
-  read: describe({ ...read, ...contracts["memory.skills.read"], name: "memory.skills.read", title: "读取技能版本", description: "读取获准的固定版本及其 hash。桌面所有者可单独查看待审草案。" }),
+  propose: describe({
+    ...write,
+    ...contracts["memory.skills.propose"],
+    name: "memory.skills.propose",
+    title: "提交技能草案",
+    description: "从有证据的经验建立私有待审草案。使用稳定意图键。需要人工审核才能生效。",
+  }),
+  update: describe({
+    ...owner,
+    ...contracts["memory.skills.update"],
+    name: "memory.skills.update",
+    title: "编辑技能草案",
+    description: "按草案当前 hash 和修订保存，保持已批准版本。",
+  }),
+  review: describe({
+    ...owner,
+    ...contracts["memory.skills.review"],
+    name: "memory.skills.review",
+    title: "审核技能版本",
+    description: "批准或拒绝准确草案 hash，或启用、停用、撤销已批准版本。",
+  }),
+  list: describe({
+    ...read,
+    ...contracts["memory.skills.list"],
+    name: "memory.skills.list",
+    title: "发现可用技能",
+    description: "外部主体只发现当前授权的生效版本。使用版本化能力读取；由外部 Harness 决定是否加载。",
+  }),
+  read: describe({
+    ...read,
+    ...contracts["memory.skills.read"],
+    name: "memory.skills.read",
+    title: "读取技能版本",
+    description: "读取获准的固定版本及其 hash。桌面所有者可单独查看待审草案。",
+  }),
   export: describe({
     ...read,
     ...contracts["memory.skills.export"],

@@ -2,7 +2,12 @@ import { chromium, expect, test, type Locator, type Page, type Response } from "
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { formatWebLocation, type CapabilityResult, type TaskDto, type WebBootstrap } from "../../../packages/contracts/src/index.js";
+import {
+  formatWebLocation,
+  type CapabilityResult,
+  type TaskDto,
+  type WebBootstrap,
+} from "../../../packages/contracts/src/index.js";
 import { lanMetrics } from "../helpers/lan-client-metrics.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
@@ -46,7 +51,11 @@ async function sampler(web: Page, origin: string) {
     const url = new URL(request.url);
     if (url.origin !== origin || url.protocol !== "http:") return;
     firstRequest ||= timestamp;
-    const name = /^\/(assets\/[\w./-]+|api\/v1\/(bootstrap|session|call))$/.test(url.pathname) ? url.pathname : type === "Document" ? "document" : "other";
+    const name = /^\/(assets\/[\w./-]+|api\/v1\/(bootstrap|session|call))$/.test(url.pathname)
+      ? url.pathname
+      : type === "Document"
+        ? "document"
+        : "other";
     const item = { phase, name, kind: type ?? "Other", startMs: (timestamp - firstRequest) * 1000 };
     resources.push(item);
     pending.set(requestId, item);
@@ -95,8 +104,18 @@ async function sampler(web: Page, origin: string) {
           const interactionId = timing.interactionId;
           if (type === "event") {
             const { processingStart, processingEnd } = timing;
-            entries.push({ type, interactionId, name: entry.name, startTime, duration, inputDelay: processingStart - startTime, processing: processingEnd - processingStart, presentation: Math.max(0, startTime + duration - processingEnd) });
-          } else entries.push({ type, interactionId, startTime, duration, name: type === "paint" ? entry.name : undefined });
+            entries.push({
+              type,
+              interactionId,
+              name: entry.name,
+              startTime,
+              duration,
+              inputDelay: processingStart - startTime,
+              processing: processingEnd - processingStart,
+              presentation: Math.max(0, startTime + duration - processingEnd),
+            });
+          } else
+            entries.push({ type, interactionId, startTime, duration, name: type === "paint" ? entry.name : undefined });
         }
       }).observe({ type, buffered: true, ...(type === "event" && { durationThreshold: 16 }) });
     }
@@ -115,7 +134,13 @@ async function sampler(web: Page, origin: string) {
         return value;
       });
       const { metrics } = await cdp.send("Performance.getMetrics");
-      cpuSeconds[name] = Object.fromEntries(metrics.filter(({ name }) => ["ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"].includes(name)).map(({ name, value }) => [name, value]));
+      cpuSeconds[name] = Object.fromEntries(
+        metrics
+          .filter(({ name }) =>
+            ["ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"].includes(name),
+          )
+          .map(({ name, value }) => [name, value]),
+      );
       return result;
     } finally {
       phase = "between";
@@ -154,11 +179,14 @@ for (const [name, width, height, touch] of [
       platform: process.platform,
       node: process.version,
       completed: false,
-      timing: "Driver milestones from sampler start. CDP resource times relative to first request. Phase HTTP bytes by completion. CPU counters are cumulative snapshots. One sample per phase.",
+      timing:
+        "Driver milestones from sampler start. CDP resource times relative to first request. Phase HTTP bytes by completion. CPU counters are cumulative snapshots. One sample per phase.",
     };
     const desktop = await openApp(
       {},
-      withPluginChoices({ tasks: true, notes: true }, (vault) => writeFileSync(path.join(vault, note), original + "\n")),
+      withPluginChoices({ tasks: true, notes: true }, (vault) =>
+        writeFileSync(path.join(vault, note), original + "\n"),
+      ),
     );
     try {
       await engineReady(desktop.page);
@@ -170,7 +198,13 @@ for (const [name, width, height, touch] of [
       const browser = await chromium.launch({ executablePath: browserBinary, headless: true });
       try {
         evidence.browser = browser.version();
-        const web = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, locale: "zh-CN" });
+        const web = await browser.newPage({
+          viewport,
+          isMobile: touch,
+          hasTouch: touch,
+          deviceScaleFactor: touch ? 2 : 1,
+          locale: "zh-CN",
+        });
         web.setDefaultTimeout(20_000);
         const errors: string[] = [];
         web.on("pageerror", (error) => errors.push(error.name));
@@ -178,7 +212,13 @@ for (const [name, width, height, touch] of [
         Object.assign(evidence, data, { errors });
         const activate = (target: Locator) => (touch ? target.tap() : target.click());
         const bootstrap = () => web.waitForResponse(origin + "/api/v1/bootstrap");
-        const saving = (capability: string) => web.waitForResponse((r) => r.url() === origin + "/api/v1/call" && r.request().method() === "POST" && r.request().postDataJSON()?.capability === capability);
+        const saving = (capability: string) =>
+          web.waitForResponse(
+            (r) =>
+              r.url() === origin + "/api/v1/call" &&
+              r.request().method() === "POST" &&
+              r.request().postDataJSON()?.capability === capability,
+          );
         const keyField = web.getByLabel("网页访问密钥", { exact: true });
         await sample("anonymous", async () => {
           const [reply, document] = await Promise.all([bootstrap(), web.goto(origin)]);
@@ -205,7 +245,11 @@ for (const [name, width, height, touch] of [
         // Avoid putting the Key in a Playwright fill step, navigation URL or failure message.
         await cdp.send("Input.insertText", { text: key });
         const initial = await sample("loginToHome", async () => {
-          const [login, reply] = await Promise.all([web.waitForResponse(origin + "/api/v1/session"), bootstrap(), activate(web.getByRole("button", { name: "登录", exact: true }))]);
+          const [login, reply] = await Promise.all([
+            web.waitForResponse(origin + "/api/v1/session"),
+            bootstrap(),
+            activate(web.getByRole("button", { name: "登录", exact: true })),
+          ]);
           expect(login.status()).toBe(204);
           await expect(web.getByTestId("home-dashboard")).toBeVisible({ timeout: 20_000 });
           return session(reply);
@@ -283,7 +327,10 @@ for (const [name, width, height, touch] of [
         });
         const noteSave = await sample("noteInputToConfirmation", async () => {
           await web.keyboard.press("ControlOrMeta+End");
-          const [reply] = await Promise.all([saving("notes.save"), web.keyboard.insertText(edited.slice(original.length))]);
+          const [reply] = await Promise.all([
+            saving("notes.save"),
+            web.keyboard.insertText(edited.slice(original.length)),
+          ]);
           await expect(prose).toHaveText(edited);
           return saveResult<{ version: string }>(reply);
         });
@@ -304,7 +351,11 @@ for (const [name, width, height, touch] of [
         });
         await snapshot("noteRevisit");
         expect(data.resources.filter((item) => item.name === "/api/v1/session")).toHaveLength(1);
-        expect(data.resources.some((item) => item.phase === "anonymous" && item.kind === "Script" && (item.receivedHttpBytes ?? 0) > 0)).toBe(true);
+        expect(
+          data.resources.some(
+            (item) => item.phase === "anonymous" && item.kind === "Script" && (item.receivedHttpBytes ?? 0) > 0,
+          ),
+        ).toBe(true);
         expect(data.rpc.filter((name) => name === "tasks.update")).toHaveLength(1);
         expect(data.rpc.filter((name) => name === "notes.save")).toHaveLength(1);
         expect(errors).toEqual([]);

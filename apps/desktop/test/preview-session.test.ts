@@ -27,7 +27,10 @@ test.each([
     setPermissionCheckHandler: vi.fn(),
     on,
   } as unknown as Session;
-  registerPreviewHandlers({ vaultRoot: () => null, frameAncestors: () => "huhu-app://workbench", assertTrusted: vi.fn() }, session);
+  registerPreviewHandlers(
+    { vaultRoot: () => null, frameAncestors: () => "huhu-app://workbench", assertTrusted: vi.fn() },
+    session,
+  );
 
   expect(on).toHaveBeenCalledWith("will-download", expect.any(Function));
   const handler = on.mock.calls.find(([event]) => event === "will-download")?.[1];

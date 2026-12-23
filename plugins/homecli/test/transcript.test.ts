@@ -49,10 +49,19 @@ describe("历史记录只读查看", () => {
   test("codex：response_item 的 message；AGENTS.md 注入被跳过", () => {
     const f = file([
       { type: "session_meta", payload: { id: "x", cwd: "/" } },
-      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "# AGENTS.md instructions" }] } },
-      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "整理笔记" }] } },
+      {
+        type: "response_item",
+        payload: { type: "message", role: "user", content: [{ type: "input_text", text: "# AGENTS.md instructions" }] },
+      },
+      {
+        type: "response_item",
+        payload: { type: "message", role: "user", content: [{ type: "input_text", text: "整理笔记" }] },
+      },
       { type: "response_item", payload: { type: "function_call", name: "shell" } },
-      { type: "response_item", payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "已整理" }] } },
+      {
+        type: "response_item",
+        payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "已整理" }] },
+      },
     ]);
     expect(readTranscript("codex", f).messages.map((m) => [m.role, m.text])).toEqual([
       ["user", "整理笔记"],
@@ -69,7 +78,12 @@ describe("历史记录只读查看", () => {
   });
 
   test("Pi 只沿当前持久分支展示对话文字，并报告未能还原的祖先", () => {
-    const message = (id: string, parentId: string | null, role: string, content: unknown) => ({ type: "message", id, parentId, message: { role, content } });
+    const message = (id: string, parentId: string | null, role: string, content: unknown) => ({
+      type: "message",
+      id,
+      parentId,
+      message: { role, content },
+    });
     const first = message("root", null, "user", "根提问");
     const previous = message("previous", "root", "assistant", ["上一分支"]);
     const tool = message("tool", "root", "toolResult", [{ type: "text", text: "工具输出" }]);

@@ -15,7 +15,14 @@ export function SshHomeWidget({ onNavigate, config }: ComponentProps<HomeWidgetC
   return (
     <>
       {list.map((h) => (
-        <Button variant="ghost" type="button" layout="preview" key={h.id} data-testid="home-ssh-host" onClick={() => onNavigate("ssh")}>
+        <Button
+          variant="ghost"
+          type="button"
+          layout="preview"
+          key={h.id}
+          data-testid="home-ssh-host"
+          onClick={() => onNavigate("ssh")}
+        >
           <span className="shell-inbox-bullet" />
           <span>
             <strong>{h.name}</strong>
@@ -36,7 +43,9 @@ export function SshHomeWidget({ onNavigate, config }: ComponentProps<HomeWidgetC
           主机读取失败，重试
         </ContentButton>
       ) : null}
-      {hosts.data && list.length === 0 ? <div className="hu-mini-empty">{hostId ? "找不到所选主机，可在编辑布局中重新选择。" : "还没有保存的主机"}</div> : null}
+      {hosts.data && list.length === 0 ? (
+        <div className="hu-mini-empty">{hostId ? "找不到所选主机，可在编辑布局中重新选择。" : "还没有保存的主机"}</div>
+      ) : null}
       <ContentButton variant="footer" onClick={() => onNavigate("ssh")}>
         {t.title} <ArrowRight size={14} aria-hidden />
       </ContentButton>
@@ -44,14 +53,22 @@ export function SshHomeWidget({ onNavigate, config }: ComponentProps<HomeWidgetC
   );
 }
 
-export function SshHomeWidgetConfig({ config, onChange, disabled }: ComponentProps<NonNullable<HomeWidgetContribution["configure"]>>) {
+export function SshHomeWidgetConfig({
+  config,
+  onChange,
+  disabled,
+}: ComponentProps<NonNullable<HomeWidgetContribution["configure"]>>) {
   const hosts = useHosts();
   const hostId = typeof config["hostId"] === "string" ? config["hostId"] : "";
   const options = hosts.data ?? [];
   return (
     <label className="row">
       显示主机
-      <Select value={hostId} disabled={disabled || !hosts.data} onChange={(event) => onChange(event.target.value ? { hostId: event.target.value } : {})}>
+      <Select
+        value={hostId}
+        disabled={disabled || !hosts.data}
+        onChange={(event) => onChange(event.target.value ? { hostId: event.target.value } : {})}
+      >
         <option value="">最近主机</option>
         {hostId && !options.some((host) => host.id === hostId) ? <option value={hostId}>找不到所选主机</option> : null}
         {options.map((host) => (

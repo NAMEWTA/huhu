@@ -6,7 +6,16 @@ import { z } from "zod";
 import { KnownHostKey, type ConnectionStatus, type HostKeyPrompt } from "../shared/trust.js";
 import type { PublicAuthenticationPrompt, SshManager } from "./manager.js";
 import type { RetainActivity } from "./public-jobs.js";
-import { assertSshHosts, externalSshOwner, hasSshHosts, readBoundRoute, ResourceHost, ResourceHostId, selectedSshHosts, visibleSshRoutes } from "./public-resources.js";
+import {
+  assertSshHosts,
+  externalSshOwner,
+  hasSshHosts,
+  readBoundRoute,
+  ResourceHost,
+  ResourceHostId,
+  selectedSshHosts,
+  visibleSshRoutes,
+} from "./public-resources.js";
 import { workspaceTarget } from "./workspace-target.js";
 import type { FileOrigin } from "../shared/files.js";
 
@@ -32,7 +41,12 @@ export const DecidePublicProbe = PublicProbeId.extend({
   accept: z.boolean(),
 });
 const statusBase = PublicProbeId.extend({ routeRevision: ResourceHost.shape.routeRevision });
-const keyboardIdentity = PublicTrustPrompt.pick({ promptId: true, promptRevision: true, hop: true, serverHostId: true });
+const keyboardIdentity = PublicTrustPrompt.pick({
+  promptId: true,
+  promptRevision: true,
+  hop: true,
+  serverHostId: true,
+});
 const PublicKeyboardPrompt = keyboardIdentity.extend({
   expiresAt: z.iso.datetime(),
   instructions: z.string().max(1024),
@@ -74,7 +88,11 @@ export const PublicProbeStatus = z.discriminatedUnion("state", [
   statusBase.extend({ state: z.enum(["waiting", "key-changed"]), prompt: PublicTrustPrompt }),
   statusBase.extend({ state: z.literal("keyboard"), keyboard: PublicKeyboardPrompt }),
   statusBase.extend({ state: z.literal("password"), password: PublicPasswordPrompt }),
-  statusBase.extend({ state: z.literal("failed"), hop: z.int().nonnegative().optional(), reason: z.enum(["route-changed", "authentication-failed", "host-key-rejected", "timeout", "connection-failed"]) }),
+  statusBase.extend({
+    state: z.literal("failed"),
+    hop: z.int().nonnegative().optional(),
+    reason: z.enum(["route-changed", "authentication-failed", "host-key-rejected", "timeout", "connection-failed"]),
+  }),
 ]);
 
 type Status = z.infer<typeof PublicProbeStatus>;
@@ -98,13 +116,24 @@ type Probe = {
   revoked?: true;
 };
 
-function promptView({ hostId, attemptId, routeRevision }: Status, prompt: HostKeyPrompt): z.infer<typeof PublicTrustPrompt> {
+function promptView(
+  { hostId, attemptId, routeRevision }: Status,
+  prompt: HostKeyPrompt,
+): z.infer<typeof PublicTrustPrompt> {
   const { promptId, hop, keyType, fingerprint } = prompt;
   const serverHostId = prompt.server.id;
   const promptRevision = createHash("sha256")
     .update(JSON.stringify([hostId, attemptId, routeRevision, hop, serverHostId, promptId, keyType, fingerprint]))
     .digest("hex");
-  return { promptId, hop, serverHostId, keyType, fingerprint, promptRevision, ...(prompt.recorded.length && { recorded: prompt.recorded }) };
+  return {
+    promptId,
+    hop,
+    serverHostId,
+    keyType,
+    fingerprint,
+    promptRevision,
+    ...(prompt.recorded.length && { recorded: prompt.recorded }),
+  };
 }
 
 function failure(error?: HuhuError["code"]): Extract<Status, { state: "failed" }>["reason"] {
@@ -120,7 +149,11 @@ export class PublicSshProbes {
   constructor(
     private readonly files: HuhuApi["vault"]["files"],
     private readonly manager: SshManager,
-    private readonly operations?: { vaultInstance: string; receipts: OperationReceipts; retainActivity?: RetainActivity },
+    private readonly operations?: {
+      vaultInstance: string;
+      receipts: OperationReceipts;
+      retainActivity?: RetainActivity;
+    },
     private readonly connectionChanged?: (id: string) => void,
   ) {}
 
@@ -132,7 +165,12 @@ export class PublicSshProbes {
     readBoundRoute(this.files, context, binding);
     const existing = [...this.probes.values()].find(
       ({ owner: recordOwner, kind, expires, status }) =>
-        recordOwner === owner && kind === "probe" && expires > Date.now() && status.hostId === binding.hostId && status.routeRevision === binding.routeRevision && isAuthenticating(status.state),
+        recordOwner === owner &&
+        kind === "probe" &&
+        expires > Date.now() &&
+        status.hostId === binding.hostId &&
+        status.routeRevision === binding.routeRevision &&
+        isAuthenticating(status.state),
     );
     if (existing) return { attemptId: existing.status.attemptId };
     return this.startProbe(context, owner, binding);
@@ -145,7 +183,13 @@ export class PublicSshProbes {
     return this.startIntent(context, owner, binding, intentKey, "connection");
   }
 
-  private startIntent(context: CapabilityContext, owner: string, binding: Binding, key: string, kind: "probe" | "connection") {
+  private startIntent(
+    context: CapabilityContext,
+    owner: string,
+    binding: Binding,
+    key: string,
+    kind: "probe" | "connection",
+  ) {
     if (!this.operations) throw errors.invalidInput("此 Vault 无法保存 SSH 连接意图");
     this.files.assertWritable();
     const { receipts, vaultInstance } = this.operations;
@@ -158,16 +202,25 @@ export class PublicSshProbes {
       const { mismatch } = receipts.claim(receiptOwner, capability, key, binding);
       if (mismatch) throw errors.idempotencyMismatch();
       assertSshHosts(context, previous.resources?.["ssh.hosts"] ?? [binding.hostId]);
-      const result = previous.phase === "completed" && previous.result.ok ? PublicProbeId.pick({ attemptId: true }).safeParse(previous.result.data) : undefined;
+      const result =
+        previous.phase === "completed" && previous.result.ok
+          ? PublicProbeId.pick({ attemptId: true }).safeParse(previous.result.data)
+          : undefined;
       const probe = result?.success ? this.probes.get(result.data.attemptId) : undefined;
       if (probe?.revoked) throw errors.permissionDenied("SSH 主机授权");
       if (probe && probe.expires > Date.now() && result?.success) return result.data;
-      throw new HuhuError("INTERNAL", "原 SSH 核验结果待核实", { retryable: false, details: { outcome: "unknown", operationId: previous.operationId } });
+      throw new HuhuError("INTERNAL", "原 SSH 核验结果待核实", {
+        retryable: false,
+        details: { outcome: "unknown", operationId: previous.operationId },
+      });
     }
     const chain = readBoundRoute(this.files, context, binding);
-    const { entry } = receipts.claim(receiptOwner, capability, key, binding, { "ssh.hosts": chain.map(({ id }) => id) });
+    const { entry } = receipts.claim(receiptOwner, capability, key, binding, {
+      "ssh.hosts": chain.map(({ id }) => id),
+    });
     if (entry.phase !== "accepted") throw errors.invalidInput("SSH 核验意图已结束");
-    const result = kind === "probe" ? this.startProbe(context, owner, binding) : this.startConnection(context, owner, binding);
+    const result =
+      kind === "probe" ? this.startProbe(context, owner, binding) : this.startConnection(context, owner, binding);
     receipts.complete(entry, "completed", { ok: true, data: result });
     return result;
   }
@@ -185,7 +238,8 @@ export class PublicSshProbes {
     const closed = () => {
       delete record.client;
       record.expires = Date.now() + 300_000;
-      if (record.status.state === "connected") record.status = { ...binding, attemptId: connection.attemptId, state: "disconnected" };
+      if (record.status.state === "connected")
+        record.status = { ...binding, attemptId: connection.attemptId, state: "disconnected" };
       release?.();
       this.connectionChanged?.(connection.attemptId);
     };
@@ -212,7 +266,12 @@ export class PublicSshProbes {
     const connection = this.open(context, owner, binding, "probe");
     const finish = (result: "ok" | "failed") => {
       connection.close();
-      this.manager.recordExternalAudit(owner, binding, "connect", this.probes.get(connection.attemptId)?.cancelled ? "cancelled" : result);
+      this.manager.recordExternalAudit(
+        owner,
+        binding,
+        "connect",
+        this.probes.get(connection.attemptId)?.cancelled ? "cancelled" : result,
+      );
     };
     void connection.ready.then(
       () => finish("ok"),
@@ -238,7 +297,8 @@ export class PublicSshProbes {
     const running = own.filter((probe) => isAuthenticating(probe.status.state));
     if (this.probes.size >= 64) throw errors.invalidInput("SSH 核验记录已满，请稍后重试");
     if (running.length >= 4) throw errors.invalidInput("当前主体的 SSH 连接核验过多");
-    if (kind === "connection" && own.filter((probe) => probe.status.state === "connected").length >= 12) throw errors.invalidInput("当前主体的 SSH 连接过多");
+    if (kind === "connection" && own.filter((probe) => probe.status.state === "connected").length >= 12)
+      throw errors.invalidInput("当前主体的 SSH 连接过多");
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 180_000);
     timeout.unref();
@@ -258,7 +318,12 @@ export class PublicSshProbes {
           if (kind !== "connection") probe.status = { ...base, state: "verified" };
           break;
         default:
-          probe.status = { ...base, state: "failed", reason: failure(code), ...(event.state === "failed" && event.hop !== undefined && { hop: event.hop }) };
+          probe.status = {
+            ...base,
+            state: "failed",
+            reason: failure(code),
+            ...(event.state === "failed" && event.hop !== undefined && { hop: event.hop }),
+          };
       }
       if (kind === "connection") this.connectionChanged?.(event.attemptId);
     };
@@ -269,7 +334,8 @@ export class PublicSshProbes {
         .update(JSON.stringify([hostId, routeRevision, attemptId, prompt]))
         .digest("hex");
       const base = { hostId, routeRevision, attemptId };
-      if (method === "keyboard-interactive" && "prompts" in prompt) probe.status = { ...base, state: "keyboard", keyboard: { ...prompt, promptRevision } };
+      if (method === "keyboard-interactive" && "prompts" in prompt)
+        probe.status = { ...base, state: "keyboard", keyboard: { ...prompt, promptRevision } };
       else probe.status = { ...base, state: "password", password: { ...prompt, promptRevision } };
       if (kind === "connection") this.connectionChanged?.(attemptId);
     };
@@ -320,7 +386,12 @@ export class PublicSshProbes {
         hostId: status.hostId,
         attemptId: status.attemptId,
         source: "external" as const,
-        state: status.state === "connected" ? "connected" : status.state === "failed" || status.state === "disconnected" || status.state === "key-changed" ? "disconnected" : "connecting",
+        state:
+          status.state === "connected"
+            ? "connected"
+            : status.state === "failed" || status.state === "disconnected" || status.state === "key-changed"
+              ? "disconnected"
+              : "connecting",
       }));
   }
 
@@ -348,7 +419,13 @@ export class PublicSshProbes {
 
   private get(context: CapabilityContext, input: z.infer<typeof PublicProbeId>, kind?: Probe["kind"]): Probe {
     const probe = this.probes.get(input.attemptId);
-    if (probe?.owner !== externalSshOwner(context) || probe.status.hostId !== input.hostId || probe.expires <= Date.now() || (kind && probe.kind !== kind)) throw errors.notFound("SSH 连接核验");
+    if (
+      probe?.owner !== externalSshOwner(context) ||
+      probe.status.hostId !== input.hostId ||
+      probe.expires <= Date.now() ||
+      (kind && probe.kind !== kind)
+    )
+      throw errors.notFound("SSH 连接核验");
     assertSshHosts(context, probe.hostIds);
     if (probe.revoked) throw errors.permissionDenied("SSH 主机授权");
     return probe;
@@ -358,12 +435,23 @@ export class PublicSshProbes {
     const owner = externalSshOwner(context);
     const selected = selectedSshHosts(context);
     const now = Date.now();
-    return [...this.probes.values()].filter((probe) => probe.owner === owner && !probe.revoked && probe.expires > now && probe.hostIds.every((id) => selected.has(id))).map(({ status }) => status);
+    return [...this.probes.values()]
+      .filter(
+        (probe) =>
+          probe.owner === owner &&
+          !probe.revoked &&
+          probe.expires > now &&
+          probe.hostIds.every((id) => selected.has(id)),
+      )
+      .map(({ status }) => status);
   }
 
   currentStatuses(context: CapabilityContext): Status[] {
     const routes = visibleSshRoutes(this.files, context);
-    return this.list(context).filter(({ state, hostId, routeRevision }) => state === "connected" || routes.get(hostId)?.routeRevision === routeRevision);
+    return this.list(context).filter(
+      ({ state, hostId, routeRevision }) =>
+        state === "connected" || routes.get(hostId)?.routeRevision === routeRevision,
+    );
   }
 
   cancel(context: CapabilityContext, input: z.infer<typeof PublicProbeId> & Binding) {
@@ -386,13 +474,31 @@ export class PublicSshProbes {
     return this.respondAuthentication(context, input, "password", input.action === "answer" ? [input.password] : null);
   }
 
-  private respondAuthentication(context: CapabilityContext, input: z.infer<typeof answerIdentity>, method: "keyboard" | "password", responses: string[] | null) {
+  private respondAuthentication(
+    context: CapabilityContext,
+    input: z.infer<typeof answerIdentity>,
+    method: "keyboard" | "password",
+    responses: string[] | null,
+  ) {
     const { status } = this.get(context, input);
-    const prompt = status.state === "keyboard" && method === "keyboard" ? status.keyboard : status.state === "password" && method === "password" ? status.password : undefined;
-    if (!prompt || status.routeRevision !== input.routeRevision || prompt.promptId !== input.promptId || prompt.promptRevision !== input.promptRevision || prompt.hop !== input.hop || prompt.serverHostId !== input.serverHostId)
+    const prompt =
+      status.state === "keyboard" && method === "keyboard"
+        ? status.keyboard
+        : status.state === "password" && method === "password"
+          ? status.password
+          : undefined;
+    if (
+      !prompt ||
+      status.routeRevision !== input.routeRevision ||
+      prompt.promptId !== input.promptId ||
+      prompt.promptRevision !== input.promptRevision ||
+      prompt.hop !== input.hop ||
+      prompt.serverHostId !== input.serverHostId
+    )
       throw errors.notFound("SSH 认证待答");
     context.signal.throwIfAborted();
-    if (!this.manager.respondPublicAuthentication(input.attemptId, input.promptId, input.hop, responses)) throw errors.notFound("SSH 认证待答");
+    if (!this.manager.respondPublicAuthentication(input.attemptId, input.promptId, input.hop, responses))
+      throw errors.notFound("SSH 认证待答");
     return { applied: true as const };
   }
 
@@ -412,7 +518,8 @@ export class PublicSshProbes {
       throw errors.notFound("SSH 首次信任待答");
     }
     context.signal.throwIfAborted();
-    if (!this.manager.decidePublicProbe(input.attemptId, input.hop, input.promptId, input.accept)) throw errors.notFound("SSH 首次信任待答");
+    if (!this.manager.decidePublicProbe(input.attemptId, input.hop, input.promptId, input.accept))
+      throw errors.notFound("SSH 首次信任待答");
     return { applied: true as const };
   }
 

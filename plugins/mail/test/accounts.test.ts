@@ -6,8 +6,20 @@ import { ModuleCredentials } from "@huhu/kernel";
 import { Vault } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { mailAccountDefinitionSchema, accountTargets, accountPasswordPurpose } from "../src/engine/account-definition.js";
-import { MailAccountError, mailPreset, openMailAccounts, type MailAccountSettings, type MailFolder, type MailFolderDiscovery, type MailProvider } from "../src/engine/index.js";
+import {
+  mailAccountDefinitionSchema,
+  accountTargets,
+  accountPasswordPurpose,
+} from "../src/engine/account-definition.js";
+import {
+  MailAccountError,
+  mailPreset,
+  openMailAccounts,
+  type MailAccountSettings,
+  type MailFolder,
+  type MailFolderDiscovery,
+  type MailProvider,
+} from "../src/engine/index.js";
 import { openImapFixture } from "./fixtures/imap.js";
 
 const password = "synthetic-app-secret";
@@ -115,11 +127,19 @@ test("discovers and selects real loopback folders, then reopens the isolated Vau
       expect.objectContaining({ path: "Container/Projects", selectable: true, delimiter: "/" }),
     ]),
   );
-  expect(() => draft.selectFolders(["INBOX", "Container"])).toThrowError(expect.objectContaining({ code: "invalid-selection" }));
-  expect(() => draft.selectFolders(["Container/Projects"])).toThrowError(expect.objectContaining({ code: "inbox-required" }));
+  expect(() => draft.selectFolders(["INBOX", "Container"])).toThrowError(
+    expect.objectContaining({ code: "invalid-selection" }),
+  );
+  expect(() => draft.selectFolders(["Container/Projects"])).toThrowError(
+    expect.objectContaining({ code: "inbox-required" }),
+  );
   draft.selectFolders(["inbox", "Container/Projects"]);
   const saved = await draft.save();
-  const summary = { accountId: saved.accountId, revision: saved.revision, authState: { [accountPasswordPurpose]: "configured" } };
+  const summary = {
+    accountId: saved.accountId,
+    revision: saved.revision,
+    authState: { [accountPasswordPurpose]: "configured" },
+  };
   expect(saved).toMatchObject(summary);
   expect(saved.definition.settings).toEqual(config);
   expect(saved.definition.folders.map(({ path }) => path)).toEqual(["INBOX", "Container/Projects"]);
@@ -135,7 +155,9 @@ test("discovers and selects real loopback folders, then reopens the isolated Vau
     definition: mailAccountDefinitionSchema,
     targets: ({ settings }) => accountTargets(settings),
   });
-  expect(await owner.use(saved.accountId, [accountPasswordPurpose], async (_, values) => values.get(accountPasswordPurpose))).toBe(password);
+  expect(
+    await owner.use(saved.accountId, [accountPasswordPurpose], async (_, values) => values.get(accountPasswordPurpose)),
+  ).toBe(password);
   const definitions = path.join(vaultRoot, ".huhu", "module-credentials");
   const files = await readdir(definitions);
   expect(files).toHaveLength(1);
@@ -158,45 +180,53 @@ test("preserves enabled SMTP overrides and binds the password to those settings"
     definition: mailAccountDefinitionSchema,
     targets: ({ settings }) => accountTargets({ ...settings, smtp: { ...settings.smtp, port: 3587 } }),
   });
-  await expect(credentials.use(saved.accountId, [accountPasswordPurpose], async () => {})).rejects.toMatchObject({ code: "corrupt" });
+  await expect(credentials.use(saved.accountId, [accountPasswordPurpose], async () => {})).rejects.toMatchObject({
+    code: "corrupt",
+  });
   expect(discover).toHaveBeenCalledTimes(1);
 });
 
-test.each(["selectable", "missing", "noselect", "nonexistent"] as const)("probes INBOX independently of a NAMESPACE prefix (%s)", async (namespacedInbox) => {
-  const fixture = await openImapFixture({ namespacedInbox });
-  cleanup.push(fixture.close);
-  const { accounts, protection } = await setup();
-  const draft = accounts.begin(settings(fixture.port), password);
-  const discovery = draft.testConnection();
-  if (namespacedInbox === "selectable") {
-    await expect(discovery).resolves.toMatchObject([
-      { path: "INBOX", delimiter: ".", selectable: true, selected: true, flags: ["\\HasChildren"] },
-      { path: "INBOX.Projects", name: "Projects", delimiter: ".", selectable: true, selected: false },
-    ]);
-    draft.selectFolders(["INBOX", "INBOX.Projects"]);
-    const saved = await draft.save();
-    expect(saved.definition.folders.map(({ path, delimiter }) => [path, delimiter])).toEqual([
-      ["INBOX", "."],
-      ["INBOX.Projects", "."],
-    ]);
-    expect(await accounts.list()).toEqual([saved]);
-  } else {
-    await expect(discovery).rejects.toMatchObject({ code: "inbox-required" });
-    await expect(draft.save()).rejects.toMatchObject({ code: "discovery-required" });
-    expect(draft.snapshot().folders).toEqual([]);
-    expect(await accounts.list()).toEqual([]);
-    expect(protection.keys()).toEqual([]);
-  }
-  await fixture.disconnected;
-  expect(fixture.listRequests).toEqual(['"INBOX." "*"', '"" "INBOX"']);
-});
+test.each(["selectable", "missing", "noselect", "nonexistent"] as const)(
+  "probes INBOX independently of a NAMESPACE prefix (%s)",
+  async (namespacedInbox) => {
+    const fixture = await openImapFixture({ namespacedInbox });
+    cleanup.push(fixture.close);
+    const { accounts, protection } = await setup();
+    const draft = accounts.begin(settings(fixture.port), password);
+    const discovery = draft.testConnection();
+    if (namespacedInbox === "selectable") {
+      await expect(discovery).resolves.toMatchObject([
+        { path: "INBOX", delimiter: ".", selectable: true, selected: true, flags: ["\\HasChildren"] },
+        { path: "INBOX.Projects", name: "Projects", delimiter: ".", selectable: true, selected: false },
+      ]);
+      draft.selectFolders(["INBOX", "INBOX.Projects"]);
+      const saved = await draft.save();
+      expect(saved.definition.folders.map(({ path, delimiter }) => [path, delimiter])).toEqual([
+        ["INBOX", "."],
+        ["INBOX.Projects", "."],
+      ]);
+      expect(await accounts.list()).toEqual([saved]);
+    } else {
+      await expect(discovery).rejects.toMatchObject({ code: "inbox-required" });
+      await expect(draft.save()).rejects.toMatchObject({ code: "discovery-required" });
+      expect(draft.snapshot().folders).toEqual([]);
+      expect(await accounts.list()).toEqual([]);
+      expect(protection.keys()).toEqual([]);
+    }
+    await fixture.disconnected;
+    expect(fixture.listRequests).toEqual(['"INBOX." "*"', '"" "INBOX"']);
+  },
+);
 
 test("discards previous folders when a synchronous abort callback starts a retest during update", async () => {
   const late = Promise.withResolvers<readonly MailFolder[]>();
   const previousFolder = { ...inbox, path: "Previous/Only", name: "Only" };
   const currentFolder = { ...inbox, path: "Current/Only", name: "Only" };
   const newPassword = "new-synthetic-password";
-  const discover = vi.fn<MailFolderDiscovery>(async ({ email }) => [inbox, email === "other@example.invalid" ? currentFolder : previousFolder]);
+  const discover = vi.fn<MailFolderDiscovery>(async ({ email }) => [
+    inbox,
+    email === "other@example.invalid" ? currentFolder : previousFolder,
+  ]);
   const { accounts, owner, protection } = await setup(discover);
   const original = settings();
   const changed = { ...original, email: "other@example.invalid", imap: { ...original.imap, port: 3143 } };
@@ -230,7 +260,9 @@ test("discards previous folders when a synchronous abort callback starts a retes
   const saved = await draft.save();
   expect(saved.definition).toMatchObject({ settings: changed, folders: [{ path: "INBOX" }, { path: "Current/Only" }] });
   expect(discover).toHaveBeenCalledTimes(2);
-  expect(discover).toHaveBeenLastCalledWith(expect.objectContaining({ endpoint: changed.imap, email: changed.email, password: newPassword }));
+  expect(discover).toHaveBeenLastCalledWith(
+    expect.objectContaining({ endpoint: changed.imap, email: changed.email, password: newPassword }),
+  );
   expect(await accounts.list()).toEqual([saved]);
   expect(protection.keys()).toHaveLength(1);
   const credentials = new ModuleCredentials({
@@ -239,70 +271,87 @@ test("discards previous folders when a synchronous abort callback starts a retes
     definition: mailAccountDefinitionSchema,
     targets: ({ settings }) => accountTargets(settings),
   });
-  expect(await credentials.use(saved.accountId, [accountPasswordPurpose], async (_, values) => values.get(accountPasswordPurpose))).toBe(newPassword);
+  expect(
+    await credentials.use(saved.accountId, [accountPasswordPurpose], async (_, values) =>
+      values.get(accountPasswordPurpose),
+    ),
+  ).toBe(newPassword);
 });
 
-test.each(["update", "close"] as const)("does not start a retest superseded by a synchronous abort callback (%s)", async (action) => {
-  const late = Promise.withResolvers<readonly MailFolder[]>();
-  const discover = vi.fn<MailFolderDiscovery>().mockResolvedValue([inbox]);
-  const { accounts, protection } = await setup(discover);
-  const draft = accounts.begin(settings(), password);
-  const changed = { ...settings(), label: "Updated during cancellation" };
-  discover.mockImplementationOnce(({ signal }) => {
-    signal.addEventListener(
-      "abort",
-      () => {
-        if (action === "update") draft.update(changed);
-        else draft.close();
-      },
-      { once: true },
-    );
-    return late.promise;
-  });
-  const pending = draft.testConnection();
-  const rejected = expect(pending).rejects.toMatchObject({ code: "discovery-stale" });
-
-  await expect(draft.testConnection()).rejects.toMatchObject({ code: "discovery-stale" });
-  late.resolve([inbox]);
-  await rejected;
-  expect(discover).toHaveBeenCalledTimes(1);
-  expect(draft.snapshot().folders).toEqual([]);
-  await expect(draft.save()).rejects.toMatchObject({ code: action === "update" ? "discovery-required" : "draft-closed" });
-  expect(await accounts.list()).toEqual([]);
-  expect(protection.keys()).toEqual([]);
-  if (action === "update") {
-    expect(draft.snapshot().settings).toEqual(changed);
-    await draft.testConnection();
-    expect((await draft.save()).definition.settings).toEqual(changed);
-  }
-});
-
-test.each(["address", "authentication", "port"] as const)("invalidates a late response after changing %s", async (field) => {
-  const late = Promise.withResolvers<readonly MailFolder[]>();
-  let firstSignal: AbortSignal | undefined;
-  const discover = vi
-    .fn<MailFolderDiscovery>()
-    .mockImplementationOnce(({ signal }) => {
-      firstSignal = signal;
+test.each(["update", "close"] as const)(
+  "does not start a retest superseded by a synchronous abort callback (%s)",
+  async (action) => {
+    const late = Promise.withResolvers<readonly MailFolder[]>();
+    const discover = vi.fn<MailFolderDiscovery>().mockResolvedValue([inbox]);
+    const { accounts, protection } = await setup(discover);
+    const draft = accounts.begin(settings(), password);
+    const changed = { ...settings(), label: "Updated during cancellation" };
+    discover.mockImplementationOnce(({ signal }) => {
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (action === "update") draft.update(changed);
+          else draft.close();
+        },
+        { once: true },
+      );
       return late.promise;
-    })
-    .mockResolvedValue([inbox]);
-  const { accounts } = await setup(discover);
-  const original = settings();
-  const draft = accounts.begin(original, password);
-  const pending = draft.testConnection();
-  const rejected = expect(pending).rejects.toMatchObject({ code: "discovery-stale" });
-  const changed = field === "address" ? { ...original, email: "other@example.invalid" } : field === "port" ? { ...original, imap: { ...original.imap, port: 3143 } } : original;
-  draft.update(changed, "new-synthetic-password");
-  expect(firstSignal?.aborted).toBe(true);
-  await expect(draft.save()).rejects.toMatchObject({ code: "discovery-required" });
-  await draft.testConnection();
-  late.resolve([{ ...inbox, name: "Stale INBOX" }]);
-  await rejected;
-  expect(draft.snapshot().folders[0]?.name).toBe("INBOX");
-  expect(discover).toHaveBeenCalledTimes(2);
-  expect(await accounts.list()).toEqual([]);
-});
+    });
+    const pending = draft.testConnection();
+    const rejected = expect(pending).rejects.toMatchObject({ code: "discovery-stale" });
+
+    await expect(draft.testConnection()).rejects.toMatchObject({ code: "discovery-stale" });
+    late.resolve([inbox]);
+    await rejected;
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(draft.snapshot().folders).toEqual([]);
+    await expect(draft.save()).rejects.toMatchObject({
+      code: action === "update" ? "discovery-required" : "draft-closed",
+    });
+    expect(await accounts.list()).toEqual([]);
+    expect(protection.keys()).toEqual([]);
+    if (action === "update") {
+      expect(draft.snapshot().settings).toEqual(changed);
+      await draft.testConnection();
+      expect((await draft.save()).definition.settings).toEqual(changed);
+    }
+  },
+);
+
+test.each(["address", "authentication", "port"] as const)(
+  "invalidates a late response after changing %s",
+  async (field) => {
+    const late = Promise.withResolvers<readonly MailFolder[]>();
+    let firstSignal: AbortSignal | undefined;
+    const discover = vi
+      .fn<MailFolderDiscovery>()
+      .mockImplementationOnce(({ signal }) => {
+        firstSignal = signal;
+        return late.promise;
+      })
+      .mockResolvedValue([inbox]);
+    const { accounts } = await setup(discover);
+    const original = settings();
+    const draft = accounts.begin(original, password);
+    const pending = draft.testConnection();
+    const rejected = expect(pending).rejects.toMatchObject({ code: "discovery-stale" });
+    const changed =
+      field === "address"
+        ? { ...original, email: "other@example.invalid" }
+        : field === "port"
+          ? { ...original, imap: { ...original.imap, port: 3143 } }
+          : original;
+    draft.update(changed, "new-synthetic-password");
+    expect(firstSignal?.aborted).toBe(true);
+    await expect(draft.save()).rejects.toMatchObject({ code: "discovery-required" });
+    await draft.testConnection();
+    late.resolve([{ ...inbox, name: "Stale INBOX" }]);
+    await rejected;
+    expect(draft.snapshot().folders[0]?.name).toBe("INBOX");
+    expect(discover).toHaveBeenCalledTimes(2);
+    expect(await accounts.list()).toEqual([]);
+  },
+);
 
 test("a changed target never receives the previous password by default", async () => {
   const discover = vi.fn<MailFolderDiscovery>().mockResolvedValue([inbox]);
@@ -350,7 +399,10 @@ test.each([
 
 test("a self-signed TLS certificate is rejected before the IMAP session", async () => {
   const base = new URL("./fixtures/", import.meta.url);
-  const [cert, key] = await Promise.all([readFile(new URL("loopback-cert.pem", base)), readFile(new URL("loopback-key.pem", base))]);
+  const [cert, key] = await Promise.all([
+    readFile(new URL("loopback-cert.pem", base)),
+    readFile(new URL("loopback-key.pem", base)),
+  ]);
   let sessions = 0;
   const server = createServer({ cert, key }, () => {
     sessions++;
@@ -363,7 +415,9 @@ test("a self-signed TLS certificate is rejected before the IMAP session", async 
       resolve(address.port);
     });
   });
-  cleanup.push(() => new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
+  cleanup.push(
+    () => new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
+  );
   const { accounts, protection } = await setup();
   const config = settings(port);
   config.imap.security = "tls";

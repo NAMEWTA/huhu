@@ -19,7 +19,10 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     });
     await page.setViewportSize({ width: 819, height: 850 });
     await page.getByRole("button", { name: "工作台导航", exact: true }).press("Enter");
-    await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "自动化", exact: true }).press("Enter");
+    await page
+      .getByRole("navigation", { name: "工作台导航" })
+      .getByRole("button", { name: "自动化", exact: true })
+      .press("Enter");
     const directory = page.getByTestId("plan-directory");
     const filterTrigger = directory.getByRole("button", { name: "筛选计划", exact: true });
     const filters = page.getByRole("dialog", { name: "筛选计划", exact: true });
@@ -35,7 +38,9 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await day.focus();
     await page.keyboard.type("13");
     await detail.getByRole("button", { name: "保存调整" }).press("Enter");
-    await expect.poll(async () => (await call<PlanRef>(page, "automations.plans.read", { planId: plan.planId })).revision).not.toBe(plan.revision);
+    await expect
+      .poll(async () => (await call<PlanRef>(page, "automations.plans.read", { planId: plan.planId })).revision)
+      .not.toBe(plan.revision);
     await detail.getByRole("heading", { level: 2 }).focus();
     await page.keyboard.press("Escape");
     await expect(row).toBeFocused();
@@ -70,17 +75,30 @@ test("全固定与混合修改反馈保留原计划修订", async () => {
       params: {},
       intentId: randomUUID(),
     });
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "自动化", exact: true })
+      .click();
     const directory = page.getByTestId("plan-directory");
     await directory.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row").click();
     const panel = directory.getByTestId("rule-detail");
     await expect(panel.getByRole("heading", { name: "可以调整" })).toBeVisible();
     await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();
-    expect(await call(page, "automations.plans.update", { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID(), patch: { "trigger.at": "2098-05-11T04:00:00.000Z", "owner.vaultId": "different" } })).toMatchObject({
+    expect(
+      await call(page, "automations.plans.update", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        intentId: randomUUID(),
+        patch: { "trigger.at": "2098-05-11T04:00:00.000Z", "owner.vaultId": "different" },
+      }),
+    ).toMatchObject({
       outcome: "not-accepted",
       error: { kind: "field-validation", fields: [{ path: "owner.vaultId", reason: "fixed" }] },
     });
-    expect(await call(page, "automations.plans.read", { planId: plan.planId })).toMatchObject({ revision: plan.revision, policy: { fieldValues: { "trigger.at": { safeValue: at } } } });
+    expect(await call(page, "automations.plans.read", { planId: plan.planId })).toMatchObject({
+      revision: plan.revision,
+      policy: { fieldValues: { "trigger.at": { safeValue: at } } },
+    });
     await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
     await expect(panel.getByRole("status")).toContainText("来源插件未启用");
     await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();

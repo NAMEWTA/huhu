@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { saveRecord } from "../../../plugins/ledger/src/engine/records.js";
-import { bookPath, indexPath, indexSchema, stateSchema, type BookState } from "../../../plugins/ledger/src/engine/store.js";
+import {
+  bookPath,
+  indexPath,
+  indexSchema,
+  stateSchema,
+  type BookState,
+} from "../../../plugins/ledger/src/engine/store.js";
 import { seedTaskScrollVault } from "../../perf/scale-vault.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { openApp, withPluginChoices } from "./launch.js";
@@ -17,7 +23,14 @@ const fixtureDate = "2026-01-01";
 function prepareLedger(vault: string) {
   const state: BookState = {
     ...stateSchema.parse({
-      book: { id: bookId, name: "UX12 流水夹具", defaultCurrency: "TWD", status: "active", schemaVersion: 1, revision: fixtureRevision },
+      book: {
+        id: bookId,
+        name: "UX12 流水夹具",
+        defaultCurrency: "TWD",
+        status: "active",
+        schemaVersion: 1,
+        revision: fixtureRevision,
+      },
       accounts: [{ id: accountId, bookId, name: "UX12 银行", type: "bank", currency: "TWD", status: "active" }],
       bases: [{ bookId, accountId, effectiveBusinessDate: fixtureDate, balanceMinor: "0", revision: fixtureRevision }],
       records: [],
@@ -83,7 +96,10 @@ export async function openUxMotionApp() {
       try {
         if (child.exitCode === null && child.signalCode === null) {
           // Keep the renderer connected until it has acknowledged the normal desktop quit.
-          await Promise.all([desktop.app.waitForEvent("close", { timeout: 30_000 }), desktop.app.evaluate(({ app }) => app.quit())]);
+          await Promise.all([
+            desktop.app.waitForEvent("close", { timeout: 30_000 }),
+            desktop.app.evaluate(({ app }) => app.quit()),
+          ]);
         }
       } catch (error) {
         // Only the Electron launched for this disposable fixture belongs to this test.

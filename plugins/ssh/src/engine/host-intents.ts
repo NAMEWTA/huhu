@@ -7,7 +7,10 @@ import { assertSshHosts, assertSshManagement, externalSshOwner } from "./public-
 
 const resourceGroup = "ssh.hosts";
 
-export async function withIntentSeal<T>(host: SshCredentialHost | undefined, run: (seal: (value: unknown) => string) => T): Promise<T> {
+export async function withIntentSeal<T>(
+  host: SshCredentialHost | undefined,
+  run: (seal: (value: unknown) => string) => T,
+): Promise<T> {
   if (!host) throw errors.permissionDenied("SSH 本机凭据保护不可用");
   const keyId = createHash("sha256")
     .update(JSON.stringify(["ssh-host-intents-v1", host.localVaultInstanceId]))
@@ -62,7 +65,8 @@ export class HostIntents {
     const previous = this.receipts.lookup(owner, lookup);
     const requiresManagement = mutation.requiresManagement || !!previous?.resources?.["ssh.management"]?.length;
     const grant = requiresManagement ? assertSshManagement(context) : undefined;
-    if (previous?.phase !== "completed" || !mutation.removesHost || !context.sshManagementGrant?.()) assertSshHosts(context, mutation.hosts);
+    if (previous?.phase !== "completed" || !mutation.removesHost || !context.sshManagementGrant?.())
+      assertSshHosts(context, mutation.hosts);
     const hosts = previous?.resources?.[resourceGroup] ?? [...new Set(mutation.authorize())];
     const assertCurrentHosts = (allowRemoved = false) => {
       if (requiresManagement) assertSshManagement(context);
@@ -90,7 +94,8 @@ export class HostIntents {
           return this.receipts.complete(entry, "completed", { ok: true, data }).result;
         })
         .catch((error: unknown) => {
-          if (!(error instanceof HuhuError) || error.code === "INTERNAL" || error.details?.["outcome"] === "unknown") return this.unknown(entry.operationId);
+          if (!(error instanceof HuhuError) || error.code === "INTERNAL" || error.details?.["outcome"] === "unknown")
+            return this.unknown(entry.operationId);
           return this.receipts.complete(entry, "failed", { ok: false, error: error.toJSON() }).result;
         });
       this.active.set(entry.operationId, task);
@@ -107,11 +112,18 @@ export class HostIntents {
       result = await pending;
     }
     assertCurrentHosts(result.ok);
-    if (!result.ok) throw new HuhuError(result.error.code, result.error.message, { retryable: result.error.retryable, ...(result.error.details && { details: result.error.details }) });
+    if (!result.ok)
+      throw new HuhuError(result.error.code, result.error.message, {
+        retryable: result.error.retryable,
+        ...(result.error.details && { details: result.error.details }),
+      });
     return mutation.output.parse(result.data);
   }
 
   private unknown(operationId: string): never {
-    throw new HuhuError("INTERNAL", "SSH 操作结果待核实", { retryable: false, details: { outcome: "unknown", operationId } });
+    throw new HuhuError("INTERNAL", "SSH 操作结果待核实", {
+      retryable: false,
+      details: { outcome: "unknown", operationId },
+    });
   }
 }

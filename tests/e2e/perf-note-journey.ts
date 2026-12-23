@@ -23,17 +23,30 @@ export function prepareNotes(vault: string, scenario: (typeof noteScenarios)[num
     mkdirSync(path.join(vault, folder));
   }
   const notes = folder ? path.join(vault, folder) : vault;
-  const body = scenario === "long-document" ? line.repeat(Math.ceil(1024 ** 2 / Buffer.byteLength(line))) : anchors.join("\n\n") + "\n";
+  const body =
+    scenario === "long-document"
+      ? line.repeat(Math.ceil(1024 ** 2 / Buffer.byteLength(line)))
+      : anchors.join("\n\n") + "\n";
   const original = `# ${headline}\n\n${body}`;
   writeFileSync(path.join(notes, `${neighbor}.md`), `# ${neighbor}\n\n对照正文。\n`);
   const file = path.join(notes, `${headline}.md`);
   writeFileSync(file, original);
-  return { file, folder, original, files, bytes: Buffer.byteLength(original), threads: scenario === "many-comments" ? anchors.length : 0 };
+  return {
+    file,
+    folder,
+    original,
+    files,
+    bytes: Buffer.byteLength(original),
+    threads: scenario === "many-comments" ? anchors.length : 0,
+  };
 }
 
 export async function launchJourney(vault: string, profile: string) {
   mkdirSync(profile, { recursive: true });
-  const app = await electron.launch({ args: [root, "--no-sandbox", `--user-data-dir=${profile}`], env: { ...process.env, HUHU_VAULT: vault } });
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", `--user-data-dir=${profile}`],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 120_000 });
@@ -60,14 +73,20 @@ export async function seedComments(page: Page, original: string) {
 async function clockEditor(page: Page, target: Locator, title: string, comments: boolean) {
   await target.evaluate((node) => {
     Object.assign(window, { noteJourneyStarted: 0 });
-    node.addEventListener("pointerdown", () => Object.assign(window, { noteJourneyStarted: performance.now() }), { once: true, capture: true });
+    node.addEventListener("pointerdown", () => Object.assign(window, { noteJourneyStarted: performance.now() }), {
+      once: true,
+      capture: true,
+    });
   });
   await target.click();
   const result = await page.waitForFunction(
     ({ title, comments }) => {
       const started = (window as Window & { noteJourneyStarted?: number }).noteJourneyStarted;
-      const editor = document.querySelector('[data-testid="markdown-editor"] [contenteditable="true"].ProseMirror, [data-testid="markdown-editor"] .cm-content[contenteditable="true"]');
-      if (!started || !editor?.firstElementChild?.textContent?.includes(title) || !editor.getClientRects().length) return false;
+      const editor = document.querySelector(
+        '[data-testid="markdown-editor"] [contenteditable="true"].ProseMirror, [data-testid="markdown-editor"] .cm-content[contenteditable="true"]',
+      );
+      if (!started || !editor?.firstElementChild?.textContent?.includes(title) || !editor.getClientRects().length)
+        return false;
       if (comments && document.querySelectorAll('[data-testid="comment-thread"]').length !== 30) return false;
       return { milliseconds: performance.now() - started };
     },
@@ -85,7 +104,9 @@ async function clockEditor(page: Page, target: Locator, title: string, comments:
 
 async function readMemory(app: ElectronApplication, page: Page, vault: string) {
   const runtime = path.join(vault, ".huhu", "runtime");
-  const engines = readdirSync(runtime).map((machine) => JSON.parse(readFileSync(path.join(runtime, machine, "engine.json"), "utf8")) as { pid: number });
+  const engines = readdirSync(runtime).map(
+    (machine) => JSON.parse(readFileSync(path.join(runtime, machine, "engine.json"), "utf8")) as { pid: number },
+  );
   const renderer = await app.browserWindow(page);
   const rendererPid = await renderer.evaluate((window) => window.webContents.getOSProcessId());
   await renderer.dispose();
@@ -95,7 +116,10 @@ async function readMemory(app: ElectronApplication, page: Page, vault: string) {
       const renderer = processes.find((process) => process.pid === rendererPid);
       const engine = processes.find((process) => enginePids.includes(process.pid));
       if (!renderer || !engine) throw new Error("Electron 进程指标缺少 Renderer 或 Engine");
-      return { rendererWorkingSetKiB: renderer.memory.workingSetSize, engineWorkingSetKiB: engine.memory.workingSetSize };
+      return {
+        rendererWorkingSetKiB: renderer.memory.workingSetSize,
+        engineWorkingSetKiB: engine.memory.workingSetSize,
+      };
     },
     { rendererPid, enginePids: engines.map(({ pid }) => pid) },
   );
@@ -104,7 +128,12 @@ async function readMemory(app: ElectronApplication, page: Page, vault: string) {
   return memory;
 }
 
-export async function measureNoteJourney(app: ElectronApplication, page: Page, vault: string, fixture: ReturnType<typeof prepareNotes>) {
+export async function measureNoteJourney(
+  app: ElectronApplication,
+  page: Page,
+  vault: string,
+  fixture: ReturnType<typeof prepareNotes>,
+) {
   await page.getByRole("button", { name: "知识库", exact: true }).first().click();
   await treeSettled(page);
   if (fixture.folder) await treeFolder(page, fixture.folder).click();
@@ -118,7 +147,9 @@ export async function measureNoteJourney(app: ElectronApplication, page: Page, v
   const coldOpenMs = await clockEditor(page, treeItem(page, `${headline}.md`), headline, fixture.threads > 0);
   if (fixture.threads) {
     await expect(page.getByTestId("comment-thread").nth(fixture.threads - 1)).toBeVisible();
-    const rows = await call<{ text: string; anchor: { exact: string }; state: string }[]>(page, "comments.list", { path: `${headline}.md` });
+    const rows = await call<{ text: string; anchor: { exact: string }; state: string }[]>(page, "comments.list", {
+      path: `${headline}.md`,
+    });
     expect(rows).toHaveLength(fixture.threads);
     for (const [index, quote] of anchors.entries()) {
       expect(rows.find((row) => row.anchor?.exact === quote)).toMatchObject({
@@ -128,9 +159,16 @@ export async function measureNoteJourney(app: ElectronApplication, page: Page, v
     }
   }
   await clockEditor(page, treeItem(page, `${neighbor}.md`), neighbor, false);
-  const hotSwitchMs = await clockEditor(page, page.getByTestId("document-tab").filter({ hasText: headline }), headline, fixture.threads > 0);
+  const hotSwitchMs = await clockEditor(
+    page,
+    page.getByTestId("document-tab").filter({ hasText: headline }),
+    headline,
+    fixture.threads > 0,
+  );
 
-  const editor = page.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"], .cm-content[contenteditable="true"]');
+  const editor = page
+    .getByTestId("markdown-editor")
+    .locator('.ProseMirror[contenteditable="true"], .cm-content[contenteditable="true"]');
   const heading = editor.getByText(fixture.bytes >= 1024 ** 2 ? `# ${headline}` : headline, { exact: true });
   await heading.click();
   await page.keyboard.press("End");
@@ -185,7 +223,10 @@ export async function measureNoteJourney(app: ElectronApplication, page: Page, v
 }
 
 export async function journeyMachine(app: ElectronApplication) {
-  const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  const versions = await app.evaluate(() => ({
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+  }));
   return {
     ...versions,
     os: `${platform()} ${release()} ${arch()}`,
@@ -202,7 +243,10 @@ export function journeyPercentiles(samples: Awaited<ReturnType<typeof measureNot
     Object.keys(samples[0]!).map((key) => {
       const metric = key as keyof (typeof samples)[number];
       const values = samples.map((sample) => sample[metric]).sort((a, b) => a - b);
-      return [metric, { p50: values[Math.ceil(values.length * 0.5) - 1], p95: values[Math.ceil(values.length * 0.95) - 1] }];
+      return [
+        metric,
+        { p50: values[Math.ceil(values.length * 0.5) - 1], p95: values[Math.ceil(values.length * 0.95) - 1] },
+      ];
     }),
   );
 }

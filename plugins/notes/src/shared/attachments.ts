@@ -88,4 +88,5 @@ export function uniqueName(name: string, taken: (candidate: string) => boolean):
 
 /** 只开放合法档案根下的内容，其他受保护目录不允许写入附件。 */
 export const PROTECTED_SEGMENTS: ReadonlySet<string> = new Set([".huhu", ".git", ".agents", "node_modules"]);
-export const hasProtectedSegment = (rel: string): boolean => !archiveSegments(rel)?.length && rel.split("/").some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));
+export const hasProtectedSegment = (rel: string): boolean =>
+  !archiveSegments(rel)?.length && rel.split("/").some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));

@@ -40,7 +40,11 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
   engine.start();
   const authorize = (provider: string, callback: string) => {
     const u = new URL(provider);
-    u.search = new URLSearchParams({ response_type: "code", redirect_uri: callback, code_challenge_method: "S256" }).toString();
+    u.search = new URLSearchParams({
+      response_type: "code",
+      redirect_uri: callback,
+      code_challenge_method: "S256",
+    }).toString();
     return u.href;
   };
   const google = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -55,7 +59,10 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
   request("google", authorize(google, callback));
   request("microsoft", authorize(microsoft, "http://localhost:12345/mail/oauth/callback"));
   await vi.waitFor(() => expect(child.postMessage.mock.calls).toHaveLength(6));
-  expect(openExternal.mock.calls.map(([url]) => url)).toEqual([authorize(google, callback), authorize(microsoft, "http://localhost:12345/mail/oauth/callback")]);
+  expect(openExternal.mock.calls.map(([url]) => url)).toEqual([
+    authorize(google, callback),
+    authorize(microsoft, "http://localhost:12345/mail/oauth/callback"),
+  ]);
   expect(Object.fromEntries(child.postMessage.mock.calls.map(([result]) => [result.id, result.opened]))).toEqual({
     "not-ready": false,
     offsite: false,
@@ -84,7 +91,11 @@ test("Engine 只把通过路径和修订校验的文件交给系统回收站", a
     child.emit("message", { type: "system-trash:move", id: "allowed", path: "note.md", revision });
     await vi.waitFor(() => expect(child.postMessage.mock.calls).toHaveLength(3));
     expect(trashItem).toHaveBeenCalledExactlyOnceWith(absolute);
-    expect(Object.fromEntries(child.postMessage.mock.calls.map(([result]) => [result.id, result.accepted]))).toEqual({ stale: false, outside: false, allowed: true });
+    expect(Object.fromEntries(child.postMessage.mock.calls.map(([result]) => [result.id, result.accepted]))).toEqual({
+      stale: false,
+      outside: false,
+      allowed: true,
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -102,7 +113,9 @@ test.each([false, true])("Engine 启动时配置 Web 入口且不注入向量资
     new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js").start();
     const env = fork.mock.calls[0]?.[2].env;
     expect(env).not.toHaveProperty("HUHU_KNOWLEDGE_VECTOR_RESOURCES");
-    expect(env.HUHU_WEB_ASSETS_DIR).toBe(packaged ? path.join(fixture, "web") : path.resolve("fixture-app", "../web/dist"));
+    expect(env.HUHU_WEB_ASSETS_DIR).toBe(
+      packaged ? path.join(fixture, "web") : path.resolve("fixture-app", "../web/dist"),
+    );
     if (packaged) expect(env.HUHU_BUNDLED_SKILLS_DIR).toBe(path.join(fixture, "skills"));
   } finally {
     if (previous) Object.defineProperty(process, "resourcesPath", previous);
@@ -165,7 +178,13 @@ test("切 Vault 开始停止时关闭旧 Engine 的邮件附件端口", async ()
   const engine = new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js");
   engine.start();
   child.emit("message", { type: "ready", port: 1, rendererToken: "fixture", vaultId: "fixture-vault" });
-  const input = { type: "mail-attachment:add", vaultId: "fixture-vault", draftId: "draft", expectedRevision: "rev", file: { path: "fixture", name: "fixture", size: 1, fingerprint: "fixture" } } as const;
+  const input = {
+    type: "mail-attachment:add",
+    vaultId: "fixture-vault",
+    draftId: "draft",
+    expectedRevision: "rev",
+    file: { path: "fixture", name: "fixture", size: 1, fingerprint: "fixture" },
+  } as const;
   const selection = engine.addMailDraftAttachment(input, new AbortController().signal);
   const [, ports] = child.postMessage.mock.calls[0]!;
   const remoteClosed = new Promise<void>((resolve) => ports[0].once("close", resolve));
@@ -183,4 +202,25 @@ test("切 Vault 开始停止时关闭旧 Engine 的邮件附件端口", async ()
   replacement.emit("message", { type: "ready", port: 2, rendererToken: "fixture", vaultId: "fixture-vault" });
   expect(engine.mailAttachmentEndpoint(input.vaultId)?.baseUrl).toContain(":2");
   expect(replacement.postMessage).not.toHaveBeenCalled();
+});
+
+test.each(["crashed", "stopped"])("等待就绪时 %s 拒绝所有等待者，下一次启动可用", async (state) => {
+  const child = new Child();
+  fork.mockReturnValueOnce(child);
+  const engine = new EngineSupervisor("fixture-vault", { readOnly: true }, () => undefined, "fixture-engine.js");
+  engine.start();
+  const results = Promise.allSettled([engine.whenReady(), engine.whenReady()]);
+  const stopping = state === "stopped" ? engine.stop() : undefined;
+  if (stopping) await expect(engine.whenReady()).rejects.toThrow();
+  child.emit("exit", 1);
+  await stopping;
+  expect((await results).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  await expect(engine.whenReady()).rejects.toThrow();
+  const next = new Child();
+  fork.mockReturnValueOnce(next);
+  engine.restart();
+  const available = engine.whenReady();
+  next.emit("message", { type: "ready", port: 1234, rendererToken: "token", vaultId: "v" });
+  await expect(available).resolves.toMatchObject({ vaultId: "v" });
+  next.emit("exit", 0);
 });

@@ -33,7 +33,14 @@ const execution: PlanExecutionRef = {
   runId: "run-fixture",
   attempt: 2,
   dispatchId: "dispatch-fixture",
-  sessionBinding: { machineId: "machine-fixture", sessionId: "session-fixture", coreId: "core-fixture", processGeneration: "generation-2", provider: "fixture", nativeSessionId: "native-fixture" },
+  sessionBinding: {
+    machineId: "machine-fixture",
+    sessionId: "session-fixture",
+    coreId: "core-fixture",
+    processGeneration: "generation-2",
+    provider: "fixture",
+    nativeSessionId: "native-fixture",
+  },
 };
 
 function example() {
@@ -77,12 +84,28 @@ function example() {
     acceptedAt: now,
     frozenInput: { revision: 1, digest: "original-task-input" },
     execution,
-    effects: [{ effectId: "effect-fixture", kind: "dispatch", target: task, operationId: "operation-fixture", state: "unknown", receiptId: null }],
+    effects: [
+      {
+        effectId: "effect-fixture",
+        kind: "dispatch",
+        target: task,
+        operationId: "operation-fixture",
+        state: "unknown",
+        receiptId: null,
+      },
+    ],
   });
   const activity: TaskActivityQuery = {
     async readTaskActivity(taskId) {
       if (taskId !== task.id) return null;
-      return TaskActivitySchema.parse({ taskId, inputRevision: 2, inputHash: "current-task-input", status: "open", observedAt: next, execution: { state: "unknown", identity: execution } });
+      return TaskActivitySchema.parse({
+        taskId,
+        inputRevision: 2,
+        inputHash: "current-task-input",
+        status: "open",
+        observedAt: next,
+        execution: { state: "unknown", identity: execution },
+      });
     },
   };
   const stored = PlanWriteResultSchema.parse({
@@ -98,17 +121,27 @@ function example() {
 test("受保护规则摘要和任务活动保留各自的状态与执行身份", async () => {
   const { activity, cron, followUp, occurrence } = example();
   expect(cron).toMatchObject({ intent: "paused", availability: { state: "ready" }, nextAt: null });
-  expect(followUp).toMatchObject({ intent: "enabled", availability: { state: "blocked", reason: "connection-unavailable" } });
+  expect(followUp).toMatchObject({
+    intent: "enabled",
+    availability: { state: "blocked", reason: "connection-unavailable" },
+  });
   expect(followUp.planId).not.toBe(occurrence.occurrenceId);
   const taskState = await activity.readTaskActivity(task.id, signal);
-  expect(taskState).toMatchObject({ inputRevision: 2, status: "open", execution: { state: "unknown", identity: occurrence.execution } });
+  expect(taskState).toMatchObject({
+    inputRevision: 2,
+    status: "open",
+    execution: { state: "unknown", identity: occurrence.execution },
+  });
   expect(occurrence.frozenInput?.revision).toBe(1);
   expect(JSON.stringify(taskState)).not.toContain("coreAddress");
 });
 
 test("受保护规则写入区分未受理与结果未知", () => {
   const { followUp, occurrence, stored } = example();
-  const stale = PlanWriteResultSchema.parse({ outcome: "not-accepted", error: errors.versionConflict(followUp.revision).toJSON() });
+  const stale = PlanWriteResultSchema.parse({
+    outcome: "not-accepted",
+    error: errors.versionConflict(followUp.revision).toJSON(),
+  });
   expect(stale).not.toHaveProperty("operationId");
   expect(stored.occurrence).toEqual(occurrence);
 });
@@ -118,7 +151,14 @@ test("PlanAPI 已受理的活动缺原始身份时无法解析", () => {
   for (const field of ["acceptedAt", "frozenInput"] as const) {
     expect(PlanOccurrenceSchema.safeParse({ ...occurrence, [field]: null }).success).toBe(false);
   }
-  const pending: PlanOccurrence = { ...occurrence, state: "scheduled", acceptedAt: null, frozenInput: null, execution: null, effects: [] };
+  const pending: PlanOccurrence = {
+    ...occurrence,
+    state: "scheduled",
+    acceptedAt: null,
+    frozenInput: null,
+    execution: null,
+    effects: [],
+  };
   expect(PlanOccurrenceSchema.parse(pending)).toEqual(pending);
 });
 
@@ -155,7 +195,12 @@ test("用户写入严拒伪造来源，发生与效果仅保留领域引用", ()
     intentId: "7707a84e-dc27-4888-a49d-fdb42f110892",
   };
   expect(PlanCreateInputSchema.parse(create)).toEqual(create);
-  for (const extra of [{ source }, { managementKind: "builtin" }, { createdBy: ["vault", "web", "webKey"] }, { owner: {} }]) {
+  for (const extra of [
+    { source },
+    { managementKind: "builtin" },
+    { createdBy: ["vault", "web", "webKey"] },
+    { owner: {} },
+  ]) {
     expect(PlanCreateInputSchema.safeParse({ ...create, ...extra }).success).toBe(false);
   }
   const item = {
@@ -185,7 +230,9 @@ test("用户写入严拒伪造来源，发生与效果仅保留领域引用", ()
   expect(EffectSchema.parse(effect)).toEqual(effect);
   expect(OccurrenceSchema.safeParse({ ...item, frozenInput: { credential: "secret" } }).success).toBe(false);
   expect(EffectSchema.safeParse({ ...effect, credentials: { token: "secret" } }).success).toBe(false);
-  expect(AutomationInspectResultSchema.parse({ kind: "confirmed-not-accepted", reason: "领域已核对" }).kind).toBe("confirmed-not-accepted");
+  expect(AutomationInspectResultSchema.parse({ kind: "confirmed-not-accepted", reason: "领域已核对" }).kind).toBe(
+    "confirmed-not-accepted",
+  );
 });
 
 test("来源诊断与插件中心共享八项诊断码", () => {
@@ -200,7 +247,10 @@ test("来源诊断与插件中心共享八项诊断码", () => {
 
 test.each(STABLE_PRINCIPAL_EXAMPLES)("计划接受 #21 的 $caller 持久主体", ({ caller, subject, expected }) => {
   const vaultInstance = JSON.stringify(["vault-example", "32:100", "1000"]);
-  expect(PlanPrincipalSchema.parse([vaultInstance, ...stablePrincipal(caller, subject)])).toEqual([vaultInstance, ...expected]);
+  expect(PlanPrincipalSchema.parse([vaultInstance, ...stablePrincipal(caller, subject)])).toEqual([
+    vaultInstance,
+    ...expected,
+  ]);
 });
 
 test("计划完整保留绑定物理 Vault 的 MCP HTTP 复合主体", () => {
@@ -217,7 +267,11 @@ test("计划完整保留绑定物理 Vault 的 MCP HTTP 复合主体", () => {
   });
   expect(vaultInstance.length).toBeGreaterThan(256);
   expect(subject.length).toBeGreaterThan(256);
-  expect(PlanPrincipalSchema.parse([vaultInstance, ...stablePrincipal(caller, subject)])).toEqual([vaultInstance, caller, subject]);
+  expect(PlanPrincipalSchema.parse([vaultInstance, ...stablePrincipal(caller, subject)])).toEqual([
+    vaultInstance,
+    caller,
+    subject,
+  ]);
 });
 
 test("计划仅接受带注册 ID 的插件 caller 和归一化后的 Web caller", () => {

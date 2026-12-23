@@ -132,14 +132,25 @@
       grid-template-rows var(--motion-move) var(--ease-out),
       opacity var(--motion-move);
   }
-  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) [data-complete] .hu-status-branch > :is(.hu-status-detail, svg) {
+  :where(:root:not([data-motion="reduced"]))
+    .hu-status-tree:not([data-reduced])
+    [data-complete]
+    .hu-status-branch
+    > :is(.hu-status-detail, svg) {
     animation: hu-motion-fade-in var(--motion-move) var(--ease-out) backwards;
     animation-delay: calc(var(--branch-index) * var(--motion-stagger-delay));
   }
-  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) .hu-status-branch[data-result="running"] > svg {
+  :where(:root:not([data-motion="reduced"]))
+    .hu-status-tree:not([data-reduced])
+    .hu-status-branch[data-result="running"]
+    > svg {
     animation: hu-spin 900ms linear infinite;
   }
-  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) .hu-status-branch[data-result="ok"] > svg path {
+  :where(:root:not([data-motion="reduced"]))
+    .hu-status-tree:not([data-reduced])
+    .hu-status-branch[data-result="ok"]
+    > svg
+    path {
     stroke-dasharray: 26;
     animation: hu-motion-check-stroke var(--motion-move) var(--ease-out) backwards;
     animation-delay: inherit;

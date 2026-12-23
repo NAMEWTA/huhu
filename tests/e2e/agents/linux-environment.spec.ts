@@ -6,7 +6,13 @@ import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { candidateCoreEndpoint, stopCandidateCore } from "../helpers/candidate-desktop.js";
-import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import {
+  candidateEnvironment,
+  candidateHostHc,
+  candidatePackage,
+  confirmCandidate,
+  disposeCandidate,
+} from "../helpers/candidate-package.js";
 import { root as desktopRoot, rmTree } from "../helpers/launch.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 
@@ -96,13 +102,19 @@ async function startDesktop() {
   };
   const args = ["--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")];
   try {
-    const app = packaged ? await electron.launch({ executablePath: (await candidatePackage()).executablePath, args, env }) : await electron.launch({ args: [desktopRoot, ...args], env });
+    const app = packaged
+      ? await electron.launch({ executablePath: (await candidatePackage()).executablePath, args, env })
+      : await electron.launch({ args: [desktopRoot, ...args], env });
     try {
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
       if (packaged) await confirmCandidate(app, page);
       const settings = await call<{ settings: { revision: number } }>(page, "homecli.runtime.settings.get", {});
-      await call(page, "homecli.runtime.settings.update", { expectedRevision: settings.settings.revision, defaultAgent: provider, agents: { [provider]: { command: program, args: probeArgs } } });
+      await call(page, "homecli.runtime.settings.update", {
+        expectedRevision: settings.settings.revision,
+        defaultAgent: provider,
+        agents: { [provider]: { command: program, args: probeArgs } },
+      });
       return {
         app,
         page,
@@ -222,7 +234,9 @@ async function attachProof(name: string, record: object) {
 }
 
 async function recordTarget(endpoint: string, session: Session, program?: string) {
-  const { address, argv, pid, created_ms, state } = await coreCall<TerminalInfo>(endpoint, "terminal.get", { terminal: session.terminalId });
+  const { address, argv, pid, created_ms, state } = await coreCall<TerminalInfo>(endpoint, "terminal.get", {
+    terminal: session.terminalId,
+  });
   expect(address).toBe(session.terminalId);
   expect(state).toBe("live");
   expect(created_ms).toBeGreaterThan(0);
@@ -238,7 +252,15 @@ async function recordTarget(endpoint: string, session: Session, program?: string
   expect(argv.join("\n") + "\n" + cmdline.join("\n")).not.toMatch(/huhu-agent-pty|protected-launch-helper/);
   const kind = program ? "ordinary-agent" : "default-shell";
   const target = { argv, pid, created_ms, state };
-  await attachProof("hc-" + kind, { kind, sessionId: session.id, terminalId: address, generation: session.generation, ...target, cmdline, executable });
+  await attachProof("hc-" + kind, {
+    kind,
+    sessionId: session.id,
+    terminalId: address,
+    generation: session.generation,
+    ...target,
+    cmdline,
+    executable,
+  });
   return target;
 }
 
@@ -258,7 +280,8 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       await page.keyboard.type(text);
       await page.keyboard.press("Enter");
     };
-    const appOutput = async (id: string) => (await call<{ text: string }>(page, "homecli.sessions.output", { id })).text;
+    const appOutput = async (id: string) =>
+      (await call<{ text: string }>(page, "homecli.sessions.output", { id })).text;
 
     // Exercise the normal default Shell path before configuring a profile.
     await openWorkbench();
@@ -279,14 +302,24 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const shellExit = await exitedSession(page, shell, 0);
 
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "HomeCLI 终端回读夹具" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "HomeCLI 终端回读夹具",
+    });
     const tool = await openOutputTool(page, token);
     const closed = await tool(shellBinding);
     expect(closed).toEqual({ code: "CAPABILITY_NOT_EXPOSED" });
     await call(page, "gateway.update", { capability: "homecli.sessions.output", exposed: true });
     const shellOutput = await readOutput(tool, shellBinding);
     expect(shellOutput.text).toContain("fixture:no-profile=unset");
-    await attachProof("hc-shell-exit", { binding: shellBinding, terminalId: shell.terminalId, closed, ...shellExit, complete: shellOutput.complete, marker: shellOutput.text.match(/fixture:no-profile=unset/)?.[0] });
+    await attachProof("hc-shell-exit", {
+      binding: shellBinding,
+      terminalId: shell.terminalId,
+      closed,
+      ...shellExit,
+      complete: shellOutput.complete,
+      marker: shellOutput.text.match(/fixture:no-profile=unset/)?.[0],
+    });
 
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
     await page.getByTestId("settings-nav-homecli").click();
@@ -295,7 +328,9 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await settings.getByRole("button", { name: "新建启动环境", exact: true }).click();
     const create = page.getByRole("dialog", { name: "新建启动环境", exact: true });
     await create.getByLabel("环境名称", { exact: true }).fill(profileName);
-    await create.getByRole("combobox", { name: "智能体", exact: true }).selectOption({ value: "codex", label: "Codex" });
+    await create
+      .getByRole("combobox", { name: "智能体", exact: true })
+      .selectOption({ value: "codex", label: "Codex" });
     for (const [index, [name, value]] of (
       [
         [proofName, proof],
@@ -311,7 +346,9 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await expect(create).toBeHidden();
     await settings.getByRole("button", { name: "编辑 启动环境 " + profileName, exact: true }).press("Enter");
     const edit = page.getByRole("dialog", { name: "编辑启动环境", exact: true });
-    const ordinaryValue = edit.getByRole("group", { name: "普通变量 2", exact: true }).getByLabel("变量值", { exact: true });
+    const ordinaryValue = edit
+      .getByRole("group", { name: "普通变量 2", exact: true })
+      .getByLabel("变量值", { exact: true });
     await expect(ordinaryValue).toHaveValue("original");
     await ordinaryValue.fill("fixture-ordinary");
     await edit.getByRole("button", { name: "保存启动环境", exact: true }).click();
@@ -327,7 +364,9 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await expect(launcher).not.toContainText("fixture-ordinary");
     expect(existsSync(proof)).toBe(false);
     await start();
-    await expect.poll(() => observe(proof).find(({ event }) => event === "ready")).toMatchObject({ tty: [true, true, true], plainMatched: true, hasCredentialVariable: false });
+    await expect
+      .poll(() => observe(proof).find(({ event }) => event === "ready"))
+      .toMatchObject({ tty: [true, true, true], plainMatched: true, hasCredentialVariable: false });
     const started = observe(proof).find(({ event }) => event === "ready")!;
     expect(started.columns).toBeGreaterThan(0);
     expect(started.rows).toBeGreaterThan(0);
@@ -344,7 +383,10 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       return { id: core.id, pid };
     };
     const coreOutput = async () => {
-      const frame = await coreCall<{ text?: string; history?: string; screen?: string }>(endpoint, "terminal.read", { terminal: session.terminalId, lines: 300 });
+      const frame = await coreCall<{ text?: string; history?: string; screen?: string }>(endpoint, "terminal.read", {
+        terminal: session.terminalId,
+        lines: 300,
+      });
       return frame.text ?? [frame.history, frame.screen].filter(Boolean).join("\n");
     };
     const engineOutput = () => appOutput(session.id);
@@ -392,7 +434,8 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await typeLine("fixture-quiet-input");
     await expect.poll(engineOutput).toContain("fixture:quiet-accepted");
     const quietText = await screen.textContent();
-    for (const text of [quietText, await engineOutput(), await coreOutput()]) expect(text).not.toContain("fixture-quiet-input");
+    for (const text of [quietText, await engineOutput(), await coreOutput()])
+      expect(text).not.toContain("fixture-quiet-input");
     expect(observe(proof).map(({ event }) => event)).toEqual(expect.arrayContaining(["keyboard", "paste", "quiet"]));
 
     await page.keyboard.press("Control+c");
@@ -402,7 +445,13 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       const [width, height] = win.getSize();
       win.setSize(width > 1000 ? 920 : 1180, height > 720 ? 680 : 800);
     });
-    await expect.poll(() => observe(proof).some(({ event, columns, rows }) => event === "resized" && (columns !== started.columns || rows !== started.rows))).toBe(true);
+    await expect
+      .poll(() =>
+        observe(proof).some(
+          ({ event, columns, rows }) => event === "resized" && (columns !== started.columns || rows !== started.rows),
+        ),
+      )
+      .toBe(true);
 
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect.poll(terminalInfo).toMatchObject({ pid: actual.pid, state: "live" });
@@ -429,8 +478,17 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await openWorkbench();
     const restartedCore = await coreStatus();
     expect(restartedCore).toEqual(originalCore);
-    await expect.poll(terminalInfo).toMatchObject({ pid: actual.pid, created_ms: actual.created_ms, argv: actual.argv, state: "live" });
-    await expect.poll(() => sessionState(page, session.id)).toMatchObject({ terminalId: session.terminalId, state: "running", generation: binding.generation, spaceId: binding.spaceId });
+    await expect
+      .poll(terminalInfo)
+      .toMatchObject({ pid: actual.pid, created_ms: actual.created_ms, argv: actual.argv, state: "live" });
+    await expect
+      .poll(() => sessionState(page, session.id))
+      .toMatchObject({
+        terminalId: session.terminalId,
+        state: "running",
+        generation: binding.generation,
+        spaceId: binding.spaceId,
+      });
     await expect.poll(engineOutput).toContain("fixture:environment fixture-ordinary");
     // Reconnect with the original Tool Key and replay the original process selection unchanged.
     const reconnected = await openOutputTool(page, token);

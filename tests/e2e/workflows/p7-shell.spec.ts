@@ -1,4 +1,11 @@
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -42,7 +49,9 @@ async function scene({ app, page }: Desktop, key: string, anchor: Locator, viewp
     await expect(anchor).toBeVisible();
     await expect(anchor).toBeInViewport();
     await expect.poll(() => page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual(viewport);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+      .toBeLessThanOrEqual(1);
     if (!capture) return;
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -53,10 +62,23 @@ async function scene({ app, page }: Desktop, key: string, anchor: Locator, viewp
     const measurements = await page.evaluate(() => {
       const html = document.documentElement;
       const style = getComputedStyle(html);
-      const controls = Array.from(document.querySelectorAll<HTMLElement>('button, input, select, textarea, [role="tab"], [role="menuitem"], [role="switch"], [role="dialog"]'))
+      const controls = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'button, input, select, textarea, [role="tab"], [role="menuitem"], [role="switch"], [role="dialog"]',
+        ),
+      )
         .filter((node) => {
           const r = node.getBoundingClientRect();
-          return r.width && r.height && r.right > 0 && r.bottom > 0 && r.x < innerWidth && r.y < innerHeight && !node.closest('[hidden], [aria-hidden="true"]') && getComputedStyle(node).visibility === "visible";
+          return (
+            r.width &&
+            r.height &&
+            r.right > 0 &&
+            r.bottom > 0 &&
+            r.x < innerWidth &&
+            r.y < innerHeight &&
+            !node.closest('[hidden], [aria-hidden="true"]') &&
+            getComputedStyle(node).visibility === "visible"
+          );
         })
         .map((node) => {
           const r = node.getBoundingClientRect();
@@ -102,7 +124,11 @@ async function scene({ app, page }: Desktop, key: string, anchor: Locator, viewp
   });
 }
 
-async function workbench(run: (desktop: Desktop) => Promise<void>, plugins: Record<string, boolean> = {}, native = false) {
+async function workbench(
+  run: (desktop: Desktop) => Promise<void>,
+  plugins: Record<string, boolean> = {},
+  native = false,
+) {
   test.setTimeout(150_000);
   const desktop = await openApp({}, withPluginChoices(plugins));
   try {
@@ -127,13 +153,17 @@ test("P7 U02 新用户启动和三页导览，完成与跳过后归焦", async (
   try {
     const env = testEnv();
     delete env.HUHU_VAULT;
-    app = await electron.launch({ args: [root, "--no-sandbox", "--user-data-dir=" + profile], env: electronEnvironment(env) });
+    app = await electron.launch({
+      args: [root, "--no-sandbox", "--user-data-dir=" + profile],
+      env: electronEnvironment(env),
+    });
     const page = await app.firstWindow();
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize(wide);
     const trigger = page.getByTestId("vault-tour");
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
-    for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import"]) await expect(page.getByTestId(id)).toBeEnabled();
+    for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import"])
+      await expect(page.getByTestId(id)).toBeEnabled();
     await scene({ app, page }, "start", trigger);
     await trigger.click();
     const tour = page.getByTestId("workbench-tour");
@@ -198,7 +228,10 @@ test("P7 U02 桌面窗口下限、六档内容视口与宽窄导航恢复", asyn
         }
         await scene(desktop, "window-" + width, customize(page), { width, height });
       }
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), wide);
+      await app.evaluate(
+        ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height),
+        wide,
+      );
       await page.setViewportSize(wide);
       await expect(home(page)).toHaveAttribute("aria-current", "page");
       await expect(drawer).toBeHidden();
@@ -257,7 +290,9 @@ async function studio(run: (desktop: Desktop) => Promise<void>) {
   await workbench(
     async (desktop) => {
       const { page } = desktop;
-      const due = new Intl.DateTimeFormat("sv-SE", { timeZone: (await settings(page)).dateTime.zone }).format(new Date());
+      const due = new Intl.DateTimeFormat("sv-SE", { timeZone: (await settings(page)).dateTime.zone }).format(
+        new Date(),
+      );
       await call(page, "vault.update", { name: "山海工作室" });
       await call(page, "tasks.create", { title: "核对旅行书单", due });
       await call(page, "tasks.create", { title: "下月归档", due: "2099-12-31" });
@@ -279,7 +314,11 @@ test("全局新建直达任务与速记", async () => {
       const task = button(group, "新建任务");
       const note = button(group, "新建笔记");
       const record = button(group, "记一笔");
-      const book = await call<{ id: string }>(page, "ledger.books.create", { name: "出游", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+      const book = await call<{ id: string }>(page, "ledger.books.create", {
+        name: "出游",
+        defaultCurrency: "CNY",
+        firstAccount: { name: "现金" },
+      });
       await expect(page.getByTestId("home-quick")).toHaveCount(0);
       await expect(page.getByTestId("capture-trigger")).toHaveCount(0);
       await expect(page.getByTestId("card-inbox")).toHaveCount(0);
@@ -338,7 +377,10 @@ test("全局新建直达任务与速记", async () => {
       await name.fill("山行速记");
       await create.click();
       const notes = page.getByTestId("notes-module");
-      const editor = notes.getByRole("tabpanel", { name: "山行速记", exact: true }).getByTestId("markdown-editor").locator(".ProseMirror");
+      const editor = notes
+        .getByRole("tabpanel", { name: "山行速记", exact: true })
+        .getByTestId("markdown-editor")
+        .locator(".ProseMirror");
       await expect(editor).toContainText("下一步");
       const read = async () => (await call<{ text: string }>(page, "notes.read", { path: "山行速记.md" })).text;
       const original = await read();
@@ -353,7 +395,9 @@ test("全局新建直达任务与速记", async () => {
       expect(await read()).toBe(original);
       await name.fill("普通笔记");
       await create.click();
-      await expect(notes.getByTestId("document-tabs").getByRole("tab", { name: "普通笔记", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(
+        notes.getByTestId("document-tabs").getByRole("tab", { name: "普通笔记", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
       expect((await paths()).filter((path) => !before.includes(path)).sort()).toEqual(["山行速记.md", "普通笔记.md"]);
 
       await trigger.click();
@@ -363,7 +407,10 @@ test("全局新建直达任务与速记", async () => {
       await entry.getByLabel("金额", { exact: true }).fill("25.00");
       await button(entry, "保存流水").click();
       await expect(entry).toBeHidden();
-      expect(await call(page, "ledger.records.list", { bookId: book.id })).toMatchObject({ total: 1, rows: [{ title: "车票" }] });
+      expect(await call(page, "ledger.records.list", { bookId: book.id })).toMatchObject({
+        total: 1,
+        rows: [{ title: "车票" }],
+      });
       await page.reload();
       await engineReady(page);
       expect(await read()).toBe(original);
@@ -375,7 +422,17 @@ test("全局新建直达任务与速记", async () => {
       expect(box.y).toBeGreaterThan((await trigger.boundingBox())!.y);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       expect(box.y + box.height).toBeLessThanOrEqual(844);
-      expect(await group.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((frame) => frame.transform)))).toBe(false);
+      expect(
+        await group.evaluate((node) =>
+          node
+            .getAnimations({ subtree: true })
+            .some(
+              (animation) =>
+                animation.effect instanceof KeyframeEffect &&
+                animation.effect.getKeyframes().some((frame) => frame.transform),
+            ),
+        ),
+      ).toBe(false);
       await trigger.click();
       await expect(group).toBeHidden();
     },
@@ -585,7 +642,8 @@ async function applied(page: Page, expected: Partial<Settings["appearance"]>) {
   await expect.poll(async () => (await settings(page)).appearance).toMatchObject(expected);
   const html = page.locator("html");
   if (expected.theme) await expect(html).toHaveAttribute("data-theme", expected.theme);
-  if (expected.mode) await expect(html).toHaveAttribute("data-mode", expected.mode === "system" ? "light" : expected.mode);
+  if (expected.mode)
+    await expect(html).toHaveAttribute("data-mode", expected.mode === "system" ? "light" : expected.mode);
   if (expected.density) await expect(html).toHaveAttribute("data-density", expected.density);
   if (expected.motion === "reduced") await expect(html).toHaveAttribute("data-motion", "reduced");
   if (expected.fontSize) await expect(html).toHaveCSS("--font-size", expected.fontSize + "px");
@@ -802,7 +860,9 @@ test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存�
     async (desktop) => {
       const { page } = desktop;
       await call(page, "notes.create", { name: "核实沿海步道", body: "询问南入口开放时间。" });
-      await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("笔记");
+      await expect
+        .poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules)
+        .toContain("笔记");
       await button(rail(page), "健康中心").click();
       const run = page.getByTestId("health-run");
       const save = page.getByTestId("health-export");

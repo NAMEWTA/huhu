@@ -13,20 +13,36 @@ export function browserNoteDraft(endpoint: EngineEndpoint, path: string): Browse
     } catch {
       return null;
     }
-    if (!value || typeof value.version !== "string" || typeof value.text !== "string" || typeof value.baseVersion !== "string" || typeof value.savedAt !== "string") return null;
+    if (
+      !value ||
+      typeof value.version !== "string" ||
+      typeof value.text !== "string" ||
+      typeof value.baseVersion !== "string" ||
+      typeof value.savedAt !== "string"
+    )
+      return null;
     return {
       version: value.version,
       text: value.text,
       baseVersion: value.baseVersion,
       savedAt: value.savedAt,
-      ...(value.outcome === "unknown" && { outcome: "unknown", ...(value.matchesSubmitted === true && { matchesSubmitted: true }) }),
+      ...(value.outcome === "unknown" && {
+        outcome: "unknown",
+        ...(value.matchesSubmitted === true && { matchesSubmitted: true }),
+      }),
     };
   }
   return {
     read,
     write(content) {
       const current = read();
-      if (current && current.text === content.text && current.baseVersion === content.baseVersion && current.outcome === content.outcome && current.matchesSubmitted === content.matchesSubmitted) {
+      if (
+        current &&
+        current.text === content.text &&
+        current.baseVersion === content.baseVersion &&
+        current.outcome === content.outcome &&
+        current.matchesSubmitted === content.matchesSubmitted
+      ) {
         return current.version;
       }
       const version = createRequestId();

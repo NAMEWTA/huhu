@@ -9,10 +9,13 @@ export function useControlErrorMotion(target: RefObject<HTMLElement | null>, err
     const changed = previous.current !== error;
     previous.current = error;
     if (!changed || !error || reduced) return;
-    const animation = target.current?.animate?.([{ translate: "0" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }], {
-      duration: MOTION_TOKENS.enter,
-      easing: springEasing("snappy"),
-    });
+    const animation = target.current?.animate?.(
+      [{ translate: "0" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }],
+      {
+        duration: MOTION_TOKENS.enter,
+        easing: springEasing("snappy"),
+      },
+    );
     return () => animation?.cancel();
   }, [error, reduced, target]);
 }

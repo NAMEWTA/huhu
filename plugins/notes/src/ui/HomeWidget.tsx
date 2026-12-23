@@ -1,6 +1,15 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { formatVaultInstant, Button, EmptyState } from "@huhu/ui";
-import { useWorkbenchTimeZone, requestOpenPath, useCapability, useEngine, useQuickActions, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, EmptyState } from "@huhu/ui";
+import {
+  useWorkbenchTimeZone,
+  requestOpenPath,
+  useCapability,
+  useEngine,
+  useQuickActions,
+  WidgetReadStatus,
+  type HomeWidgetContribution,
+} from "@huhu/workbench";
 import { ArrowRight, FileText, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 
@@ -34,7 +43,8 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
       requestOpenPath(note.path, true);
       onNavigate("notes");
     } catch (error) {
-      if (!controller.signal.aborted) setError(`无法打开「${note.title}」。${error instanceof Error ? error.message : ""}`);
+      if (!controller.signal.aborted)
+        setError(`无法打开「${note.title}」。${error instanceof Error ? error.message : ""}`);
     } finally {
       if (opening.current === controller) {
         opening.current = null;

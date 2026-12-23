@@ -1,8 +1,35 @@
-import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
+import {
+  hasPluginContributions,
+  homeWidgetType,
+  type PluginStatus,
+  kernelHomeWidgets,
+  type DashboardBoard,
+  type HomeWidgetDefinition,
+} from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { formatVaultInstant, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
-import { Activity, CheckCircle2, LayoutGrid, ListTodo, NotebookPen, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
-import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import {
+  Activity,
+  CheckCircle2,
+  LayoutGrid,
+  ListTodo,
+  NotebookPen,
+  SquareTerminal,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
@@ -37,22 +64,38 @@ export function HomeModule(props: HomeProps) {
 function HomeVisit(props: HomeProps) {
   const active = useCrossfadePaneActive();
   const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
-  const markEditingSession = useCallback(() => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })), []);
+  const markEditingSession = useCallback(
+    () => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })),
+    [],
+  );
   if (active !== visit.active) {
     // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
-    setVisit(active && visit.editingSession ? { active, generation: visit.generation + 1, editingSession: false } : { ...visit, active });
+    setVisit(
+      active && visit.editingSession
+        ? { active, generation: visit.generation + 1, editingSession: false }
+        : { ...visit, active },
+    );
   }
   return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
 }
 
-const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
-  const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+const HomeDashboard = memo(function HomeDashboard({
+  ui,
+  registry,
+  onEditingSession,
+}: HomeProps & { onEditingSession(): void }) {
+  const {
+    homeWidgets: contributed,
+    modules,
+    pluginsPending,
+  } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
   useLayoutEffect(() => {
-    if (wasEditing.current && !editing && !document.querySelector("dialog[open]")) customize.current?.focus({ preventScroll: true });
+    if (wasEditing.current && !editing && !document.querySelector("dialog[open]"))
+      customize.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
   }, [editing]);
   const [taskCounts, setTaskCounts] = useState(new Map<symbol, number>());
@@ -84,7 +127,15 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   useEffect(() => {
     const previous = previousPlugins.current;
     previousPlugins.current = plugins.data;
-    if (plugins.data && previous && plugins.data.some((plugin) => hasPluginContributions(plugin) && !previous.some((prior) => prior.id === plugin.id && hasPluginContributions(prior)))) {
+    if (
+      plugins.data &&
+      previous &&
+      plugins.data.some(
+        (plugin) =>
+          hasPluginContributions(plugin) &&
+          !previous.some((prior) => prior.id === plugin.id && hasPluginContributions(prior)),
+      )
+    ) {
       // A discovery request can finish before the plugin list observes activation.
       void refreshCapabilities();
     }
@@ -92,22 +143,37 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const capabilities = new Set(available.data?.map(({ name }) => name));
   const statuses = new Map(plugins.data?.map((plugin) => [plugin.id, plugin]));
   const pluginTitles = new Map(plugins.data?.map(({ id, title }) => [id, title]));
-  const widgets = new Map<string, HomeWidgetContribution>(contributed.map((widget) => [homeWidgetType(widget.plugin, widget.id), widget]));
-  const allDefinitions = [...Object.values(kernelHomeWidgets), ...registry.getHomeWidgetCatalog(capabilities).map(({ definition }) => definition)];
-  const definitions = new Map<string, HomeWidgetDefinition>(allDefinitions.map((widget) => [homeWidgetType(widget.owner, widget.id), widget]));
+  const widgets = new Map<string, HomeWidgetContribution>(
+    contributed.map((widget) => [homeWidgetType(widget.plugin, widget.id), widget]),
+  );
+  const allDefinitions = [
+    ...Object.values(kernelHomeWidgets),
+    ...registry.getHomeWidgetCatalog(capabilities).map(({ definition }) => definition),
+  ];
+  const definitions = new Map<string, HomeWidgetDefinition>(
+    allDefinitions.map((widget) => [homeWidgetType(widget.owner, widget.id), widget]),
+  );
   const allowed = (type: string) => {
     const definition = definitions.get(type);
     if (!definition) return false;
-    if (definition.owner !== "kernel" && (!widgets.has(type) || statuses.get(definition.owner)?.runtimeState !== "active")) return false;
-    return definition.capabilities.every(({ name, required }) => !required || (available.isSuccess && capabilities.has(name)));
+    if (
+      definition.owner !== "kernel" &&
+      (!widgets.has(type) || statuses.get(definition.owner)?.runtimeState !== "active")
+    )
+      return false;
+    return definition.capabilities.every(
+      ({ name, required }) => !required || (available.isSuccess && capabilities.has(name)),
+    );
   };
   const unavailableReason = (type: string) => {
     const owner = type.split(":")[1];
-    if (owner && owner !== "kernel" && pluginsPending) return plugins.isError && !plugins.data ? "暂时无法读取插件状态" : "正在读取卡片目录…";
+    if (owner && owner !== "kernel" && pluginsPending)
+      return plugins.isError && !plugins.data ? "暂时无法读取插件状态" : "正在读取卡片目录…";
     const plugin = owner ? statuses.get(owner) : undefined;
     if (plugin?.reasonCode === "awaiting-activation") return "卡片所需的插件等待按需启动";
     if (plugin?.runtimeState === "failed") return "卡片所需的插件启动失败";
-    if (plugin && !hasPluginContributions(plugin)) return plugin.desiredEnabled ? "卡片所需的插件暂不可用" : "卡片所需的插件已停用";
+    if (plugin && !hasPluginContributions(plugin))
+      return plugin.desiredEnabled ? "卡片所需的插件暂不可用" : "卡片所需的插件已停用";
     if (!definitions.has(type)) return "缺少此卡片的定义";
     if (available.isPending) return "正在检查卡片权限…";
     if (available.isError) return "暂时无法读取可用能力";
@@ -121,7 +187,9 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     if (!allowed(instance.widgetType)) return null;
     switch (instance.widgetType) {
       case "widget:kernel:metrics":
-        return <MetricsCard tasksOpen={taskCounts.values().next().value} title={instance.title} onNavigate={navigate} />;
+        return (
+          <MetricsCard tasksOpen={taskCounts.values().next().value} title={instance.title} onNavigate={navigate} />
+        );
       case "widget:kernel:focus":
         return <FocusCard onNavigate={navigate} />;
       case "widget:kernel:habits":
@@ -138,7 +206,11 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     const Widget = widget.component;
     const recent = instance.widgetType === "widget:notes:recent";
     return (
-      <section className="hu-panel-frame shell-home-widget" data-card-layout="records" data-testid={`card-${widget.plugin}-${widget.id}`}>
+      <section
+        className="hu-panel-frame shell-home-widget"
+        data-card-layout="records"
+        data-testid={`card-${widget.plugin}-${widget.id}`}
+      >
         {instance.widgetType === "widget:tasks:tasks" ? (
           <HomeTaskCardContext.Provider value={{ title: instance.title, reportCount }}>
             <Widget onNavigate={navigate} config={instance.config} />
@@ -165,7 +237,13 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           title={editing ? tHome.customize.title : tHome.headline.overview}
           actions={
             !editing && (
-              <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
+              <Button
+                ref={customize}
+                icon={LayoutGrid}
+                disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending}
+                data-testid="home-customize"
+                onClick={dashboard.start}
+              >
                 {tHome.customize.open}
               </Button>
             )
@@ -232,19 +310,53 @@ interface Summary {
   enabled: { tasks: boolean; notes: boolean; automations: boolean };
 }
 
-function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | undefined; title: Instance["title"]; onNavigate: Navigate }) {
+function MetricsCard({
+  title,
+  onNavigate,
+  tasksOpen,
+}: {
+  tasksOpen: number | undefined;
+  title: Instance["title"];
+  onNavigate: Navigate;
+}) {
   const summary = useCapability<Summary>("home.summary");
   const data = summary.data;
-  if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
-  if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
-  const metric = (testId: string, icon: LucideIcon, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <MetricButton tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"} icon={icon} label={label} unit={unit} value={value} data-testid={testId} onClick={() => onNavigate(target)} />
+  if (!data || summary.isError)
+    return (
+      <WidgetReadStatus
+        title={title || kernelHomeWidgets.metrics.title}
+        failed={summary.isError}
+        retry={() => void summary.refetch()}
+      />
+    );
+  if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations)
+    return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
+  const metric = (
+    testId: string,
+    icon: LucideIcon,
+    [label, unit]: readonly [string, string],
+    value: number,
+    target: string,
+  ) => (
+    <MetricButton
+      tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
+      icon={icon}
+      label={label}
+      unit={unit}
+      value={value}
+      data-testid={testId}
+      onClick={() => onNavigate(target)}
+    />
   );
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
-      {data.enabled.tasks ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
+      {data.enabled.tasks
+        ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks")
+        : null}
       {data.enabled.notes ? metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.automations ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations") : null}
+      {data.enabled.automations
+        ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations")
+        : null}
     </div>
   );
 }
@@ -260,7 +372,10 @@ interface EventRow {
 function ActivityCard({ title }: { title: Instance["title"] }) {
   const [module, setModule] = useState("");
   const { zone } = useWorkbenchTimeZone();
-  const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 100, ...(module ? { module } : {}) });
+  const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", {
+    limit: 100,
+    ...(module ? { module } : {}),
+  });
   const data = events.data;
   return (
     <section className="hu-panel-frame" data-testid="card-activity">
@@ -268,7 +383,11 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
         <h2>
           <Activity size={17} aria-hidden /> {title || tHome.activityCard.title}
         </h2>
-        <Select aria-label={tHome.activityCard.module} value={module} onChange={(event) => setModule(event.target.value)}>
+        <Select
+          aria-label={tHome.activityCard.module}
+          value={module}
+          onChange={(event) => setModule(event.target.value)}
+        >
           <option value="">{tHome.activityCard.allModules}</option>
           {(data?.modules ?? (module ? [module] : [])).map((name) => (
             <option key={name} value={name}>
@@ -289,7 +408,8 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
               <div className="hu-flex-fill">
                 <strong>{event.message}</strong>
                 <div>
-                  {workbenchSourceName(event.module)} <span>·</span> {formatVaultInstant(event.time, zone, { includeYear: true })}
+                  {workbenchSourceName(event.module)} <span>·</span>{" "}
+                  {formatVaultInstant(event.time, zone, { includeYear: true })}
                 </div>
               </div>
               {event.tone === "success" ? <CheckCircle2 size={14} className="shell-success-text" aria-hidden /> : null}

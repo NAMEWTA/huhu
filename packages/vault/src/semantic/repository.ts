@@ -69,7 +69,12 @@ export class SemanticRepository {
       const text = file.bytes.toString("utf8");
       const fm = parseFrontmatter(text);
       if (fm.errors.length) {
-        problems.push({ path: rel, kind, code: "BAD_YAML", message: (fm.errors[0] ?? "YAML 无法解析").split("\n")[0] ?? "YAML 无法解析" });
+        problems.push({
+          path: rel,
+          kind,
+          code: "BAD_YAML",
+          message: (fm.errors[0] ?? "YAML 无法解析").split("\n")[0] ?? "YAML 无法解析",
+        });
         continue;
       }
       const huhu = fm.data["huhu"] as { kind?: string; id?: string; schema?: number } | undefined;
@@ -80,10 +85,23 @@ export class SemanticRepository {
       const future = typeof huhu.schema === "number" && huhu.schema > spec.currentSchema;
       const parsed = spec.schema.safeParse(fm.data);
       if (!parsed.success && !future) {
-        problems.push({ path: rel, kind, code: "INVALID_SCHEMA", message: parsed.error.issues[0]?.message ?? "字段不符合模式" });
+        problems.push({
+          path: rel,
+          kind,
+          code: "INVALID_SCHEMA",
+          message: parsed.error.issues[0]?.message ?? "字段不符合模式",
+        });
         continue;
       }
-      found.push({ kind, id: huhu.id, path: rel, version: file.version, data: (parsed.success ? parsed.data : fm.data) as Record<string, unknown>, body: fm.doc.body, readOnly: future });
+      found.push({
+        kind,
+        id: huhu.id,
+        path: rel,
+        version: file.version,
+        data: (parsed.success ? parsed.data : fm.data) as Record<string, unknown>,
+        body: fm.doc.body,
+        readOnly: future,
+      });
     }
     // id 冲突：两者都不参与查询
     const byId = new Map<string, Entity[]>();
@@ -91,7 +109,9 @@ export class SemanticRepository {
     const ok: Entity[] = [];
     for (const group of byId.values()) {
       if (group.length === 1) ok.push(group[0] as Entity);
-      else for (const e of group) problems.push({ path: e.path, kind, code: "ID_CONFLICT", message: `id ${e.id} 被多个文件声明` });
+      else
+        for (const e of group)
+          problems.push({ path: e.path, kind, code: "ID_CONFLICT", message: `id ${e.id} 被多个文件声明` });
     }
     this.problems.set(kind, problems);
     return ok.sort((a, b) => a.path.localeCompare(b.path));
@@ -118,9 +138,18 @@ export class SemanticRepository {
   }
 
   /** 新建语义文件；由仓储写入 huhu 头。需要恢复的调用者可以提供预留的 ID。 */
-  async create(kind: KindName, data: Record<string, unknown>, body = "", reservedId?: string, beforeCommit?: () => void): Promise<Entity> {
+  async create(
+    kind: KindName,
+    data: Record<string, unknown>,
+    body = "",
+    reservedId?: string,
+    beforeCommit?: () => void,
+  ): Promise<Entity> {
     const { entity, step } = this.prepareCreate(kind, data, body, reservedId);
-    const { version } = await this.files.write(step.path, step.bytes, { expectedVersion: null, ...(beforeCommit && { beforeCommit }) });
+    const { version } = await this.files.write(step.path, step.bytes, {
+      expectedVersion: null,
+      ...(beforeCommit && { beforeCommit }),
+    });
     this.onWritten?.([step.path]);
     return { ...entity, version };
   }
@@ -130,9 +159,11 @@ export class SemanticRepository {
     const spec = KINDS[kind];
     const root = this.resolveDirectory(kind);
     if (!root) throw errors.invalidInput("该类型尚未启用");
-    if (relativeDir && (!spec.nested || !/^[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/.test(relativeDir))) throw errors.invalidInput("语义文件目录无效");
+    if (relativeDir && (!spec.nested || !/^[a-z][a-z0-9_-]*(\/[a-z][a-z0-9_-]*)*$/.test(relativeDir)))
+      throw errors.invalidInput("语义文件目录无效");
     const prefix = ID_PREFIX[kind];
-    if (reservedId !== undefined && !isId(reservedId, prefix)) throw errors.invalidInput("预留的对象 ID 不符合文件类型");
+    if (reservedId !== undefined && !isId(reservedId, prefix))
+      throw errors.invalidInput("预留的对象 ID 不符合文件类型");
     const id = reservedId ?? newId(prefix);
     const { huhu: _header, ...fields } = data;
     const full = { huhu: { kind, id, schema: spec.currentSchema }, ...fields };
@@ -141,10 +172,23 @@ export class SemanticRepository {
     const title = String((full as Record<string, unknown>)[spec.titleField] ?? kind);
     const rel = `${relativeDir ? `${root}/${relativeDir}` : root}/${semanticFilename(title, id)}`;
     const yamlText = stringify(full, { lineWidth: 0 });
-    const text = joinDocument({ bom: "", eol: "\n", yaml: yamlText, body: body.length && !body.startsWith("\n") ? `\n${body}` : body });
+    const text = joinDocument({
+      bom: "",
+      eol: "\n",
+      yaml: yamlText,
+      body: body.length && !body.startsWith("\n") ? `\n${body}` : body,
+    });
     const bytes = Buffer.from(text);
     const step = { action: "write", path: rel, entityId: id, bytes, expectedVersion: null } as const;
-    const entity: Entity = { kind, id, path: rel, version: versionOf(bytes), data: parsed.data as Record<string, unknown>, body: splitDocument(text).body, readOnly: false };
+    const entity: Entity = {
+      kind,
+      id,
+      path: rel,
+      version: versionOf(bytes),
+      data: parsed.data as Record<string, unknown>,
+      body: splitDocument(text).body,
+      readOnly: false,
+    };
     return { entity, step };
   }
 
@@ -152,15 +196,28 @@ export class SemanticRepository {
    * 修改：只改变化的键，保留未知键、注释、顺序与换行符。
    * 标题字段变化时同步重命名文件（多文件操作，可恢复）。
    */
-  async patch(kind: KindName, id: string, changes: Record<string, unknown>, expectedVersion: string, body?: string, beforeCommit?: () => void): Promise<Entity> {
+  async patch(
+    kind: KindName,
+    id: string,
+    changes: Record<string, unknown>,
+    expectedVersion: string,
+    body?: string,
+    beforeCommit?: () => void,
+  ): Promise<Entity> {
     const spec = KINDS[kind];
     const cur = this.read(kind, id);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
     const { entity, step } = this.preparePatch(cur, changes, body);
     const title = entity.data[spec.titleField];
-    const wantPath = title === cur.data[spec.titleField] ? cur.path : `${path.posix.dirname(cur.path)}/${semanticFilename(String(title ?? ""), id)}`;
+    const wantPath =
+      title === cur.data[spec.titleField]
+        ? cur.path
+        : `${path.posix.dirname(cur.path)}/${semanticFilename(String(title ?? ""), id)}`;
     if (wantPath === cur.path) {
-      const { version } = await this.files.write(cur.path, step.bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });
+      const { version } = await this.files.write(cur.path, step.bytes, {
+        expectedVersion,
+        ...(beforeCommit && { beforeCommit }),
+      });
       this.onWritten?.([cur.path]);
       return { ...entity, version };
     }
@@ -175,9 +232,19 @@ export class SemanticRepository {
           { action: "delete", path: cur.path, expectedVersion },
         ];
     try {
-      await this.operations.run(`ren-${id}-${randomUUID()}`, `rename-${kind}`, steps, beforeCommit ? { beforeCommit } : undefined);
+      await this.operations.run(
+        `ren-${id}-${randomUUID()}`,
+        `rename-${kind}`,
+        steps,
+        beforeCommit ? { beforeCommit } : undefined,
+      );
     } catch (error) {
-      if (error instanceof HuhuError && error.code === "WRITE_PARTIAL" && error.details?.["state"] === "rolled_back" && "currentVersion" in error.details) {
+      if (
+        error instanceof HuhuError &&
+        error.code === "WRITE_PARTIAL" &&
+        error.details?.["state"] === "rolled_back" &&
+        "currentVersion" in error.details
+      ) {
         throw new HuhuError("VERSION_CONFLICT", error.message, { details: error.details });
       }
       throw error;
@@ -207,7 +274,12 @@ export class SemanticRepository {
     if (!check.success) throw errors.invalidInput("字段不符合要求", check.error.issues);
     const bytes = Buffer.from(next);
     return {
-      entity: { ...cur, version: versionOf(bytes), data: check.data as Record<string, unknown>, body: splitDocument(next).body },
+      entity: {
+        ...cur,
+        version: versionOf(bytes),
+        data: check.data as Record<string, unknown>,
+        body: splitDocument(next).body,
+      },
       step: { action: "write", path: cur.path, entityId: cur.id, bytes, expectedVersion } as const,
     };
   }
@@ -215,7 +287,12 @@ export class SemanticRepository {
   async delete(kind: KindName, id: string, expectedVersion: string, beforeCommit?: () => void): Promise<void> {
     const cur = this.read(kind, id);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
-    await this.operations.run(`del-${id}-${randomUUID()}`, `delete-${kind}`, [{ action: "delete", path: cur.path, expectedVersion }], beforeCommit ? { beforeCommit } : undefined);
+    await this.operations.run(
+      `del-${id}-${randomUUID()}`,
+      `delete-${kind}`,
+      [{ action: "delete", path: cur.path, expectedVersion }],
+      beforeCommit ? { beforeCommit } : undefined,
+    );
     this.onWritten?.([cur.path]);
   }
 

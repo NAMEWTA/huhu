@@ -1,4 +1,13 @@
-import { desiredEnabled, findDependencyCycle, HuhuError, type PluginManifest, type PluginReasonCode, type PluginRuntimeState, type PluginSelection, type PluginStatus } from "@huhu/contracts";
+import {
+  desiredEnabled,
+  findDependencyCycle,
+  HuhuError,
+  type PluginManifest,
+  type PluginReasonCode,
+  type PluginRuntimeState,
+  type PluginSelection,
+  type PluginStatus,
+} from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { EventBus, HuhuApi, PluginFacade } from "./context.js";
 
@@ -132,9 +141,20 @@ export class PluginManager {
 
   isAwaitingActivation(id: string): boolean {
     const rt = this.plugins.get(id);
-    if (!rt || rt.pendingInstall || rt.state !== "disabled" || rt.cleanupError || this.disabling.has(id) || this.unregistering.has(id)) return false;
+    if (
+      !rt ||
+      rt.pendingInstall ||
+      rt.state !== "disabled" ||
+      rt.cleanupError ||
+      this.disabling.has(id) ||
+      this.unregistering.has(id)
+    )
+      return false;
     const { manifest } = rt.entry;
-    return manifest.activation === "on-demand" && !this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest));
+    return (
+      manifest.activation === "on-demand" &&
+      !this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest))
+    );
   }
 
   private isRunning(id: string, visited: Set<string>): boolean {
@@ -150,7 +170,17 @@ export class PluginManager {
     if (!rt) return this.invalidManifestStatus(id);
     if (rt.pendingInstall) return;
     const manifest = rt.entry.manifest;
-    const { title, description, version, origin, activation, dependsOn, optionalDeps, permissions, defaultEnabled = false } = manifest;
+    const {
+      title,
+      description,
+      version,
+      origin,
+      activation,
+      dependsOn,
+      optionalDeps,
+      permissions,
+      defaultEnabled = false,
+    } = manifest;
     const { modules, settingsPages, capabilities } = manifest.contributes;
     const selection = this.policy.selection(id);
     const desired = desiredEnabled(manifest, selection);
@@ -159,9 +189,13 @@ export class PluginManager {
     const active = this.isEnabled(id);
     if (!active) {
       const canWait = activation === "on-demand" && !this.disabling.has(id) && !this.unregistering.has(id);
-      reasonCode = rt.cleanupError ? "cleanup-unconfirmed" : (this.policyBlock(manifest, desired, deps) ?? (rt.state === "failed" ? "activation-failed" : canWait ? "awaiting-activation" : undefined));
+      reasonCode = rt.cleanupError
+        ? "cleanup-unconfirmed"
+        : (this.policyBlock(manifest, desired, deps) ??
+          (rt.state === "failed" ? "activation-failed" : canWait ? "awaiting-activation" : undefined));
     }
-    const contentDigest = origin === "external" && reasonCode !== "read-only" ? this.policy.contentDigest?.(id) : undefined;
+    const contentDigest =
+      origin === "external" && reasonCode !== "read-only" ? this.policy.contentDigest?.(id) : undefined;
     return {
       id,
       title,
@@ -232,9 +266,16 @@ export class PluginManager {
     return desiredEnabled(manifest, this.policy.selection(manifest.id));
   }
 
-  private policyBlock(manifest: PluginManifest, desired: boolean, deps: DependencyBlock | undefined): PluginReasonCode | undefined {
+  private policyBlock(
+    manifest: PluginManifest,
+    desired: boolean,
+    deps: DependencyBlock | undefined,
+  ): PluginReasonCode | undefined {
     if (!desired) return "plugin-disabled";
-    return deps?.reasonCode ?? (manifest.origin === "external" ? (this.policy.admission?.(manifest.id) ?? undefined) : undefined);
+    return (
+      deps?.reasonCode ??
+      (manifest.origin === "external" ? (this.policy.admission?.(manifest.id) ?? undefined) : undefined)
+    );
   }
 
   /** 已授权调用才可触发；并发请求共用同一次启动。 */
@@ -242,7 +283,8 @@ export class PluginManager {
     const running = this.onDemand.get(id);
     if (running) return running;
     const rt = this.plugins.get(id);
-    if (rt?.entry.manifest.activation !== "on-demand") return Promise.resolve(this.status(id)?.runtimeState ?? "inactive");
+    if (rt?.entry.manifest.activation !== "on-demand")
+      return Promise.resolve(this.status(id)?.runtimeState ?? "inactive");
     const pending = this.start(id, true)
       .then(async (state) => {
         if (state === "active") await this.reconcile({ ids: [id] });
@@ -280,10 +322,18 @@ export class PluginManager {
       else if (target && this.isEnabled(dep) && this.wantsEnabled(target.entry.manifest)) continue;
       unavailable.add(dep);
     }
-    if (unavailable.size) return { reasonCode: missing ? "missing-dependency" : "dependency-disabled", missingOrDisabledDeps: [...unavailable] };
+    if (unavailable.size)
+      return {
+        reasonCode: missing ? "missing-dependency" : "dependency-disabled",
+        missingOrDisabledDeps: [...unavailable],
+      };
   }
 
-  private async doEnable(id: string, disabling: Promise<string[]> | undefined, onDemand: boolean): Promise<PluginState> {
+  private async doEnable(
+    id: string,
+    disabling: Promise<string[]> | undefined,
+    onDemand: boolean,
+  ): Promise<PluginState> {
     const rt = this.plugins.get(id);
     if (!rt) throw new Error(`未知插件：${id}`);
     if (disabling) await disabling;
@@ -295,7 +345,9 @@ export class PluginManager {
       if (rt.cleanupError) return "disabled";
     }
     // Independently requested enables can already be in flight in the same batch.
-    const pending = rt.entry.manifest.dependsOn.map((dep) => this.enabling.get(dep)).filter((enable) => enable !== undefined);
+    const pending = rt.entry.manifest.dependsOn
+      .map((dep) => this.enabling.get(dep))
+      .filter((enable) => enable !== undefined);
     if (pending.length) await Promise.allSettled(pending);
     if (this.policyBlock(manifest, this.wantsEnabled(manifest), this.dependencyBlock(manifest))) return "disabled";
     let applyError: Error | undefined;
@@ -305,7 +357,13 @@ export class PluginManager {
       apply: async (scoped: Context) => {
         try {
           const { origin, permissions } = rt.entry.manifest;
-          await rt.entry.apply(scoped, this.facade(id, scoped, { origin, grants: () => (origin === "builtin" ? permissions : (rt.entry.grantedPermissions?.() ?? [])) }));
+          await rt.entry.apply(
+            scoped,
+            this.facade(id, scoped, {
+              origin,
+              grants: () => (origin === "builtin" ? permissions : (rt.entry.grantedPermissions?.() ?? [])),
+            }),
+          );
         } catch (e) {
           applyError = e instanceof Error ? e : new Error(String(e));
           throw e;
@@ -352,13 +410,18 @@ export class PluginManager {
     return pending;
   }
 
-  private async doDisable(id: string, enabling: Promise<PluginState> | undefined, failure: string | undefined): Promise<string[]> {
+  private async doDisable(
+    id: string,
+    enabling: Promise<PluginState> | undefined,
+    failure: string | undefined,
+  ): Promise<string[]> {
     const rt = this.plugins.get(id);
     if (!rt) throw new Error(`未知插件：${id}`);
     await enabling?.catch(() => undefined);
     const stopped: string[] = [];
     for (const [otherId, other] of this.plugins) {
-      if (other.state === "active" && other.entry.manifest.dependsOn.includes(id)) stopped.push(...(await this.disable(otherId)));
+      if (other.state === "active" && other.entry.manifest.dependsOn.includes(id))
+        stopped.push(...(await this.disable(otherId)));
     }
     const changed = rt.state !== "disabled";
     rt.state = failure === undefined ? "disabled" : "failed";
@@ -385,7 +448,10 @@ export class PluginManager {
         delete rt.error;
       }
     } catch (error) {
-      rt.cleanupError = error instanceof HuhuError ? error : new HuhuError("INTERNAL", "无法确认设备资源已回收", { retryable: false, details: { outcome: "unknown" } });
+      rt.cleanupError =
+        error instanceof HuhuError
+          ? error
+          : new HuhuError("INTERNAL", "无法确认设备资源已回收", { retryable: false, details: { outcome: "unknown" } });
       rt.error = rt.cleanupError.message;
     }
   }

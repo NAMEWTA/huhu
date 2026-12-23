@@ -43,7 +43,14 @@ test("S3：1 MiB 文档源码优先打开；切到实时预览才构建富文本
     await page.keyboard.type("改");
     await page.getByRole("tab", { name: "实时预览" }).click();
     // 12790 个块的 DOM 上 Playwright 的 toContainText / 失败快照会走 ARIA 遍历，把主线程占满（见 evidence/s3/large-switch-profile-2026-11-18.md）：改用页内轮询
-    await page.waitForFunction(() => (document.querySelector('[data-testid="markdown-editor"] .ProseMirror')?.firstElementChild?.textContent ?? "").includes("巨型改"), undefined, { timeout: 60_000, polling: 250 });
+    await page.waitForFunction(
+      () =>
+        (
+          document.querySelector('[data-testid="markdown-editor"] .ProseMirror')?.firstElementChild?.textContent ?? ""
+        ).includes("巨型改"),
+      undefined,
+      { timeout: 60_000, polling: 250 },
+    );
   } finally {
     await close();
   }
@@ -70,7 +77,11 @@ test("S3：5000 段文档在实时预览里输入后立刻切源码 / 切文件�
     // 立刻切源码：CodeMirror 必须看到最新的 Y.Text（切换前先结算被推迟的桥）
     await page.getByRole("tab", { name: "源码" }).click();
     // 与上一个大文档用例一样，等挂载时以 DOM 查询避开整份富文本的 ARIA 遍历。
-    await page.waitForFunction(() => document.querySelector('[data-testid="markdown-editor"] .cm-content')?.textContent?.includes("前缀甲乙丙"), undefined, { timeout: 60_000, polling: 250 });
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="markdown-editor"] .cm-content')?.textContent?.includes("前缀甲乙丙"),
+      undefined,
+      { timeout: 60_000, polling: 250 },
+    );
     expect(readFileSync(file, "utf8")).toContain("前缀甲乙丙");
 
     // 回到实时预览再输入，然后立刻切到另一个文件：磁盘必须含最后一个字符

@@ -15,7 +15,16 @@ export interface DisclosureProps {
 }
 
 /** Keep the panel mounted so hiding it preserves draft values and form participation. */
-export function Disclosure({ label, children, count, defaultOpen = false, open, onOpenChange, triggerRef, "data-testid": testId }: DisclosureProps) {
+export function Disclosure({
+  label,
+  children,
+  count,
+  defaultOpen = false,
+  open,
+  onOpenChange,
+  triggerRef,
+  "data-testid": testId,
+}: DisclosureProps) {
   const id = useId();
   const [localOpen, setLocalOpen] = useState(defaultOpen);
   const expanded = open ?? localOpen;
@@ -34,13 +43,26 @@ export function Disclosure({ label, children, count, defaultOpen = false, open, 
       target.closest(".hu-date-control")?.querySelector<HTMLElement>('[data-segment][contenteditable="true"]')?.focus();
     } else {
       target.focus();
-      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) target.reportValidity();
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      )
+        target.reportValidity();
     }
   }, [expanded]);
 
   return (
     <div className="hu-disclosure" data-testid={testId}>
-      <Button ref={triggerRef} type="button" variant="ghost" layout="disclosure" aria-expanded={expanded} aria-controls={id} onClick={() => change(!expanded)}>
+      <Button
+        ref={triggerRef}
+        type="button"
+        variant="ghost"
+        layout="disclosure"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => change(!expanded)}
+      >
         <ChevronRight className={`hu-control-icon ${controlMotion.chevron}`} aria-hidden />
         <span>{label}</span>
         {count !== undefined && <Badge>{count}</Badge>}
@@ -54,7 +76,16 @@ export function Disclosure({ label, children, count, defaultOpen = false, open, 
           event.preventDefault();
           const target = event.target;
           const form = target.closest("form");
-          const first = form && [...form.elements].find((field) => (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) && field.willValidate && !field.validity.valid);
+          const first =
+            form &&
+            [...form.elements].find(
+              (field) =>
+                (field instanceof HTMLInputElement ||
+                  field instanceof HTMLSelectElement ||
+                  field instanceof HTMLTextAreaElement) &&
+                field.willValidate &&
+                !field.validity.valid,
+            );
           if (first && first !== target) return;
           invalid.current = target;
           change(true);

@@ -3,8 +3,20 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { root } from "../helpers/launch.js";
-import { clickMotion, uxMotionEvidence, type MotionPointer, type UxMotionEvidence } from "../helpers/ux-motion-evidence.js";
-import { enterMotionModule, sampleDrawerInterruption, sampleLedgerChart, sampleLedgerOverlays, samplePalette, sampleTaskCompletion } from "../helpers/ux-motion-journeys.js";
+import {
+  clickMotion,
+  uxMotionEvidence,
+  type MotionPointer,
+  type UxMotionEvidence,
+} from "../helpers/ux-motion-evidence.js";
+import {
+  enterMotionModule,
+  sampleDrawerInterruption,
+  sampleLedgerChart,
+  sampleLedgerOverlays,
+  samplePalette,
+  sampleTaskCompletion,
+} from "../helpers/ux-motion-journeys.js";
 import { openUxMotionApp, readUxMotionCounts, uxMotionRecordCount } from "../helpers/ux-motion-vault.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -19,16 +31,32 @@ async function prepareDesktop(desktop: Awaited<ReturnType<typeof openUxMotionApp
   const { app, page } = desktop;
   const applicationRoot = path.resolve(process.env["HUHU_UX12_DESKTOP_APP"] ?? root);
   const buildInfo = path.join(applicationRoot, "out", "build-info.json");
-  const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
-  evidence.metrics.runtime = { ...versions, applicationRoot, build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null };
+  const versions = await app.evaluate(() => ({
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+  }));
+  evidence.metrics.runtime = {
+    ...versions,
+    applicationRoot,
+    build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null,
+  };
   await engineReady(page);
   const counts = await readUxMotionCounts(page);
   evidence.metrics.fixtures = counts;
   expect(counts).toEqual({ tasks: uxMotionRecordCount, ledger: uxMotionRecordCount });
 }
 
-async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[number], viewport: typeof desktopViewport, pointer: MotionPointer = "mouse", reduced = false) {
-  await call(desktop, "settings.update", { patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } } });
+async function prepareTheme(
+  desktop: Page,
+  page: Page,
+  mode: (typeof themes)[number],
+  viewport: typeof desktopViewport,
+  pointer: MotionPointer = "mouse",
+  reduced = false,
+) {
+  await call(desktop, "settings.update", {
+    patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } },
+  });
   // On startup the renderer binds the settings stored in this Vault. A raw RPC does not refresh an open workbench.
   await page.reload();
   await engineReady(page);
@@ -64,7 +92,8 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
   const detailSelector = '[data-testid="task-detail"]';
   const detail = pane.getByTestId("task-detail");
   // The title identifies the selected task immediately. Wait for the content fade and pane transition.
-  const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"] [data-testid="detail-content"]';
+  const animations =
+    '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"] [data-testid="detail-content"]';
   const search = page.getByTestId("task-search");
   await search.fill("任务 998");
   await expect(activeList.locator('[data-page="search"]').getByTitle("任务 998", { exact: true })).toBeInViewport();
@@ -86,13 +115,28 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
     // Visit the same first three rows in display order in the baseline and candidate.
     for (const index of [0, 1, 2]) {
       const trigger = activeList.getByTitle(titles[index]!, { exact: true }).and(activeList.getByTestId("task-open"));
-      const id = await trigger.evaluate((node) => node.closest<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"]);
+      const id = await trigger.evaluate(
+        (node) => node.closest<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"],
+      );
       expect(id).toBeTruthy();
       const selected = `${detailSelector}[data-detail-task-id=${JSON.stringify(id)}]`;
       const writableEditors = `${selected}:has([data-testid="task-body"] .ProseMirror[contenteditable="true"]):has([data-testid="comment-input"] .ProseMirror[contenteditable="true"])`;
-      await record(clickMotion(page, trigger, { label: `task-detail-open-${index}`, feedback: { selector: `${selected} [data-testid="detail-title"]`, text: titles[index]! }, settled: { selector: writableEditors }, animations }));
+      await record(
+        clickMotion(page, trigger, {
+          label: `task-detail-open-${index}`,
+          feedback: { selector: `${selected} [data-testid="detail-title"]`, text: titles[index]! },
+          settled: { selector: writableEditors },
+          animations,
+        }),
+      );
       await expect(detail).toHaveAttribute("data-detail-task-id", id!);
-      await record(clickMotion(page, detail.getByTestId("detail-close"), { label: `task-detail-close-${index}`, feedback: { selector: selected, absent: true }, animations }));
+      await record(
+        clickMotion(page, detail.getByTestId("detail-close"), {
+          label: `task-detail-close-${index}`,
+          feedback: { selector: selected, absent: true },
+          animations,
+        }),
+      );
       await expect(detail).toBeHidden();
     }
   });
@@ -136,8 +180,16 @@ const desktopJourneys: readonly [string, string, Journey][] = [
       await sampleDrawerInterruption(page, evidence, "mouse");
     },
   ],
-  ["electron-palette-reverse", "UX12 Electron · command palette 100ms Escape reversal", (page, evidence) => samplePalette(page, evidence, "reverse")],
-  ["electron-palette-reduced", "UX12 Electron · command palette reduced motion", (page, evidence) => samplePalette(page, evidence, "reduced")],
+  [
+    "electron-palette-reverse",
+    "UX12 Electron · command palette 100ms Escape reversal",
+    (page, evidence) => samplePalette(page, evidence, "reverse"),
+  ],
+  [
+    "electron-palette-reduced",
+    "UX12 Electron · command palette reduced motion",
+    (page, evidence) => samplePalette(page, evidence, "reduced"),
+  ],
 ];
 
 for (const [scenario, title, journey] of desktopJourneys) {
@@ -170,8 +222,17 @@ for (const { title, viewport, pointer } of [
         const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "UX12 动效采样");
         const browser = await chromium.launch({ headless: false });
         try {
-          evidence.metrics.runtime["web"] = { chromium: browser.version(), headed: true, reportedDisplayHz: process.env["HUHU_UX12_DISPLAY_HZ"] ?? null };
-          const page = await browser.newPage({ viewport, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+          evidence.metrics.runtime["web"] = {
+            chromium: browser.version(),
+            headed: true,
+            reportedDisplayHz: process.env["HUHU_UX12_DISPLAY_HZ"] ?? null,
+          };
+          const page = await browser.newPage({
+            viewport,
+            isMobile: touch,
+            hasTouch: touch,
+            deviceScaleFactor: touch ? 2 : 1,
+          });
           await connectWebWorkbench(page, access.link);
           for (const mode of themes) {
             evidence.start(mode);

@@ -24,7 +24,10 @@ export type SshHandoffWindowTarget = z.infer<typeof SshHandoffWindowTarget>;
 
 export function sshTerminalWindowUrl(base: string, target: SshHandoffWindowTarget) {
   const url = new URL(base);
-  url.hash = new URLSearchParams([["sshTerminal", "1"], ...Object.entries(target).map(([key, value]): [string, string] => [key, String(value)])]).toString();
+  url.hash = new URLSearchParams([
+    ["sshTerminal", "1"],
+    ...Object.entries(target).map(([key, value]): [string, string] => [key, String(value)]),
+  ]).toString();
   return url.href;
 }
 
@@ -33,7 +36,14 @@ export function readSshTerminalWindow(hash: string) {
   if (fragment.get("sshTerminal") !== "1") return undefined;
   if (fragment.has("runId")) {
     const { vaultId, handoffId, runId, layoutRevision, focusedPaneId, maximized } = Object.fromEntries(fragment);
-    return SshWorkspaceWindowTarget.safeParse({ vaultId, handoffId, runId, layoutRevision, focusedPaneId, maximized: maximized === "true" }).data;
+    return SshWorkspaceWindowTarget.safeParse({
+      vaultId,
+      handoffId,
+      runId,
+      layoutRevision,
+      focusedPaneId,
+      maximized: maximized === "true",
+    }).data;
   }
   const { vaultId, shellId, name, handoffId } = Object.fromEntries(fragment);
   return SshTerminalWindowTarget.safeParse({ vaultId, shellId, name, handoffId }).data;

@@ -52,7 +52,8 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await expect(editor).toBeHidden();
     await expect(search).toHaveValue("演示账号");
     await expect(page.getByText("23456", { exact: true })).toBeVisible();
-    for (const label of ["复制账号", "复制手机号", "复制邮箱"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+    for (const label of ["复制账号", "复制手机号", "复制邮箱"])
+      await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "复制密码", exact: true }).click();
     await expect(page.getByTestId("safe-clipboard-countdown")).toContainText(/剪贴板将在 \d+ 秒后自动清除/);
     await page.getByRole("button", { name: "手动锁定", exact: true }).click();
@@ -67,8 +68,14 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await expect(terminal).toHaveAttribute("data-state", "open");
     const original = await terminal.elementHandle();
     const sessionId = await pane.getAttribute("data-session-id");
-    if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
-    await typeCommand(page, process.platform === "win32" ? "'{0}[31mUX11_DESKTOP_{1}{0}[0m' -f [char]27,'OUTPUT'" : "printf '\\033[31m%s%s\\033[0m\\n' UX11_DESKTOP_ OUTPUT");
+    if (process.platform === "win32")
+      await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    await typeCommand(
+      page,
+      process.platform === "win32"
+        ? "'{0}[31mUX11_DESKTOP_{1}{0}[0m' -f [char]27,'OUTPUT'"
+        : "printf '\\033[31m%s%s\\033[0m\\n' UX11_DESKTOP_ OUTPUT",
+    );
     await expect(terminal.locator(".xterm-rows")).toContainText("UX11_DESKTOP_OUTPUT");
     const files = page.getByRole("button", { name: "工作区工具", exact: true });
     await files.click();
@@ -92,7 +99,10 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
       await expect(terminal.locator(".xterm-rows")).toContainText("UX11_DESKTOP_OUTPUT");
       expect(await terminal.evaluate((node, before) => node === before, original!)).toBe(true);
     }
-    await typeCommand(page, process.platform === "win32" ? "'UX11_AFTER_' + 'THEME'" : "printf '%s%s\\n' UX11_AFTER_ THEME");
+    await typeCommand(
+      page,
+      process.platform === "win32" ? "'UX11_AFTER_' + 'THEME'" : "printf '%s%s\\n' UX11_AFTER_ THEME",
+    );
     await expect(terminal.locator(".xterm-rows")).toContainText("UX11_AFTER_THEME");
   } finally {
     await close();
@@ -125,7 +135,14 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
     const { link } = await createWebAccess(desktop, await startLocalHost(desktop), "手机 SSH 验收");
     const browser = await chromium.launch();
     try {
-      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce", colorScheme: "light" });
+      const web = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        locale: "zh-CN",
+        reducedMotion: "reduce",
+        colorScheme: "light",
+      });
       await connectWebWorkbench(web, link);
       await web.getByTestId("workbench-nav-button").tap();
       await web.getByTestId("workbench-drawer").getByTestId("rail-module-ssh").tap();

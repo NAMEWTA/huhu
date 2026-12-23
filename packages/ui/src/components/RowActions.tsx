@@ -46,7 +46,17 @@ export function RowActions({ items, label }: RowActionsProps) {
           ))}
         </div>
       )}
-      {overflow && <IconButton ref={setAnchor} controlSize="compact" icon={ChevronDown} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />}
+      {overflow && (
+        <IconButton
+          ref={setAnchor}
+          controlSize="compact"
+          icon={ChevronDown}
+          label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        />
+      )}
       <ActionMenu anchor={anchor} align="end" open={open} onOpenChange={setOpen} label={label} items={items} />
     </div>
   );

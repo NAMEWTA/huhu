@@ -4,7 +4,10 @@ import { Doc } from "yjs";
 import { parseFrontmatter } from "../../vault/src/semantic/frontmatter";
 import { bindFrontmatterDoc } from "../src/vendor/open-knowledge/core/src/bridge/bind-frontmatter-doc";
 import { readFmMap } from "../src/vendor/open-knowledge/core/src/bridge/frontmatter-region";
-import { applyPatchToDocument, parseFrontmatterYaml } from "../src/vendor/open-knowledge/core/src/frontmatter/yaml-codec";
+import {
+  applyPatchToDocument,
+  parseFrontmatterYaml,
+} from "../src/vendor/open-knowledge/core/src/frontmatter/yaml-codec";
 
 function patch(yaml: string, p: Record<string, unknown>): string {
   const parsed = parseFrontmatterYaml(yaml);

@@ -6,9 +6,15 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ChangeFileTree } from "../src/components/ChangeFileTree.js";
 import { DirectoryFileTree } from "../src/components/DirectoryFileTree.js";
 import { FileTree } from "../src/components/FileTree.js";
-import { createFileTreeDirectories, type FileTreeEntry, type FileTreePage } from "../src/components/file-tree-directory.js";
+import {
+  createFileTreeDirectories,
+  type FileTreeEntry,
+  type FileTreePage,
+} from "../src/components/file-tree-directory.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -39,9 +45,19 @@ afterEach(async () => {
 
 const folder = { path: "src", kind: "directory" } as const;
 const file = (path: string) => ({ path, kind: "file" }) as const;
-const rows = () => Array.from(host.querySelector("file-tree-container")?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="treeitem"]') ?? []);
+const rows = () =>
+  Array.from(
+    host.querySelector("file-tree-container")?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="treeitem"]') ??
+      [],
+  );
 const row = (path: string) => rows().find((element) => element.dataset.itemPath === path)!;
-const key = async (element: HTMLElement, name: string) => act(() => void element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true })));
+const key = async (element: HTMLElement, name: string) =>
+  act(
+    () =>
+      void element.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true }),
+      ),
+  );
 
 function deferredPage() {
   let resolve!: (page: FileTreePage) => void;
@@ -74,13 +90,19 @@ test("路径树目录优先，支持方向键、Enter、展开和受控选中", 
   await act(async () => root.render(<Harness />));
   await vi.waitFor(() => expect(rows().map((entry) => entry.dataset.itemPath)).toEqual(["src/", "aaa.md"]));
   await vi.waitFor(() => expect(row("aaa.md").dataset.fileIcon).toBe("markdown"));
-  await vi.waitFor(() => expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder"));
+  await vi.waitFor(() =>
+    expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder"),
+  );
   expect(rows().filter((entry) => entry.tabIndex === 0)).toHaveLength(1);
   await act(() => row("src/").focus());
   await key(row("src/"), "ArrowRight");
   expect(opened).toHaveBeenLastCalledWith("src", true);
   await vi.waitFor(() => expect(row("src/").getAttribute("aria-expanded")).toBe("true"));
-  await vi.waitFor(() => expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder-open"));
+  await vi.waitFor(() =>
+    expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe(
+      "#huhu-tree-folder-open",
+    ),
+  );
   await key(row("src/"), "ArrowRight");
   await vi.waitFor(() => expect(row("src/main.ts").tabIndex).toBe(0));
   await key(row("src/main.ts"), "Enter");
@@ -110,7 +132,9 @@ test("远端树只读取已展开的目录，加载新页后保留原来的文�
   await act(async () => row("src/").click());
   await vi.waitFor(() => expect(row("src/main.ts")).toBeDefined());
   expect(load.mock.calls.map(([path]) => path)).toEqual(["", "src"]);
-  const more = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "加载 src 的下一页")!;
+  const more = Array.from(host.querySelectorAll("button")).find(
+    (button) => button.textContent === "加载 src 的下一页",
+  )!;
   await act(async () => more.click());
   expect(row("src/main.ts")).toBeDefined();
   expect(more.disabled).toBe(true);
@@ -126,9 +150,21 @@ test("远端树只读取已展开的目录，加载新页后保留原来的文�
 });
 
 test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", async () => {
-  const loadPage = async () => ({ entries: [...Array.from({ length: 36 }, (_, index) => file(`entry-${index}.txt`)), file("readme.txt")] });
+  const loadPage = async () => ({
+    entries: [...Array.from({ length: 36 }, (_, index) => file(`entry-${index}.txt`)), file("readme.txt")],
+  });
   const onSelect = vi.fn();
-  await act(async () => root.render(<DirectoryFileTree label="目录内容" expanded={new Set()} onExpanded={() => undefined} onSelect={onSelect} loadPage={loadPage} />));
+  await act(async () =>
+    root.render(
+      <DirectoryFileTree
+        label="目录内容"
+        expanded={new Set()}
+        onExpanded={() => undefined}
+        onSelect={onSelect}
+        loadPage={loadPage}
+      />,
+    ),
+  );
   await vi.waitFor(() => expect(row("entry-0.txt")).toBeDefined());
   expect(row("readme.txt")).toBeUndefined();
   const reveal = vi.fn();
@@ -151,10 +187,15 @@ test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", asy
 
 test.each([false, true])("变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=%s）", async (compactView) => {
   const change = { id: "renamed", path: "src/next.ts", oldPath: "src/old.ts", status: "renamed" };
-  await act(async () => root.render(<ChangeFileTree files={[change]} selected={change.id} compactView={compactView} />));
+  await act(async () =>
+    root.render(<ChangeFileTree files={[change]} selected={change.id} compactView={compactView} />),
+  );
   await vi.waitFor(() => expect(row(change.path)?.title).toBe("src/old.ts → src/next.ts"));
   expect(row(change.path).getAttribute("aria-selected")).toBe("true");
-  const mode = (name: string) => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((button) => button.textContent?.trim() === name)!;
+  const mode = (name: string) =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (button) => button.textContent?.trim() === name,
+    )!;
   const toggle = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
   await act(async () => (compactView ? toggle("切换为路径列表") : mode("列表")).click());
   const selected = host.querySelector('button[aria-pressed="true"]');
@@ -175,9 +216,16 @@ test("目录分页保留已读条目，限制同目录并发并处理失败后�
   await listings.read("src", load, "open");
   await Promise.all([listings.read("src", load, "more"), listings.read("src", load, "more")]);
   expect(load).toHaveBeenCalledTimes(2);
-  expect(listings.getSnapshot().get("src")).toEqual({ page: { entries: [file("src/first.md")], nextCursor: "page2" }, pending: false, error: "权限不足" });
+  expect(listings.getSnapshot().get("src")).toEqual({
+    page: { entries: [file("src/first.md")], nextCursor: "page2" },
+    pending: false,
+    error: "权限不足",
+  });
   await listings.read("src", load, "more");
-  expect(listings.getSnapshot().get("src")).toEqual({ page: { entries: [file("src/first.md"), file("src/second.txt")], nextCursor: undefined, truncated: true }, pending: false });
+  expect(listings.getSnapshot().get("src")).toEqual({
+    page: { entries: [file("src/first.md"), file("src/second.txt")], nextCursor: undefined, truncated: true },
+    pending: false,
+  });
 });
 
 test("刷新或换来源后，迟到的目录结果不会覆盖当前内容", async () => {

@@ -38,7 +38,10 @@ const test = base.extend<{
     const env = electronEnvironment({ ...testEnv(), HUHU_VAULT: vault });
     let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
     async function launch() {
-      app = await electron.launch({ args: [root, "--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")], env });
+      app = await electron.launch({
+        args: [root, "--no-sandbox", "--user-data-dir=" + path.join(directory, "desktop")],
+        env,
+      });
       const page = await app.firstWindow();
       await engineReady(page);
       return caller(page);
@@ -81,7 +84,15 @@ const test = base.extend<{
         servers.push(imap);
         const local = { host: "127.0.0.1", security: "none" };
         const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-          settings: { provider: "custom_imap", email: name + "@example.invalid", label: name, auth: "password", imap: { ...local, port: imap.port }, smtpEnabled: true, smtp: { ...local, port: smtp.port } },
+          settings: {
+            provider: "custom_imap",
+            email: name + "@example.invalid",
+            label: name,
+            auth: "password",
+            imap: { ...local, port: imap.port },
+            smtpEnabled: true,
+            smtp: { ...local, port: smtp.port },
+          },
           password,
         });
         const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders });
@@ -97,14 +108,25 @@ const test = base.extend<{
 });
 
 const enable = (call: Call, enabled = true) => call("plugins.setEnabled", { id: "mail", enabled });
-const history = async (call: Call, planId: string) => (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId, limit: 10 })).occurrences;
+const history = async (call: Call, planId: string) =>
+  (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId, limit: 10 })).occurrences;
 const operation = (plan: PlanRef) => ({ planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() });
 
 async function save(call: Call, accountId: string, to = [receiver], previous?: Draft) {
   return call<Draft>("mail.drafts.save", {
     draftId: previous?.draftId ?? randomUUID(),
     expectedRevision: previous?.revision ?? null,
-    draft: { accountId, to, cc: [], bcc: [], subject: "预约投递", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "private fixture body" }] }] } },
+    draft: {
+      accountId,
+      to,
+      cc: [],
+      bcc: [],
+      subject: "预约投递",
+      body: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "private fixture body" }] }],
+      },
+    },
   });
 }
 
@@ -119,7 +141,10 @@ async function schedule(call: Call, draft: Draft, at = Date.now() + 3_000) {
   const preview = await call("automations.plans.preview", input);
   expect(preview).toMatchObject({ missed: { kind: "bounded-window", windowMinutes: 1 } });
   expect(JSON.stringify(preview)).not.toContain(receiver);
-  const result = await call<{ outcome: string; plan: PlanRef }>("automations.plans.createUser", { ...input, intentId: randomUUID() });
+  const result = await call<{ outcome: string; plan: PlanRef }>("automations.plans.createUser", {
+    ...input,
+    intentId: randomUUID(),
+  });
   expect(result.outcome).toBe("completed");
   return result.plan.planId;
 }

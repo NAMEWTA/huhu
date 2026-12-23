@@ -20,7 +20,9 @@ export async function isolatedCore(directory, hc) {
   const bin = path.join(directory, "bin");
   const endpoint = path.join(directory, "hc.sock");
   const session = "homecli-test";
-  await Promise.all([directory, home, bin, path.join(directory, "runtime")].map((p) => mkdir(p, { recursive: true, mode: 0o700 })));
+  await Promise.all(
+    [directory, home, bin, path.join(directory, "runtime")].map((p) => mkdir(p, { recursive: true, mode: 0o700 })),
+  );
   await symlink(hc, path.join(bin, "herdr-core"));
   const isolated = {
     HOME: home,
@@ -33,7 +35,10 @@ export async function isolatedCore(directory, hc) {
     CODEX_HOME: path.join(home, ".codex"),
     PATH: bin + ":/usr/bin:/bin",
   };
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^HC_|^HERDR_/u.test(name))), ...isolated };
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^HC_|^HERDR_/u.test(name))),
+    ...isolated,
+  };
   const call = (...args) => execute(hc, args, { env, cwd: directory, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 });
   const json = async (...args) => {
     const separator = args.indexOf("--");

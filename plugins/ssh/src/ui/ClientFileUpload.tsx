@@ -12,11 +12,20 @@ type Publication = { transferId: string; size: number; sha256: string };
 
 function base64(bytes: Uint8Array): string {
   let text = "";
-  for (let index = 0; index < bytes.length; index += 8192) text += String.fromCharCode(...bytes.subarray(index, index + 8192));
+  for (let index = 0; index < bytes.length; index += 8192)
+    text += String.fromCharCode(...bytes.subarray(index, index + 8192));
   return btoa(text);
 }
 
-export function ClientFileUpload({ session, directory, onUploaded }: { session: FileSession; directory: string; onUploaded(): void | Promise<void> }) {
+export function ClientFileUpload({
+  session,
+  directory,
+  onUploaded,
+}: {
+  session: FileSession;
+  directory: string;
+  onUploaded(): void | Promise<void>;
+}) {
   const engine = useEngine();
   const inputId = useId();
   const selection = useRef<HTMLInputElement>(null);
@@ -59,7 +68,11 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
     let remainingChoice: Choice | undefined;
     try {
       // This copy keeps the exact connection available while the source panel or tab changes.
-      ({ fileSessionId } = await engine.call<FileSession>("ssh.fileSessions.open", { fromFileSessionId: session.fileSessionId }, write));
+      ({ fileSessionId } = await engine.call<FileSession>(
+        "ssh.fileSessions.open",
+        { fromFileSessionId: session.fileSessionId },
+        write,
+      ));
       for (const [index, file] of items.entries()) {
         controller.signal.throwIfAborted();
         if (mounted.current) setProgress({ name: file.name, size: file.size, offset: 0 });
@@ -83,7 +96,10 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
         } catch (reason) {
           if (!(reason instanceof CapabilityError) || reason.code !== "NAME_CONFLICT") throw reason;
           if (remainingChoice === "skip" || (!remainingChoice && !mounted.current)) continue;
-          const original = await engine.call<FileProperties>("ssh.fileSessions.properties", { fileSessionId, path: join(directory, name) });
+          const original = await engine.call<FileProperties>("ssh.fileSessions.properties", {
+            fileSessionId,
+            path: join(directory, name),
+          });
           let action: Choice;
           if (remainingChoice) action = remainingChoice;
           else {
@@ -112,17 +128,28 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
           for (let offset = 0; offset < file.size; offset += upload.chunkBytes) {
             const bytes = new Uint8Array(await file.slice(offset, offset + upload.chunkBytes).arrayBuffer());
             hash.update(bytes);
-            const result = await engine.call<Upload>("ssh.transfers.upload.chunk", { transferId: upload.transferId, offset, dataBase64: base64(bytes), sha256: bytesToHex(sha256(bytes)) }, write);
+            const result = await engine.call<Upload>(
+              "ssh.transfers.upload.chunk",
+              { transferId: upload.transferId, offset, dataBase64: base64(bytes), sha256: bytesToHex(sha256(bytes)) },
+              write,
+            );
             if (result.offset !== offset + bytes.length) throw new Error("上传端返回了不一致的偏移。");
             setProgress({ name, size: file.size, offset: result.offset });
           }
           const expectedHash = bytesToHex(hash.digest());
-          const receipt = await engine.call<Publication>("ssh.transfers.upload.complete", { transferId: upload.transferId, size: file.size, sha256: expectedHash }, write);
-          if (receipt.size !== file.size || receipt.sha256 !== expectedHash) throw new Error("上传回执的大小或摘要不一致。");
+          const receipt = await engine.call<Publication>(
+            "ssh.transfers.upload.complete",
+            { transferId: upload.transferId, size: file.size, sha256: expectedHash },
+            write,
+          );
+          if (receipt.size !== file.size || receipt.sha256 !== expectedHash)
+            throw new Error("上传回执的大小或摘要不一致。");
           completed++;
           if (mounted.current) await onUploaded();
         } catch (reason) {
-          await engine.call("ssh.transfers.upload.cancel", { transferId: upload.transferId }, { write: true }).catch(() => undefined);
+          await engine
+            .call("ssh.transfers.upload.cancel", { transferId: upload.transferId }, { write: true })
+            .catch(() => undefined);
           throw reason;
         }
       }
@@ -131,7 +158,8 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
       if (controller.signal.aborted) setStatus("已取消等待，已发布的文件会保留。");
       else setError(reason instanceof Error ? reason.message : "浏览器上传失败。");
     } finally {
-      if (fileSessionId) await engine.call("ssh.fileSessions.close", { fileSessionId }, { write: true }).catch(() => undefined);
+      if (fileSessionId)
+        await engine.call("ssh.fileSessions.close", { fileSessionId }, { write: true }).catch(() => undefined);
       setProgress(undefined);
       setPicked(false);
       selection.current?.form?.reset();
@@ -144,13 +172,21 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
     <>
       <form className="hu-form" onSubmit={(event) => void submit(event)}>
         <Field label="浏览器客户端文件" htmlFor={inputId}>
-          <FileInput id={inputId} ref={selection} multiple disabled={Boolean(progress)} onChange={(event) => setPicked(Boolean(event.currentTarget.files?.length))} />
+          <FileInput
+            id={inputId}
+            ref={selection}
+            multiple
+            disabled={Boolean(progress)}
+            onChange={(event) => setPicked(Boolean(event.currentTarget.files?.length))}
+          />
         </Field>
         <Button type="submit" disabled={!picked || Boolean(progress)}>
           从浏览器上传
         </Button>
       </form>
-      {progress && <progress aria-label={`${progress.name} 的上传进度`} max={Math.max(1, progress.size)} value={progress.offset} />}
+      {progress && (
+        <progress aria-label={`${progress.name} 的上传进度`} max={Math.max(1, progress.size)} value={progress.offset} />
+      )}
       {progress && (
         <Button
           type="button"
@@ -188,7 +224,11 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
               </p>
               {conflict.following && (
                 <label className="row">
-                  <input type="checkbox" checked={applyToRemaining} onChange={(event) => setApplyToRemaining(event.currentTarget.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={applyToRemaining}
+                    onChange={(event) => setApplyToRemaining(event.currentTarget.checked)}
+                  />
                   将此操作用于本批次后续的同名文件
                 </label>
               )}

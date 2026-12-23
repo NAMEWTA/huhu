@@ -5,9 +5,18 @@ import { ExternalLink } from "lucide-react";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button as RootButton, Dialog, EntryInput, IconButton, MotionProvider, ResizeHandle, Select } from "@huhu/ui";
-import { Button, CardActionButton, InitialAvatar, NewTabIconLink, useControlErrorMotion, useInitialTransition } from "@huhu/ui/controls";
+import {
+  Button,
+  CardActionButton,
+  InitialAvatar,
+  NewTabIconLink,
+  useControlErrorMotion,
+  useInitialTransition,
+} from "@huhu/ui/controls";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -34,7 +43,9 @@ afterEach(async () => {
 
 test("保留原生新标签链接和真实 URL", async () => {
   const href = "https://example.invalid/workbench?view=files";
-  await act(() => root.render(<NewTabIconLink href={href} label="打开文件页" icon={ExternalLink} controlSize="compact" />));
+  await act(() =>
+    root.render(<NewTabIconLink href={href} label="打开文件页" icon={ExternalLink} controlSize="compact" />),
+  );
   const link = host.querySelector("a")!;
   expect(link.href).toBe(href);
   expect(link.target).toBe("_blank");
@@ -68,7 +79,8 @@ test("公开按钮保留浏览器拖动生命周期和 DataTransfer", async () =
 
 test("整卡操作有名称，可聚焦，禁用时不会触发或提交表单", async () => {
   const open = vi.fn();
-  const show = (disabled: boolean) => act(() => root.render(<CardActionButton label="查看本月详情" aria-disabled={disabled} onClick={open} />));
+  const show = (disabled: boolean) =>
+    act(() => root.render(<CardActionButton label="查看本月详情" aria-disabled={disabled} onClick={open} />));
   await show(true);
   const button = host.querySelector("button")!;
   expect(button.type).toBe("button");
@@ -115,7 +127,10 @@ test("首字转场只移动一个字符，按实际尺寸定位，滚动立即�
   try {
     host.querySelector("button")!.click();
     await render(1);
-    expect(animate).toHaveBeenCalledWith([expect.objectContaining({ transform: `translate(-200px, 20px) scale(${29 / 36})` }), expect.anything()], expect.objectContaining({ duration: 380 }));
+    expect(animate).toHaveBeenCalledWith(
+      [expect.objectContaining({ transform: `translate(-200px, 20px) scale(${29 / 36})` }), expect.anything()],
+      expect.objectContaining({ duration: 380 }),
+    );
     const moving = document.querySelector(".hu-control-initial[data-moving]")!;
     expect(moving.textContent).toBe("🌱");
     expect(moving.childElementCount).toBe(0);
@@ -234,7 +249,20 @@ test("根入口和控件入口共享实现，运行时也不接受外部样式�
 test("工作区分隔条只读取布局坐标，保留方向、键盘事件和可访问数值", async () => {
   const onKeyDown = vi.fn();
   const bounds = { left: 24, top: 0, width: 12, height: 120, background: "red" };
-  await act(() => root.render(<ResizeHandle variant="overlay" bounds={bounds} aria-orientation="vertical" aria-label="宽度" aria-valuemin={10} aria-valuemax={90} aria-valuenow={40} onKeyDown={onKeyDown} />));
+  await act(() =>
+    root.render(
+      <ResizeHandle
+        variant="overlay"
+        bounds={bounds}
+        aria-orientation="vertical"
+        aria-label="宽度"
+        aria-valuemin={10}
+        aria-valuemax={90}
+        aria-valuenow={40}
+        onKeyDown={onKeyDown}
+      />,
+    ),
+  );
   const handle = host.querySelector<HTMLElement>('[role="separator"]')!;
   expect(handle.tabIndex).toBe(0);
   expect(handle.style.left).toBe("24px");

@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { CapabilityIntentKeySchema, errors, HuhuError } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
-import { MonitorPanelRevision, MonitorSessionId, MonitorSessionOpen, MonitorToolRequest, type MonitorPanelChange, type MonitorSessionChange, type MonitorToolResult } from "../shared/monitoring.js";
+import {
+  MonitorPanelRevision,
+  MonitorSessionId,
+  MonitorSessionOpen,
+  MonitorToolRequest,
+  type MonitorPanelChange,
+  type MonitorSessionChange,
+  type MonitorToolResult,
+} from "../shared/monitoring.js";
 import type { HostIntents } from "./host-intents.js";
 import type { MonitorConnection, SshManager } from "./manager.js";
 import type { MonitorPanels } from "./monitor-panels.js";
@@ -11,14 +19,37 @@ import { Monitors } from "./monitors.js";
 import { OwnedConnection, type PublicSshProbes } from "./public-probes.js";
 import { externalSshOwner, selectedSshHosts } from "./public-resources.js";
 
-export const OpenOwnedMonitor = OwnedConnection.extend({ interval: MonitorSessionOpen.shape.interval, intentKey: CapabilityIntentKeySchema });
-export const OwnedMonitorTool = OwnedConnection.extend({ tool: MonitorToolRequest.shape.tool, intentKey: CapabilityIntentKeySchema });
-export const MonitorPanelRuntime = MonitorPanelRevision.extend({ runId: z.uuid(), name: z.string(), state: z.enum(["running", "paused", "stopped"]) });
-export const PanelRuntimeFields = { intentKey: CapabilityIntentKeySchema.optional(), connections: z.array(OwnedConnection).min(1).max(12).optional(), runId: z.uuid().optional() };
+export const OpenOwnedMonitor = OwnedConnection.extend({
+  interval: MonitorSessionOpen.shape.interval,
+  intentKey: CapabilityIntentKeySchema,
+});
+export const OwnedMonitorTool = OwnedConnection.extend({
+  tool: MonitorToolRequest.shape.tool,
+  intentKey: CapabilityIntentKeySchema,
+});
+export const MonitorPanelRuntime = MonitorPanelRevision.extend({
+  runId: z.uuid(),
+  name: z.string(),
+  state: z.enum(["running", "paused", "stopped"]),
+});
+export const PanelRuntimeFields = {
+  intentKey: CapabilityIntentKeySchema.optional(),
+  connections: z.array(OwnedConnection).min(1).max(12).optional(),
+  runId: z.uuid().optional(),
+};
 const QueryId = z.strictObject({ id: z.uuid() });
 type Address = z.infer<typeof OwnedConnection>;
 type Subscription = { owner: string; binding: Address; hostIds: readonly string[]; detach(): void };
-type PanelRuntime = { owner: string; id: string; revision: string; runId: string; name: string; bindings: Address[]; monitor: Monitors; detach(): void };
+type PanelRuntime = {
+  owner: string;
+  id: string;
+  revision: string;
+  runId: string;
+  name: string;
+  bindings: Address[];
+  monitor: Monitors;
+  detach(): void;
+};
 
 export class PublicMonitors {
   private readonly sampler: Monitors;
@@ -48,12 +79,18 @@ export class PublicMonitors {
       authorize: () => authorize().hostIds,
       run: async () => {
         for (const id of this.sessions.keys()) if (!this.sampler.peek(id)) this.closeWorkbench(id);
-        if ([...this.sessions.values()].filter((session) => session.owner === owner).length >= 4) throw errors.invalidInput("主体的 SSH 监控订阅已达上限");
+        if ([...this.sessions.values()].filter((session) => session.owner === owner).length >= 4)
+          throw errors.invalidInput("主体的 SSH 监控订阅已达上限");
         const connection = authorize();
         const monitor = this.sampler.openConnection(binding.hostId, interval, () => this.adapter(binding, connection));
         const close = () => this.closeWorkbench(monitor.id);
         connection.signal.addEventListener("abort", close, { once: true });
-        this.sessions.set(monitor.id, { owner, binding, hostIds, detach: () => connection.signal.removeEventListener("abort", close) });
+        this.sessions.set(monitor.id, {
+          owner,
+          binding,
+          hostIds,
+          detach: () => connection.signal.removeEventListener("abort", close),
+        });
         this.changed(monitor.id);
         return { id: monitor.id };
       },
@@ -137,18 +174,25 @@ export class PublicMonitors {
         check();
         const id = randomUUID();
         const now = Date.now();
-        for (const [key, value] of this.toolResults) if (value.expires <= now || this.toolResults.size >= 32) this.toolResults.delete(key);
+        for (const [key, value] of this.toolResults)
+          if (value.expires <= now || this.toolResults.size >= 32) this.toolResults.delete(key);
         this.toolResults.set(id, { result, expires: now + 60_000 });
         return { id };
       },
     });
     authorize();
     const cached = this.toolResults.get(id);
-    if (!cached || cached.expires <= Date.now()) throw new HuhuError("INTERNAL", "原 SSH 查询结果待核实", { retryable: false, details: { outcome: "unknown" } });
+    if (!cached || cached.expires <= Date.now())
+      throw new HuhuError("INTERNAL", "原 SSH 查询结果待核实", { retryable: false, details: { outcome: "unknown" } });
     return cached.result;
   }
 
-  async panelChange(context: CapabilityContext, input: z.infer<typeof MonitorPanelChange>, intentKey: string | undefined, bindings?: Address[]) {
+  async panelChange(
+    context: CapabilityContext,
+    input: z.infer<typeof MonitorPanelChange>,
+    intentKey: string | undefined,
+    bindings?: Address[],
+  ) {
     const owner = externalSshOwner(context);
     if (!intentKey) throw errors.invalidInput("外部 SSH 监控面板需要稳定意图键");
     const key = JSON.stringify([owner, input.id]);
@@ -156,8 +200,13 @@ export class PublicMonitors {
       const panel = this.panels.require(input);
       const previous = this.panelRuns.get(key);
       const connections = input.action === "start" ? bindings : previous?.bindings;
-      if (input.action !== "start" && (!previous || previous.revision !== input.expectedRevision)) throw errors.notFound("原 SSH 监控面板运行");
-      if (!connections || connections.length !== panel.hostIds.length || panel.hostIds.some((hostId) => !connections.some((binding) => binding.hostId === hostId))) {
+      if (input.action !== "start" && (!previous || previous.revision !== input.expectedRevision))
+        throw errors.notFound("原 SSH 监控面板运行");
+      if (
+        !connections ||
+        connections.length !== panel.hostIds.length ||
+        panel.hostIds.some((hostId) => !connections.some((binding) => binding.hostId === hostId))
+      ) {
         throw errors.invalidInput("监控面板需要每台主机的原连接");
       }
       const hostIds = connections.flatMap((binding) => this.connections.connection(context, binding).hostIds);
@@ -174,7 +223,11 @@ export class PublicMonitors {
         const { panel, previous, connections } = resolve();
         let runtime = previous;
         if (input.action === "start") {
-          if (runtime?.monitor.dashboard(panel.id)?.state !== "stopped" && runtime && JSON.stringify(runtime.bindings) !== JSON.stringify(connections)) {
+          if (
+            runtime?.monitor.dashboard(panel.id)?.state !== "stopped" &&
+            runtime &&
+            JSON.stringify(runtime.bindings) !== JSON.stringify(connections)
+          ) {
             throw errors.invalidInput("请先停止原监控面板运行");
           }
           if (!runtime || runtime.monitor.dashboard(panel.id)?.state === "stopped") {
@@ -243,7 +296,17 @@ export class PublicMonitors {
         }
       }
       const run = runtime.monitor.dashboard(runtime.id);
-      return run ? [{ id: runtime.id, expectedRevision: runtime.revision, runId: runtime.runId, name: runtime.name, state: run.state }] : [];
+      return run
+        ? [
+            {
+              id: runtime.id,
+              expectedRevision: runtime.revision,
+              runId: runtime.runId,
+              name: runtime.name,
+              state: run.state,
+            },
+          ]
+        : [];
     });
   }
 
@@ -253,7 +316,8 @@ export class PublicMonitors {
 
   assertPanelInactive(id: string) {
     for (const runtime of this.panelRuns.values()) {
-      if (runtime.id === id && runtime.monitor.dashboard(id)?.state !== "stopped") throw errors.permissionDenied("监控面板仍在使用");
+      if (runtime.id === id && runtime.monitor.dashboard(id)?.state !== "stopped")
+        throw errors.permissionDenied("监控面板仍在使用");
     }
   }
 

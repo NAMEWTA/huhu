@@ -19,14 +19,20 @@ const timeout = process.platform === "win32" ? 90_000 : 45_000;
 async function open(vaultPath: string) {
   const engine = await boot({ vaultPath, create: true });
   async function request<T>(capability: string, input: object, caller: "desktop" | "web:fixture" = "desktop") {
-    return engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<T>>;
+    return engine.dispatcher.call(caller, {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    }) as Promise<CapabilityResult<T>>;
   }
   async function invoke<T>(capability: string, input: object, caller?: "desktop" | "web:fixture") {
     const answer = await request<T>(capability, input, caller);
     if (!answer.ok) throw new Error(JSON.stringify(answer.error));
     return answer.data;
   }
-  const call = <K extends KnowledgeCapabilityName>(capability: K, input: object, caller?: "desktop" | "web:fixture") => invoke<KnowledgeCapabilityOutput<K>>(capability, input, caller);
+  const call = <K extends KnowledgeCapabilityName>(capability: K, input: object, caller?: "desktop" | "web:fixture") =>
+    invoke<KnowledgeCapabilityOutput<K>>(capability, input, caller);
   const save = (statement: string, extra = {}) => call("memory.remember", { scope, statement, type: "fact", ...extra });
   const search = (query: string, extra = {}) => call("knowledge.search", { query, scope, ...extra });
   return { engine, vaultPath, call, invoke, request, save, search };
@@ -53,7 +59,10 @@ test(
       const start = performance.now();
       const result = await f.search(query);
       const elapsed = performance.now() - start;
-      const readBytes = read.mock.results.reduce((sum, r) => sum + (r.type === "return" ? (r.value?.bytes.length ?? 0) : 0), 0);
+      const readBytes = read.mock.results.reduce(
+        (sum, r) => sum + (r.type === "return" ? (r.value?.bytes.length ?? 0) : 0),
+        0,
+      );
       const hashedBytes = hash.mock.calls.reduce((sum, [bytes]) => sum + Buffer.byteLength(bytes), 0);
       const headers = new Set(frontmatter.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
       const bodies = new Set(links.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
@@ -147,7 +156,11 @@ test(
       await progress(edit.ref!, hot.index.commitSeq);
       const size = vi.spyOn(KnowledgeLexicalIndex.prototype, "storageBytes", "get").mockReturnValue(33 * 1024 * 1024);
       const transient = await f.search("南岸");
-      expect(transient).toMatchObject({ hits: [{ ref: edit.ref }], index: { indexedSeq: 0, partial: true }, indexLag: transient.index.commitSeq });
+      expect(transient).toMatchObject({
+        hits: [{ ref: edit.ref }],
+        index: { indexedSeq: 0, partial: true },
+        indexLag: transient.index.commitSeq,
+      });
       await progress(edit.ref!, 0);
       size.mockRestore();
       const fresh = await f.search("接驳");
@@ -201,7 +214,11 @@ test(
       const bytes = readFileSync(file, "utf8").replaceAll("铜湾", "新湾");
       expect(Buffer.byteLength(bytes)).toBe(old.size);
       const original = KnowledgeLexicalIndex.prototype.search;
-      const swap = vi.spyOn(KnowledgeLexicalIndex.prototype, "search").mockImplementationOnce(function (this: vault.KnowledgeLexicalIndex, query, limit) {
+      const swap = vi.spyOn(KnowledgeLexicalIndex.prototype, "search").mockImplementationOnce(function (
+        this: vault.KnowledgeLexicalIndex,
+        query,
+        limit,
+      ) {
         const ranked = original.call(this, query, limit);
         writeFileSync(file, bytes);
         utimesSync(file, old.atime, old.mtime);
@@ -235,13 +252,19 @@ test(
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(until);
       expect((await f.search("限行")).hits).toEqual([]);
-      expect(await f.request("knowledge.search", { scope, query: "铜湾", limit: 1, cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(
+        await f.request("knowledge.search", { scope, query: "铜湾", limit: 1, cursor: first.nextCursor }),
+      ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       vi.useRealTimers();
       vi.spyOn(KnowledgeLexicalIndex.prototype, "add").mockImplementationOnce(() => {
         throw new Error("index failure");
       });
       const failed = await f.search("全天", { view: "memory" });
-      expect(failed).toMatchObject({ hits: [], index: { partial: true, indexedSeq: 0 }, coverage: { state: "partial", reason: "index_lag" } });
+      expect(failed).toMatchObject({
+        hits: [],
+        index: { partial: true, indexedSeq: 0 },
+        coverage: { state: "partial", reason: "index_lag" },
+      });
       expect((await f.search("全天", { view: "memory" })).hits).toHaveLength(1);
     } finally {
       vi.useRealTimers();
@@ -308,12 +331,22 @@ test(
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-revoke-"));
     const f = await open(dir.path);
     try {
-      for (const capability of ["knowledge.search", "knowledge.read"]) await f.invoke("gateway.update", { capability, exposed: true });
+      for (const capability of ["knowledge.search", "knowledge.read"])
+        await f.invoke("gateway.update", { capability, exposed: true });
       const current = await f.call("knowledge.policy.read", {});
-      const allowed = await f.call("knowledge.policy.update", { expectedRevision: current.revision, grants: [{ subject: web, scope, purposes: ["recall"] }] });
+      const allowed = await f.call("knowledge.policy.update", {
+        expectedRevision: current.revision,
+        grants: [{ subject: web, scope, purposes: ["recall"] }],
+      });
       const resources = { "knowledge.scopes": [scope.scopeId] };
-      const preview = await f.invoke<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
-      await f.invoke("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+      const preview = await f.invoke<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
+        resources,
+      });
+      await f.invoke("gateway.policy.update", {
+        resources,
+        expectedRevision: preview.revision,
+        catalogRevision: preview.catalogRevision,
+      });
       await f.save("铜湾北岸航道");
       await f.save("铜湾南岸渡口");
       const input = { query: "铜湾", limit: 1 };
@@ -322,10 +355,16 @@ test(
       await f.save("铜湾非公开航道", { scope: { projectId: "码头", scopeId: "scope-hidden" } });
       expect((await f.call("knowledge.search", { query: input.query })).hits).toHaveLength(3);
       const after = await f.call("knowledge.search", input, web);
-      expect(after.hits.map(({ ref, relevance }) => ({ ref, relevance }))).toEqual(first.hits.map(({ ref, relevance }) => ({ ref, relevance })));
+      expect(after.hits.map(({ ref, relevance }) => ({ ref, relevance }))).toEqual(
+        first.hits.map(({ ref, relevance }) => ({ ref, relevance })),
+      );
       expect(after.dropped).toEqual(first.dropped);
       const original = KnowledgeRecall.prototype.search;
-      const revoke = vi.spyOn(KnowledgeRecall.prototype, "search").mockImplementationOnce(async function (this: KnowledgeRecall, ctx, args) {
+      const revoke = vi.spyOn(KnowledgeRecall.prototype, "search").mockImplementationOnce(async function (
+        this: KnowledgeRecall,
+        ctx,
+        args,
+      ) {
         const page = await original.call(this, ctx, args);
         await f.call("knowledge.policy.update", { expectedRevision: allowed.revision, grants: [] });
         return page;
@@ -333,7 +372,9 @@ test(
       expect(await f.request("knowledge.search", input, web)).toMatchObject({ ok: false });
       expect(revoke).toHaveBeenCalledOnce();
       expect((await f.call("knowledge.search", input, web)).hits).toEqual([]);
-      expect(await f.request("knowledge.search", { ...input, cursor: after.nextCursor }, web)).toMatchObject({ ok: false });
+      expect(await f.request("knowledge.search", { ...input, cursor: after.nextCursor }, web)).toMatchObject({
+        ok: false,
+      });
       expect(await f.request("knowledge.read", { ref: after.hits[0]!.ref }, web)).toMatchObject({ ok: false });
     } finally {
       vi.restoreAllMocks();

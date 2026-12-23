@@ -4,11 +4,25 @@ import type { Walk } from "./ux-module-keyflows.js";
 
 // Leave playback untouched. Sample at event delivery, before the component cancels its entry.
 // A delayed Escape after the animation finished is a failed sample, even if the layer closes.
-async function interrupt(page: Page, selector: string, event: "Escape" | "Enter" | "resize", action: () => Promise<void>) {
+async function interrupt(
+  page: Page,
+  selector: string,
+  event: "Escape" | "Enter" | "resize",
+  action: () => Promise<void>,
+) {
   const probe = await page.locator(selector).evaluateHandle(
     async (element, expected) => {
       const deadline = performance.now() + 2000;
-      const findEntry = () => element.getAnimations().find((item) => item.effect instanceof KeyframeEffect && !item.effect.pseudoElement && item.playState === "running" && Number(item.currentTime) >= 95);
+      const findEntry = () =>
+        element
+          .getAnimations()
+          .find(
+            (item) =>
+              item.effect instanceof KeyframeEffect &&
+              !item.effect.pseudoElement &&
+              item.playState === "running" &&
+              Number(item.currentTime) >= 95,
+          );
       let entry = findEntry();
       while (!entry && element.isConnected && performance.now() < deadline) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -26,7 +40,8 @@ async function interrupt(page: Page, selector: string, event: "Escape" | "Enter"
       });
       let sample: ReturnType<typeof measure> | null = null;
       const record = (input: Event) => {
-        if (!sample && input.isTrusted && (!(input instanceof KeyboardEvent) || input.key === expected)) sample = measure();
+        if (!sample && input.isTrusted && (!(input instanceof KeyboardEvent) || input.key === expected))
+          sample = measure();
       };
       window.addEventListener(type, record, true);
       return { read: () => sample, stop: () => window.removeEventListener(type, record, true) };
@@ -53,10 +68,26 @@ async function interrupt(page: Page, selector: string, event: "Escape" | "Enter"
 
 async function record(walk: Walk, component: string, result: object) {
   const { page, owner, width } = walk;
-  const viewport = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, motion: document.documentElement.dataset["motion"] }));
+  const viewport = await page.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    motion: document.documentElement.dataset["motion"],
+  }));
   expect(viewport.scrollWidth).toBe(viewport.width);
   const host = page === owner ? "electron" : width < 820 ? "h5" : "web";
-  await appendFile(test.info().outputPath("interruptions.jsonl"), JSON.stringify({ driver: "Playwright", harnessCommit: walk.harnessCommit, retry: test.info().retry, host, width, component, viewport, ...result }) + "\n");
+  await appendFile(
+    test.info().outputPath("interruptions.jsonl"),
+    JSON.stringify({
+      driver: "Playwright",
+      harnessCommit: walk.harnessCommit,
+      retry: test.info().retry,
+      host,
+      width,
+      component,
+      viewport,
+      ...result,
+    }) + "\n",
+  );
 }
 
 async function reverseFive(walk: Walk, component: string, trigger: Locator, selector: string) {
@@ -102,7 +133,9 @@ async function interruptDrawer(walk: Walk) {
   // Exercise the live system switch during the transition. ux-motion-foundation covers the settings UI.
   await press(trigger);
   const probe = await drawer.evaluateHandle(async (node) => {
-    const motion = node.getAnimations().find((a) => a.effect instanceof KeyframeEffect && !a.effect.pseudoElement && a.playState === "running");
+    const motion = node
+      .getAnimations()
+      .find((a) => a.effect instanceof KeyframeEffect && !a.effect.pseudoElement && a.playState === "running");
     if (!motion) throw new Error("抽屉未开始播放");
     await motion.ready;
     const start = Number(motion.startTime);
@@ -113,7 +146,10 @@ async function interruptDrawer(walk: Walk) {
       if (html.dataset["motion"] === "reduced") elapsed ??= Number(document.timeline.currentTime) - start;
     });
     observer.observe(html, { attributeFilter: ["data-motion"] });
-    return { read: () => ({ elapsed, duration, transform: getComputedStyle(node).transform }), stop: () => observer.disconnect() };
+    return {
+      read: () => ({ elapsed, duration, transform: getComputedStyle(node).transform }),
+      stop: () => observer.disconnect(),
+    };
   });
   try {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -145,7 +181,13 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
   // Native Electron stops at 820. Use the same explicit renderer emulation as t3-ui-05-workspaces.
   const cdp = desktop ? await page.context().newCDPSession(page) : undefined;
   const resize = async (next: number) => {
-    if (cdp) await cdp.send("Emulation.setDeviceMetricsOverride", { width: next, height: 800, deviceScaleFactor: 1, mobile: false });
+    if (cdp)
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: next,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
     else await page.setViewportSize({ width: next, height: 800 });
   };
   const layouts: object[] = [];
@@ -193,7 +235,10 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
     await surface.getByTestId("versioning-nav-git").press("Enter");
     await expect(surface.locator('.version-surface > [data-layer="leaving"]')).toHaveCount(0);
     await check(390);
-    await capture("切换时从 1280 缩到 390 后仍能读同一提交", { sample, viewport: desktop ? "CDP renderer override" : "Chromium viewport" });
+    await capture("切换时从 1280 缩到 390 后仍能读同一提交", {
+      sample,
+      viewport: desktop ? "CDP renderer override" : "Chromium viewport",
+    });
     await interruptDrawer(walk);
     const back = pane.getByRole("button", { name: "返回图谱", exact: true });
     await walk.press(back);
@@ -205,7 +250,11 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
       await resize(next);
       await check(next);
     }
-    await record(walk, "breakpoints", { method: desktop ? "CDP renderer override" : "Chromium viewport", layouts, sample });
+    await record(walk, "breakpoints", {
+      method: desktop ? "CDP renderer override" : "Chromium viewport",
+      layouts,
+      sample,
+    });
   } finally {
     if (cdp) {
       try {

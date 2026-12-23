@@ -27,7 +27,11 @@ function ConnectedVaultSwitch(props: VaultSwitchProps) {
   const pending = useCapability<{ opId: string }[]>("vault.pendingOperations", {}, { enabled: props.open });
   const pendingOperations = Boolean(pending.data?.length);
   const failure = settings.error ?? pending.error;
-  const policy: BackupPolicy = failure ? { error: `无法检查备份要求：${failure.message}` } : settings.data && pending.data ? { required: settings.data.storage.promptBackupBeforeClose || pendingOperations, pendingOperations } : null;
+  const policy: BackupPolicy = failure
+    ? { error: `无法检查备份要求：${failure.message}` }
+    : settings.data && pending.data
+      ? { required: settings.data.storage.promptBackupBeforeClose || pendingOperations, pendingOperations }
+      : null;
   return <VaultSwitch {...props} policy={policy} />;
 }
 
@@ -116,7 +120,13 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
     <Dialog
       open={open && Boolean(dirty || backup?.required || error || policyError)}
       title={target ? `切换到 ${target.name}` : "切换资料库"}
-      description={dirty ? "以下文档有未保存的修改，选择如何处理后再切换。" : target ? "关闭当前资料库并打开所选文件夹。" : "关闭当前资料库并回到启动页。"}
+      description={
+        dirty
+          ? "以下文档有未保存的修改，选择如何处理后再切换。"
+          : target
+            ? "关闭当前资料库并打开所选文件夹。"
+            : "关闭当前资料库并回到启动页。"
+      }
       busy={busy}
       onClose={onClose}
       testId="svault-switch-dialog"
@@ -131,12 +141,24 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
               <Button disabled={!canSwitch || busy} data-testid="svault-switch-draft" onClick={() => void go("draft")}>
                 保留草稿并切换
               </Button>
-              <Button variant="primary" loading={busy} disabled={!canSwitch} data-testid="svault-switch-save" onClick={() => void go("save")}>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={!canSwitch}
+                data-testid="svault-switch-save"
+                onClick={() => void go("save")}
+              >
                 全部保存并切换
               </Button>
             </>
           ) : (
-            <Button variant="primary" loading={busy} disabled={!canSwitch} data-testid="svault-switch-confirm" onClick={() => void go("save")}>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={!canSwitch}
+              data-testid="svault-switch-confirm"
+              onClick={() => void go("save")}
+            >
               {target ? "切换" : "关闭并切换"}
             </Button>
           )}
@@ -150,7 +172,17 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
           ))}
         </ul>
       ) : null}
-      {backup?.required ? <BackupExport key={path} open={open} pendingOperations={backup.pendingOperations} onConfirmed={setConfirmed} onError={setError} setBusy={setBusy} busy={busy} /> : null}
+      {backup?.required ? (
+        <BackupExport
+          key={path}
+          open={open}
+          pendingOperations={backup.pendingOperations}
+          onConfirmed={setConfirmed}
+          onError={setError}
+          setBusy={setBusy}
+          busy={busy}
+        />
+      ) : null}
     </Dialog>
   );
 }
@@ -189,7 +221,13 @@ function BackupExport({
     setBusy(true);
     onError(null);
     try {
-      setExported(await engine.call<{ path: string; sha256: string }>("vault.exportPackage", { dest: dest.trim(), includeAttachments: true }, { write: true }));
+      setExported(
+        await engine.call<{ path: string; sha256: string }>(
+          "vault.exportPackage",
+          { dest: dest.trim(), includeAttachments: true },
+          { write: true },
+        ),
+      );
       updateConfirmation(false);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
@@ -201,10 +239,21 @@ function BackupExport({
     <section data-testid="svault-backup" className="hu-callout">
       <div style={{ display: "grid", gap: 10, minWidth: 0, width: "100%" }}>
         <strong>先保存可读的数据包</strong>
-        <p className="hu-hint-text">{pendingOperations ? "有未完成的操作（见 设置 → 数据与存储 → 索引与恢复），关闭前请先导出数据包。" : "你开启了“关闭前提示导出数据包”。"}导出后确认文件可用，再继续。</p>
+        <p className="hu-hint-text">
+          {pendingOperations
+            ? "有未完成的操作（见 设置 → 数据与存储 → 索引与恢复），关闭前请先导出数据包。"
+            : "你开启了“关闭前提示导出数据包”。"}
+          导出后确认文件可用，再继续。
+        </p>
         <Field label="保存到">
           <div className="row">
-            <input aria-label="数据包保存到" data-testid="svault-backup-path" value={dest} placeholder="/…/HUHU-备份.zip" onChange={(e) => setDest(e.target.value)} />
+            <input
+              aria-label="数据包保存到"
+              data-testid="svault-backup-path"
+              value={dest}
+              placeholder="/…/HUHU-备份.zip"
+              onChange={(e) => setDest(e.target.value)}
+            />
             {host()?.pickSavePath ? (
               <Button
                 onClick={() =>
@@ -216,7 +265,12 @@ function BackupExport({
                 选择…
               </Button>
             ) : null}
-            <Button icon={Download} disabled={busy || !dest.trim()} data-testid="svault-backup-export" onClick={() => void doExport()}>
+            <Button
+              icon={Download}
+              disabled={busy || !dest.trim()}
+              data-testid="svault-backup-export"
+              onClick={() => void doExport()}
+            >
               {exported ? "重新导出最新内容" : "导出数据包"}
             </Button>
           </div>
@@ -227,7 +281,14 @@ function BackupExport({
           </p>
         ) : null}
         <label className="row">
-          <input type="checkbox" aria-label="我已确认备份文件可用" data-testid="svault-backup-confirm" disabled={!exported} checked={confirmed} onChange={(e) => updateConfirmation(e.target.checked)} />
+          <input
+            type="checkbox"
+            aria-label="我已确认备份文件可用"
+            data-testid="svault-backup-confirm"
+            disabled={!exported}
+            checked={confirmed}
+            onChange={(e) => updateConfirmation(e.target.checked)}
+          />
           <span>我已确认备份文件可用</span>
         </label>
       </div>

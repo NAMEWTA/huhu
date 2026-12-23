@@ -1,20 +1,46 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { errors, HuhuError } from "@huhu/contracts";
-import { CredentialError, credentialCipher, type CredentialAction, type CredentialState, type CredentialSummary, type HuhuApi } from "@huhu/kernel";
+import {
+  CredentialError,
+  credentialCipher,
+  type CredentialAction,
+  type CredentialState,
+  type CredentialSummary,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { Purpose, purposes } from "../shared/host-auth.js";
 import { HostDefinition, OwnedHostId } from "./auth-profile.js";
-import { checkedPath, corrupt, readWrapping, VaultKey, wrappingFile, type KeyMaterial, type LockState } from "./vault-key.js";
+import {
+  checkedPath,
+  corrupt,
+  readWrapping,
+  VaultKey,
+  wrappingFile,
+  type KeyMaterial,
+  type LockState,
+} from "./vault-key.js";
 
 type Files = HuhuApi["vault"]["files"];
 const hostFile = ".huhu/ssh/hosts/index.json";
 const binding = z.strictObject({ purpose: Purpose, id: z.uuidv4(), ciphertext: z.base64().nullable() });
-const entry = z.strictObject({ entityId: OwnedHostId, revision: z.uuidv4(), definition: HostDefinition, bindings: z.array(binding) });
+const entry = z.strictObject({
+  entityId: OwnedHostId,
+  revision: z.uuidv4(),
+  definition: HostDefinition,
+  bindings: z.array(binding),
+});
 const document = z.strictObject({ format: z.literal(1), keyId: z.uuidv4().nullable(), entries: z.array(entry) });
 type Entry = z.infer<typeof entry>;
 type Document = z.infer<typeof document>;
 type Change = { signal?: AbortSignal; isCurrent?: () => boolean };
-type Save = Change & { entityId: string; expectedRevision: string | null; definition: HostDefinition; actions: CredentialAction[]; vaultPassphrase?: string };
+type Save = Change & {
+  entityId: string;
+  expectedRevision: string | null;
+  definition: HostDefinition;
+  actions: CredentialAction[];
+  vaultPassphrase?: string;
+};
 
 function target(host: HostDefinition) {
   return JSON.stringify([host.authKind, host.host.toLowerCase(), host.port, host.user]);
@@ -36,10 +62,14 @@ function load(files: Files) {
     const data = document.parse(JSON.parse(file.bytes.toString("utf8")));
     const ids = new Set<string>();
     for (const row of data.entries) {
-      if (ids.has(row.entityId) || new Set(row.bindings.map((item) => item.purpose)).size !== row.bindings.length) corrupt();
+      if (ids.has(row.entityId) || new Set(row.bindings.map((item) => item.purpose)).size !== row.bindings.length)
+        corrupt();
       ids.add(row.entityId);
       const names = applicable(row.definition);
-      if (row.bindings.some(({ purpose, ciphertext }) => !names.includes(purpose) || (ciphertext !== null && !data.keyId))) corrupt();
+      if (
+        row.bindings.some(({ purpose, ciphertext }) => !names.includes(purpose) || (ciphertext !== null && !data.keyId))
+      )
+        corrupt();
     }
     return { data, version: file.version, sha256: file.sha256 };
   } catch {
@@ -48,7 +78,12 @@ function load(files: Files) {
 }
 
 export function readHostDefinitions(files: Files) {
-  return load(files).data.entries.map(({ entityId, revision, definition, bindings }) => ({ entityId, revision, definition, configured: bindings.map(({ purpose }) => purpose) }));
+  return load(files).data.entries.map(({ entityId, revision, definition, bindings }) => ({
+    entityId,
+    revision,
+    definition,
+    configured: bindings.map(({ purpose }) => purpose),
+  }));
 }
 
 export function hostPackageFiles(files: Files) {
@@ -65,7 +100,15 @@ function summary(row: Entry, state: LockState) {
   const authState: Record<string, CredentialState> = {};
   for (const name of applicable(row.definition)) {
     const ref = row.bindings.find((item) => item.purpose === name);
-    authState[name] = !ref ? "unconfigured" : ref.ciphertext === null ? "needs-reconfiguration" : state === "ready" ? "configured" : state === "corrupt" ? "corrupt" : "temporarily-unavailable";
+    authState[name] = !ref
+      ? "unconfigured"
+      : ref.ciphertext === null
+        ? "needs-reconfiguration"
+        : state === "ready"
+          ? "configured"
+          : state === "corrupt"
+            ? "corrupt"
+            : "temporarily-unavailable";
   }
   return { entityId: row.entityId, revision: row.revision, definition: row.definition, authState };
 }
@@ -79,7 +122,11 @@ function decrypt(row: Entry, name: string, keyId: string, key: Buffer) {
   const ref = row.bindings.find((item) => item.purpose === name);
   if (!ref?.ciphertext) throw new CredentialError("unbound");
   try {
-    return credentialCipher.open(key, Buffer.from(ref.ciphertext, "base64"), aad(keyId, row.entityId, row.definition, name, ref.id));
+    return credentialCipher.open(
+      key,
+      Buffer.from(ref.ciphertext, "base64"),
+      aad(keyId, row.entityId, row.definition, name, ref.id),
+    );
   } catch {
     return corrupt();
   }
@@ -162,7 +209,8 @@ export class VaultHosts {
         await publish(this.files.write.bind(this.files));
       }
     } catch (error) {
-      if (error instanceof HuhuError && ["VERSION_CONFLICT", "NAME_CONFLICT", "NOT_FOUND"].includes(error.code)) throw new CredentialError("conflict");
+      if (error instanceof HuhuError && ["VERSION_CONFLICT", "NAME_CONFLICT", "NOT_FOUND"].includes(error.code))
+        throw new CredentialError("conflict");
       if (error instanceof CredentialError || error instanceof HuhuError) throw error;
       throw new CredentialError("storage-failed");
     }
@@ -178,7 +226,13 @@ export class VaultHosts {
     if ((current?.revision ?? null) !== input.expectedRevision) throw new CredentialError("conflict");
     const next: Entry = { entityId, revision: randomUUID(), definition, bindings: [] };
     const saving = actions.some((patch) => patch.action === "replace");
-    if (input.vaultPassphrase && actions.some((patch) => patch.action === "replace" && patch.value.normalize("NFKC") === input.vaultPassphrase?.normalize("NFKC"))) {
+    if (
+      input.vaultPassphrase &&
+      actions.some(
+        (patch) =>
+          patch.action === "replace" && patch.value.normalize("NFKC") === input.vaultPassphrase?.normalize("NFKC"),
+      )
+    ) {
       throw errors.invalidInput("SSH 加密口令须独立于登录凭据。");
     }
     const check = () => {
@@ -195,10 +249,16 @@ export class VaultHosts {
         if (previous?.ciphertext && material && current) decrypt(current, name, material.id, material.key);
         if (action.action === "replace" && material) {
           const id = randomUUID();
-          const ciphertext = credentialCipher.seal(material.key, action.value, aad(material.id, entityId, definition, name, id)).toString("base64");
+          const ciphertext = credentialCipher
+            .seal(material.key, action.value, aad(material.id, entityId, definition, name, id))
+            .toString("base64");
           next.bindings.push({ purpose: name, ciphertext, id });
         } else if (current && previous) {
-          next.bindings.push(target(current.definition) === target(definition) ? previous : { purpose: name, ciphertext: null, id: randomUUID() });
+          next.bindings.push(
+            target(current.definition) === target(definition)
+              ? previous
+              : { purpose: name, ciphertext: null, id: randomUUID() },
+          );
         }
       }
       if (current) data.entries[data.entries.indexOf(current)] = next;
@@ -227,7 +287,9 @@ export class VaultHosts {
       if (current.revision !== expectedRevision) throw new CredentialError("conflict");
       selected.set(entityId, current);
     }
-    const changes = prepare(data.entries.map(({ entityId, definition }) => ({ entityId, definition: structuredClone(definition) })));
+    const changes = prepare(
+      data.entries.map(({ entityId, definition }) => ({ entityId, definition: structuredClone(definition) })),
+    );
     for (const [id, definition] of changes) {
       const row = selected.get(id);
       if (!row || target(row.definition) !== target(definition)) throw new CredentialError("invalid-input");
@@ -246,7 +308,11 @@ export class VaultHosts {
     await this.publish(data, version, { signal, ...(isCurrent && { isCurrent }) });
   }
 
-  async use<R>(id: string, names: readonly string[], operation: (definition: HostDefinition, values: ReadonlyMap<string, string>, revision: string) => Promise<R>) {
+  async use<R>(
+    id: string,
+    names: readonly string[],
+    operation: (definition: HostDefinition, values: ReadonlyMap<string, string>, revision: string) => Promise<R>,
+  ) {
     this.files.assertWritable();
     const { data, version } = load(this.files);
     const row = data.entries.find((item) => item.entityId === id);

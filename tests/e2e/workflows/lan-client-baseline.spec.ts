@@ -2,7 +2,13 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { parseWebLocation, WEB_MODULE_ROUTES, type PublicHostStatus, type TaskDto, type WebBootstrap } from "../../../packages/contracts/src/index.js";
+import {
+  parseWebLocation,
+  WEB_MODULE_ROUTES,
+  type PublicHostStatus,
+  type TaskDto,
+  type WebBootstrap,
+} from "../../../packages/contracts/src/index.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { fillDate } from "../helpers/date-fields.js";
 import { lanDevice, lanMetrics, observeTaskEvents, peerConnections } from "../helpers/lan-client-metrics.js";
@@ -19,16 +25,25 @@ const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).di
 const viewport = { width: 1440, height: 960 };
 const note = "联验笔记.md";
 const text = "来自独立客户端的中文编辑。";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 const seed = new Map([
   [note, Buffer.from("# LAN 笔记\n\n原始正文。\n")],
   ["图像.png", png],
-  ["隔离预览.html", Buffer.from('<h1>隔离正文</h1><img src="./图像.png"><script>document.body.dataset.origin = self.origin;</script>')],
+  [
+    "隔离预览.html",
+    Buffer.from('<h1>隔离正文</h1><img src="./图像.png"><script>document.body.dataset.origin = self.origin;</script>'),
+  ],
 ]);
-const plugins = Object.fromEntries(["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
+const plugins = Object.fromEntries(
+  ["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]),
+);
 const password = "synthetic LAN safe passphrase";
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const navigate = (page: Page, module: string) => page.locator(`[data-shell-rail-item][data-module-id="${module}"]`).click();
+const navigate = (page: Page, module: string) =>
+  page.locator(`[data-shell-rail-item][data-module-id="${module}"]`).click();
 
 async function prepareDesktop(page: Page) {
   await engineReady(page);
@@ -68,9 +83,15 @@ async function clipboard(web: Page, vaultId: string) {
   await expect(dialog).toContainText("当前页面无法访问剪贴板");
   await expect(field).toHaveValue(vaultId);
   await expect(field).toBeFocused();
-  const selection = await field.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd]);
+  const selection = await field.evaluate((element: HTMLTextAreaElement) => [
+    element.selectionStart,
+    element.selectionEnd,
+  ]);
   expect(selection).toEqual([0, vaultId.length]);
-  await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute("data-status", "success");
+  await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute(
+    "data-status",
+    "success",
+  );
   await field.press("Escape");
   await expect(dialog).toBeHidden();
   return { vaultId, selection };
@@ -121,10 +142,21 @@ async function notes(web: Page, vault: string, { measure }: Metrics) {
   } finally {
     await direct.close();
   }
-  return { text, savedSha256: sha256(body()), attachment: { bytes: bytes.length, sha256: sha256(bytes) }, preview: { frameOrigin: "null", directOrigin: "null", imageWidth: 1 } };
+  return {
+    text,
+    savedSha256: sha256(body()),
+    attachment: { bytes: bytes.length, sha256: sha256(bytes) },
+    preview: { frameOrigin: "null", directOrigin: "null", imageWidth: 1 },
+  };
 }
 
-async function tasks(web: Page, desktop: Page, { measure }: Metrics, events: Awaited<ReturnType<typeof observeTaskEvents>>, first: TaskDto) {
+async function tasks(
+  web: Page,
+  desktop: Page,
+  { measure }: Metrics,
+  events: Awaited<ReturnType<typeof observeTaskEvents>>,
+  first: TaskDto,
+) {
   const row = (id: string) => web.getByTestId("task-row").and(web.locator(`[data-task-id="${id}"]`));
   await measure("taskList", async () => {
     await navigate(web, "tasks");
@@ -152,7 +184,11 @@ async function tasks(web: Page, desktop: Page, { measure }: Metrics, events: Awa
   await expect.poll(() => original.updates.some((item) => item.id === id)).toBe(true);
   const offlineAt = performance.now();
   const mark = await events.disconnect();
-  const revised = await call<TaskDto>(desktop, "tasks.update", { id, expectedVersion: saved.version, patch: { title: "断线期间桌面修改" } });
+  const revised = await call<TaskDto>(desktop, "tasks.update", {
+    id,
+    expectedVersion: saved.version,
+    patch: { title: "断线期间桌面修改" },
+  });
   expect(revised).toMatchObject({ id, title: "断线期间桌面修改" });
   expect(revised.version).not.toBe(saved.version);
   await expect(row(id)).toContainText(title);
@@ -208,17 +244,31 @@ async function ledger(web: Page, desktop: Page) {
   await expect(row).toContainText("LAN 固定支出");
   await row.hover();
   const [resumed] = await Promise.all([
-    web.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/call" && response.request().postDataJSON()?.capability === "automations.plans.resume"),
+    web.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/call" &&
+        response.request().postDataJSON()?.capability === "automations.plans.resume",
+    ),
     row.getByRole("button", { name: "启用计划" }).click(),
   ]);
   const receipt = await resumed.json();
   expect(receipt, receipt.error?.message).toMatchObject({ ok: true, data: { outcome: "completed" } });
   await expect(row).toContainText("已启用");
-  const { rows } = await call<{ rows: { rule: { id: string; title: string }; plan: { intent: string } | null }[] }>(desktop, "ledger.recurring.list", { bookId });
+  const { rows } = await call<{ rows: { rule: { id: string; title: string }; plan: { intent: string } | null }[] }>(
+    desktop,
+    "ledger.recurring.list",
+    { bookId },
+  );
   const saved = rows.find(({ rule }) => rule.title === "LAN 固定支出");
   expect(saved?.rule.id).toMatch(uuidV4);
   expect(saved?.plan?.intent).toBe("enabled");
-  return { bookId, ruleId: saved!.rule.id, title: saved!.rule.title, intent: saved!.plan!.intent, outcome: receipt.data.outcome };
+  return {
+    bookId,
+    ruleId: saved!.rule.id,
+    title: saved!.rule.title,
+    intent: saved!.plan!.intent,
+    outcome: receipt.data.outcome,
+  };
 }
 
 async function sshPreferences(web: Page) {
@@ -230,7 +280,9 @@ async function sshPreferences(web: Page) {
   await settings.getByRole("button", { name: "保存设置", exact: true }).click();
   const rules = await web.evaluate(() => {
     const value = localStorage.getItem("huhu.ssh.device-preferences.v1");
-    return value ? (JSON.parse(value) as { terminalHighlightRules: { id: string; pattern: string }[] }).terminalHighlightRules : [];
+    return value
+      ? (JSON.parse(value) as { terminalHighlightRules: { id: string; pattern: string }[] }).terminalHighlightRules
+      : [];
   });
   expect(rules).toEqual([expect.objectContaining({ id: expect.stringMatching(uuidV4), pattern: "LAN-highlighting" })]);
 
@@ -269,7 +321,9 @@ async function transfers(web: Page, desktop: Page, { measure, rpc }: Metrics) {
     const files = web.getByTestId("files-panel");
     await files.getByRole("button", { name: "上传", exact: true }).click();
     const dialog = web.getByRole("dialog", { name: "上传文件", exact: true });
-    await dialog.getByLabel("浏览器客户端文件").setInputFiles({ name: small.name, mimeType: "application/octet-stream", buffer: small.bytes });
+    await dialog
+      .getByLabel("浏览器客户端文件")
+      .setInputFiles({ name: small.name, mimeType: "application/octet-stream", buffer: small.bytes });
     await measure("upload", async () => {
       await dialog.getByRole("button", { name: "从浏览器上传" }).click();
       await expect(dialog.getByText("已发布 1 个文件。", { exact: true })).toBeVisible({ timeout: 30_000 });
@@ -344,7 +398,10 @@ async function deepLinks(web: Page, { cdp }: Metrics, origin: string) {
         const main = rect('[data-region="content"]');
         return {
           width: innerWidth,
-          overflow: Math.max(document.documentElement.scrollWidth - innerWidth, element.scrollWidth - element.clientWidth),
+          overflow: Math.max(
+            document.documentElement.scrollWidth - innerWidth,
+            element.scrollWidth - element.clientWidth,
+          ),
           padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
           top: rect('[data-testid="window-titlebar"]').top,
           left: main.left,
@@ -355,7 +412,8 @@ async function deepLinks(web: Page, { cdp }: Metrics, origin: string) {
       expect(layout.width).toBe(width);
       expect(layout.overflow).toBe(0);
       expect(layout.padding).toEqual([insets.top, insets.right, insets.bottom, insets.left]);
-      for (const edge of ["left", "right", "top", "bottom"] as const) expect(layout[edge]).toBeGreaterThanOrEqual(insets[edge]);
+      for (const edge of ["left", "right", "top", "bottom"] as const)
+        expect(layout[edge]).toBeGreaterThanOrEqual(insets[edge]);
       if (module === "notes") {
         const browser = web.getByRole("dialog", { name: "笔记列表" });
         await expect(browser).toBeVisible();
@@ -380,8 +438,10 @@ test("旅程 4 · 独立 LAN Chromium 跨模块读写与 F05 基线", async () =
     device,
     viewport,
     samplesPerPhase: 1,
-    timing: "Wall ms from Playwright action to asserted result. Startup begins with a fresh context on an already running browser and Host. Native downloads end at browser completion, before artifact readback.",
-    networkBytes: "CDP encoded HTTP completions, request bodies and received WS payloads during each window. Native transfer lengths and SHA-256 are recorded separately.",
+    timing:
+      "Wall ms from Playwright action to asserted result. Startup begins with a fresh context on an already running browser and Host. Native downloads end at browser completion, before artifact readback.",
+    networkBytes:
+      "CDP encoded HTTP completions, request bodies and received WS payloads during each window. Native transfer lengths and SHA-256 are recorded separately.",
     files: Array.from(seed, ([name, bytes]) => ({ name, bytes: bytes.length, sha256: sha256(bytes) })),
     plugins,
   };
@@ -400,14 +460,24 @@ test("旅程 4 · 独立 LAN Chromium 跨模块读写与 F05 基线", async () =
     if (status.state !== "running") throw new Error("LAN 公开 Host 未启动");
     const { origin, link, id } = await createWebAccess(desktop.page, status, "独立 LAN 客户端");
     expect(origin).toBe(`http://${bind}:${status.port}`);
-    const browser = await chromium.connect(`ws://${device.client.address}:${process.env.HUHU_LAN_ENDPOINT}`, { timeout: 15_000 });
+    const browser = await chromium.connect(`ws://${device.client.address}:${process.env.HUHU_LAN_ENDPOINT}`, {
+      timeout: 15_000,
+    });
     try {
       const control = await browser.newBrowserCDPSession();
       const command = await control.send("Browser.getBrowserCommandLine");
-      const exceptions = command.arguments.filter((arg) => /^--(unsafely-treat-insecure-origin-as-secure|disable-web-security)(=|$)/.test(arg));
+      const exceptions = command.arguments.filter((arg) =>
+        /^--(unsafely-treat-insecure-origin-as-secure|disable-web-security)(=|$)/.test(arg),
+      );
       evidence.browser = { version: browser.version(), exceptions };
       expect(exceptions).toEqual([]);
-      const profile = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor: 1, locale: "zh-CN", timezoneId: "Asia/Taipei" });
+      const profile = await browser.newContext({
+        viewport,
+        acceptDownloads: true,
+        deviceScaleFactor: 1,
+        locale: "zh-CN",
+        timezoneId: "Asia/Taipei",
+      });
       const web = await profile.newPage();
       web.setDefaultTimeout(20_000);
       const errors: string[] = [];
@@ -426,7 +496,9 @@ test("旅程 4 · 独立 LAN Chromium 跨模块读写与 F05 基线", async () =
       expect(address).toEqual({ ipAddress: bind, port: status.port });
       await keyField.fill(new URLSearchParams(new URL(link).hash.slice(1)).get("key")!);
       await metrics.measure("loginToWorkbench", async () => {
-        const response = web.waitForResponse((reply) => reply.url() === origin + "/api/v1/session" && reply.request().method() === "POST");
+        const response = web.waitForResponse(
+          (reply) => reply.url() === origin + "/api/v1/session" && reply.request().method() === "POST",
+        );
         await web.getByRole("button", { name: "登录", exact: true }).click();
         expect((await response).status()).toBe(204);
         await expect(web.getByTestId("home-dashboard")).toBeVisible({ timeout: 20_000 });
@@ -449,13 +521,24 @@ test("旅程 4 · 独立 LAN Chromium 跨模块读写与 F05 基线", async () =
         userAgent: navigator.userAgent,
       }));
       evidence.context = context;
-      expect(context).toMatchObject({ origin, hash: "", secure: false, randomUUID: "undefined", getRandomValues: "function", clipboard: "undefined", savePicker: "undefined", nativeHost: "undefined", dpr: 1 });
+      expect(context).toMatchObject({
+        origin,
+        hash: "",
+        secure: false,
+        randomUUID: "undefined",
+        getRandomValues: "function",
+        clipboard: "undefined",
+        savePicker: "undefined",
+        nativeHost: "undefined",
+        dpr: 1,
+      });
       const initialSession = await sessionProof(web);
       expect(initialSession.vaultId).toBe(vaultId);
       evidence.initialSession = initialSession;
       evidence.clipboard = await test.step("手动复制同一 Vault ID", () => clipboard(web, vaultId));
       evidence.notes = await test.step("中文编辑、附件回读与隔离预览", () => notes(web, desktop.vault, metrics));
-      evidence.tasks = await test.step("任务双向读写与断线补发", () => tasks(web, desktop.page, metrics, events, first));
+      evidence.tasks = await test.step("任务双向读写与断线补发", () =>
+        tasks(web, desktop.page, metrics, events, first));
       await navigate(web, "safe");
       await expect(web.getByTestId("safe-locked")).toBeVisible();
       await web.getByLabel("主密码", { exact: true }).fill(password);

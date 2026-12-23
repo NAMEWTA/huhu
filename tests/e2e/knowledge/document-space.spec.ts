@@ -12,7 +12,9 @@ const folder = "自然观察";
 const subfolder = "湖畔调查";
 const note = "物种索引.md";
 const pdf = "湿地鸟类年度观察手册与迁徙路线统计附录.pdf";
-const text = "---\n类型: 索引\n地点: 湖畔\n状态: 完成\n季节: 春季\n主题: 观鸟\ntags: [自然, 调查]\n---\n\n# 物种索引\n\n" + Array.from({ length: 58 }, (_, i) => `第 ${i + 1} 天的记录。\n\n`).join("");
+const text =
+  "---\n类型: 索引\n地点: 湖畔\n状态: 完成\n季节: 春季\n主题: 观鸟\ntags: [自然, 调查]\n---\n\n# 物种索引\n\n" +
+  Array.from({ length: 58 }, (_, i) => `第 ${i + 1} 天的记录。\n\n`).join("");
 function seed(root: string) {
   const dir = path.join(root, folder, subfolder);
   mkdirSync(dir, { recursive: true });
@@ -97,7 +99,9 @@ test("笔记属性与正文在实时预览和阅读共用滚动区，回到页�
     const value = page.getByTestId("editor-properties").getByLabel("地点 的值", { exact: true });
     await value.fill("湖心岛");
     await value.blur();
-    await expect.poll(() => readFileSync(path.join(vault, folder, subfolder, note), "utf8")).toBe(text.replace("地点: 湖畔", "地点: 湖心岛"));
+    await expect
+      .poll(() => readFileSync(path.join(vault, folder, subfolder, note), "utf8"))
+      .toBe(text.replace("地点: 湖畔", "地点: 湖心岛"));
     await page.getByRole("button", { name: "关闭 物种索引", exact: true }).click();
     await expect(doc).toHaveCount(0);
     await treeItem(page, note).click();
@@ -120,7 +124,13 @@ async function checkBar(page: Page, name: string, desktop: boolean) {
     return {
       fits: el.scrollWidth <= el.clientWidth + 1,
       visible: name.width > 0,
-      aligned: buttons.every((b) => b.left >= name.right - 1 && b.width >= 24 && b.height >= 24 && Math.abs(b.top + b.height / 2 - name.top - name.height / 2) < 2),
+      aligned: buttons.every(
+        (b) =>
+          b.left >= name.right - 1 &&
+          b.width >= 24 &&
+          b.height >= 24 &&
+          Math.abs(b.top + b.height / 2 - name.top - name.height / 2) < 2,
+      ),
     };
   });
   expect(layout).toEqual({ fits: true, visible: true, aligned: true });
@@ -147,7 +157,9 @@ test("桌面附件文件名和操作同排，PDF 底栏合并，详情可回焦"
     await expect(details).toBeFocused();
     await page.setViewportSize({ width: 360, height: 760 });
     await checkBar(page, pdf, true);
-    await expect.poll(() => card.locator(".notes-pdf-container").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => card.locator(".notes-pdf-container").evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
     const bottom = card.locator(".notes-pdf-bar");
     expect(await bottom.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     await card.screenshot({ path: test.info().outputPath("pdf-narrow.png") });
@@ -166,7 +178,12 @@ test("手机 Web 可收起当前目录、滚动完整笔记并打开无桌面操
     url.pathname = formatWebLocation({ module: "notes", target: [folder, subfolder, note].join("/") });
     const browser = await chromium.launch();
     try {
-      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN" });
+      const web = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        locale: "zh-CN",
+      });
       await connectWebWorkbench(web, url.href);
       await scrollDocument(web);
       const trigger = web.getByRole("button", { name: "笔记列表", exact: true });

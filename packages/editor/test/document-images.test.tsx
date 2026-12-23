@@ -20,11 +20,14 @@ vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: { workerSrc: "test-worker" }
 
 const createObjectURL = vi.fn<(blob: Blob) => string>();
 const revokeObjectURL = vi.fn<(url: string) => void>();
-const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const transparentPixel =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const bytes = new Blob([Uint8Array.from(atob(transparentPixel), (char) => char.charCodeAt(0))], { type: "image/png" });
 
 beforeEach(() => {
-  createObjectURL.mockReset().mockImplementation(() => `blob:http://localhost/attachment-${createObjectURL.mock.calls.length}`);
+  createObjectURL
+    .mockReset()
+    .mockImplementation(() => `blob:http://localhost/attachment-${createObjectURL.mock.calls.length}`);
   revokeObjectURL.mockReset();
   vi.stubGlobal(
     "URL",
@@ -38,7 +41,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("Notes 宿主的编辑及阅读视图从笔记目录读取 Markdown 和 Wiki 附图，重开后仍可显示", async () => {
   const path = "手册/条目.md";
-  const markdown = "![粘贴的图片](attachments/局域网%20图.png)\n\n![参考图片][asset]\n\n[asset]: ../images/guide.png\n\n![[attachments/wiki%20图.png|Wiki 附图]]\n";
+  const markdown =
+    "![粘贴的图片](attachments/局域网%20图.png)\n\n![参考图片][asset]\n\n[asset]: ../images/guide.png\n\n![[attachments/wiki%20图.png|Wiki 附图]]\n";
   const read = vi.fn(async (_path: string, _signal: AbortSignal) => bytes);
   const documentHost = { inlineImages: { documentPath: path, read } };
   const poolKey = "test-local-image-document";
@@ -72,7 +76,9 @@ test("Notes 宿主的编辑及阅读视图从笔记目录读取 Markdown 和 Wik
         view.unmount();
       }
     }
-    expect(revokeObjectURL.mock.calls.map(([url]) => url).sort()).toEqual(createObjectURL.mock.results.map(({ value }) => value).sort());
+    expect(revokeObjectURL.mock.calls.map(([url]) => url).sort()).toEqual(
+      createObjectURL.mock.results.map(({ value }) => value).sort(),
+    );
   } finally {
     releaseDocumentProviders(poolKey);
   }
@@ -80,7 +86,9 @@ test("Notes 宿主的编辑及阅读视图从笔记目录读取 Markdown 和 Wik
 
 test("源地址、笔记和连接改变时取消旧请求，忽略迟到结果并回收已显示的 URL", async () => {
   const delayed = Promise.withResolvers<Blob>();
-  const read = vi.fn((path: string, _signal: AbortSignal) => (path.endsWith("first.png") ? delayed.promise : Promise.resolve(bytes)));
+  const read = vi.fn((path: string, _signal: AbortSignal) =>
+    path.endsWith("first.png") ? delayed.promise : Promise.resolve(bytes),
+  );
   const reconnect = vi.fn(async (_path: string, _signal: AbortSignal) => bytes);
   const first = { inlineImages: { documentPath: "a/one.md", read } };
   const next = { inlineImages: { documentPath: "b/two.md", read } };
@@ -144,8 +152,12 @@ test("缺失及拒绝显示原有错误反馈，宿主不处理远程和非 Note
   expect(read.mock.calls.map(([path]) => path)).toEqual(["notes/missing.png", "notes/private.png"]);
   expect(nativeRead).not.toHaveBeenCalled();
   expect(createObjectURL).not.toHaveBeenCalled();
-  expect(view.container.querySelector('img[alt="公网"]')?.getAttribute("srcset")).toBe("https://example.com/public@2x.png 2x");
+  expect(view.container.querySelector('img[alt="公网"]')?.getAttribute("srcset")).toBe(
+    "https://example.com/public@2x.png 2x",
+  );
   expect(view.container.querySelector('img[alt="相对协议"]')?.getAttribute("src")).toBe("//example.com/public.png");
-  for (const alt of ["已丢失的附件", "不可读的附件", "越界引用"]) expect(view.container.querySelector(`img[alt="${alt}"]`)?.getAttribute("src")).toBeNull();
-  for (const alt of ["无宿主", "桌面"]) expect(view.container.querySelector(`img[alt="${alt}"]`)?.getAttribute("src")).toBe("/attachments/native.png");
+  for (const alt of ["已丢失的附件", "不可读的附件", "越界引用"])
+    expect(view.container.querySelector(`img[alt="${alt}"]`)?.getAttribute("src")).toBeNull();
+  for (const alt of ["无宿主", "桌面"])
+    expect(view.container.querySelector(`img[alt="${alt}"]`)?.getAttribute("src")).toBe("/attachments/native.png");
 });

@@ -1,6 +1,17 @@
 import { createTaskReminderWrite, futureReminderTime, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
-import { Button, DateTimeField, Field, FormDialog, isLaterDstOverlap, Select } from "@huhu/ui";
-import { CapabilityError, createPlanIntentId, useCapability, useDraftDismissal, useEngine, usePlanSubmission, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
+import { isLaterDstOverlap } from "@huhu/contracts/vault-time";
+import { Button, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
+import {
+  CapabilityError,
+  createPlanIntentId,
+  useCapability,
+  useDraftDismissal,
+  useEngine,
+  usePlanSubmission,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { reminderLabels, reminderSchedule, type ReminderRule } from "./plan-presentation.js";
 
@@ -26,9 +37,25 @@ export function useReminderSchedule(zone: string | null) {
   return { at, rule, setAt, setRule, setUnresolved, zone, trigger, expired, dstLaterRepeat };
 }
 
-export function TaskReminderFields({ schedule, disabled, error, changed }: { schedule: ReturnType<typeof useReminderSchedule>; disabled: boolean; error?: string | undefined; changed(): void }) {
+export function TaskReminderFields({
+  schedule,
+  disabled,
+  error,
+  changed,
+}: {
+  schedule: ReturnType<typeof useReminderSchedule>;
+  disabled: boolean;
+  error?: string | undefined;
+  changed(): void;
+}) {
   const { at, zone, rule, expired, dstLaterRepeat } = schedule;
-  const warning = error ?? (dstLaterRepeat ? "重复提醒按该日历时刻的首次出现排期，夏令时重叠的较晚一次请选择「一次性」或改选其他时刻。" : expired ? "请选择未来时刻。" : undefined);
+  const warning =
+    error ??
+    (dstLaterRepeat
+      ? "重复提醒按该日历时刻的首次出现排期，夏令时重叠的较晚一次请选择「一次性」或改选其他时刻。"
+      : expired
+        ? "请选择未来时刻。"
+        : undefined);
   const errorId = useId();
   return (
     <div data-plan-field="trigger">
@@ -74,7 +101,15 @@ export function TaskReminderFields({ schedule, disabled, error, changed }: { sch
   );
 }
 
-export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { onClose(): void; onSaved(planId: string): void; registerLeaveGuard: ModuleProps["registerLeaveGuard"] }) {
+export function TaskReminderEditor({
+  onClose,
+  onSaved,
+  registerLeaveGuard,
+}: {
+  onClose(): void;
+  onSaved(planId: string): void;
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+}) {
   const engine = useEngine();
   const taskField = useId();
   const tasks = useCapability<{ id: string; title: string; status: string; readOnly: boolean }[]>("tasks.list");
@@ -87,7 +122,13 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
   const calendar = usePlanSubmission("create:task-reminder");
   const busy = once.busy || calendar.busy;
   const pending = !!once.pending || !!calendar.original;
-  const { dismiss, confirmation } = useDraftDismissal({ dirty: Boolean(taskId || schedule.at || schedule.rule !== "once"), locked: busy || pending, saving: busy, close: onClose, registerLeaveGuard });
+  const { dismiss, confirmation } = useDraftDismissal({
+    dirty: Boolean(taskId || schedule.at || schedule.rule !== "once"),
+    locked: busy || pending,
+    saving: busy,
+    close: onClose,
+    registerLeaveGuard,
+  });
   const choices = tasks.data?.filter((task) => !task.readOnly && task.status !== "completed") ?? [];
   const writable = !vault.error && !!vault.data && !vault.data.readOnly;
   const canSave = writable && !tasks.error && !!schedule.trigger && choices.some((item) => item.id === taskId);
@@ -95,11 +136,20 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
   async function save() {
     if (busy || !writable || (!pending && (!canSave || !futureReminderTime(schedule.at)))) return;
     if (once.pending || (!calendar.original && schedule.trigger?.kind === "once")) {
-      const plan = await write.save(engine.call.bind(engine), schedule.at ? { taskId, scheduledFor: schedule.at, startPaused: true } : null);
+      const plan = await write.save(
+        engine.call.bind(engine),
+        schedule.at ? { taskId, scheduledFor: schedule.at, startPaused: true } : null,
+      );
       if (plan) onSaved(plan.planId);
       return;
     }
-    const result = await calendar.submit("automations.plans.createUser", { actionId: TASK_AUTOMATION_ACTIONS.reminder, target: { kind: "task", id: taskId }, params: {}, trigger: schedule.trigger, intent: "paused" });
+    const result = await calendar.submit("automations.plans.createUser", {
+      actionId: TASK_AUTOMATION_ACTIONS.reminder,
+      target: { kind: "task", id: taskId },
+      params: {},
+      trigger: schedule.trigger,
+      intent: "paused",
+    });
     if (result?.outcome === "completed") onSaved(result.plan.planId);
   }
 
@@ -116,7 +166,12 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
             <Button disabled={busy || pending} onClick={dismiss}>
               取消
             </Button>
-            <Button type="submit" form={formId} variant="primary" disabled={busy || !writable || (!pending && !canSave)}>
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              disabled={busy || !writable || (!pending && !canSave)}
+            >
               {pending ? "核对原请求" : "保存提醒"}
             </Button>
           </>
@@ -128,7 +183,13 @@ export function TaskReminderEditor({ onClose, onSaved, registerLeaveGuard }: { o
         main={
           <>
             <Field label="关联任务" htmlFor={taskField}>
-              <Select id={taskField} value={taskId} required disabled={busy || pending} onChange={(event) => setTaskId(event.target.value)}>
+              <Select
+                id={taskField}
+                value={taskId}
+                required
+                disabled={busy || pending}
+                onChange={(event) => setTaskId(event.target.value)}
+              >
                 <option value="">选择任务</option>
                 {choices.map(({ id, title }) => (
                   <option key={id} value={id}>

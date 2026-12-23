@@ -1,6 +1,12 @@
-import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
 import {
-  formatVaultInstant,
+  decodeKnowledgeRef,
+  type KnowledgeCapabilityInput,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeReadItem,
+  type KnowledgeRef,
+} from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
   DialogPresence,
   type DialogPresentation,
   ActionMenu,
@@ -23,14 +29,48 @@ import {
   type DataTableColumn,
   type MasterDetailLayout,
 } from "@huhu/ui";
-import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { ArrowUpRight, Brain, Check, Clock3, Cpu, Database, Filter, Layers, MoreHorizontal, Pencil, Plus, Quote, Search, Trash2, X, Zap } from "lucide-react";
+import {
+  useWorkbenchTimeZone,
+  CapabilityError,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+} from "@huhu/workbench";
+import {
+  ArrowUpRight,
+  Brain,
+  Check,
+  Clock3,
+  Cpu,
+  Database,
+  Filter,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Quote,
+  Search,
+  Trash2,
+  X,
+  Zap,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from "./KnowledgeLifecycle.js";
 import { KnowledgeSkillsPanel, ProposeSkill } from "./KnowledgeSkills.js";
 import { KnowledgeCore, KnowledgeReference, KnowledgeSearch } from "./KnowledgeSearch.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
-import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH, KnowledgeFilter, KnowledgeTabs, MemoryStateBadge, MemoryTypeBadge, memoryStatus, memoryStates, memoryTypes as types } from "./KnowledgeControls.js";
+import {
+  DETAIL_BREAKPOINT,
+  DETAIL_MASTER_WIDTH,
+  KnowledgeFilter,
+  KnowledgeTabs,
+  MemoryStateBadge,
+  MemoryTypeBadge,
+  memoryStatus,
+  memoryStates,
+  memoryTypes as types,
+} from "./KnowledgeControls.js";
 import { KnowledgeAgent } from "./KnowledgeAgent.js";
 
 type Result = KnowledgeCapabilityOutput<"knowledge.search">;
@@ -41,9 +81,22 @@ type MemoryType = NonNullable<KnowledgeReadItem["memoryType"]>;
 const utcDay = (value: string | null) => (value ? value + "T00:00:00Z" : null);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 type SourceSelection = NonNullable<KnowledgeCapabilityInput<"memory.remember">["sourceSelection"]>;
-export type RememberDraft = { text: string; sourcePath?: string; sourceRef?: KnowledgeRef; selection?: Omit<SourceSelection, "ref"> };
+export type RememberDraft = {
+  text: string;
+  sourcePath?: string;
+  sourceRef?: KnowledgeRef;
+  selection?: Omit<SourceSelection, "ref">;
+};
 
-export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; close(): void; saved(ref: KnowledgeRef): void }) {
+export function RememberMemory({
+  draft,
+  close,
+  saved,
+}: {
+  draft: RememberDraft;
+  close(): void;
+  saved(ref: KnowledgeRef): void;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const id = useId();
@@ -125,7 +178,15 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
       main={
         <>
           <Field label="记忆内容" htmlFor={id + "-statement"}>
-            <textarea id={id + "-statement"} className="hu-input" rows={5} required maxLength={8000} value={statement} onChange={(event) => setStatement(event.target.value)} />
+            <textarea
+              id={id + "-statement"}
+              className="hu-input"
+              rows={5}
+              required
+              maxLength={8000}
+              value={statement}
+              onChange={(event) => setStatement(event.target.value)}
+            />
           </Field>
           <div className="notes-knowledge-fields">
             <Field label="类型" htmlFor={id + "-type"}>
@@ -138,7 +199,12 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
               </Select>
             </Field>
             <Field label="项目" htmlFor={id + "-project"}>
-              <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
+              <input
+                id={id + "-project"}
+                className="hu-input"
+                value={project}
+                onChange={(event) => setProject(event.target.value)}
+              />
             </Field>
           </div>
           {zone ? (
@@ -179,7 +245,8 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
             )}
             <dt>有效时间</dt>
             <dd>
-              {start ? formatVaultInstant(utcDay(start), zone, { includeYear: true }) : "未指定"} 至 {end ? formatVaultInstant(utcDay(end), zone, { includeYear: true }) : "未指定"}
+              {start ? formatVaultInstant(utcDay(start), zone, { includeYear: true }) : "未指定"} 至{" "}
+              {end ? formatVaultInstant(utcDay(end), zone, { includeYear: true }) : "未指定"}
             </dd>
           </dl>
           <p>{statement || "输入可独立阅读的事实或决定。"}</p>
@@ -224,7 +291,8 @@ function sourceFor(item: KnowledgeReadItem, sources: ReadonlyMap<string, Source>
 }
 
 function describeSource(source: Source | undefined, fallback: string) {
-  if (source?.locator.kind === "session") return source.locator.session.machine + " · " + source.locator.session.provider;
+  if (source?.locator.kind === "session")
+    return source.locator.session.machine + " · " + source.locator.session.provider;
   if (source?.locator.kind === "vault") return source.locator.path;
   return fallback;
 }
@@ -250,13 +318,23 @@ function reviewColumns(sources: ReadonlyMap<string, Source>): DataTableColumn<Hi
       id: "flag",
       header: "标记",
       width: 92,
-      cell: (row) => (row.trust.epistemic === "disputed" || row.evidence.some(({ relation }) => relation === "contradicts") ? <Badge tone="warning">冲突</Badge> : row.evidenceStatus === "verified" ? "—" : <Badge>待核证据</Badge>),
+      cell: (row) =>
+        row.trust.epistemic === "disputed" || row.evidence.some(({ relation }) => relation === "contradicts") ? (
+          <Badge tone="warning">冲突</Badge>
+        ) : row.evidenceStatus === "verified" ? (
+          "—"
+        ) : (
+          <Badge>待核证据</Badge>
+        ),
     },
   ];
 }
 type MemoryPage = "list" | "review" | "search" | "sources" | "agent" | "core" | "skills";
 type ScopeFields = { projectId: string; userId: string; agentId: string; teamId: string };
-const scopeFields = { projectId: "项目", userId: "用户", agentId: "Agent", teamId: "团队" } satisfies Record<keyof ScopeFields, string>;
+const scopeFields = { projectId: "项目", userId: "用户", agentId: "Agent", teamId: "团队" } satisfies Record<
+  keyof ScopeFields,
+  string
+>;
 const emptyScope = { projectId: "", userId: "", agentId: "", teamId: "" };
 
 export function KnowledgeMemoryPanel({
@@ -290,11 +368,28 @@ export function KnowledgeMemoryPanel({
   const [more, setMore] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLButtonElement | null>(null);
   const [showForgotten, setShowForgotten] = useState(false);
-  const skillDrafts = useCapability<KnowledgeCapabilityOutput<"memory.skills.list">>("memory.skills.list", { limit: 20 });
-  const skillCount = skillDrafts.error ? 0 : (skillDrafts.data?.skills.filter(({ state, reason }) => state === "draft" || reason === "unapproved-edit").length ?? 0);
-  const cleanup = useCapability<KnowledgeCapabilityOutput<"memory.cleanup.list">>("memory.cleanup.list", {}, { enabled: writable });
-  const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", {}, { enabled: page === "list" });
-  const coreIds = new Set(snapshot.error ? [] : snapshot.data?.items.filter(({ contentKind }) => contentKind === "memory").map(({ id }) => id));
+  const skillDrafts = useCapability<KnowledgeCapabilityOutput<"memory.skills.list">>("memory.skills.list", {
+    limit: 20,
+  });
+  const skillCount = skillDrafts.error
+    ? 0
+    : (skillDrafts.data?.skills.filter(({ state, reason }) => state === "draft" || reason === "unapproved-edit")
+        .length ?? 0);
+  const cleanup = useCapability<KnowledgeCapabilityOutput<"memory.cleanup.list">>(
+    "memory.cleanup.list",
+    {},
+    { enabled: writable },
+  );
+  const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
+    "knowledge.context.get",
+    {},
+    { enabled: page === "list" },
+  );
+  const coreIds = new Set(
+    snapshot.error
+      ? []
+      : snapshot.data?.items.filter(({ contentKind }) => contentKind === "memory").map(({ id }) => id),
+  );
   useEffect(() => {
     if (searchRequest) {
       select(undefined);
@@ -358,7 +453,10 @@ export function KnowledgeMemoryPanel({
       const cursors = new Set<string>();
       let next: string | undefined;
       while (!cancelled) {
-        const chunk = await engine.call<SourceList>("knowledge.sources.list", { limit: 20, ...(next && { cursor: next }) });
+        const chunk = await engine.call<SourceList>("knowledge.sources.list", {
+          limit: 20,
+          ...(next && { cursor: next }),
+        });
         if (cancelled) return;
         collected.push(...chunk.sources);
         if (!chunk.nextCursor) break;
@@ -378,9 +476,13 @@ export function KnowledgeMemoryPanel({
     };
   }, [engine, reviewing, sourceRequest]);
   const sourceMap = new Map(reviewSources.map((row) => [row.sourceId, row]));
-  const sessionSources = [...sourceMap.values()].flatMap((row) => (row.locator.kind === "session" ? [row.locator.session] : []));
+  const sessionSources = [...sourceMap.values()].flatMap((row) =>
+    row.locator.kind === "session" ? [row.locator.session] : [],
+  );
   const machines = [...new Set(sessionSources.map(({ machine }) => machine))];
-  const providers = [...new Set(sessionSources.filter((row) => !machine || row.machine === machine).map(({ provider }) => provider))];
+  const providers = [
+    ...new Set(sessionSources.filter((row) => !machine || row.machine === machine).map(({ provider }) => provider)),
+  ];
   const scope = Object.fromEntries(
     Object.entries(scopeInput)
       .map(([key, value]) => [key, value.trim()])
@@ -389,10 +491,16 @@ export function KnowledgeMemoryPanel({
   const input = {
     ...(reviewing ? reviewQuery : { view: "memory", limit: 20 }),
     query: query.trim() || "*",
-    ...(!reviewing && { ...(Object.keys(scope).length > 0 && { scope }), ...(validAt && { validAt }), ...(knownAt && { knownAt }) }),
+    ...(!reviewing && {
+      ...(Object.keys(scope).length > 0 && { scope }),
+      ...(validAt && { validAt }),
+      ...(knownAt && { knownAt }),
+    }),
     ...(cursor && { cursor }),
   };
-  const results = useCapability<Result>("knowledge.search", input, { enabled: (page === "list" && !showForgotten) || reviewing });
+  const results = useCapability<Result>("knowledge.search", input, {
+    enabled: (page === "list" && !showForgotten) || reviewing,
+  });
   const rows = results.error || results.isFetching ? [] : (results.data?.hits ?? []);
   const shown = rows.filter((row) => {
     if (row.corpus !== "memory" || (kind && row.memoryType !== kind)) return false;
@@ -401,7 +509,11 @@ export function KnowledgeMemoryPanel({
       if (!machine && !provider) return true;
       return row.sourceRefs.some((ref) => {
         const locator = sourceMap.get(decodeKnowledgeRef(ref).id)?.locator;
-        return locator?.kind === "session" && (!machine || locator.session.machine === machine) && (!provider || locator.session.provider === provider);
+        return (
+          locator?.kind === "session" &&
+          (!machine || locator.session.machine === machine) &&
+          (!provider || locator.session.provider === provider)
+        );
       });
     }
     if (row.trust.status !== "active" && row.trust.status !== "superseded") return false;
@@ -436,12 +548,25 @@ export function KnowledgeMemoryPanel({
         <KnowledgeTabs
           label="记忆功能"
           value={primaryPage ?? "more"}
-          tabs={[{ id: "list", label: "记忆", icon: Brain }, ...(canReview ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }] : []), { id: "search", label: "检索", icon: Search }]}
+          tabs={[
+            { id: "list", label: "记忆", icon: Brain },
+            ...(canReview
+              ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }]
+              : []),
+            { id: "search", label: "检索", icon: Search },
+          ]}
           onChange={(value) => {
             if (value !== "more") changePage(value);
           }}
         />
-        <IconButton ref={setMoreAnchor} icon={MoreHorizontal} label="更多记忆功能" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)} />
+        <IconButton
+          ref={setMoreAnchor}
+          icon={MoreHorizontal}
+          label="更多记忆功能"
+          aria-haspopup="menu"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        />
         <ActionMenu
           anchor={moreAnchor}
           open={more}
@@ -450,7 +575,12 @@ export function KnowledgeMemoryPanel({
           label="更多记忆功能"
           items={[
             { id: "core", label: "核心记忆", icon: Layers, run: () => changePage("core") },
-            { id: "skills", label: skillCount ? `技能草案（${skillCount}）` : "技能草案", icon: Zap, run: () => changePage("skills") },
+            {
+              id: "skills",
+              label: skillCount ? `技能草案（${skillCount}）` : "技能草案",
+              icon: Zap,
+              run: () => changePage("skills"),
+            },
             { id: "sources", label: "来源", icon: Database, run: () => changePage("sources") },
             { id: "agent", label: "智能体接入", icon: Cpu, run: () => changePage("agent") },
           ]}
@@ -474,7 +604,10 @@ export function KnowledgeMemoryPanel({
                         open={detailOpen}
                         onBack={closeDetail}
                         backLabel={reviewing ? "审核队列" : "记忆列表"}
-                        resolveReturnFocus={() => listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ?? listRef.current?.querySelector<HTMLElement>("input")}
+                        resolveReturnFocus={() =>
+                          listRef.current?.querySelector<HTMLElement>('tr[tabindex="0"]') ??
+                          listRef.current?.querySelector<HTMLElement>("input")
+                        }
                         onLayoutChange={setLayout}
                         testId="knowledge-memory-pane"
                         master={
@@ -513,7 +646,11 @@ export function KnowledgeMemoryPanel({
                                 </div>
                               )}
                               {(!showForgotten || reviewing) && (
-                                <div className="notes-kn-filters" role="group" aria-label={reviewing ? "筛选候选" : "筛选记忆"}>
+                                <div
+                                  className="notes-kn-filters"
+                                  role="group"
+                                  aria-label={reviewing ? "筛选候选" : "筛选记忆"}
+                                >
                                   <div className="notes-memory-fields">
                                     <Select
                                       controlSize="compact"
@@ -617,7 +754,12 @@ export function KnowledgeMemoryPanel({
                                         {(draft, patch) =>
                                           (Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
                                             <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
-                                              <input className="hu-input" id={id + key} value={draft[key]} onChange={(event) => patch({ [key]: event.target.value })} />
+                                              <input
+                                                className="hu-input"
+                                                id={id + key}
+                                                value={draft[key]}
+                                                onChange={(event) => patch({ [key]: event.target.value })}
+                                              />
                                             </Field>
                                           ))
                                         }
@@ -635,8 +777,16 @@ export function KnowledgeMemoryPanel({
                                       >
                                         {(draft, patch) => (
                                           <>
-                                            <TimeQueryField label="当时有效" value={draft.validAt} set={(value) => patch({ validAt: value })} />
-                                            <TimeQueryField label="记录时间" value={draft.knownAt} set={(value) => patch({ knownAt: value })} />
+                                            <TimeQueryField
+                                              label="当时有效"
+                                              value={draft.validAt}
+                                              set={(value) => patch({ validAt: value })}
+                                            />
+                                            <TimeQueryField
+                                              label="记录时间"
+                                              value={draft.knownAt}
+                                              set={(value) => patch({ knownAt: value })}
+                                            />
                                           </>
                                         )}
                                       </KnowledgeFilter>
@@ -650,7 +800,10 @@ export function KnowledgeMemoryPanel({
                             ) : (
                               <>
                                 {reviewing && sourceError && (
-                                  <Banner tone="warning" action={<Button onClick={() => retrySources((n) => n + 1)}>重试</Button>}>
+                                  <Banner
+                                    tone="warning"
+                                    action={<Button onClick={() => retrySources((n) => n + 1)}>重试</Button>}
+                                  >
                                     来源未全部读出，按机器和服务商筛选时可能遗漏候选。
                                   </Banner>
                                 )}
@@ -671,8 +824,12 @@ export function KnowledgeMemoryPanel({
                                           onChange: setReviewSelection,
                                           actions: (
                                             <div className="notes-knowledge-memory-actions">
-                                              <Button onClick={() => setBatch({ action: "accept", rows: checked })}>批量接纳…</Button>
-                                              <Button onClick={() => setBatch({ action: "reject", rows: checked })}>批量拒绝…</Button>
+                                              <Button onClick={() => setBatch({ action: "accept", rows: checked })}>
+                                                批量接纳…
+                                              </Button>
+                                              <Button onClick={() => setBatch({ action: "reject", rows: checked })}>
+                                                批量拒绝…
+                                              </Button>
                                             </div>
                                           ),
                                         },
@@ -695,7 +852,19 @@ export function KnowledgeMemoryPanel({
                                                   ? "没有待审核记忆"
                                                   : "没有匹配的记忆"
                                         }
-                                        action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
+                                        action={
+                                          query ||
+                                          kind ||
+                                          machine ||
+                                          provider ||
+                                          state ||
+                                          layer ||
+                                          Object.keys(scope).length ||
+                                          validAt ||
+                                          knownAt ? (
+                                            <Button onClick={clear}>清除筛选</Button>
+                                          ) : undefined
+                                        }
                                       />
                                     </div>
                                   )
@@ -708,7 +877,9 @@ export function KnowledgeMemoryPanel({
                                 {(results.data?.nextCursor || cursor) && (
                                   <div className="notes-kn-toolbar">
                                     {cursor && <Button onClick={() => changeCursor()}>返回第一页</Button>}
-                                    {!results.error && results.data?.nextCursor && <Button onClick={() => changeCursor(results.data?.nextCursor)}>下一页</Button>}
+                                    {!results.error && results.data?.nextCursor && (
+                                      <Button onClick={() => changeCursor(results.data?.nextCursor)}>下一页</Button>
+                                    )}
                                   </div>
                                 )}
                               </>
@@ -720,7 +891,10 @@ export function KnowledgeMemoryPanel({
                             <MemoryDetails
                               key={selection}
                               reviewing={reviewing}
-                              historical={!reviewing && Boolean(validAt || knownAt || rows.find(({ ref }) => ref === selection)?.historical)}
+                              historical={
+                                !reviewing &&
+                                Boolean(validAt || knownAt || rows.find(({ ref }) => ref === selection)?.historical)
+                              }
                               reference={selection}
                               writable={writable}
                               select={(ref) => {
@@ -748,7 +922,16 @@ export function KnowledgeMemoryPanel({
                             />
                           ) : (
                             <div className="notes-kn-empty">
-                              <EmptyState icon={Brain} title={showForgotten && !reviewing ? "已遗忘的记忆没有详情" : reviewing ? "选择一条候选查看详情" : "选择一条记忆查看详情"} />
+                              <EmptyState
+                                icon={Brain}
+                                title={
+                                  showForgotten && !reviewing
+                                    ? "已遗忘的记忆没有详情"
+                                    : reviewing
+                                      ? "选择一条候选查看详情"
+                                      : "选择一条记忆查看详情"
+                                }
+                              />
                             </div>
                           )
                         }
@@ -764,7 +947,11 @@ export function KnowledgeMemoryPanel({
                   key: "search",
                   node: (
                     <div className="notes-kn-panel" role="tabpanel" aria-label="检索">
-                      <KnowledgeSearch key={searchRequest?.sequence ?? "search"} initialQuery={searchRequest?.query} open={open} />
+                      <KnowledgeSearch
+                        key={searchRequest?.sequence ?? "search"}
+                        initialQuery={searchRequest?.query}
+                        open={open}
+                      />
                     </div>
                   ),
                 },
@@ -852,7 +1039,15 @@ function needsIndividualReview(row: KnowledgeReadItem) {
   return row.trust.epistemic === "disputed" || row.evidenceStatus !== "verified";
 }
 
-function BatchReview({ presentation, action, rows, close, completed }: { action: "accept" | "reject"; rows: KnowledgeReadItem[]; close(): void; completed(count: number): void } & { presentation?: DialogPresentation }) {
+function BatchReview({
+  presentation,
+  action,
+  rows,
+  close,
+  completed,
+}: { action: "accept" | "reject"; rows: KnowledgeReadItem[]; close(): void; completed(count: number): void } & {
+  presentation?: DialogPresentation;
+}) {
   const api = useEngine();
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -869,7 +1064,8 @@ function BatchReview({ presentation, action, rows, close, completed }: { action:
     for (const row of eligible) {
       try {
         const current = await api.call<Details>("knowledge.read", { ref: row.ref });
-        if (current.trust.status !== "candidate" || needsIndividualReview(current)) throw new Error("当前修订需要逐条审核");
+        if (current.trust.status !== "candidate" || needsIndividualReview(current))
+          throw new Error("当前修订需要逐条审核");
         await api.call(
           "memory.review",
           {
@@ -977,7 +1173,10 @@ function MemoryDetails({
   const { zone } = useWorkbenchTimeZone();
   const api = useEngine();
   const qc = useQueryClient();
-  const details = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required" });
+  const details = useCapability<Details>("knowledge.read", {
+    ref: reference,
+    freshness: historical ? "allow_stale" : "required",
+  });
   const [revision, setRevision] = useState<KnowledgeRef>();
   const [editing, edit] = useState(false);
   const [proposingSkill, setProposingSkill] = useState(false);
@@ -997,11 +1196,16 @@ function MemoryDetails({
   const loaded = details.error ? undefined : (latest ?? details.data);
   const changed = !!loaded && (loaded.trust.status === "candidate") !== reviewing;
   const value = changed ? undefined : loaded;
-  const readOnly = historical || !!value?.historical || value?.trust.status === "superseded" || value?.freshness.state === "stale";
+  const readOnly =
+    historical || !!value?.historical || value?.trust.status === "superseded" || value?.freshness.state === "stale";
   const writable = mayWrite && !readOnly;
   const candidate = value?.trust.status === "candidate";
-  const replacement = value?.evidence.find(({ relation, ref }) => relation === "contradicts" && decodeKnowledgeRef(ref).kind === "memory");
-  const prior = useCapability<Details>("knowledge.read", replacement ? { ref: replacement.ref } : {}, { enabled: candidate && !!replacement });
+  const replacement = value?.evidence.find(
+    ({ relation, ref }) => relation === "contradicts" && decodeKnowledgeRef(ref).kind === "memory",
+  );
+  const prior = useCapability<Details>("knowledge.read", replacement ? { ref: replacement.ref } : {}, {
+    enabled: candidate && !!replacement,
+  });
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") select(undefined);
   });
@@ -1012,9 +1216,24 @@ function MemoryDetails({
     setError(null);
     setConflict(false);
     try {
-      const output = await api.call<{ ref?: KnowledgeRef }>(capability, { ref: value.ref, expectedRevision: value.revision, ...input }, { write: true });
-      await Promise.all([qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] }), qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.context.get"] })]);
-      notice(capability === "memory.correct" ? "已保存更正。" : capability === "memory.core.remove" ? "已移出核心，记忆仍可检索。" : "action" in input && input.action === "reject" ? "候选已拒绝。" : "候选已接纳。");
+      const output = await api.call<{ ref?: KnowledgeRef }>(
+        capability,
+        { ref: value.ref, expectedRevision: value.revision, ...input },
+        { write: true },
+      );
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] }),
+        qc.invalidateQueries({ queryKey: [api.vaultId, "knowledge.context.get"] }),
+      ]);
+      notice(
+        capability === "memory.correct"
+          ? "已保存更正。"
+          : capability === "memory.core.remove"
+            ? "已移出核心，记忆仍可检索。"
+            : "action" in input && input.action === "reject"
+              ? "候选已拒绝。"
+              : "候选已接纳。",
+      );
       select(output.ref);
     } catch (failure) {
       setError(message(failure));
@@ -1043,14 +1262,27 @@ function MemoryDetails({
       ...(resolution && { resolution }),
       ...(modified &&
         value.memoryType && {
-          edit: { statement: draft, type: value.memoryType, scope, sourceRefs: value.sourceRefs, validFrom: value.time.validFrom, validTo: value.time.validTo },
+          edit: {
+            statement: draft,
+            type: value.memoryType,
+            scope,
+            sourceRefs: value.sourceRefs,
+            validFrom: value.time.validFrom,
+            validTo: value.time.validTo,
+          },
         }),
     });
   };
-  const comparison = candidate && prior.data?.content && value?.content ? diff(prior.data.content, value.content) : undefined;
+  const comparison =
+    candidate && prior.data?.content && value?.content ? diff(prior.data.content, value.content) : undefined;
 
   return (
-    <section className="notes-kn-detail" aria-label={candidate ? "候选详情" : "记忆详情"} tabIndex={-1} data-detail-focus>
+    <section
+      className="notes-kn-detail"
+      aria-label={candidate ? "候选详情" : "记忆详情"}
+      tabIndex={-1}
+      data-detail-focus
+    >
       <header className="notes-kn-detail-head">
         {showClose && (
           <span className="notes-kn-detail-close">
@@ -1092,25 +1324,38 @@ function MemoryDetails({
                   移出核心
                 </Button>
               )}
-              {writable && value.trust.status === "active" && value.memoryType === "experience" && value.sourceRefs.length > 0 && (
-                <Button variant="ghost" onClick={() => setProposingSkill(true)}>
-                  新建技能草案…
-                </Button>
-              )}
+              {writable &&
+                value.trust.status === "active" &&
+                value.memoryType === "experience" &&
+                value.sourceRefs.length > 0 && (
+                  <Button variant="ghost" onClick={() => setProposingSkill(true)}>
+                    新建技能草案…
+                  </Button>
+                )}
             </div>
           </>
         )}
       </header>
       {!value ? (
         <div className="notes-kn-detail-body">
-          <p role={details.error || changed ? "alert" : "status"}>{details.error ? message(details.error) : changed ? "审核状态已变化，请返回列表重新选择。" : "加载记忆…"}</p>
+          <p role={details.error || changed ? "alert" : "status"}>
+            {details.error ? message(details.error) : changed ? "审核状态已变化，请返回列表重新选择。" : "加载记忆…"}
+          </p>
         </div>
       ) : candidate ? (
         <>
           <div className="notes-kn-detail-body notes-kn-stack">
             <section className="notes-kn-card">
               <h4>1. 来源原句</h4>
-              {value.sourceRefs[0] ? <MemoryEvidence reference={value.sourceRefs[0]} sourceInfo={sources.get(decodeKnowledgeRef(value.sourceRefs[0]).id)} open={open} /> : <p className="notes-kn-meta">没有可读取的来源引用。</p>}
+              {value.sourceRefs[0] ? (
+                <MemoryEvidence
+                  reference={value.sourceRefs[0]}
+                  sourceInfo={sources.get(decodeKnowledgeRef(value.sourceRefs[0]).id)}
+                  open={open}
+                />
+              ) : (
+                <p className="notes-kn-meta">没有可读取的来源引用。</p>
+              )}
               {value.evidenceStatus === "partial" && <Banner>部分来源不可读取，请逐条核对后裁决。</Banner>}
             </section>
             <section className="notes-kn-card">
@@ -1141,7 +1386,12 @@ function MemoryDetails({
           </div>
           {writable && (
             <footer className="notes-kn-detail-footer">
-              <Button variant="primary" icon={Check} loading={busy} onClick={() => review(replacement ? "replace" : undefined)}>
+              <Button
+                variant="primary"
+                icon={Check}
+                loading={busy}
+                onClick={() => review(replacement ? "replace" : undefined)}
+              >
                 {replacement ? "接纳并更正" : "接纳"}
               </Button>
               {replacement && (
@@ -1152,14 +1402,18 @@ function MemoryDetails({
               <Button icon={Pencil} disabled={busy} onClick={beginEdit}>
                 修改后接纳…
               </Button>
-              <Button disabled={busy} onClick={() => void write("memory.review", { action: "reject", suppressRepeat: suppress })}>
+              <Button
+                disabled={busy}
+                onClick={() => void write("memory.review", { action: "reject", suppressRepeat: suppress })}
+              >
                 拒绝
               </Button>
               <Button variant="ghost" disabled={busy} onClick={() => setForget(true)}>
                 遗忘…
               </Button>
               <label className="notes-kn-switch-row">
-                <input type="checkbox" checked={suppress} onChange={(event) => setSuppress(event.target.checked)} /> 阻止重复提案
+                <input type="checkbox" checked={suppress} onChange={(event) => setSuppress(event.target.checked)} />{" "}
+                阻止重复提案
               </label>
             </footer>
           )}
@@ -1176,7 +1430,12 @@ function MemoryDetails({
               { id: "timeline", label: "时间线" },
             ]}
           />
-          <div className="notes-kn-detail-body notes-kn-stack" role="tabpanel" aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]} tabIndex={0}>
+          <div
+            className="notes-kn-detail-body notes-kn-stack"
+            role="tabpanel"
+            aria-label={{ overview: "概览", evidence: "证据", timeline: "时间线" }[tab]}
+            tabIndex={0}
+          >
             {error && !editing && <Banner tone="danger">{error}</Banner>}
             {tab === "overview" && (
               <>
@@ -1184,7 +1443,8 @@ function MemoryDetails({
                 <dl className="notes-kn-facts">
                   <dt>有效时间</dt>
                   <dd>
-                    {value.time.validFrom ? formatVaultInstant(value.time.validFrom, zone) : "未指定"} 至 {value.time.validTo ? formatVaultInstant(value.time.validTo, zone) : "未设结束"}
+                    {value.time.validFrom ? formatVaultInstant(value.time.validFrom, zone) : "未指定"} 至{" "}
+                    {value.time.validTo ? formatVaultInstant(value.time.validTo, zone) : "未设结束"}
                   </dd>
                   <dt>获知时间</dt>
                   <dd>{formatVaultInstant(value.time.recordedAt, zone)}</dd>
@@ -1211,7 +1471,13 @@ function MemoryDetails({
             {tab === "evidence" && (
               <>
                 {value.evidenceStatus === "partial" && <Banner>部分来源已失联或无权读取。</Banner>}
-                {value.sourceRefs.length ? value.sourceRefs.map((ref) => <MemoryEvidence key={ref} reference={ref} historical={readOnly} open={open} memoryId={value.id} />) : <EmptyState icon={Quote} title="没有来源原句" />}
+                {value.sourceRefs.length ? (
+                  value.sourceRefs.map((ref) => (
+                    <MemoryEvidence key={ref} reference={ref} historical={readOnly} open={open} memoryId={value.id} />
+                  ))
+                ) : (
+                  <EmptyState icon={Quote} title="没有来源原句" />
+                )}
               </>
             )}
             {tab === "timeline" && <MemoryTimeline reference={value.ref} select={setRevision} />}
@@ -1232,14 +1498,27 @@ function MemoryDetails({
                 event.preventDefault();
                 if (!candidate && effective && !zone) return;
                 if (candidate) review(replacement ? (coexist ? "keep" : "replace") : undefined, true);
-                else void write("memory.correct", { statement: draft, reason: reason.trim(), resolution: coexist ? "coexist" : "correct", scope, ...(effective && { validFrom: effective }) });
+                else
+                  void write("memory.correct", {
+                    statement: draft,
+                    reason: reason.trim(),
+                    resolution: coexist ? "coexist" : "correct",
+                    scope,
+                    ...(effective && { validFrom: effective }),
+                  });
               }}
               actions={(form) => (
                 <>
                   <Button disabled={busy} onClick={dismissEdit}>
                     放弃草稿
                   </Button>
-                  <Button variant="primary" form={form} type="submit" loading={busy} disabled={conflict || !draft.trim() || (!candidate && (!reason.trim() || (!!effective && !zone)))}>
+                  <Button
+                    variant="primary"
+                    form={form}
+                    type="submit"
+                    loading={busy}
+                    disabled={conflict || !draft.trim() || (!candidate && (!reason.trim() || (!!effective && !zone)))}
+                  >
                     {candidate ? "接纳修改稿" : "保存更正"}
                   </Button>
                 </>
@@ -1247,11 +1526,25 @@ function MemoryDetails({
               main={
                 <>
                   <Field label={candidate ? "候选编辑稿" : "更正草稿"} htmlFor={id + "-draft"}>
-                    <textarea className="hu-input" id={id + "-draft"} rows={5} required maxLength={8000} value={draft} onChange={(event) => setDraft(event.target.value)} />
+                    <textarea
+                      className="hu-input"
+                      id={id + "-draft"}
+                      rows={5}
+                      required
+                      maxLength={8000}
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                    />
                   </Field>
                   {!candidate && (
                     <Field label="更正原因" htmlFor={id + "-reason"}>
-                      <input id={id + "-reason"} className="hu-input" required value={reason} onChange={(event) => setReason(event.target.value)} />
+                      <input
+                        id={id + "-reason"}
+                        className="hu-input"
+                        required
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
+                      />
                     </Field>
                   )}
                 </>
@@ -1276,14 +1569,19 @@ function MemoryDetails({
                   </div>
                   {(!candidate || replacement) && (
                     <label className="notes-kn-switch-row">
-                      <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} /> {candidate ? "保留争议" : "保留原结论为并存版本"}
+                      <input type="checkbox" checked={coexist} onChange={(event) => setCoexist(event.target.checked)} />{" "}
+                      {candidate ? "保留争议" : "保留原结论为并存版本"}
                     </label>
                   )}
                   <section className="notes-knowledge-memory-preview">
                     <h3>当前修订 {value.revision}</h3>
                     <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
                     {effective && <p>新版本自 {formatVaultInstant(effective, zone)} 生效。</p>}
-                    {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
+                    {prior.data?.content && candidate && (
+                      <pre className="notes-knowledge-memory-text">
+                        {diff(prior.data.content, draft) || "正文一致。"}
+                      </pre>
+                    )}
                     {conflict && (
                       <Button
                         onClick={() => {
@@ -1308,8 +1606,33 @@ function MemoryDetails({
           )
         }
       </DialogPresence>
-      <DialogPresence>{(presentation) => revision && <KnowledgeReference key={revision} presentation={presentation} reference={revision} historical close={() => setRevision(undefined)} />}</DialogPresence>
-      <DialogPresence>{(presentation) => writable && proposingSkill && value && <ProposeSkill presentation={presentation} reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          revision && (
+            <KnowledgeReference
+              key={revision}
+              presentation={presentation}
+              reference={revision}
+              historical
+              close={() => setRevision(undefined)}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          writable &&
+          proposingSkill &&
+          value && (
+            <ProposeSkill
+              presentation={presentation}
+              reference={value.ref}
+              close={() => setProposingSkill(false)}
+              saved={skill}
+            />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           writable &&
@@ -1345,15 +1668,38 @@ function diff(from: string, to: string) {
   }
 }
 
-function MemoryEvidence({ reference, open, memoryId, sourceInfo, historical = false }: { reference: KnowledgeRef; historical?: boolean; open(path: string, locate?: string): void; memoryId?: string; sourceInfo?: Source | undefined }) {
+function MemoryEvidence({
+  reference,
+  open,
+  memoryId,
+  sourceInfo,
+  historical = false,
+}: {
+  reference: KnowledgeRef;
+  historical?: boolean;
+  open(path: string, locate?: string): void;
+  memoryId?: string;
+  sourceInfo?: Source | undefined;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const [cursor, setCursor] = useState<string>();
-  const source = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required", budget: { maxBytes: 6000 } });
+  const source = useCapability<Details>("knowledge.read", {
+    ref: reference,
+    freshness: historical ? "allow_stale" : "required",
+    budget: { maxBytes: 6000 },
+  });
   const item = source.error ? undefined : source.data;
   const current = !historical && !item?.historical && item?.freshness.state === "current";
   const locate = current && !!memoryId && !!item?.path;
-  const passages = useCapability<Result>("knowledge.search", { view: "memory", query: "*", sourcePath: item?.path, limit: 20, ...(cursor && { cursor }) }, { enabled: locate });
-  const match = locate && !passages.error ? passages.data?.hits.find((hit) => hit.id === memoryId && hit.trust.status === "active" && !hit.historical) : undefined;
+  const passages = useCapability<Result>(
+    "knowledge.search",
+    { view: "memory", query: "*", sourcePath: item?.path, limit: 20, ...(cursor && { cursor }) },
+    { enabled: locate },
+  );
+  const match =
+    locate && !passages.error
+      ? passages.data?.hits.find((hit) => hit.id === memoryId && hit.trust.status === "active" && !hit.historical)
+      : undefined;
   const passage = match?.sourcePassages?.find(({ state }) => state === "located");
   const quote = passage?.state === "located" ? passage.passage.exact : item?.content;
   return (
@@ -1365,20 +1711,39 @@ function MemoryEvidence({ reference, open, memoryId, sourceInfo, historical = fa
       ) : (
         <>
           <div className="notes-knowledge-memory-actions">
-            <Badge tone="blue">{item.corpus === "raw" ? "原文" : item.contentKind === "evidence" ? "证据" : item.corpus === "wiki" ? "Wiki" : "记忆"}</Badge>
+            <Badge tone="blue">
+              {item.corpus === "raw"
+                ? "原文"
+                : item.contentKind === "evidence"
+                  ? "证据"
+                  : item.corpus === "wiki"
+                    ? "Wiki"
+                    : "记忆"}
+            </Badge>
             {describeSource(sourceInfo, item.path ?? item.title)}
           </div>
-          {sourceInfo?.locator.kind === "session" && <p className="notes-kn-meta">会话 {sourceInfo.locator.session.sessionId} · 第三方资料</p>}
+          {sourceInfo?.locator.kind === "session" && (
+            <p className="notes-kn-meta">会话 {sourceInfo.locator.session.sessionId} · 第三方资料</p>
+          )}
           <p className="notes-kn-meta">
             <code>{item.revision}</code> · {formatVaultInstant(item.time.recordedAt, zone)}
           </p>
-          {quote ? <blockquote className="notes-kn-quote notes-knowledge-memory-text">{quote}</blockquote> : <p>默认读取上限内无原句。</p>}
+          {quote ? (
+            <blockquote className="notes-kn-quote notes-knowledge-memory-text">{quote}</blockquote>
+          ) : (
+            <p>默认读取上限内无原句。</p>
+          )}
           {item.freshness.state === "stale" && <Badge tone="warning">历史原文</Badge>}
           {locate && passages.error && <p role="alert">{message(passages.error)}</p>}
-          {locate && !match && !passages.error && passages.data?.nextCursor && <Button onClick={() => setCursor(passages.data?.nextCursor)}>继续查找选区</Button>}
+          {locate && !match && !passages.error && passages.data?.nextCursor && (
+            <Button onClick={() => setCursor(passages.data?.nextCursor)}>继续查找选区</Button>
+          )}
           {locate && cursor && !match && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
           {item.path && current && (
-            <Button icon={ArrowUpRight} onClick={() => open(item.path!, passage?.state === "located" ? passage.passage.exact : undefined)}>
+            <Button
+              icon={ArrowUpRight}
+              onClick={() => open(item.path!, passage?.state === "located" ? passage.passage.exact : undefined)}
+            >
               {passage?.state === "located" ? "在来源笔记中定位" : "打开来源文件"}
             </Button>
           )}

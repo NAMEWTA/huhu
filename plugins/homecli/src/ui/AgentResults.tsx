@@ -14,7 +14,9 @@ export function useAgentResults(rows: WorkbenchAgent[]) {
   }, []);
   useEffect(() => {
     // Some providers omit status_ms. A fresh work cycle invalidates the fallback stamp.
-    const changed = rows.filter((row) => seen.has(row.id) && !row.offline && row.activity !== "unknown" && row.activity !== "done");
+    const changed = rows.filter(
+      (row) => seen.has(row.id) && !row.offline && row.activity !== "unknown" && row.activity !== "done",
+    );
     if (changed.length)
       setSeen((previous) => {
         const next = new Map(previous);

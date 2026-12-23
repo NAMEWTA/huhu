@@ -27,7 +27,18 @@ interface Props {
   confirmTestId?: string;
 }
 
-export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete, onRemoved, onSettled, description, returnFocusRef, testId, confirmTestId }: Props) {
+export function SystemDeleteDialog({
+  capability,
+  entries,
+  onClose,
+  beforeDelete,
+  onRemoved,
+  onSettled,
+  description,
+  returnFocusRef,
+  testId,
+  confirmTestId,
+}: Props) {
   const engine = useEngine();
   const [remaining, setRemaining] = useState(entries);
   const [error, setError] = useState("");
@@ -50,7 +61,8 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
     const pending: Entry[] = [];
     let index = 0;
     try {
-      if (beforeDelete && !(await beforeDelete(remaining.map(({ path }) => path)))) throw new Error("请先保存打开的文档");
+      if (beforeDelete && !(await beforeDelete(remaining.map(({ path }) => path))))
+        throw new Error("请先保存打开的文档");
       for (; index < remaining.length; index++) {
         const entry = remaining[index]!;
         if (entry.refusal && !permanent) {
@@ -58,7 +70,11 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
           continue;
         }
         const confirmation = entry.refusal && { token: entry.refusal.token, revision: entry.refusal.revision };
-        const result = await engine.call<SystemDeletionResult>(capability, { ...entry.input, ...(confirmation && { confirmation }) }, { write: true });
+        const result = await engine.call<SystemDeletionResult>(
+          capability,
+          { ...entry.input, ...(confirmation && { confirmation }) },
+          { write: true },
+        );
         if (result.status === "confirm-permanent") pending.push({ ...entry, refusal: result });
         else onRemoved?.(result);
       }
@@ -80,7 +96,14 @@ export function SystemDeleteDialog({ capability, entries, onClose, beforeDelete,
     </Button>
   );
   const deleteAction = (
-    <Button key="delete" variant="danger" onClick={() => void submit()} disabled={busy} loading={busy} data-testid={confirmTestId}>
+    <Button
+      key="delete"
+      variant="danger"
+      onClick={() => void submit()}
+      disabled={busy}
+      loading={busy}
+      data-testid={confirmTestId}
+    >
       {permanent ? "永久删除" : "移到系统回收站"}
     </Button>
   );

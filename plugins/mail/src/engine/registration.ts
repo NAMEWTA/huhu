@@ -1,9 +1,20 @@
 import path from "node:path";
 import { isWorkbenchCaller } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor, OperationReceipts, type Context, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  OperationReceipts,
+  type Context,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { accountSettingsSchema, mailAccountDefinitionSchema, mailFolderSchema } from "./account-definition.js";
-import { AccountRemovals, accountRemovalDescriptors, pendingRemoval, registerAccountRemoval } from "./account-removals.js";
+import {
+  AccountRemovals,
+  accountRemovalDescriptors,
+  pendingRemoval,
+  registerAccountRemoval,
+} from "./account-removals.js";
 import { openMailAccounts, type MailAccountOwner } from "./accounts.js";
 import { accountSetupDescriptors, registerAccountSetup } from "./account-setup.js";
 import { draftAutomationDescriptors, registerMailDraftAutomation } from "./automation-drafts.js";
@@ -30,7 +41,10 @@ const toolAccountDefinition = z.strictObject({
 const accountSummary = z.strictObject({
   accountId: z.string(),
   revision: z.string(),
-  authState: z.record(z.string(), z.enum(["unconfigured", "configured", "temporarily-unavailable", "needs-reconfiguration", "corrupt"])),
+  authState: z.record(
+    z.string(),
+    z.enum(["unconfigured", "configured", "temporarily-unavailable", "needs-reconfiguration", "corrupt"]),
+  ),
   definition: z.union([mailAccountDefinitionSchema, toolAccountDefinition]),
   mailbox: z.strictObject({ unread: z.int().nonnegative(), synced: z.boolean() }).nullable().optional(),
 });
@@ -43,7 +57,11 @@ export const mailAccountsListDescriptor = defineCapabilityDescriptor({
   risk: "high",
   scope: "read",
   input: z.strictObject({ includeMailboxSummary: z.literal(true).optional() }),
-  output: z.strictObject({ available: z.boolean(), accounts: z.array(accountSummary), pendingRemovals: z.array(pendingRemoval).optional() }),
+  output: z.strictObject({
+    available: z.boolean(),
+    accounts: z.array(accountSummary),
+    pendingRemovals: z.array(pendingRemoval).optional(),
+  }),
 });
 
 export const mailCapabilityDescriptors = [
@@ -67,9 +85,21 @@ export interface MailOptions {
   webOAuth?: MailWebOAuthOptions;
 }
 
-export async function apply(ctx: Context, api: HuhuApi, owner?: MailAccountOwner, transport?: MailSmtpTransport, syncOptions: MailSyncOptions = {}, oauthRuntime?: MailOAuthRuntime, options: MailOptions = {}): Promise<void> {
+export async function apply(
+  ctx: Context,
+  api: HuhuApi,
+  owner?: MailAccountOwner,
+  transport?: MailSmtpTransport,
+  syncOptions: MailSyncOptions = {},
+  oauthRuntime?: MailOAuthRuntime,
+  options: MailOptions = {},
+): Promise<void> {
   const lifetime = new AbortController();
-  const once = mailIntents(owner && !owner.vault.readOnly ? new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-tool-intents.ndjson")) : undefined);
+  const once = mailIntents(
+    owner && !owner.vault.readOnly
+      ? new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-tool-intents.ndjson"))
+      : undefined,
+  );
   const removals = new AccountRemovals(api.vault.files);
   const accounts = owner
     ? openMailAccounts(
@@ -102,25 +132,84 @@ export async function apply(ctx: Context, api: HuhuApi, owner?: MailAccountOwner
               accountId,
               revision,
               authState,
-              definition: { settings: { provider, email, label, auth, smtpEnabled }, folders: folders.map(({ path, name }) => ({ path, name })) },
+              definition: {
+                settings: { provider, email, label, auth, smtpEnabled },
+                folders: folders.map(({ path, name }) => ({ path, name })),
+              },
             };
           });
-      return { available: accounts !== undefined, accounts: visible, ...(pending.length && { pendingRemovals: pending }) };
+      return {
+        available: accounts !== undefined,
+        accounts: visible,
+        ...(pending.length && { pendingRemovals: pending }),
+      };
     }),
   );
-  const drainSetup = registerAccountSetup(api, accounts, removals.serializeAddress.bind(removals), lifetime.signal, once, options.webPrincipal);
-  const intents = owner && !owner.vault.readOnly ? { ledger: new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-oauth-intents.ndjson")), vaultInstance: owner.localVaultInstanceId } : undefined;
-  const drainOAuth = registerMailOAuth(api, accounts, oauthRuntime, lifetime.signal, intents, options.webPrincipal, options.webOAuth);
-  const drainAi = await registerMailAi(api, owner, lifetime.signal, options.aiCatalogDeclared === true, accounts, removals, once);
-  const { drafts, outbox, drain: drainDrafts } = registerDrafts(api, accounts, lifetime.signal, transport, removals, once, options.webPrincipal);
+  const drainSetup = registerAccountSetup(
+    api,
+    accounts,
+    removals.serializeAddress.bind(removals),
+    lifetime.signal,
+    once,
+    options.webPrincipal,
+  );
+  const intents =
+    owner && !owner.vault.readOnly
+      ? {
+          ledger: new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-oauth-intents.ndjson")),
+          vaultInstance: owner.localVaultInstanceId,
+        }
+      : undefined;
+  const drainOAuth = registerMailOAuth(
+    api,
+    accounts,
+    oauthRuntime,
+    lifetime.signal,
+    intents,
+    options.webPrincipal,
+    options.webOAuth,
+  );
+  const drainAi = await registerMailAi(
+    api,
+    owner,
+    lifetime.signal,
+    options.aiCatalogDeclared === true,
+    accounts,
+    removals,
+    once,
+  );
+  const {
+    drafts,
+    outbox,
+    drain: drainDrafts,
+  } = registerDrafts(api, accounts, lifetime.signal, transport, removals, once, options.webPrincipal);
   const searchText = makeMailSearchText();
-  const messages = registerMessageCache(api, accounts, lifetime.signal, removals, drafts, searchText, once, syncOptions.notify);
+  const messages = registerMessageCache(
+    api,
+    accounts,
+    lifetime.signal,
+    removals,
+    drafts,
+    searchText,
+    once,
+    syncOptions.notify,
+  );
   const drainSync = registerMailSyncSchedule(api, accounts, messages, lifetime.signal, syncOptions.now ?? Date.now);
   registerMailDraftAutomation(api, accounts, drafts, outbox);
   registerConversations(api, accounts, removals, lifetime.signal, messages, searchText);
   registerAccountRemoval(api, accounts, removals, drafts, outbox, messages, lifetime.signal);
   ctx.effect(() => async () => {
     lifetime.abort();
-    await Promise.all([drainSetup(), drainDrafts(), messages.drain(), removals.drain(), drainSync(), drainOAuth(), drainAi(), drainSubset(), accounts?.drainOAuth()]);
+    await Promise.all([
+      drainSetup(),
+      drainDrafts(),
+      messages.drain(),
+      removals.drain(),
+      drainSync(),
+      drainOAuth(),
+      drainAi(),
+      drainSubset(),
+      accounts?.drainOAuth(),
+    ]);
   });
 }

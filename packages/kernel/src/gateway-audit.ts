@@ -31,6 +31,7 @@ const MAX_RECORDS = 500;
 
 /** Metadata for external calls. Parameters and results are never stored. */
 export class GatewayAudit {
+  private rows = 0;
   private records: AuditRecord[] = [];
   private needsNewline = false;
 
@@ -38,9 +39,9 @@ export class GatewayAudit {
     if (file && existsSync(file)) {
       const text = readFileSync(file, "utf8");
       this.needsNewline = text.length > 0 && !text.endsWith("\n");
-      this.records = text
-        .split("\n")
-        .filter(Boolean)
+      const lines = text.split("\n").filter(Boolean);
+      this.rows = lines.length;
+      this.records = lines
         .flatMap((l) => {
           try {
             const row = auditRecordSchema.safeParse(JSON.parse(l));
@@ -59,19 +60,25 @@ export class GatewayAudit {
     if (overflow) this.records = this.records.slice(-MAX_RECORDS);
     if (this.file) {
       mkdirSync(path.dirname(this.file), { recursive: true });
-      if (overflow) {
+      if (this.rows >= MAX_RECORDS + MAX_RECORDS / 4) {
         // Keep the last complete window if writing its replacement is interrupted.
         const stage = this.file + "." + randomUUID() + ".tmp";
         try {
-          writeFileSync(stage, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n", { flag: "wx", mode: 0o600 });
+          writeFileSync(stage, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n", {
+            flag: "wx",
+            mode: 0o600,
+            flush: true,
+          });
           renameSync(stage, this.file);
+          this.rows = this.records.length;
         } finally {
           rmSync(stage, { force: true });
         }
       } else {
         const separator = this.needsNewline ? "\n" : "";
         this.needsNewline = true;
-        appendFileSync(this.file, separator + JSON.stringify(r) + "\n");
+        appendFileSync(this.file, separator + JSON.stringify(r) + "\n", { mode: 0o600 });
+        this.rows++;
       }
       this.needsNewline = false;
     }
@@ -83,6 +90,7 @@ export class GatewayAudit {
 
   clear(): void {
     this.records = [];
+    this.rows = 0;
     if (this.file && existsSync(this.file)) writeFileSync(this.file, "");
     this.needsNewline = false;
   }

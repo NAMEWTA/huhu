@@ -54,7 +54,8 @@ const INDEX = "index.md";
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const CODES = "abcdefghijklmnopqrstuvwxyz0123456789";
 const randomCode = (): string => Array.from({ length: 4 }, () => CODES[randomInt(CODES.length)]).join("");
-const isReservedKey = (k: string): boolean => (RESERVED_FIELD_NAMES as readonly string[]).includes(k.toLowerCase()) || k.toLowerCase().startsWith("huhu");
+const isReservedKey = (k: string): boolean =>
+  (RESERVED_FIELD_NAMES as readonly string[]).includes(k.toLowerCase()) || k.toLowerCase().startsWith("huhu");
 
 type FieldInput = Record<string, unknown>;
 
@@ -104,7 +105,11 @@ export class ArchivesService {
     const abs = this.abs(parent);
     if (!existsSync(abs)) return false;
     const lower = name.normalize().toLowerCase();
-    return readdirSync(abs).some((n) => n.normalize().toLowerCase() === lower && n.normalize().toLowerCase() !== (except ?? "").normalize().toLowerCase());
+    return readdirSync(abs).some(
+      (n) =>
+        n.normalize().toLowerCase() === lower &&
+        n.normalize().toLowerCase() !== (except ?? "").normalize().toLowerCase(),
+    );
   }
   /** 清理名称；同级已有同名（不区分大小写）则追加 `-xxxx` 随机码，随机码此后就是名称的一部分。`except` 是正在改名的文件夹自身。 */
   private uniqueName(parent: string, raw: string, except?: string): string {
@@ -135,28 +140,47 @@ export class ArchivesService {
   }
   private emit(dir: string, op: "created" | "updated" | "deleted"): void {
     const p = `${dir}/`;
-    this.d.publish("entity.changed", { kind: "archive", id: p, path: p, noteId: this.d.notes.noteId(`${dir}/${INDEX}`), op });
+    this.d.publish("entity.changed", {
+      kind: "archive",
+      id: p,
+      path: p,
+      noteId: this.d.notes.noteId(`${dir}/${INDEX}`),
+      op,
+    });
   }
 
   // ---- 类型 ----
-  private template(typeDir: string, allowEncodingIssue = false): Pick<ArchiveTypeDto, "icon" | "fields" | "templateVersion" | "encodingIssue"> {
+  private template(
+    typeDir: string,
+    allowEncodingIssue = false,
+  ): Pick<ArchiveTypeDto, "icon" | "fields" | "templateVersion" | "encodingIssue"> {
     const rel = `${typeDir}/${INDEX}`;
     const f = allowEncodingIssue ? this.readText(rel) : this.text(rel);
     if (!f) return { icon: "folder", fields: [], templateVersion: null };
-    if (f.text === null) return { icon: "folder", fields: [], templateVersion: f.version, encodingIssue: this.encodingIssue(rel) };
+    if (f.text === null)
+      return { icon: "folder", fields: [], templateVersion: f.version, encodingIssue: this.encodingIssue(rel) };
     const fm = parseFrontmatter(f.text);
     const icon = typeof fm.data["icon"] === "string" && fm.data["icon"] ? (fm.data["icon"] as string) : "folder";
     const raw = Array.isArray(fm.data["fields"]) ? (fm.data["fields"] as unknown[]) : [];
     const fields = raw.flatMap((x): ArchiveFieldDef[] => {
       const o = x as { name?: unknown; type?: unknown };
-      return typeof o?.name === "string" && (o.type === "text" || o.type === "date" || o.type === "url" || o.type === "number") ? [{ name: o.name, type: o.type }] : [];
+      return typeof o?.name === "string" &&
+        (o.type === "text" || o.type === "date" || o.type === "url" || o.type === "number")
+        ? [{ name: o.name, type: o.type }]
+        : [];
     });
     return { icon, fields, templateVersion: f.version };
   }
 
   private toType(typeDir: string): ArchiveTypeDto {
     const t = this.template(typeDir, true);
-    return { path: `${typeDir}/`, name: path.basename(typeDir), ...t, count: this.dirNames(typeDir).length, noteId: this.d.notes.noteId(`${typeDir}/${INDEX}`) };
+    return {
+      path: `${typeDir}/`,
+      name: path.basename(typeDir),
+      ...t,
+      count: this.dirNames(typeDir).length,
+      noteId: this.d.notes.noteId(`${typeDir}/${INDEX}`),
+    };
   }
 
   types(): ArchiveTypeDto[] {
@@ -172,7 +196,9 @@ export class ArchivesService {
     const visit = (rel: string) => {
       const absolute = this.abs(rel);
       const info = lstatSync(absolute, { bigint: true });
-      hash.update(JSON.stringify([rel, String(info.ino), String(info.size), String(info.mtimeNs), String(info.ctimeNs)]));
+      hash.update(
+        JSON.stringify([rel, String(info.ino), String(info.size), String(info.mtimeNs), String(info.ctimeNs)]),
+      );
       if (info.isDirectory()) {
         for (const name of readdirSync(absolute).sort()) visit(`${rel}/${name}`);
       } else if (info.isFile()) {
@@ -211,7 +237,13 @@ export class ArchivesService {
    * 新建（不传 path）或更新类型模板。字段改名由 `renames` 显式声明：同一次调用把该类型下所有档案的 from 键改为 to 键，
    * 与模板写入在一个 OperationLog 操作里完成，失败整体回滚；任一档案已有目标键或 frontmatter 无法解析时整体拒绝并列出相关文件。
    */
-  async saveType(input: { path?: string; name: string; icon?: string; fields: ArchiveFieldDef[]; renames?: { from: string; to: string }[] }): Promise<ArchiveTypeDto> {
+  async saveType(input: {
+    path?: string;
+    name: string;
+    icon?: string;
+    fields: ArchiveFieldDef[];
+    renames?: { from: string; to: string }[];
+  }): Promise<ArchiveTypeDto> {
     const fields = this.checkFields(input.fields);
     if (!input.path) {
       const dirName = this.uniqueName(ROOT, input.name);
@@ -227,7 +259,9 @@ export class ArchivesService {
     let dir = this.typeDir(input.path);
     const cur = this.template(dir);
     const names = new Set(fields.map((f) => f.name));
-    const renames = (input.renames ?? []).map((r) => ({ from: normalizeFieldName(r.from), to: normalizeFieldName(r.to) })).filter((r) => r.from !== r.to);
+    const renames = (input.renames ?? [])
+      .map((r) => ({ from: normalizeFieldName(r.from), to: normalizeFieldName(r.to) }))
+      .filter((r) => r.from !== r.to);
     for (const r of renames) if (!names.has(r.to)) throw errors.invalidInput(`改名后的字段「${r.to}」不在字段列表里`);
     const steps: OpStep[] = [];
     const written: string[] = [];
@@ -247,7 +281,8 @@ export class ArchivesService {
           problems.push(`${rel}：${e instanceof Error ? e.message : String(e)}`);
         }
       }
-      if (problems.length > 0) throw errors.invalidInput(`字段改名被拒绝，以下档案需要先处理：\n${problems.join("\n")}`);
+      if (problems.length > 0)
+        throw errors.invalidInput(`字段改名被拒绝，以下档案需要先处理：\n${problems.join("\n")}`);
     }
     const idx = `${dir}/${INDEX}`;
     const template = this.text(idx);
@@ -305,7 +340,11 @@ export class ArchivesService {
     }
   }
 
-  private toArchive(dir: string, typeDir: string, defs: ArchiveFieldDef[]): ArchiveDto & { body: string; version: string | null } {
+  private toArchive(
+    dir: string,
+    typeDir: string,
+    defs: ArchiveFieldDef[],
+  ): ArchiveDto & { body: string; version: string | null } {
     const deletionRevision = this.deletionRevision(dir);
     const idx = `${dir}/${INDEX}`;
     const f = this.readText(idx);
@@ -322,7 +361,12 @@ export class ArchivesService {
         for (const def of defs) {
           const raw = fm.data[def.name];
           if (raw === undefined || raw === null) continue;
-          const value = def.type === "text" ? (src[def.name] ?? (typeof raw === "object" ? JSON.stringify(raw) : String(raw))) : raw instanceof Date ? raw.toISOString().slice(0, 10) : raw;
+          const value =
+            def.type === "text"
+              ? (src[def.name] ?? (typeof raw === "object" ? JSON.stringify(raw) : String(raw)))
+              : raw instanceof Date
+                ? raw.toISOString().slice(0, 10)
+                : raw;
           fields[def.name] = value;
           const reason = fieldValueProblem(def, value);
           if (reason) invalid.push({ name: def.name, reason });
@@ -356,7 +400,8 @@ export class ArchivesService {
       const defs = this.template(typeDir, true).fields;
       for (const name of this.dirNames(typeDir)) {
         const { body, version: _v, ...dto } = this.toArchive(`${typeDir}/${name}`, typeDir, defs);
-        if (needle && !`${dto.name}\n${body}\n${Object.values(dto.fields).join("\n")}`.toLowerCase().includes(needle)) continue;
+        if (needle && !`${dto.name}\n${body}\n${Object.values(dto.fields).join("\n")}`.toLowerCase().includes(needle))
+          continue;
         out.push(dto);
       }
     }
@@ -368,7 +413,11 @@ export class ArchivesService {
     const a = this.toArchive(dir, type, this.template(type, true).fields);
     const files = readdirSync(this.abs(dir), { withFileTypes: true })
       .filter((e) => !e.isSymbolicLink() && archiveSegments(`${dir}/${e.name}`) && e.name !== INDEX)
-      .map((e) => ({ path: `${dir}/${e.name}`, name: e.name, kind: e.isDirectory() ? ("folder" as const) : /\.md$/i.test(e.name) ? ("note" as const) : ("file" as const) }))
+      .map((e) => ({
+        path: `${dir}/${e.name}`,
+        name: e.name,
+        kind: e.isDirectory() ? ("folder" as const) : /\.md$/i.test(e.name) ? ("note" as const) : ("file" as const),
+      }))
       .sort((x, y) => x.name.localeCompare(y.name));
     const all = new Set(
       this.d.index
@@ -381,10 +430,19 @@ export class ArchivesService {
         const folder = t.replace(/\/+$/, "");
         return archiveSegments(folder) ? this.isDir(folder) : this.d.index.entry(folder)?.type === "dir";
       }
-      return all.has(t) || all.has(`${t}.md`) || resolveFolderLink(`${t}/`, (p) => all.has(p)) !== null || [...all].some((p) => path.basename(p, path.extname(p)) === t);
+      return (
+        all.has(t) ||
+        all.has(`${t}.md`) ||
+        resolveFolderLink(`${t}/`, (p) => all.has(p)) !== null ||
+        [...all].some((p) => path.basename(p, path.extname(p)) === t)
+      );
     };
     const outgoing = parseWikiLinks(a.body).map((l) => ({ target: l.target, exists: exists(l.target) }));
-    const descendants = new Set([`${dir}/${INDEX}`, ...files.filter((f) => f.kind !== "folder").map((f) => f.path), ...[...all].filter((p) => p.startsWith(`${dir}/`))]);
+    const descendants = new Set([
+      `${dir}/${INDEX}`,
+      ...files.filter((f) => f.kind !== "folder").map((f) => f.path),
+      ...[...all].filter((p) => p.startsWith(`${dir}/`)),
+    ]);
     const notes = [...descendants].filter((p) => /\.md$/i.test(p));
     const assets = [...descendants].filter((p) => !/\.md$/i.test(p));
     const backlinks = this.d.index.backlinksTo(notes, assets).filter((b) => !b.path.startsWith(`${dir}/`));
@@ -402,12 +460,22 @@ export class ArchivesService {
       if (!def) throw errors.invalidInput(`「${key}」不是该类型的字段`);
       const problem = fieldValueProblem(def, value);
       if (problem) throw errors.invalidInput(problem);
-      changes[key] = value === undefined || value === null || value === "" ? undefined : def.type === "number" ? Number(value) : String(value);
+      changes[key] =
+        value === undefined || value === null || value === ""
+          ? undefined
+          : def.type === "number"
+            ? Number(value)
+            : String(value);
     }
     return changes;
   }
 
-  async create(input: { type: string; name: string; fields?: FieldInput | undefined; body?: string | undefined }): Promise<ArchiveDto> {
+  async create(input: {
+    type: string;
+    name: string;
+    fields?: FieldInput | undefined;
+    body?: string | undefined;
+  }): Promise<ArchiveDto> {
     const typeDir = this.typeDir(input.type);
     const defs = this.defsOf(typeDir);
     const changes = this.fieldChanges(defs, input.fields ?? {});
@@ -428,7 +496,14 @@ export class ArchivesService {
    * 条件写 index.md（字段与已有值合并，removeKeys 删除未定义字段），然后按需移动文件夹改名。
    * 改名失败时字段的修改保留，错误里说明改名没有成功。
    */
-  async update(input: { path: string; expectedVersion?: string | undefined; fields?: FieldInput | undefined; body?: string | undefined; name?: string | undefined; removeKeys?: string[] | undefined }): Promise<ArchiveDto> {
+  async update(input: {
+    path: string;
+    expectedVersion?: string | undefined;
+    fields?: FieldInput | undefined;
+    body?: string | undefined;
+    name?: string | undefined;
+    removeKeys?: string[] | undefined;
+  }): Promise<ArchiveDto> {
     const { dir, type } = this.archiveDir(input.path);
     const defs = this.defsOf(type);
     const idx = `${dir}/${INDEX}`;
@@ -449,7 +524,9 @@ export class ArchivesService {
       }
       if (input.body !== undefined) text = replaceBody(text, input.body);
       if (text !== (cur?.text ?? "")) {
-        await this.d.files.write(idx, Buffer.from(text), { expectedVersion: input.expectedVersion ?? cur?.version ?? null });
+        await this.d.files.write(idx, Buffer.from(text), {
+          expectedVersion: input.expectedVersion ?? cur?.version ?? null,
+        });
         await this.d.notes.ensureId(idx);
         this.touch([idx]);
       }
@@ -459,7 +536,10 @@ export class ArchivesService {
       const wanted = sanitizeTitle(input.name, "");
       if (!wanted) throw errors.invalidInput("名称必填");
       if (wanted !== path.basename(dir)) {
-        const target = wanted.toLowerCase() === path.basename(dir).toLowerCase() ? wanted : this.uniqueName(type, input.name, path.basename(dir));
+        const target =
+          wanted.toLowerCase() === path.basename(dir).toLowerCase()
+            ? wanted
+            : this.uniqueName(type, input.name, path.basename(dir));
         try {
           await this.d.notes.rename(dir, target);
           finalDir = `${type}/${target}`;
@@ -496,11 +576,22 @@ export class ArchivesService {
     const { dir: root } = this.archiveDir(input.path);
     const { dir, name } = input;
     const parts = archiveSegments(dir);
-    if (!parts || dir.endsWith("/") || (dir !== root && !dir.startsWith(root + "/")) || parts.some((part) => validateName(part) || part !== part.trim()) || !this.isDir(dir)) {
+    if (
+      !parts ||
+      dir.endsWith("/") ||
+      (dir !== root && !dir.startsWith(root + "/")) ||
+      parts.some((part) => validateName(part) || part !== part.trim()) ||
+      !this.isDir(dir)
+    ) {
       throw errors.invalidInput("请选择当前档案内的有效目录");
     }
     const rel = dir + "/" + name;
-    if (validateName(name) || name.trim() !== name || !archiveSegments(rel) || (dir === root && name.toLowerCase() === INDEX)) {
+    if (
+      validateName(name) ||
+      name.trim() !== name ||
+      !archiveSegments(rel) ||
+      (dir === root && name.toLowerCase() === INDEX)
+    ) {
       throw errors.invalidInput("请输入有效文件名，不能使用隐藏名称或档案正文文件名");
     }
     if (this.nameTaken(dir, name)) throw errors.invalidInput("当前目录已有同名文件或文件夹");
@@ -531,7 +622,11 @@ export class ArchivesService {
       return await this.deleteDir(this.archiveDir(input).dir, options);
     } catch (error) {
       if (isHuhuError(error) && (error.code === "VERSION_CONFLICT" || error.code === "NOT_FOUND")) {
-        throw new HuhuError(error.code, "档案已变化，请关闭对话框并重新确认删除", error.details ? { details: error.details } : {});
+        throw new HuhuError(
+          error.code,
+          "档案已变化，请关闭对话框并重新确认删除",
+          error.details ? { details: error.details } : {},
+        );
       }
       throw error;
     }

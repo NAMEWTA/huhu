@@ -34,7 +34,9 @@ function pressure() {
         ?.split("\n")
         .flatMap((line) => {
           const fields = line.trim().split(/\s+/);
-          return fields[2]?.startsWith("loop") ? [] : [{ device: fields[2], inFlight: Number(fields[11]), weightedIoMs: Number(fields[13]) }];
+          return fields[2]?.startsWith("loop")
+            ? []
+            : [{ device: fields[2], inFlight: Number(fields[11]), weightedIoMs: Number(fields[13]) }];
         }) ?? null,
   };
 }
@@ -88,16 +90,21 @@ export function observeScale(page: Page, elapsed: () => number) {
       let frame = 0;
       function tick() {
         const tree = document.querySelector('[data-testid="notes-resource-tree"] file-tree-container')?.shadowRoot;
-        if (visible.module === null && document.querySelector('[data-testid="notes-module"]')?.getClientRects().length) visible.module = performance.now();
-        if (visible.folder === null && tree?.querySelector(`[data-item-path="${folder}/"]`)?.getClientRects().length) visible.folder = performance.now();
-        if (tree?.querySelector(`[data-item-path="${target}"]`)?.getClientRects().length) visible.target = performance.now();
+        if (visible.module === null && document.querySelector('[data-testid="notes-module"]')?.getClientRects().length)
+          visible.module = performance.now();
+        if (visible.folder === null && tree?.querySelector(`[data-item-path="${folder}/"]`)?.getClientRects().length)
+          visible.folder = performance.now();
+        if (tree?.querySelector(`[data-item-path="${target}"]`)?.getClientRects().length)
+          visible.target = performance.now();
         else frame = requestAnimationFrame(tick);
       }
       frame = requestAnimationFrame(tick);
       const clicks: { type: string; path: string | null; atMs: number }[] = [];
       function capture(event: Event) {
         if (!event.isTrusted) return;
-        const row = event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.itemPath);
+        const row = event
+          .composedPath()
+          .find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.itemPath);
         clicks.push({ type: event.type, path: row?.dataset.itemPath ?? null, atMs: performance.now() });
       }
       document.addEventListener("pointerdown", capture, true);
@@ -106,7 +113,8 @@ export function observeScale(page: Page, elapsed: () => number) {
       const observers: PerformanceObserver[] = [];
       for (const type of ["longtask", "long-animation-frame", "interaction-contentful-paint"]) {
         entries[type] = null;
-        if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes(type)) continue;
+        if (typeof PerformanceObserver === "undefined" || !PerformanceObserver.supportedEntryTypes?.includes(type))
+          continue;
         const values: { startMs: number; durationMs: number }[] = [];
         entries[type] = values;
         const observer = new PerformanceObserver((batch) => {
@@ -142,13 +150,22 @@ export function observeScale(page: Page, elapsed: () => number) {
       await handle?.dispose().catch(() => {});
       await Promise.allSettled(
         [...requests].map(async ([request, rpc]) => {
-          if (typeof rpc.status === "number" && rpc.endMs !== null) rpc.responseBytes = (await request.sizes()).responseBodySize;
+          if (typeof rpc.status === "number" && rpc.endMs !== null)
+            rpc.responseBytes = (await request.sizes()).responseBodySize;
         }),
       );
       const calls = [...requests.values()];
       const counts = Object.fromEntries(watched.map((cap) => [cap, calls.filter((r) => r.capability === cap).length]));
-      const firstList = (dir: string) => calls.find((call) => call.capability === "vault.list" && call.dir === dir) ?? null;
-      return { root: firstList(""), child: firstList(folder), calls, counts, system, rendererNavigationClock: browser ?? null };
+      const firstList = (dir: string) =>
+        calls.find((call) => call.capability === "vault.list" && call.dir === dir) ?? null;
+      return {
+        root: firstList(""),
+        child: firstList(folder),
+        calls,
+        counts,
+        system,
+        rendererNavigationClock: browser ?? null,
+      };
     },
   };
 }

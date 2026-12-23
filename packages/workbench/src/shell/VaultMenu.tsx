@@ -5,7 +5,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { host, type VaultHostState } from "../settings/host.js";
 
 /** The title bar opens the current vault's recent entries and host actions. */
-export function VaultMenu({ vaultName, onSwitch }: { vaultName: string; onSwitch(target?: { path: string; name: string }): void }) {
+export function VaultMenu({
+  vaultName,
+  onSwitch,
+}: {
+  vaultName: string;
+  onSwitch(target?: { path: string; name: string }): void;
+}) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<VaultHostState | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -96,7 +102,17 @@ export function VaultMenu({ vaultName, onSwitch }: { vaultName: string; onSwitch
               run: () => onSwitch({ path, name }),
             })),
           },
-          ...(desktop?.pickOpenPath ? [{ id: "open-other", label: "打开其他资料库…", icon: FolderOpen, testId: "vault-open-other", run: () => void pickOther() }] : []),
+          ...(desktop?.pickOpenPath
+            ? [
+                {
+                  id: "open-other",
+                  label: "打开其他资料库…",
+                  icon: FolderOpen,
+                  testId: "vault-open-other",
+                  run: () => void pickOther(),
+                },
+              ]
+            : []),
           { id: "close", label: "关闭资料库", icon: LogOut, testId: "vault-close", run: () => onSwitch() },
         ]}
       />

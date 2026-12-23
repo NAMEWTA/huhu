@@ -2,12 +2,20 @@ import { createHash } from "node:crypto";
 import { cpus, platform, release, totalmem } from "node:os";
 import { describe, expect, test } from "vitest";
 import { SearchIndex } from "../src/index/search.js";
-import { ANSWER_PROTOCOL, eligibleSources, QUESTIONS, revisionKey, SOURCES, type Question } from "./fixtures/knowledge-benchmark.js";
+import {
+  ANSWER_PROTOCOL,
+  eligibleSources,
+  QUESTIONS,
+  revisionKey,
+  SOURCES,
+  type Question,
+} from "./fixtures/knowledge-benchmark.js";
 import baseline from "./fixtures/knowledge-bm25-baseline.json";
 
 const LIMIT = baseline.limit;
 const REPEATS = 30;
-const percentile = (samples: readonly number[], fraction: number) => [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * fraction) - 1];
+const percentile = (samples: readonly number[], fraction: number) =>
+  [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * fraction) - 1];
 
 function openBaseline(question: Question, distractors: number) {
   const documents = eligibleSources(question);
@@ -28,7 +36,9 @@ function openBaseline(question: Question, distractors: number) {
 describe("frozen knowledge BM25 baseline", () => {
   test("freezes answers, reference sets, and original FTS5 rankings at small and expanded scale", () => {
     expect(new Set(SOURCES.map(revisionKey)).size).toBe(SOURCES.length);
-    const fixturesDigest = createHash("sha256").update(JSON.stringify({ SOURCES, QUESTIONS, ANSWER_PROTOCOL })).digest("hex");
+    const fixturesDigest = createHash("sha256")
+      .update(JSON.stringify({ SOURCES, QUESTIONS, ANSWER_PROTOCOL }))
+      .digest("hex");
     expect(fixturesDigest).toBe(baseline.fixturesDigest);
     const runs = [0, 10_000].map((distractors) => {
       const cold: number[] = [];
@@ -78,7 +88,9 @@ describe("frozen knowledge BM25 baseline", () => {
         const values = results.flatMap((row) => (row[metric] === null ? [] : [row[metric]]));
         return values.reduce((sum, value) => sum + value, 0) / values.length;
       };
-      expect(Object.fromEntries(results.map(({ id, hits }) => [id, hits.map(({ ref }) => ref)]))).toEqual(baseline.rankedRefs);
+      expect(Object.fromEntries(results.map(({ id, hits }) => [id, hits.map(({ ref }) => ref)]))).toEqual(
+        baseline.rankedRefs,
+      );
       const ms = (samples: number[]) => ({ p50: percentile(samples, 0.5), p95: percentile(samples, 0.95) });
       return {
         documents,
@@ -105,7 +117,14 @@ describe("frozen knowledge BM25 baseline", () => {
       JSON.stringify({
         fixturesDigest,
         model: ANSWER_PROTOCOL.model,
-        machine: { os: platform(), kernel: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), node: process.version },
+        machine: {
+          os: platform(),
+          kernel: release(),
+          cpu: cpus()[0]?.model,
+          logicalCpus: cpus().length,
+          memoryBytes: totalmem(),
+          node: process.version,
+        },
         limit: LIMIT,
         repeats: REPEATS,
         runs,

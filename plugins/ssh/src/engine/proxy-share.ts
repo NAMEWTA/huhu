@@ -41,7 +41,12 @@ export function privateRemoteListeners(output: string, port: number): boolean {
   );
 }
 
-function collect(channel: ClientChannel, signal: AbortSignal, done: (error: Error | undefined, data?: string) => void, headersOnly = false): void {
+function collect(
+  channel: ClientChannel,
+  signal: AbortSignal,
+  done: (error: Error | undefined, data?: string) => void,
+  headersOnly = false,
+): void {
   let data = Buffer.alloc(0);
   let settled = false;
   function finish(failure: Error | undefined) {
@@ -64,12 +69,18 @@ function collect(channel: ClientChannel, signal: AbortSignal, done: (error: Erro
       finish(error("远端代理验证响应超限"));
     }
   });
-  channel.once("close", (code: number | undefined) => finish(!headersOnly && code !== 0 ? error("无法确认远端监听仅绑定回环地址") : undefined));
+  channel.once("close", (code: number | undefined) =>
+    finish(!headersOnly && code !== 0 ? error("无法确认远端监听仅绑定回环地址") : undefined),
+  );
   if (signal.aborted) abort();
   else signal.addEventListener("abort", abort, { once: true });
 }
 
-function useChannel(signal: AbortSignal, open: (receive: (err: Error | undefined, channel: ClientChannel) => void) => void, headersOnly = false): Promise<string> {
+function useChannel(
+  signal: AbortSignal,
+  open: (receive: (err: Error | undefined, channel: ClientChannel) => void) => void,
+  headersOnly = false,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const deadline = limit(signal);
     const abort = () => reject(error("等待 SSH 代理验证超时"));
@@ -79,7 +90,8 @@ function useChannel(signal: AbortSignal, open: (receive: (err: Error | undefined
       deadline.removeEventListener("abort", abort);
       if (failure) return reject(error("远端代理验证所需的 SSH 通道不可用"));
       collect(channel, deadline, (err, data) => (err ? reject(err) : resolve(data!)), headersOnly);
-      if (headersOnly && !deadline.aborted) channel.write(`CONNECT ${testTarget} HTTP/1.1\r\nHost: ${testTarget}\r\n\r\n`);
+      if (headersOnly && !deadline.aborted)
+        channel.write(`CONNECT ${testTarget} HTTP/1.1\r\nHost: ${testTarget}\r\n\r\n`);
     });
   });
 }
@@ -133,7 +145,9 @@ export class SshProxyShare {
         client.once("close", lost);
         this.run = { listener, client, off: () => client.off("close", lost) };
         await listener.open(operation);
-        const output = await useChannel(operation, (receive) => client.exec(`ss -H -ltn 'sport = :${config.remotePort}'`, receive));
+        const output = await useChannel(operation, (receive) =>
+          client.exec(`ss -H -ltn 'sport = :${config.remotePort}'`, receive),
+        );
         if (!privateRemoteListeners(output, config.remotePort)) throw error("远端代理监听未确认只绑定 IPv4 回环地址");
         operation.throwIfAborted();
         listener.enable();
@@ -144,7 +158,10 @@ export class SshProxyShare {
         } catch {
           return (this.view = { state: "stop-failed", config, message: "代理分享未启动，远端端口释放仍待确认" });
         }
-        return (this.view = { state: "failed", message: reason instanceof HuhuError ? reason.message : "无法开启代理分享" });
+        return (this.view = {
+          state: "failed",
+          message: reason instanceof HuhuError ? reason.message : "无法开启代理分享",
+        });
       }
     });
   }
@@ -156,11 +173,21 @@ export class SshProxyShare {
       this.view = { state: "running", config };
       try {
         const { client } = this.run;
-        const reply = await useChannel(AbortSignal.any([signal, this.lifetime.signal]), (receive) => client.forwardOut(FORWARD_BIND, 0, FORWARD_BIND, config.remotePort, receive), true);
-        if (!reply.includes("\r\n\r\n") || !/^HTTP\/1\.[01] 200(?:[ \r]|$)/u.test(reply)) throw error("本机代理拒绝 CONNECT 或要求认证");
+        const reply = await useChannel(
+          AbortSignal.any([signal, this.lifetime.signal]),
+          (receive) => client.forwardOut(FORWARD_BIND, 0, FORWARD_BIND, config.remotePort, receive),
+          true,
+        );
+        if (!reply.includes("\r\n\r\n") || !/^HTTP\/1\.[01] 200(?:[ \r]|$)/u.test(reply))
+          throw error("本机代理拒绝 CONNECT 或要求认证");
         return (this.view = { state: "running", config, tested: "accepted" });
       } catch (reason) {
-        return (this.view = { state: "running", config, tested: "failed", message: reason instanceof HuhuError ? reason.message : "代理测试失败" });
+        return (this.view = {
+          state: "running",
+          config,
+          tested: "failed",
+          message: reason instanceof HuhuError ? reason.message : "代理测试失败",
+        });
       }
     });
   }
@@ -173,7 +200,11 @@ export class SshProxyShare {
         await this.close(false);
         return (this.view = { state: "stopped" });
       } catch {
-        return (this.view = { state: "stop-failed", ...(config && { config }), message: "未确认远端已释放端口，可再次停止" });
+        return (this.view = {
+          state: "stop-failed",
+          ...(config && { config }),
+          message: "未确认远端已释放端口，可再次停止",
+        });
       }
     });
   }
@@ -210,7 +241,15 @@ export const sshProxyShareDescriptors = {
     input: z.strictObject({ port: ForwardPort }),
     output: z.strictObject({ available: z.boolean() }),
   }),
-  proxyShareStatus: defineCapabilityDescriptor({ ...common, name: "ssh.proxyShare.status", title: "读取辅助代理分享状态", description: "查看正在使用的分享、远端端口及测试结果。", scope: "read", input: empty, output: ProxyShareStatus }),
+  proxyShareStatus: defineCapabilityDescriptor({
+    ...common,
+    name: "ssh.proxyShare.status",
+    title: "读取辅助代理分享状态",
+    description: "查看正在使用的分享、远端端口及测试结果。",
+    scope: "read",
+    input: empty,
+    output: ProxyShareStatus,
+  }),
   proxyShareStart: defineCapabilityDescriptor({
     ...common,
     name: "ssh.proxyShare.start",
@@ -220,8 +259,24 @@ export const sshProxyShareDescriptors = {
     input: ProxyShareConfig,
     output: ProxyShareStatus,
   }),
-  proxyShareTest: defineCapabilityDescriptor({ ...common, name: "ssh.proxyShare.test", title: "测试辅助代理分享", description: "从远端回环测试本机代理的 CONNECT 答复。", scope: "execute", input: empty, output: ProxyShareStatus }),
-  proxyShareStop: defineCapabilityDescriptor({ ...common, name: "ssh.proxyShare.stop", title: "停止辅助代理分享", description: "关闭隧道并确认远端端口释放。", scope: "execute", input: empty, output: ProxyShareStatus }),
+  proxyShareTest: defineCapabilityDescriptor({
+    ...common,
+    name: "ssh.proxyShare.test",
+    title: "测试辅助代理分享",
+    description: "从远端回环测试本机代理的 CONNECT 答复。",
+    scope: "execute",
+    input: empty,
+    output: ProxyShareStatus,
+  }),
+  proxyShareStop: defineCapabilityDescriptor({
+    ...common,
+    name: "ssh.proxyShare.stop",
+    title: "停止辅助代理分享",
+    description: "关闭隧道并确认远端端口释放。",
+    scope: "execute",
+    input: empty,
+    output: ProxyShareStatus,
+  }),
 };
 
 export function registerSshProxyShare(api: HuhuApi, manager: SshManager): SshProxyShare {

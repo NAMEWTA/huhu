@@ -6,14 +6,30 @@ import type { Space } from "../shared/space.js";
 import type { Worktree, WorktreeListing, WorktreeLocation } from "../engine/project-worktrees.js";
 
 export function useProjectWorktrees(space: Space | null | undefined, remote: boolean, enabled: boolean) {
-  return useCapability<WorktreeListing>(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", { spaceId: space?.id, spaceRevision: space?.revision }, { enabled: !!space && enabled });
+  return useCapability<WorktreeListing>(
+    remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list",
+    { spaceId: space?.id, spaceRevision: space?.revision },
+    { enabled: !!space && enabled },
+  );
 }
 
 export function worktreeLabel(worktree: Worktree) {
   return worktree.branch ?? (worktree.head ? `分离 HEAD · ${worktree.head.slice(0, 7)}` : "分离 HEAD");
 }
 
-export function CheckoutLaunch({ worktree, compact, disabled, unavailable, onLaunch }: { worktree: Worktree; compact: boolean; disabled: boolean; unavailable?: boolean | undefined; onLaunch(trigger: HTMLButtonElement): void }) {
+export function CheckoutLaunch({
+  worktree,
+  compact,
+  disabled,
+  unavailable,
+  onLaunch,
+}: {
+  worktree: Worktree;
+  compact: boolean;
+  disabled: boolean;
+  unavailable?: boolean | undefined;
+  onLaunch(trigger: HTMLButtonElement): void;
+}) {
   const label = worktreeLabel(worktree);
   const action = (
     <Button icon={Plus} disabled={disabled || unavailable} onClick={(event) => onLaunch(event.currentTarget)}>
@@ -29,12 +45,20 @@ export function CheckoutLaunch({ worktree, compact, disabled, unavailable, onLau
     </div>
   ) : (
     <div className="homecli-workspace-empty">
-      <EmptyState icon={FolderOpen} title={unavailable ? "工作树目录待核对" : "这个工作树还没有活跃会话"} hint={`${label} · ${worktree.root}`} action={action} />
+      <EmptyState
+        icon={FolderOpen}
+        title={unavailable ? "工作树目录待核对" : "这个工作树还没有活跃会话"}
+        hint={`${label} · ${worktree.root}`}
+        action={action}
+      />
     </div>
   );
 }
 
-export function worktreeForDirectory<T extends { root: string }>(worktrees: readonly T[], directory: string | undefined) {
+export function worktreeForDirectory<T extends { root: string }>(
+  worktrees: readonly T[],
+  directory: string | undefined,
+) {
   if (!directory) return undefined;
   const pathKey = (value: string) => {
     const normalized = value.replaceAll("\\", "/").replace(/\/+$/u, "");
@@ -44,7 +68,8 @@ export function worktreeForDirectory<T extends { root: string }>(worktrees: read
   let selected: T | undefined;
   for (const worktree of worktrees) {
     const root = pathKey(worktree.root);
-    if ((cwd === root || cwd.startsWith(root + "/")) && (!selected || worktree.root.length > selected.root.length)) selected = worktree;
+    if ((cwd === root || cwd.startsWith(root + "/")) && (!selected || worktree.root.length > selected.root.length))
+      selected = worktree;
   }
   return selected;
 }
@@ -117,8 +142,16 @@ export function WorkspaceWorktrees({
         { write: true },
       );
       qc.setQueryData<WorktreeListing>(
-        queryKey(engine.vaultId, remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", source),
-        (previous) => previous && { ...previous, worktrees: [...previous.worktrees.filter(({ root }) => root !== location.worktree.root), location.worktree] },
+        queryKey(
+          engine.vaultId,
+          remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list",
+          source,
+        ),
+        (previous) =>
+          previous && {
+            ...previous,
+            worktrees: [...previous.worktrees.filter(({ root }) => root !== location.worktree.root), location.worktree],
+          },
       );
       void list.refetch();
       onOpen(location);
@@ -155,7 +188,12 @@ export function WorkspaceWorktrees({
           </Field>
           {remote ? (
             <Field label="目标绝对目录">
-              <input aria-label="目标绝对目录" value={destination} required onChange={(e) => setDestination(e.currentTarget.value)} />
+              <input
+                aria-label="目标绝对目录"
+                value={destination}
+                required
+                onChange={(e) => setDestination(e.currentTarget.value)}
+              />
             </Field>
           ) : (
             <div className="row">
@@ -189,7 +227,13 @@ export function WorkspaceWorktrees({
               disabled={!connected || busy || tree.availability !== "available"}
               onClick={() =>
                 void perform(async () => {
-                  onOpen(await engine.call<WorktreeLocation>(`${cap}.open`, { ...source, root: tree.root }, { write: !remote }));
+                  onOpen(
+                    await engine.call<WorktreeLocation>(
+                      `${cap}.open`,
+                      { ...source, root: tree.root },
+                      { write: !remote },
+                    ),
+                  );
                 })
               }
             >
@@ -232,7 +276,11 @@ export function WorkspaceWorktrees({
                     disabled={busy || (needsAck && !ack) || (!remote && removal.dirty.length > 0)}
                     onClick={() =>
                       void perform(async () => {
-                        await engine.call(`${cap}.remove`, { ...source, root: removal.root, revision: removal.revision }, { write: true });
+                        await engine.call(
+                          `${cap}.remove`,
+                          { ...source, root: removal.root, revision: removal.revision },
+                          { write: true },
+                        );
                         onRemoved(removal.root);
                         closeRemoval();
                         await list.refetch();

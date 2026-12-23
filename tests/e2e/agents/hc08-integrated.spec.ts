@@ -12,7 +12,13 @@ import type { Space } from "../../../plugins/homecli/src/shared/space.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { isolatedCore, localCoreRelay } from "../../../scripts/homecli-isolated-core.mjs";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import {
+  candidateEnvironment,
+  candidateHostHc,
+  candidatePackage,
+  confirmCandidate,
+  disposeCandidate,
+} from "../helpers/candidate-package.js";
 import { electronEnvironment, rmTree, stopVaultCore, testEnv } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
@@ -68,7 +74,11 @@ const test = base.extend<{ dual: DualCore }>({
       async function openDesktop() {
         desktop = await electron.launch({
           ...(artifact ? { executablePath: (await candidatePackage()).executablePath } : {}),
-          args: [...(artifact ? [] : [path.resolve(import.meta.dirname, "../../../apps/desktop")]), "--no-sandbox", `--user-data-dir=${path.join(directory, "desktop")}`],
+          args: [
+            ...(artifact ? [] : [path.resolve(import.meta.dirname, "../../../apps/desktop")]),
+            "--no-sandbox",
+            `--user-data-dir=${path.join(directory, "desktop")}`,
+          ],
           env,
         });
         const page = await desktop.firstWindow();
@@ -83,7 +93,10 @@ const test = base.extend<{ dual: DualCore }>({
         interactive: false,
         target: { kind: "via", name: machineName, command: remote.via(relay.endpoint), session: remote.session },
       });
-      const connectedMachine = async () => (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines.find(({ name }) => name === machineName);
+      const connectedMachine = async () =>
+        (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines.find(
+          ({ name }) => name === machineName,
+        );
       await expect.poll(async () => (await connectedMachine())?.state).toBe("connected");
       const machine = await connectedMachine();
       if (!machine) throw new Error("隔离目标机未出现在机器列表");
@@ -121,7 +134,15 @@ async function identities(core: Core) {
     const { terminals } = await client.call<{ terminals: Terminal[] }>("terminal.list", { all: true }, signal);
     return terminals
       .filter(({ address }) => !address.includes("/"))
-      .map(({ address, name, pid, created_ms, cwd, state, exit_code }) => ({ address, name, pid, created_ms, cwd, state, exit_code }))
+      .map(({ address, name, pid, created_ms, cwd, state, exit_code }) => ({
+        address,
+        name,
+        pid,
+        created_ms,
+        cwd,
+        state,
+        exit_code,
+      }))
       .sort((a, b) => a.address.localeCompare(b.address));
   } finally {
     client.close();
@@ -171,7 +192,9 @@ test("hc08 A1 A12 双机同路径建空 Space，并发越过八色后重开保�
   const sidebar = await openWorkbench(page);
   const selected = created.at(-1)!;
   await spaceRow(page, selected).click();
-  await expect(sidebar.getByRole("region", { name: machineName, exact: true }).locator(`[data-space-id="${selected.id}"]`)).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    sidebar.getByRole("region", { name: machineName, exact: true }).locator(`[data-space-id="${selected.id}"]`),
+  ).toHaveAttribute("aria-pressed", "true");
   const mark = (row: ReturnType<typeof spaceRow>) => row.locator("[data-color-slot]");
   const beforeMark = await mark(spaceRow(page, selected)).getAttribute("style");
   expect(beforeMark).toContain("--space-light");
@@ -184,7 +207,10 @@ test("hc08 A1 A12 双机同路径建空 Space，并发越过八色后重开保�
     await expect(mark(spaceRow(page, space))).toHaveAttribute("data-color-slot", String(space.colorSlot));
   }
   await expect(mark(spaceRow(page, selected))).toHaveAttribute("style", beforeMark!);
-  const saved = [...(await desktopCall<Space[]>(page, "homecli.workspaces.local.list")), ...(await desktopCall<Space[]>(page, "homecli.workspaces.list"))];
+  const saved = [
+    ...(await desktopCall<Space[]>(page, "homecli.workspaces.local.list")),
+    ...(await desktopCall<Space[]>(page, "homecli.workspaces.list")),
+  ];
   for (const { id, machineId, root, colorSlot, name } of created) {
     expect(saved.find((space) => space.id === id)).toMatchObject({ id, machineId, root, colorSlot, name });
   }
@@ -198,22 +224,47 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
   mkdirSync(project);
   mkdirSync(external);
   execFileSync("git", ["init", "-b", "main"], { cwd: project });
-  execFileSync("git", ["-c", "user.name=hc08", "-c", "user.email=hc08@example.test", "commit", "--allow-empty", "-m", "initial"], { cwd: project });
+  execFileSync(
+    "git",
+    ["-c", "user.name=hc08", "-c", "user.email=hc08@example.test", "commit", "--allow-empty", "-m", "initial"],
+    { cwd: project },
+  );
   writeFileSync(path.join(project, "scope.txt"), "来自项目检出");
   writeFileSync(path.join(external, "scope.txt"), "来自实际终端目录");
   const name = "hc08-outside";
   const hiddenName = "hc08-other-vault";
   const space = await saveRemote(page, machine.id, "远端项目", project);
   await remote.json("run", "--bg", "--no-parent", "--name", name, "--cwd", external, "--", "/bin/sh", "-i");
-  await remote.json("run", "--bg", "--no-parent", "--name", hiddenName, "--label", "huhu.vault=hc08-separate-vault", "--cwd", external, "--", "/bin/sh", "-i");
+  await remote.json(
+    "run",
+    "--bg",
+    "--no-parent",
+    "--name",
+    hiddenName,
+    "--label",
+    "huhu.vault=hc08-separate-vault",
+    "--cwd",
+    external,
+    "--",
+    "/bin/sh",
+    "-i",
+  );
   const before = await identities(remote);
   const externalShell = before.find((record) => record.name === name);
-  expect(externalShell).toMatchObject({ cwd: external, pid: expect.any(Number), created_ms: expect.any(Number), state: "live" });
+  expect(externalShell).toMatchObject({
+    cwd: external,
+    pid: expect.any(Number),
+    created_ms: expect.any(Number),
+    state: "live",
+  });
   expect(before.find((record) => record.name === hiddenName)).toMatchObject({ cwd: external, state: "live" });
   const address = `${machineName}/${externalShell!.address}`;
 
   const sidebar = await openWorkbench(page);
-  await sidebar.getByRole("region", { name: machineName, exact: true }).getByRole("button", { name: "未归类 · 1", exact: true }).click();
+  await sidebar
+    .getByRole("region", { name: machineName, exact: true })
+    .getByRole("button", { name: "未归类 · 1", exact: true })
+    .click();
   const inbox = page.getByRole("region", { name: `${machineName} / 未归类`, exact: true });
   await expect(inbox.getByRole("heading", { name: `${external} 1 个会话`, exact: true })).toBeVisible();
   await inbox.getByRole("button", { name: new RegExp(name) }).click();
@@ -263,12 +314,28 @@ test("hc08 A4 保存远端同目录后重试原回执，自然退出只收起未
   mkdirSync(temporaryRoot);
   const gates = ["hc08-pinned-one", "hc08-pinned-two", "hc08-temp"].map((name) => path.join(directory, name));
   for (const [index, gate] of gates.entries()) {
-    await remote.json("run", "--bg", "--no-parent", "--name", path.basename(gate), "--cwd", index < 2 ? savedRoot : temporaryRoot, "--", "/bin/sh", "-c", 'while [ ! -f "$1" ]; do sleep 0.1; done', "sh", gate);
+    await remote.json(
+      "run",
+      "--bg",
+      "--no-parent",
+      "--name",
+      path.basename(gate),
+      "--cwd",
+      index < 2 ? savedRoot : temporaryRoot,
+      "--",
+      "/bin/sh",
+      "-c",
+      'while [ ! -f "$1" ]; do sleep 0.1; done',
+      "sh",
+      gate,
+    );
   }
   const original = await identities(remote);
   expect(original).toHaveLength(3);
   const sidebar = await openWorkbench(page);
-  const inboxButton = sidebar.getByRole("region", { name: machineName, exact: true }).getByRole("button", { name: /未归类/ });
+  const inboxButton = sidebar
+    .getByRole("region", { name: machineName, exact: true })
+    .getByRole("button", { name: /未归类/ });
   await expect(inboxButton).toHaveText("未归类 · 3");
   await inboxButton.click();
   const inbox = page.getByRole("region", { name: `${machineName} / 未归类`, exact: true });
@@ -280,7 +347,12 @@ test("hc08 A4 保存远端同目录后重试原回执，自然退出只收起未
   const dialog = page.getByRole("dialog", { name: "保存为常用 Space", exact: true });
   const name = "常用远端目录";
   await dialog.getByLabel("工作空间名称").fill(name);
-  const saveRequest = page.waitForRequest((request) => request.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.workspaces.saveDiscovered");
+  const saveRequest = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/v1/call") &&
+      request.method() === "POST" &&
+      request.postDataJSON()?.capability === "homecli.workspaces.saveDiscovered",
+  );
   await dialog.getByRole("button", { name: "保存并打开", exact: true }).click();
   const { input } = (await saveRequest).postDataJSON() as { input: unknown };
   await expect(dialog).toBeHidden();
@@ -292,7 +364,9 @@ test("hc08 A4 保存远端同目录后重试原回执，自然退出只收起未
 
   for (const gate of gates.slice(0, 2)) writeFileSync(gate, "exit normally\n");
   await expect(terminal).toContainText("终端已结束");
-  await expect.poll(async () => (await identities(remote)).filter(({ cwd, state }) => cwd === savedRoot && state === "finished")).toHaveLength(2);
+  await expect
+    .poll(async () => (await identities(remote)).filter(({ cwd, state }) => cwd === savedRoot && state === "finished"))
+    .toHaveLength(2);
   expect(await desktopCall<Space>(page, "homecli.workspaces.saveDiscovered", input)).toEqual(saved);
   expect(await read()).toEqual([saved]);
   await expect(spaceRow(page, saved!)).toBeVisible();
@@ -300,7 +374,9 @@ test("hc08 A4 保存远端同目录后重试原回执，自然退出只收起未
   writeFileSync(gates[2]!, "exit normally\n");
   await expect(inboxButton).toHaveCount(0);
   const exited = await identities(remote);
-  expect(exited).toMatchObject(original.map(({ address, cwd, created_ms }) => ({ address, cwd, created_ms, state: "finished", exit_code: 0 })));
+  expect(exited).toMatchObject(
+    original.map(({ address, cwd, created_ms }) => ({ address, cwd, created_ms, state: "finished", exit_code: 0 })),
+  );
   expect(await read()).toEqual([saved]);
   expect(await identities(local)).toHaveLength(0);
 });
@@ -317,7 +393,13 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   const remoteScope = { spaceId: remoteSpace.id, spaceRevision: remoteSpace.revision };
   const remoteLayout = () => desktopCall<WorkspaceView>(page, "homecli.layout.get", remoteScope);
   const localLayout = () => desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: localSpace.id });
-  await desktopCall(page, "homecli.workspaces.launch", { ...remoteScope, baseVersion: (await remoteLayout()).version, target: { kind: "tab" }, provider: "shell", id: requestId() });
+  await desktopCall(page, "homecli.workspaces.launch", {
+    ...remoteScope,
+    baseVersion: (await remoteLayout()).version,
+    target: { kind: "tab" },
+    provider: "shell",
+    id: requestId(),
+  });
   await openWorkbench(page);
   await spaceRow(page, localSpace).click();
   const workspace = page.getByRole("region", { name, exact: true });
@@ -345,7 +427,9 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   }
   const localBefore = await identities(local);
   const remoteBefore = await identities(remote);
-  expect(localBefore).toMatchObject(drafts.map(() => ({ cwd: localRoot, pid: expect.any(Number), created_ms: expect.any(Number) })));
+  expect(localBefore).toMatchObject(
+    drafts.map(() => ({ cwd: localRoot, pid: expect.any(Number), created_ms: expect.any(Number) })),
+  );
   expect(remoteBefore).toMatchObject([{ cwd: remoteRoot, pid: expect.any(Number), created_ms: expect.any(Number) }]);
   const layouts = [await localLayout(), await remoteLayout()];
 
@@ -368,7 +452,10 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await close.getByRole("button", { name: "取消", exact: true }).click();
   await expect(row).toBeFocused();
   await expect(spaceRow(page, localSpace)).toHaveAttribute("aria-pressed", "true");
-  await expect(workspace.getByRole("button", { name: "工作区工具", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(workspace.getByRole("button", { name: "工作区工具", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")))).toEqual(paneIds);
   expect([await localLayout(), await remoteLayout()]).toEqual(layouts);
 

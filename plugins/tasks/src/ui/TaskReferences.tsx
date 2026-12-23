@@ -1,5 +1,24 @@
-import { browserSessionLifetime, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient, useReferenceIndex, type ReferenceIndex } from "@huhu/workbench";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  browserSessionLifetime,
+  queryKey,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  useReferenceIndex,
+  type ReferenceIndex,
+} from "@huhu/workbench";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 const snapshot = "vault.indexSnapshot";
 // Run details can also be shown outside Tasks. Only the workbench retains a read.
@@ -26,7 +45,8 @@ export function TaskReferenceScope({ active, children }: { active: boolean; chil
   // Drop the old observers before resetting that exact query and admitting readers.
   useEffect(() => {
     if (connection === engine) return;
-    if (connection.vaultId === engine.vaultId) void qc.resetQueries({ queryKey: queryKey(engine.vaultId, snapshot), exact: true });
+    if (connection.vaultId === engine.vaultId)
+      void qc.resetQueries({ queryKey: queryKey(engine.vaultId, snapshot), exact: true });
     setConnection(engine);
   }, [connection, engine, qc]);
 
@@ -90,5 +110,9 @@ export function useTaskReferences(ready: boolean) {
     setPages(value?.pages ?? emptyPages);
   }, []);
   const search = useCallback<References["search"]>((query) => current.current?.(query) ?? [], []);
-  return { pages: enabled ? pages : emptyPages, search, subscription: enabled && <Subscribe key={epoch} publish={publish} /> };
+  return {
+    pages: enabled ? pages : emptyPages,
+    search,
+    subscription: enabled && <Subscribe key={epoch} publish={publish} />,
+  };
 }

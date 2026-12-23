@@ -22,7 +22,10 @@ input.on("line", (line) => {
     if (config().failInitialize) process.exit(1);
     reply({
       protocolVersion: config().protocolVersion ?? "2025-11-25",
-      capabilities: { tools: { listChanged: true }, ...(config().catalog && { resources: { listChanged: true }, prompts: { listChanged: true } }) },
+      capabilities: {
+        tools: { listChanged: true },
+        ...(config().catalog && { resources: { listChanged: true }, prompts: { listChanged: true } }),
+      },
       serverInfo: { name: "local-fixture", version: "1" },
     });
   } else if (request.method === "tools/list") {
@@ -36,7 +39,11 @@ input.on("line", (line) => {
         name,
         description: settings.description ?? "Echo fixture",
         inputSchema: { type: "object", properties: { value: { type: "string" } } },
-        outputSchema: { type: "object", required: ["value"], properties: { value: { type: "string", ...(settings.minLength && { minLength: settings.minLength }) } } },
+        outputSchema: {
+          type: "object",
+          required: ["value"],
+          properties: { value: { type: "string", ...(settings.minLength && { minLength: settings.minLength }) } },
+        },
         annotations: { readOnlyHint: true },
       })),
       ...(next !== undefined && { nextCursor: next }),
@@ -56,7 +63,12 @@ input.on("line", (line) => {
   } else if (request.method === "resources/list") {
     reply({ resources: [{ uri: resourceUri, name: "同名资源", mimeType: "text/plain" }] });
   } else if (request.method === "resources/templates/list") {
-    const templates = ["fixture://note/{id}", "fixture://group/{folder}/{name}{?q,format}", "fixture://overlap/{name}", "fixture://overlap/{id}"];
+    const templates = [
+      "fixture://note/{id}",
+      "fixture://group/{folder}/{name}{?q,format}",
+      "fixture://overlap/{name}",
+      "fixture://overlap/{id}",
+    ];
     reply({ resourceTemplates: templates.map((uriTemplate) => ({ uriTemplate, name: uriTemplate })) });
   } else if (request.method === "resources/read") {
     const uri = request.params.uri;
@@ -69,7 +81,10 @@ input.on("line", (line) => {
     reply({
       messages: [
         { role: "assistant", content: { type: "text", text: request.params.arguments.topic } },
-        { role: "user", content: { type: "resource", resource: { uri: resourceUri, text: config().label ?? "resource" } } },
+        {
+          role: "user",
+          content: { type: "resource", resource: { uri: resourceUri, text: config().label ?? "resource" } },
+        },
       ],
     });
   } else if (request.method === "ping") reply({});

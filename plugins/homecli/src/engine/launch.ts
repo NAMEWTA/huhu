@@ -1,11 +1,21 @@
 import { HuhuError, errors } from "@huhu/contracts";
 import path from "node:path";
-import { AGENT_CATALOG, AGY_EFFORTS, type AgentCatalogEntry, type ArgTemplate, type ConflictFlag, type OptionArgs } from "../shared/catalog.js";
+import {
+  AGENT_CATALOG,
+  AGY_EFFORTS,
+  type AgentCatalogEntry,
+  type ArgTemplate,
+  type ConflictFlag,
+  type OptionArgs,
+} from "../shared/catalog.js";
 import { entryOf, isEnabled, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/settings.js";
 import type { DetectInfo } from "./detect.js";
 import { historyProfileKey, isUuidHistoryId, nativeHistoryProfile } from "./history/scanner.js";
 
-export type HistoryLaunch = { nativeId: string; file?: string; profile?: string } & ({ mode: "resume" } | { mode: "fork"; forkId?: string });
+export type HistoryLaunch = { nativeId: string; file?: string; profile?: string } & (
+  | { mode: "resume" }
+  | { mode: "fork"; forkId?: string }
+);
 
 export interface ResolveInput {
   agentId: string;
@@ -43,7 +53,8 @@ export interface ResolvedLaunch {
 }
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const HISTORY_FLAGS = /^(?:--(?:resume|continue|conversation|session|session-id|fork|fork-session|no-session|last|remote|print|mode|help|version|list-models|teleport)(?:=|$)|-[rphv]$|--$)/;
+const HISTORY_FLAGS =
+  /^(?:--(?:resume|continue|conversation|session|session-id|fork|fork-session|no-session|last|remote|print|mode|help|version|list-models|teleport)(?:=|$)|-[rphv]$|--$)/;
 const UUID_HISTORY_FLAGS =
   /^(?:--(?:cd|directory|cwd|worktree|from-pr|bg|background|attach|resume-session-at|remote(?:-[\w-]+)?|app-server(?:-[\w-]+)?|profile(?:-file)?|config-dir|settings|setting-sources|exec|bare|no-session-persistence|name)(?:=|$)|-[CwRrphv])/;
 
@@ -51,8 +62,20 @@ function overridesUuidHistory(args: string[], provider: "claude" | "codex"): boo
   return args.some((arg, i) => {
     if (UUID_HISTORY_FLAGS.test(arg)) return true;
     if (provider !== "codex") return false;
-    const config = arg === "-c" || arg === "--config" ? args[i + 1] : arg.startsWith("--config=") ? arg.slice(9) : arg.startsWith("-c") ? arg.slice(2) : undefined;
-    return config !== undefined && !/^(?:model|model_reasoning_effort|service_tier|approval_policy|sandbox_mode|sandbox_workspace_write\.[\w_]+)=/.test(config);
+    const config =
+      arg === "-c" || arg === "--config"
+        ? args[i + 1]
+        : arg.startsWith("--config=")
+          ? arg.slice(9)
+          : arg.startsWith("-c")
+            ? arg.slice(2)
+            : undefined;
+    return (
+      config !== undefined &&
+      !/^(?:model|model_reasoning_effort|service_tier|approval_policy|sandbox_mode|sandbox_workspace_write\.[\w_]+)=/.test(
+        config,
+      )
+    );
   });
 }
 
@@ -68,11 +91,16 @@ function conflicts(args: string[], flags: ConflictFlag[]): boolean {
   return flags.some((f) => {
     if (f.match === "flag") return args.includes(f.value);
     if (f.match === "flag=") return args.some((a) => a.startsWith(f.value));
-    return args.some((a, i) => ((a === "-c" || a === "--config") && (args[i + 1] ?? "").startsWith(`${f.value}=`)) || a.startsWith(`--config=${f.value}=`));
+    return args.some(
+      (a, i) =>
+        ((a === "-c" || a === "--config") && (args[i + 1] ?? "").startsWith(`${f.value}=`)) ||
+        a.startsWith(`--config=${f.value}=`),
+    );
   });
 }
 
-const mask = (env: Record<string, string>): Record<string, string> => Object.fromEntries(Object.keys(env).map((k) => [k, "…"]));
+const mask = (env: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.keys(env).map((k) => [k, "…"]));
 
 /**
  * 把“目录 + 智能体设置 + 检测结果 + 启动选项 + 模式”合成为一条启动命令的唯一函数（纯函数）。
@@ -103,7 +131,8 @@ export function resolveAgentLaunch(
     // 以 - 开头的值会被 CLI 当作选项解析（例如 --dangerously-skip-permissions）
     if (v !== undefined && (v === "" || v.startsWith("-"))) throw errors.invalidInput(`${k} 不能为空或以 - 开头`);
   }
-  if (input.mode === "interactive" && input.prompt !== undefined && input.prompt.startsWith("-")) throw errors.invalidInput("prompt 不能以 - 开头");
+  if (input.mode === "interactive" && input.prompt !== undefined && input.prompt.startsWith("-"))
+    throw errors.invalidInput("prompt 不能以 - 开头");
   for (const [k, v] of [
     ["resume", input.resume],
     ["sessionId", input.sessionId],
@@ -115,7 +144,14 @@ export function resolveAgentLaunch(
   const enabled = input.draft ? input.draft.enabled !== false : isEnabled(ctx.settings, entry.id);
   const headless = entry.headless;
   if (input.mode === "headless" && !headless) {
-    if (preview) return { command: user.command?.trim() || entry.launch.command, argv: [], env: {}, warnings: [], unsupported: "headless" };
+    if (preview)
+      return {
+        command: user.command?.trim() || entry.launch.command,
+        argv: [],
+        env: {},
+        warnings: [],
+        unsupported: "headless",
+      };
     throw new HuhuError("HEADLESS_UNSUPPORTED", `${entry.displayName} 不支持无界面运行`);
   }
   if (!enabled && !preview) throw new HuhuError("AGENT_DISABLED", `${entry.displayName} 已停用`);
@@ -132,33 +168,57 @@ export function resolveAgentLaunch(
   const uuidProvider = entry.id === "claude" || entry.id === "codex" ? entry.id : undefined;
   const userArgs = [...(user.args ?? (history && uuidProvider ? [] : entry.fullAccessArgs)), ...(input.args ?? [])];
   const argv: string[] = [];
-  const overridesHistory = userArgs.some((arg) => HISTORY_FLAGS.test(arg) || (arg === "-c" && entry.id !== "codex")) || !!(history && uuidProvider && overridesUuidHistory(userArgs, uuidProvider));
+  const overridesHistory =
+    userArgs.some((arg) => HISTORY_FLAGS.test(arg) || (arg === "-c" && entry.id !== "codex")) ||
+    !!(history && uuidProvider && overridesUuidHistory(userArgs, uuidProvider));
   const env = { ...entry.env, ...user.env };
   if (history) {
-    if (!SAFE_ID.test(history.nativeId) || input.mode !== "interactive" || input.resume || input.prompt !== undefined) throw errors.invalidInput("历史会话启动参数无效");
+    if (!SAFE_ID.test(history.nativeId) || input.mode !== "interactive" || input.resume || input.prompt !== undefined)
+      throw errors.invalidInput("历史会话启动参数无效");
     if (overridesHistory) throw errors.invalidInput("当前智能体参数覆盖了原生历史，请在设置中移除冲突参数");
-    if (entry.id === "pi" && (!history.file || !path.isAbsolute(history.file))) throw errors.invalidInput("Pi 需要确切的历史文件");
+    if (entry.id === "pi" && (!history.file || !path.isAbsolute(history.file)))
+      throw errors.invalidInput("Pi 需要确切的历史文件");
     if (entry.id !== "pi" && !entry.interactive.resume) throw errors.invalidInput("此智能体不支持原生历史启动");
-    if (history.mode === "fork" && entry.id === "pi" && (!history.forkId || !SAFE_ID.test(history.forkId))) throw errors.invalidInput("Pi 分支标识无效");
+    if (history.mode === "fork" && entry.id === "pi" && (!history.forkId || !SAFE_ID.test(history.forkId)))
+      throw errors.invalidInput("Pi 分支标识无效");
     if (entry.id === "agy") {
       if (history.mode === "fork") throw errors.invalidInput("Antigravity CLI 不支持从历史分支");
-      if (userArgs.some((arg) => /^(?:-c|-i|--(?:add-dir|project|new-project|remote-agent|prompt-interactive|prompt|settings)(?:=|$))/u.test(arg))) throw errors.invalidInput("当前 Antigravity 参数覆盖了原生历史");
-      if (!history.profile || !path.isAbsolute(history.profile)) throw errors.invalidInput("Antigravity 历史资料目录无效");
-      if (env["ANTIGRAVITY_CLI_HOME"] && nativeHistoryProfile("agy", env) !== history.profile) throw errors.invalidInput("当前 Antigravity 设置使用了不同的原生历史资料目录");
+      if (
+        userArgs.some((arg) =>
+          /^(?:-c|-i|--(?:add-dir|project|new-project|remote-agent|prompt-interactive|prompt|settings)(?:=|$))/u.test(
+            arg,
+          ),
+        )
+      )
+        throw errors.invalidInput("当前 Antigravity 参数覆盖了原生历史");
+      if (!history.profile || !path.isAbsolute(history.profile))
+        throw errors.invalidInput("Antigravity 历史资料目录无效");
+      if (env["ANTIGRAVITY_CLI_HOME"] && nativeHistoryProfile("agy", env) !== history.profile)
+        throw errors.invalidInput("当前 Antigravity 设置使用了不同的原生历史资料目录");
       env["ANTIGRAVITY_CLI_HOME"] = history.profile;
     }
     if (uuidProvider) {
       if (!isUuidHistoryId(history.nativeId)) throw errors.invalidInput("原生历史会话 UUID 无效");
       if (!history.profile || !path.isAbsolute(history.profile)) throw errors.invalidInput("原生历史资料目录无效");
       const key = historyProfileKey(uuidProvider);
-      if (env[key] !== undefined && env[key] !== history.profile && nativeHistoryProfile(uuidProvider, env) !== history.profile) {
+      if (
+        env[key] !== undefined &&
+        env[key] !== history.profile &&
+        nativeHistoryProfile(uuidProvider, env) !== history.profile
+      ) {
         throw errors.invalidInput("当前智能体设置使用了不同的原生历史资料目录");
       }
       if ((ctx.platform ?? process.platform) === "win32") {
         for (const name of Object.keys(env)) if (name !== key && name.toUpperCase() === key) delete env[name];
       }
       env[key] = history.profile;
-      if (history.mode === "fork" && uuidProvider === "claude" && (!history.forkId || !isUuidHistoryId(history.forkId) || history.forkId.toLowerCase() === history.nativeId.toLowerCase())) {
+      if (
+        history.mode === "fork" &&
+        uuidProvider === "claude" &&
+        (!history.forkId ||
+          !isUuidHistoryId(history.forkId) ||
+          history.forkId.toLowerCase() === history.nativeId.toLowerCase())
+      ) {
         throw errors.invalidInput("Claude 分支 UUID 无效");
       }
     }
@@ -166,8 +226,10 @@ export function resolveAgentLaunch(
   const resumeId = history && entry.id !== "pi" ? history.nativeId : input.resume;
 
   // 2. 前缀子命令
-  if (input.mode === "headless" && headless) argv.push(...(resumeId && headless.resume.prefix ? headless.resume.prefix : headless.prefix));
-  else if (resumeId && entry.interactive.resume?.position === "prefix") argv.push(...fill(entry.interactive.resume.argv, { id: resumeId }));
+  if (input.mode === "headless" && headless)
+    argv.push(...(resumeId && headless.resume.prefix ? headless.resume.prefix : headless.prefix));
+  else if (resumeId && entry.interactive.resume?.position === "prefix")
+    argv.push(...fill(entry.interactive.resume.argv, { id: resumeId }));
 
   // 3. 启动选项
   const model = input.model ?? (user.model || undefined);
@@ -181,7 +243,12 @@ export function resolveAgentLaunch(
     argv.push(...fill(opt.argv, { v: value }));
   };
   apply("模型", entry.options.model, model, true);
-  apply("Effort", entry.options.effort, effort, entry.id === "agy" ? AGY_EFFORTS.some((level) => level === effort) : !known || known.efforts.includes(effort ?? ""));
+  apply(
+    "Effort",
+    entry.options.effort,
+    effort,
+    entry.id === "agy" ? AGY_EFFORTS.some((level) => level === effort) : !known || known.efforts.includes(effort ?? ""),
+  );
   apply("速度", entry.options.fast, fast ? "fast" : undefined, !known || known.fast);
 
   // 4. 用户参数
@@ -194,14 +261,20 @@ export function resolveAgentLaunch(
     if (resumeId) {
       if (headless.resume.position === "option") argv.push(...fill(headless.resume.argv, { id: resumeId }));
       else tail.push(...fill(headless.resume.argv, { id: resumeId }));
-    } else if (input.sessionId && headless.newSession) argv.push(...fill(headless.newSession, { uuid: input.sessionId }));
-  } else if (resumeId && entry.interactive.resume?.position === "option") argv.push(...fill(entry.interactive.resume.argv, { id: resumeId }));
-  if (history?.mode === "fork" && entry.id === "claude" && history.forkId) argv.push("--fork-session", "--session-id", history.forkId);
+    } else if (input.sessionId && headless.newSession)
+      argv.push(...fill(headless.newSession, { uuid: input.sessionId }));
+  } else if (resumeId && entry.interactive.resume?.position === "option")
+    argv.push(...fill(entry.interactive.resume.argv, { id: resumeId }));
+  if (history?.mode === "fork" && entry.id === "claude" && history.forkId)
+    argv.push("--fork-session", "--session-id", history.forkId);
   if (history && entry.id === "pi" && history.file) {
     argv.push(history.mode === "fork" ? "--fork" : "--session", history.file);
     if (history.mode === "fork" && history.forkId) argv.push("--session-id", history.forkId);
   }
-  const nativeSessionId = !history && !input.resume && !overridesHistory && input.mode === "interactive" && entry.id === "pi" ? input.newPiId : undefined;
+  const nativeSessionId =
+    !history && !input.resume && !overridesHistory && input.mode === "interactive" && entry.id === "pi"
+      ? input.newPiId
+      : undefined;
   if (nativeSessionId) argv.push("--session-id", nativeSessionId);
   // 7. 位置参数
   argv.push(...tail);
@@ -214,7 +287,12 @@ export function resolveAgentLaunch(
   if (input.mode === "headless" && headless?.trailing) argv.push(...headless.trailing);
 
   // The history list and first launch both use this resolver before the Core attempt.
-  if (history && entry.id === "codex" && (ctx.platform ?? process.platform) === "win32" && /\.(?:cmd|bat)$/i.test(command)) {
+  if (
+    history &&
+    entry.id === "codex" &&
+    (ctx.platform ?? process.platform) === "win32" &&
+    /\.(?:cmd|bat)$/i.test(command)
+  ) {
     if (/["\r\n\0]/.test(command) || argv.some((arg) => /[\r\n\0]/.test(arg))) {
       throw errors.invalidInput("Windows 批处理入口无法传递此历史启动参数");
     }

@@ -18,7 +18,18 @@ if (process.argv.includes("--version")) {
     if (message.method === "initialize") send({ id: message.id, result: {} });
     if (message.method === "thread/start") {
       const { cwd, ephemeral, sandbox, approvalPolicy, model, serviceTier, config } = message.params;
-      record({ event: "thread", threadId, cwd, ephemeral, sandbox, approvalPolicy, model, serviceTier, effort: config?.model_reasoning_effort, isolatedHome: process.env.CODEX_HOME === path.join(directory, "codex-home") });
+      record({
+        event: "thread",
+        threadId,
+        cwd,
+        ephemeral,
+        sandbox,
+        approvalPolicy,
+        model,
+        serviceTier,
+        effort: config?.model_reasoning_effort,
+        isolatedHome: process.env.CODEX_HOME === path.join(directory, "codex-home"),
+      });
       send({ id: message.id, result: { thread: { id: threadId } } });
     }
     if (message.method === "thread/read" || message.method === "thread/resume") {
@@ -28,12 +39,22 @@ if (process.argv.includes("--version")) {
       record({ event: message.method, threadId: source.id, pid: process.pid });
       if (message.method === "thread/read") return send({ id: message.id, result: { thread: source } });
       if (source.writerGate && !existsSync(path.join(directory, source.writerGate))) {
-        return send({ id: message.id, error: { code: -32600, message: `thread ${source.id} already has an active writer` } });
+        return send({
+          id: message.id,
+          error: { code: -32600, message: `thread ${source.id} already has an active writer` },
+        });
       }
       const ready = () => {
         threadId = source.id;
         appendFileSync(source.path, "\n");
-        send({ id: message.id, result: { thread: { ...source, status: { type: "idle" } }, approvalPolicy: "never", sandbox: { type: "readOnly", networkAccess: false } } });
+        send({
+          id: message.id,
+          result: {
+            thread: { ...source, status: { type: "idle" } },
+            approvalPolicy: "never",
+            sandbox: { type: "readOnly", networkAccess: false },
+          },
+        });
       };
       if (!source.gate) return ready();
       const timer = setInterval(() => {
@@ -46,7 +67,14 @@ if (process.argv.includes("--version")) {
       const { threadId: selectedThread, clientUserMessageId, input } = message.params;
       const text = input[0].text;
       const scenario = JSON.parse(text).scenario;
-      record({ event: "turn", scenario, threadId: selectedThread, turnId, sha: createHash("sha256").update(text).digest("hex"), clientUserMessageId });
+      record({
+        event: "turn",
+        scenario,
+        threadId: selectedThread,
+        turnId,
+        sha: createHash("sha256").update(text).digest("hex"),
+        clientUserMessageId,
+      });
       // A server request can use the same numeric ID as our outstanding client request.
       send({ id: message.id, method: "item/tool/requestUserInput", params: { threadId, turnId } });
       send({ method: "turn/started", params: { threadId, turn: { id: turnId, status: "inProgress" } } });

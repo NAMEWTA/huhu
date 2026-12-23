@@ -1,4 +1,20 @@
-import { fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync, type PathLike } from "node:fs";
+import {
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+  type PathLike,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -57,58 +73,67 @@ test("首树为共享父目录、兄弟分支和根文件各保留一份正确�
   const pending = ix.build();
   expect(ix.indexing).toBe(true);
   const paths = ix.entries();
-  expect(paths.filter((entry) => entry.type === "dir")).toEqual(["A", "A/下层", "A/另一层", "A1"].sort((a, b) => a.localeCompare(b)).map((path) => ({ path, type: "dir", size: 0, mtimeMs: 0 })));
-  expect(Object.fromEntries(paths.filter((entry) => entry.type === "file").map((entry) => [entry.path, entry.size]))).toEqual(Object.fromEntries(Object.entries(files).map(([rel, bytes]) => [rel, Buffer.byteLength(bytes)])));
+  expect(paths.filter((entry) => entry.type === "dir")).toEqual(
+    ["A", "A/下层", "A/另一层", "A1"]
+      .sort((a, b) => a.localeCompare(b))
+      .map((path) => ({ path, type: "dir", size: 0, mtimeMs: 0 })),
+  );
+  expect(
+    Object.fromEntries(paths.filter((entry) => entry.type === "file").map((entry) => [entry.path, entry.size])),
+  ).toEqual(Object.fromEntries(Object.entries(files).map(([rel, bytes]) => [rel, Buffer.byteLength(bytes)])));
   expect(ix.treeRevision).toBe(1);
   await expect(pending).resolves.toBe(true);
   expect(ix.entries()).toEqual(paths);
 });
 
 describe("VaultIndex.refreshPaths", () => {
-  test.each(["open", "short", "replace", "stat", "directory"])("重写后读取失败或文件变化时清除旧投影并报告失败，可按路径重试 (%s)", async (fault) => {
-    const rel = "shared.md";
-    const root = vault({ [rel]: "---\ntags: [oldtag]\n---\noldword [[oldtarget]]", "deleted.md": "gone" });
-    const file = path.join(root, rel);
-    const ix = new VaultIndex(root);
-    await ix.build();
-    expect(ix.query("oldword").hits).toHaveLength(1);
-    expect(ix.tagsOf(rel)).toEqual(["oldtag"]);
-    expect(ix.backlinks("oldtarget.md")).toHaveLength(1);
-    writeFileSync(file, "newword");
-    rmSync(path.join(root, "deleted.md"));
-    const fail = () => {
-      throw Object.assign(new Error("read failed"), { code: "EIO" });
-    };
-    if (fault === "open") vi.mocked(openSync).mockImplementationOnce(fail);
-    if (fault === "stat") vi.mocked(lstatSync).mockImplementationOnce(fail);
-    if (fault === "directory") vi.mocked(readdirSync).mockImplementationOnce(fail);
-    if (fault === "short") vi.mocked(readSync).mockReturnValueOnce(0);
-    let readDuringReplace: string | undefined;
-    if (fault === "replace") {
-      const { readSync: diskRead } = await vi.importActual<typeof import("node:fs")>("node:fs");
-      vi.mocked(readSync).mockImplementationOnce((...args) => {
-        writeFileSync(file + ".next", "changed");
-        // Windows 不允许直接覆盖打开的文件。保留旧句柄，让路径指向新文件。
-        if (process.platform === "win32") renameSync(file, file + ".previous");
-        renameSync(file + ".next", file);
-        const count = diskRead(...args);
-        readDuringReplace = Buffer.from(args[1].buffer, args[1].byteOffset, count).toString("utf8");
-        return count;
-      });
-    }
+  test.each(["open", "short", "replace", "stat", "directory"])(
+    "重写后读取失败或文件变化时清除旧投影并报告失败，可按路径重试 (%s)",
+    async (fault) => {
+      const rel = "shared.md";
+      const root = vault({ [rel]: "---\ntags: [oldtag]\n---\noldword [[oldtarget]]", "deleted.md": "gone" });
+      const file = path.join(root, rel);
+      const ix = new VaultIndex(root);
+      await ix.build();
+      expect(ix.query("oldword").hits).toHaveLength(1);
+      expect(ix.tagsOf(rel)).toEqual(["oldtag"]);
+      expect(ix.backlinks("oldtarget.md")).toHaveLength(1);
+      writeFileSync(file, "newword");
+      rmSync(path.join(root, "deleted.md"));
+      const fail = () => {
+        throw Object.assign(new Error("read failed"), { code: "EIO" });
+      };
+      if (fault === "open") vi.mocked(openSync).mockImplementationOnce(fail);
+      if (fault === "stat") vi.mocked(lstatSync).mockImplementationOnce(fail);
+      if (fault === "directory") vi.mocked(readdirSync).mockImplementationOnce(fail);
+      if (fault === "short") vi.mocked(readSync).mockReturnValueOnce(0);
+      let readDuringReplace: string | undefined;
+      if (fault === "replace") {
+        const { readSync: diskRead } = await vi.importActual<typeof import("node:fs")>("node:fs");
+        vi.mocked(readSync).mockImplementationOnce((...args) => {
+          writeFileSync(file + ".next", "changed");
+          // Windows 不允许直接覆盖打开的文件。保留旧句柄，让路径指向新文件。
+          if (process.platform === "win32") renameSync(file, file + ".previous");
+          renameSync(file + ".next", file);
+          const count = diskRead(...args);
+          readDuringReplace = Buffer.from(args[1].buffer, args[1].byteOffset, count).toString("utf8");
+          return count;
+        });
+      }
 
-    expect(ix.refreshPaths([rel])).toEqual(new Set([rel]));
-    if (fault === "replace") expect(readDuringReplace).toBe("newword");
-    expect(ix.searchIncomplete).toBe(true);
-    expect(ix.query("oldword").hits).toEqual([]);
-    expect(ix.query("newword").hits).toEqual([]);
-    expect(ix.tagsOf(rel)).toEqual([]);
-    expect(ix.backlinks("oldtarget.md")).toEqual([]);
-    expect(ix.refreshPaths([rel, "deleted.md"])).toEqual(new Set());
-    expect(ix.searchIncomplete).toBe(false);
-    expect(ix.query("gone").hits).toEqual([]);
-    expect(ix.query(fault === "replace" ? "changed" : "newword").hits).toMatchObject([{ path: rel }]);
-  });
+      expect(ix.refreshPaths([rel])).toEqual(new Set([rel]));
+      if (fault === "replace") expect(readDuringReplace).toBe("newword");
+      expect(ix.searchIncomplete).toBe(true);
+      expect(ix.query("oldword").hits).toEqual([]);
+      expect(ix.query("newword").hits).toEqual([]);
+      expect(ix.tagsOf(rel)).toEqual([]);
+      expect(ix.backlinks("oldtarget.md")).toEqual([]);
+      expect(ix.refreshPaths([rel, "deleted.md"])).toEqual(new Set());
+      expect(ix.searchIncomplete).toBe(false);
+      expect(ix.query("gone").hits).toEqual([]);
+      expect(ix.query(fault === "replace" ? "changed" : "newword").hits).toMatchObject([{ path: rel }]);
+    },
+  );
 
   test.each([
     { from: "notes/readme.md", to: "notes/README.md", children: [""], dirsRead: ["", "notes"] },
@@ -119,7 +144,13 @@ describe("VaultIndex.refreshPaths", () => {
     const root = vault(Object.fromEntries(oldPaths.map((p) => [p, "---\ntags: 移转\n---\n改名正文词 [[去向]]"])));
     const ix = new VaultIndex(root);
     await ix.build();
-    const watcher = new VaultWatcher({ root, receipts: new ReceiptLog(), forcePolling: true, pollMs: 100_000, onChanges: (changes) => ix.applyChanges(changes) });
+    const watcher = new VaultWatcher({
+      root,
+      receipts: new ReceiptLog(),
+      forcePolling: true,
+      pollMs: 100_000,
+      onChanges: (changes) => ix.applyChanges(changes),
+    });
     watchers.push(watcher);
     await watcher.start();
     const original = path.join(root, from);
@@ -133,12 +164,20 @@ describe("VaultIndex.refreshPaths", () => {
       if (typeof p !== "string") return p;
       return p === original || p.startsWith(`${original}${path.sep}`) ? renamed + p.slice(original.length) : p;
     };
-    const { lstatSync: diskLstat, openSync: diskOpen, readdirSync: diskReaddir, statSync: diskStat, readFileSync: diskRead } = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const {
+      lstatSync: diskLstat,
+      openSync: diskOpen,
+      readdirSync: diskReaddir,
+      statSync: diskStat,
+      readFileSync: diskRead,
+    } = await vi.importActual<typeof import("node:fs")>("node:fs");
     vi.mocked(lstatSync).mockImplementation((file, ...args) => diskLstat(alias(file), ...args));
     vi.mocked(openSync).mockImplementation((file, ...args) => diskOpen(alias(file), ...args));
     vi.mocked(readdirSync).mockImplementation((dir, ...args) => diskReaddir(alias(dir), ...args));
     vi.mocked(statSync).mockImplementation((file, ...args) => diskStat(alias(file), ...args));
-    vi.mocked(readFileSync).mockImplementation((file, ...args) => diskRead(typeof file === "number" ? file : alias(file), ...args));
+    vi.mocked(readFileSync).mockImplementation((file, ...args) =>
+      diskRead(typeof file === "number" ? file : alias(file), ...args),
+    );
     for (const p of oldPaths) expect(lstatSync(path.join(root, p)).isFile()).toBe(true);
     vi.clearAllMocks();
 
@@ -249,7 +288,15 @@ describe("VaultIndex.applyChanges", () => {
         .entries()
         .filter((e) => e.type === "dir")
         .map((e) => e.path),
-    ).toEqual(["Other", "Other/new", "Tasks", "Tasks/new", "Tasks/new/deeper", "Tasks/untouched", "Tasks/untouched/deep"]);
+    ).toEqual([
+      "Other",
+      "Other/new",
+      "Tasks",
+      "Tasks/new",
+      "Tasks/new/deeper",
+      "Tasks/untouched",
+      "Tasks/untouched/deep",
+    ]);
   });
 
   test("批次之间跨越 10 MiB 时刷新文件大小、正文、标签和反链", async () => {
@@ -337,7 +384,10 @@ describe("VaultIndex.applyChanges", () => {
       symlinkSync(target, path.join(root, "Tasks/alias.md"), "file");
       symlinkSync(path.join(root, "missing.md"), path.join(root, "Tasks/broken.md"), "file");
     } catch (error) {
-      if (process.platform === "win32" && ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+      if (
+        process.platform === "win32" &&
+        ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")
+      ) {
         skip("缺少创建文件符号链接的权限");
         return;
       }
@@ -418,7 +468,11 @@ describe("VaultIndex.reconcile", () => {
     writeFileSync(path.join(root, "改.md"), "# 改了很多\n正文变长了\n");
     rmSync(path.join(root, "删.md"));
     const changes = ix.reconcile();
-    expect(changes.map((c) => `${c.change}:${c.path}`).sort()).toEqual(["created:新.md", "deleted:删.md", "modified:改.md"]);
+    expect(changes.map((c) => `${c.change}:${c.path}`).sort()).toEqual([
+      "created:新.md",
+      "deleted:删.md",
+      "modified:改.md",
+    ]);
     expect(ix.entries().map((e) => e.path)).toContain("新.md");
     expect(ix.entries().map((e) => e.path)).not.toContain("删.md");
     expect(ix.query("独特词汇").hits.map((h) => h.path)).toEqual(["新.md"]);
@@ -434,7 +488,12 @@ describe("VaultIndex", () => {
     });
     const index = new VaultIndex(root);
     await index.build();
-    expect(index.query("命中").hits).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "task", id: "task-original", path: "Tasks/renamed.md" }), expect.objectContaining({ kind: "note", path: "命中#笔记.md" })]));
+    expect(index.query("命中").hits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "task", id: "task-original", path: "Tasks/renamed.md" }),
+        expect.objectContaining({ kind: "note", path: "命中#笔记.md" }),
+      ]),
+    );
   });
   test("树、检索、反链、标签", async () => {
     const root = vault({
@@ -455,7 +514,9 @@ describe("VaultIndex", () => {
     expect(ix.counts()).toEqual({ files: 3, notes: 2 });
   });
   test("语义文件带 kind 过滤且不当作普通笔记", async () => {
-    const root = vault({ "Tasks/t--task-1.md": "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: 写周报\n---\n" });
+    const root = vault({
+      "Tasks/t--task-1.md": "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: 写周报\n---\n",
+    });
     const ix = new VaultIndex(root);
     await ix.build();
     expect(ix.query("周报", { kind: "task" }).hits).toHaveLength(1);
@@ -515,7 +576,7 @@ describe("VaultIndex", () => {
       expect(await p).toBe(true);
       expect(ix.query("稀有词").hits.map((h) => h.path)).toEqual(["早.md"]);
     });
-    test("首次建立索引不可取消（没有旧索引可保留）；完成后 hasContentIndex 为真，之后的重建可取消", async () => {
+    test("首建支持 cancel 和 AbortSignal，重新构建后可关闭", async () => {
       const files: Record<string, string> = {};
       for (let i = 0; i < 400; i++) files[`n/${i}.md`] = `内容 ${i}`;
       const root = vault(files);
@@ -523,12 +584,24 @@ describe("VaultIndex", () => {
       expect(ix.hasContentIndex).toBe(false);
       const first = ix.build();
       ix.cancel();
-      expect(await first).toBe(true);
+      expect(await first).toBe(false);
+      expect(ix.hasContentIndex).toBe(false);
+      const controller = new AbortController();
+      const aborted = ix.build(controller.signal);
+      controller.abort();
+      expect(await aborted).toBe(false);
+      expect(ix.searchIncomplete).toBe(true);
+      expect(await ix.build()).toBe(true);
       expect(ix.query("内容").hits.length).toBeGreaterThan(0);
       expect(ix.hasContentIndex).toBe(true);
       const again = ix.reindex();
       ix.cancel();
       expect(await again).toBe(false);
+      const rebuilding = ix.build();
+      await ix.close();
+      expect(await rebuilding).toBe(false);
+      expect(await ix.build()).toBe(false);
+      await ix.close();
     });
   });
 

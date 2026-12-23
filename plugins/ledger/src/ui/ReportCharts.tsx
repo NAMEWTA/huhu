@@ -17,7 +17,17 @@ export const categoryFilter = (id: string | null): RecordFilters => (id ? { cate
 const periodLabel = ({ from, to }: Period) => (from === to ? from : from.slice(0, 7));
 const periodRange = ({ from, to }: Period) => ({ from, to });
 
-function AmountRow({ label, amount, currency, onClick }: { label: string; amount: string; currency: string; onClick: () => void }) {
+function AmountRow({
+  label,
+  amount,
+  currency,
+  onClick,
+}: {
+  label: string;
+  amount: string;
+  currency: string;
+  onClick: () => void;
+}) {
   return (
     <Button variant="ghost" layout="item" onClick={onClick} title={label}>
       <span className="ledger-report-row">
@@ -105,13 +115,30 @@ export function DailyFlow({ days, currency, open }: { days: Flow["days"]; curren
   );
 }
 
-export function DistributionChart<T extends { label: string; amountMinor: string }>({ id, title, currency, entries, open }: { id: string; title: string; currency: string; entries: T[]; open(entry: T): void }) {
+export function DistributionChart<T extends { label: string; amountMinor: string }>({
+  id,
+  title,
+  currency,
+  entries,
+  open,
+}: {
+  id: string;
+  title: string;
+  currency: string;
+  entries: T[];
+  open(entry: T): void;
+}) {
   return (
     <Card title={title}>
       {entries.length ? (
         <div className="ledger-chart-section">
           {entries.length === 1 ? (
-            <AmountRow label={entries[0]!.label} currency={currency} amount={entries[0]!.amountMinor} onClick={() => open(entries[0]!)} />
+            <AmountRow
+              label={entries[0]!.label}
+              currency={currency}
+              amount={entries[0]!.amountMinor}
+              onClick={() => open(entries[0]!)}
+            />
           ) : (
             <LedgerChart
               id={id}
@@ -158,7 +185,15 @@ export function DistributionChart<T extends { label: string; amountMinor: string
   );
 }
 
-export function CategoryTable({ periods, currency, open }: { periods: CategoryPeriod[]; currency: string; open(category: Category, period: Period): void }) {
+export function CategoryTable({
+  periods,
+  currency,
+  open,
+}: {
+  periods: CategoryPeriod[];
+  currency: string;
+  open(category: Category, period: Period): void;
+}) {
   return (
     <Disclosure label="分类趋势数据" count={periods.reduce((sum, period) => sum + period.categories.length, 0)}>
       <ReportTable hideCaption title="分类趋势数据">
@@ -189,7 +224,19 @@ export function CategoryTable({ periods, currency, open }: { periods: CategoryPe
   );
 }
 
-export function CategoryTrend({ id, currency, categories, periods, open }: { id: string; currency: string; categories: Category[]; periods: CategoryPeriod[]; open(category: Category, period: Period): void }) {
+export function CategoryTrend({
+  id,
+  currency,
+  categories,
+  periods,
+  open,
+}: {
+  id: string;
+  currency: string;
+  categories: Category[];
+  periods: CategoryPeriod[];
+  open(category: Category, period: Period): void;
+}) {
   if (!categories.length)
     return (
       <Card title="分类趋势">
@@ -199,15 +246,26 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
   const keys = periods.map(periodLabel);
   const populated = periods.filter(({ categories }) => categories.length);
   const single = populated.length === 1 ? populated[0] : undefined;
-  const indexed = single ? [] : periods.map(({ categories }) => new Map(categories.map((row) => [row.id, row.amountMinor])));
-  const series = categories.map(({ id, label: name }) => ({ name, amounts: indexed.map((period) => period.get(id) ?? "0") }));
+  const indexed = single
+    ? []
+    : periods.map(({ categories }) => new Map(categories.map((row) => [row.id, row.amountMinor])));
+  const series = categories.map(({ id, label: name }) => ({
+    name,
+    amounts: indexed.map((period) => period.get(id) ?? "0"),
+  }));
   return (
     <Card title="分类趋势">
       {single ? (
         <div className="ledger-chart-section">
           <span className="muted">{periodLabel(single)}</span>
           {single.categories.slice(0, 4).map((category) => (
-            <AmountRow key={category.id} label={category.label} amount={category.amountMinor} currency={currency} onClick={() => open(category, single)} />
+            <AmountRow
+              key={category.id}
+              label={category.label}
+              amount={category.amountMinor}
+              currency={currency}
+              onClick={() => open(category, single)}
+            />
           ))}
         </div>
       ) : (
@@ -227,20 +285,45 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
 }
 
 export function activeMonths(months: Charts["months"]) {
-  return months.flatMap(({ incomeMinor, expenseMinor }, index) => (incomeMinor !== "0" || expenseMinor !== "0" ? [index] : []));
+  return months.flatMap(({ incomeMinor, expenseMinor }, index) =>
+    incomeMinor !== "0" || expenseMinor !== "0" ? [index] : [],
+  );
 }
 
-export function MonthlyTrend({ id, currency, months, open, compact = false }: { id: string; currency: string; months: Charts["months"]; open: OpenDrill; compact?: boolean }) {
+export function MonthlyTrend({
+  id,
+  currency,
+  months,
+  open,
+  compact = false,
+}: {
+  id: string;
+  currency: string;
+  months: Charts["months"];
+  open: OpenDrill;
+  compact?: boolean;
+}) {
   const columns = [
     { name: "收入", kind: "income", amounts: months.map(({ incomeMinor }) => incomeMinor) },
     { name: "支出", kind: "expense", amounts: months.map(({ expenseMinor }) => expenseMinor) },
-    ...(!compact ? [{ name: "结余", kind: undefined, amounts: months.map(({ incomeMinor, expenseMinor }) => (BigInt(incomeMinor) - BigInt(expenseMinor)).toString()) }] : []),
+    ...(!compact
+      ? [
+          {
+            name: "结余",
+            kind: undefined,
+            amounts: months.map(({ incomeMinor, expenseMinor }) =>
+              (BigInt(incomeMinor) - BigInt(expenseMinor)).toString(),
+            ),
+          },
+        ]
+      : []),
   ] as const;
   const labels = months.map(({ from }) => from.slice(0, 7));
   const drill = (index: number, column: number) => {
     const period = months[index];
     const item = columns[column];
-    if (period && item) open(`${labels[index]} ${item.name}明细`, { ...periodRange(period), ...(item.kind && { types: [item.kind] }) });
+    if (period && item)
+      open(`${labels[index]} ${item.name}明细`, { ...periodRange(period), ...(item.kind && { types: [item.kind] }) });
   };
   const build = (theme: ChartTheme) =>
     cartesianOption(
@@ -260,7 +343,12 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
   return (
     <div className="ledger-chart-section">
       {active.length > 1 ? (
-        <LedgerChart id={id} compact={compact} build={build} onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)} />
+        <LedgerChart
+          id={id}
+          compact={compact}
+          build={build}
+          onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)}
+        />
       ) : !compact ? null : single === undefined ? (
         <p className="muted">近六个月仅有转账，没有收入或支出。</p>
       ) : (
@@ -291,7 +379,11 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
                 <th scope="row">{labels[index]}</th>
                 {columns.map(({ name, amounts }, column) => (
                   <td key={name}>
-                    <Button variant="ghost" aria-label={`${labels[index]} ${name} ${displayMoney(amounts[index]!, currency)}`} onClick={() => drill(index, column)}>
+                    <Button
+                      variant="ghost"
+                      aria-label={`${labels[index]} ${name} ${displayMoney(amounts[index]!, currency)}`}
+                      onClick={() => drill(index, column)}
+                    >
                       {displayMoney(amounts[index]!, currency)}
                     </Button>
                   </td>
@@ -311,13 +403,25 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
   const drill = (index: number, accountIndex?: number) => {
     const period = charts.periods[index];
     const account = accountIndex === undefined ? undefined : accounts[accountIndex];
-    if (period) open(`${periodLabel(period)} ${account?.label ?? "净资产"}期间流水`, { ...periodRange(period), ...(account && { accountIds: [account.id] }) });
+    if (period)
+      open(`${periodLabel(period)} ${account?.label ?? "净资产"}期间流水`, {
+        ...periodRange(period),
+        ...(account && { accountIds: [account.id] }),
+      });
   };
   return (
     <div className="ledger-chart-grid">
       <Card title="账户余额变化">
         {dates.length === 1 ? (
-          accounts.map(({ id, label, points }, i) => <AmountRow key={id} label={label} amount={points[0]!.amountMinor} currency={currency} onClick={() => drill(0, i)} />)
+          accounts.map(({ id, label, points }, i) => (
+            <AmountRow
+              key={id}
+              label={label}
+              amount={points[0]!.amountMinor}
+              currency={currency}
+              onClick={() => drill(0, i)}
+            />
+          ))
         ) : (
           <LedgerChart
             id="account-balances"
@@ -326,7 +430,10 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
                 theme,
                 currency,
                 dates,
-                accounts.map(({ label: name, points }) => ({ name, amounts: points.map(({ amountMinor }) => amountMinor) })),
+                accounts.map(({ label: name, points }) => ({
+                  name,
+                  amounts: points.map(({ amountMinor }) => amountMinor),
+                })),
                 "line",
               )
             }
@@ -351,7 +458,11 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
                   <th scope="row">{date}</th>
                   {accounts.map(({ id, label, points }, account) => (
                     <td key={id}>
-                      <Button variant="ghost" aria-label={`${date} ${label} ${displayMoney(points[index]!.amountMinor, currency)}`} onClick={() => drill(index, account)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`${date} ${label} ${displayMoney(points[index]!.amountMinor, currency)}`}
+                        onClick={() => drill(index, account)}
+                      >
                         {displayMoney(points[index]!.amountMinor, currency)}
                       </Button>
                     </td>
@@ -364,11 +475,31 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
       </Card>
       <Card title="资产净值趋势">
         {dates.length === 1 ? (
-          <AmountRow label={dates[0]!} amount={charts.netWorth[0]!.amountMinor} currency={currency} onClick={() => drill(0)} />
+          <AmountRow
+            label={dates[0]!}
+            amount={charts.netWorth[0]!.amountMinor}
+            currency={currency}
+            onClick={() => drill(0)}
+          />
         ) : (
           <LedgerChart
             id="net-worth"
-            build={(theme) => cartesianOption(theme, currency, dates, [{ name: "资产净值", amounts: charts.netWorth.map(({ amountMinor }) => amountMinor), color: theme.accent, area: true }], "line")}
+            build={(theme) =>
+              cartesianOption(
+                theme,
+                currency,
+                dates,
+                [
+                  {
+                    name: "资产净值",
+                    amounts: charts.netWorth.map(({ amountMinor }) => amountMinor),
+                    color: theme.accent,
+                    area: true,
+                  },
+                ],
+                "line",
+              )
+            }
             onSelect={({ dataIndex }) => drill(dataIndex)}
           />
         )}

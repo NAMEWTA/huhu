@@ -25,8 +25,17 @@ import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "luc
 import { Fragment, memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
-import { RecordKind, type AccountsView, type BatchPreview, type InputBatch, type RecordFilters, type RecordsPage, type RecordView } from "../shared/entries.js";
+import {
+  RecordKind,
+  type AccountsView,
+  type BatchPreview,
+  type InputBatch,
+  type RecordFilters,
+  type RecordsPage,
+  type RecordView,
+} from "../shared/entries.js";
 import type { CsvResult } from "../shared/imports.js";
+import { useRecordDeletion } from "./record-deletion.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
@@ -34,7 +43,16 @@ import { ImportWizard } from "./ImportWizard.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
 import { RecordFilterPicker } from "./RecordFilterPicker.js";
 import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
-import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, LedgerField, useLedgerAction, useNarrowContainer } from "./primitives.js";
+import {
+  bookVersion,
+  currencies,
+  displayMoney,
+  downloadFile,
+  fieldValue,
+  LedgerField,
+  useLedgerAction,
+  useNarrowContainer,
+} from "./primitives.js";
 
 type Editor = { book: Book; row?: RecordView; accountId?: string };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
@@ -56,7 +74,17 @@ function resolveRecordAmounts(min: string, max: string, currency: RecordFilters[
 const pageSize = 25;
 const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
 
-function RecordActions({ row, locked, edit, items }: { row: RecordView; locked: boolean; edit(): void; items: MenuAction[] }) {
+function RecordActions({
+  row,
+  locked,
+  edit,
+  items,
+}: {
+  row: RecordView;
+  locked: boolean;
+  edit(): void;
+  items: MenuAction[];
+}) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const label = `${row.title}的更多操作`;
@@ -65,7 +93,14 @@ function RecordActions({ row, locked, edit, items }: { row: RecordView; locked: 
       <Button disabled={locked} variant="ghost" controlSize="compact" aria-label={`编辑 ${row.title}`} onClick={edit}>
         编辑
       </Button>
-      <IconButton ref={setAnchor} icon={MoreHorizontal} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <IconButton
+        ref={setAnchor}
+        icon={MoreHorizontal}
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
       <ActionMenu anchor={anchor} align="end" label={label} open={open} onOpenChange={setOpen} items={items} />
     </div>
   );
@@ -128,7 +163,11 @@ const RecordsList = memo(function RecordsList({
   openEditor,
   savedFilters,
   rememberFilters,
-}: RecordsSectionProps & { view: AccountsView | undefined; accountError: string | undefined; openEditor(target: Editor): void }) {
+}: RecordsSectionProps & {
+  view: AccountsView | undefined;
+  accountError: string | undefined;
+  openEditor(target: Editor): void;
+}) {
   const dialogForm = useId();
   const navigation = useContext(LedgerNavigationContext);
   const initial = navigation?.filters;
@@ -141,12 +180,16 @@ const RecordsList = memo(function RecordsList({
       },
   );
   const { vaultId } = useEngine();
-  const [dates, setDates] = useState<DateRange | null>(() => (initial?.from && initial.to ? { from: initial.from, to: initial.to } : (saved?.dates ?? null)));
+  const [dates, setDates] = useState<DateRange | null>(() =>
+    initial?.from && initial.to ? { from: initial.from, to: initial.to } : (saved?.dates ?? null),
+  );
   const [offset, setOffset] = useState<boolean | undefined>(saved?.offset ?? initial?.offset);
   const includeOffset = offset !== false;
   const [search, setSearch] = useState(saved?.search ?? "");
   const [query, setQuery] = useState(saved?.search.trim() ?? "");
-  const [formValues, setFormValues] = useState<Record<string, string>>(() => saved?.formValues ?? (initial?.currency ? { currency: initial.currency } : {}));
+  const [formValues, setFormValues] = useState<Record<string, string>>(
+    () => saved?.formValues ?? (initial?.currency ? { currency: initial.currency } : {}),
+  );
   // Overview and account drill-downs are temporary and must not replace the regular list filters.
   useEffect(() => {
     if (!initial) rememberFilters?.({ bookId: book.id, picked, dates, offset, search, formValues });
@@ -154,7 +197,11 @@ const RecordsList = memo(function RecordsList({
   const bookCurrencies = new Set(view?.accounts.map(({ currency }) => currency) ?? [book.defaultCurrency]);
   const inferredCurrency = bookCurrencies.size === 1 ? bookCurrencies.values().next().value : undefined;
   const chosenCurrency = LedgerCurrency.safeParse(formValues["currency"]).data;
-  const range = resolveRecordAmounts(formValues["min"]?.trim() ?? "", formValues["max"]?.trim() ?? "", chosenCurrency ?? inferredCurrency);
+  const range = resolveRecordAmounts(
+    formValues["min"]?.trim() ?? "",
+    formValues["max"]?.trim() ?? "",
+    chosenCurrency ?? inferredCurrency,
+  );
   const currency = chosenCurrency ?? range.currency;
   const filters: RecordFilters = {
     ...picked,
@@ -164,7 +211,9 @@ const RecordsList = memo(function RecordsList({
     ...(currency && { currency }),
     ...(range.minMinor && { minMinor: range.minMinor }),
     ...(range.maxMinor && { maxMinor: range.maxMinor }),
-    ...Object.fromEntries(textFilterKeys.flatMap((key) => (formValues[key]?.trim() ? [[key, formValues[key].trim()]] : []))),
+    ...Object.fromEntries(
+      textFilterKeys.flatMap((key) => (formValues[key]?.trim() ? [[key, formValues[key].trim()]] : [])),
+    ),
   };
   const filterKey = JSON.stringify(filters);
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
@@ -175,13 +224,15 @@ const RecordsList = memo(function RecordsList({
   const rowScope = JSON.stringify([vaultId, book.id, page, scopeFilters]);
   // A text query can begin while an existing row owns an open menu. Keep its
   // anchor until the same page supplies the replacement rows, keyed by record ID.
-  const lastRows = useRetainedValue(records.data && !records.isError ? { scope: rowScope, data: records.data } : undefined);
+  const lastRows = useRetainedValue(
+    records.data && !records.isError ? { scope: rowScope, data: records.data } : undefined,
+  );
   const updating = records.isPending && lastRows?.scope === rowScope;
   const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
-  const [pendingDelete, setPendingDelete] = useState<string>();
-  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { owner: deletion, pending, reviewPhase, review } = useRecordDeletion();
+  const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
   const [selection, setSelection] = useState<RecordView[]>([]);
@@ -200,12 +251,6 @@ const RecordsList = memo(function RecordsList({
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
   const feedback = useWorkbenchFeedback("reminders");
-  useEffect(
-    () => () => {
-      if (deleteTimer.current) clearTimeout(deleteTimer.current);
-    },
-    [book.id],
-  );
   const locked = readOnly || book.status === "archived";
   if (paging.key !== filterKey) {
     setPage(1);
@@ -258,7 +303,11 @@ const RecordsList = memo(function RecordsList({
   async function exportSelection() {
     const term = search.trim();
     const exportFilters = { ...scopeFilters, ...(term && { query: term }) };
-    const result = await action.run<import("zod").infer<typeof CsvResult>>("ledger.exports.csv", { bookId: book.id, filters: exportFilters }, false);
+    const result = await action.run<import("zod").infer<typeof CsvResult>>(
+      "ledger.exports.csv",
+      { bookId: book.id, filters: exportFilters },
+      false,
+    );
     if (!result) return;
     try {
       const desktop = host();
@@ -272,6 +321,15 @@ const RecordsList = memo(function RecordsList({
   async function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !batchAction) return;
+    // Confirm the frozen preview selection, even if the table has changed.
+    const blocked = batch
+      ? batch.input.action.kind === "delete" &&
+        batch.input.selection.some(({ recordId }) => deletion.blocksDelete(batch.input.bookId, recordId))
+      : batchAction === "delete" && selection.some(({ record }) => deletion.blocksDelete(book.id, record.id));
+    if (blocked) {
+      action.setError("请先核对待删流水的删除结果。");
+      return;
+    }
     if (batch) {
       if (await action.run("ledger.records.confirmBatch", { ...batch.input, previewId: batch.preview.previewId })) {
         setSelection([]);
@@ -283,7 +341,14 @@ const RecordsList = memo(function RecordsList({
     }
     const form = new FormData(event.currentTarget);
     const next = fieldValue(form, "value");
-    const patch = batchField === "tagIds" ? { tagIds: next ? [next] : [] } : batchField === "categoryId" ? { categoryId: next || null } : batchField === "payee" ? { payee: next || null } : { memo: next || null };
+    const patch =
+      batchField === "tagIds"
+        ? { tagIds: next ? [next] : [] }
+        : batchField === "categoryId"
+          ? { categoryId: next || null }
+          : batchField === "payee"
+            ? { payee: next || null }
+            : { memo: next || null };
     const input: z.infer<typeof InputBatch> = {
       ...bookVersion(data.book),
       selection: selection.map(({ record }) => ({ recordId: record.id, recordRevision: record.revision })),
@@ -293,8 +358,28 @@ const RecordsList = memo(function RecordsList({
     if (preview) setBatch({ input, preview });
   }
 
-  if (!view) return <LedgerLayout title="流水">{accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
-  const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
+  const reviewBanner = review && (
+    <Banner
+      tone="blue"
+      action={
+        <Button onClick={() => deletion.recheck(review)} disabled={review.phase === "checking"}>
+          {review.phase === "checking" ? "正在核对…" : "重新核对删除结果"}
+        </Button>
+      }
+    >
+      有一笔流水的删除结果尚未确认。{review.reason}
+    </Banner>
+  );
+  if (!view)
+    return (
+      <LedgerLayout title="流水">
+        {reviewBanner}
+        {accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}
+      </LedgerLayout>
+    );
+  const currencyOptions = [
+    ...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)]),
+  ];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
       {name}
@@ -309,7 +394,9 @@ const RecordsList = memo(function RecordsList({
         </option>
       ));
 
-  const searchField = <SearchBox label="搜索流水" placeholder="搜索备注、交易方…" maxLength={500} value={search} onChange={setSearch} />;
+  const searchField = (
+    <SearchBox label="搜索流水" placeholder="搜索备注、交易方…" maxLength={500} value={search} onChange={setSearch} />
+  );
   const rangeField = (
     <CalendarDateRangeField
       label="流水期间"
@@ -317,29 +404,54 @@ const RecordsList = memo(function RecordsList({
       value={dates}
       onChange={(range) => {
         setDates(range);
-        navigation?.selectMonth(range && range.from.slice(0, 7) === range.to.slice(0, 7) ? range.from.slice(0, 7) : undefined);
+        navigation?.selectMonth(
+          range && range.from.slice(0, 7) === range.to.slice(0, 7) ? range.from.slice(0, 7) : undefined,
+        );
       }}
       presets={ledgerDatePresets(view.businessDate)}
     />
   );
   const pickers = (
     <>
-      <RecordFilterPicker label="类型" options={typeOptions} value={picked.types ?? []} onChange={(types) => changePicked("types", types)} />
-      <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={picked.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
+      <RecordFilterPicker
+        label="类型"
+        options={typeOptions}
+        value={picked.types ?? []}
+        onChange={(types) => changePicked("types", types)}
+      />
+      <RecordFilterPicker
+        label="账户"
+        options={view.accounts.map(({ id, name }) => ({ id, label: name }))}
+        value={picked.accountIds ?? []}
+        onChange={(accountIds) => changePicked("accountIds", accountIds)}
+      />
     </>
   );
   const advancedCount = Object.values(formValues).filter((value) => value.trim()).length + Number(offset === true);
-  const filterCount = advancedCount + Number(!!dates) + Number(!!search.trim()) + (picked.accountIds?.length ?? 0) + (picked.types?.length ?? 0);
+  const filterCount =
+    advancedCount +
+    Number(!!dates) +
+    Number(!!search.trim()) +
+    (picked.accountIds?.length ?? 0) +
+    (picked.types?.length ?? 0);
   const advancedFields = (
     <div className="ledger-advanced-fields">
       <LedgerField label="转入账户">
-        <Select name="toAccountId" value={formValues["toAccountId"] ?? ""} onChange={(event) => changeField("toAccountId", event.currentTarget.value)}>
+        <Select
+          name="toAccountId"
+          value={formValues["toAccountId"] ?? ""}
+          onChange={(event) => changeField("toAccountId", event.currentTarget.value)}
+        >
           <option value="">全部</option>
           {optionAccounts}
         </Select>
       </LedgerField>
       <LedgerField label="币种">
-        <Select name="currency" value={formValues["currency"] ?? ""} onChange={(event) => changeField("currency", event.currentTarget.value)}>
+        <Select
+          name="currency"
+          value={formValues["currency"] ?? ""}
+          onChange={(event) => changeField("currency", event.currentTarget.value)}
+        >
           <option value="">全部</option>
           {currencyOptions.map((value) => (
             <option key={value}>{value}</option>
@@ -347,32 +459,65 @@ const RecordsList = memo(function RecordsList({
         </Select>
       </LedgerField>
       <LedgerField label="分类">
-        <Select name="categoryId" value={formValues["categoryId"] ?? ""} onChange={(event) => changeField("categoryId", event.currentTarget.value)}>
+        <Select
+          name="categoryId"
+          value={formValues["categoryId"] ?? ""}
+          onChange={(event) => changeField("categoryId", event.currentTarget.value)}
+        >
           <option value="">全部</option>
           {dictionaryOptions("category")}
         </Select>
       </LedgerField>
       <LedgerField label="标签">
-        <Select name="tagId" value={formValues["tagId"] ?? ""} onChange={(event) => changeField("tagId", event.currentTarget.value)}>
+        <Select
+          name="tagId"
+          value={formValues["tagId"] ?? ""}
+          onChange={(event) => changeField("tagId", event.currentTarget.value)}
+        >
           <option value="">全部</option>
           {dictionaryOptions("tag")}
         </Select>
       </LedgerField>
       <label className="ledger-option">
-        <input type="checkbox" checked={offset === true} disabled={!includeOffset} onChange={(event) => setOffset(event.currentTarget.checked ? true : undefined)} />
+        <input
+          type="checkbox"
+          checked={offset === true}
+          disabled={!includeOffset}
+          onChange={(event) => setOffset(event.currentTarget.checked ? true : undefined)}
+        />
         只看已平账流水
       </label>
       <LedgerField label="最小金额">
-        <input name="min" inputMode="decimal" value={formValues["min"] ?? ""} onChange={(event) => changeField("min", event.currentTarget.value)} />
+        <input
+          name="min"
+          inputMode="decimal"
+          value={formValues["min"] ?? ""}
+          onChange={(event) => changeField("min", event.currentTarget.value)}
+        />
       </LedgerField>
       <LedgerField label="最大金额">
-        <input name="max" inputMode="decimal" value={formValues["max"] ?? ""} onChange={(event) => changeField("max", event.currentTarget.value)} />
+        <input
+          name="max"
+          inputMode="decimal"
+          value={formValues["max"] ?? ""}
+          onChange={(event) => changeField("max", event.currentTarget.value)}
+        />
       </LedgerField>
       <LedgerField label="交易对方">
-        <input name="payee" maxLength={500} value={formValues["payee"] ?? ""} onChange={(event) => changeField("payee", event.currentTarget.value)} />
+        <input
+          name="payee"
+          maxLength={500}
+          value={formValues["payee"] ?? ""}
+          onChange={(event) => changeField("payee", event.currentTarget.value)}
+        />
       </LedgerField>
       <LedgerField label="备注包含">
-        <input name="memo" maxLength={500} value={formValues["memo"] ?? ""} onChange={(event) => changeField("memo", event.currentTarget.value)} />
+        <input
+          name="memo"
+          maxLength={500}
+          value={formValues["memo"] ?? ""}
+          onChange={(event) => changeField("memo", event.currentTarget.value)}
+        />
       </LedgerField>
     </div>
   );
@@ -398,53 +543,24 @@ const RecordsList = memo(function RecordsList({
     ) : null;
 
   const displayBook = data?.book ?? book;
-  async function deleteOne(record: LedgerRecord) {
-    const latest = await action.run<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 1 }, false);
-    if (!latest) return false;
-    const input = {
-      ...bookVersion(latest.book),
-      selection: [{ recordId: record.id, recordRevision: record.revision }],
-      action: { kind: "delete" as const },
-    };
-    const preview = await action.run<BatchPreview>("ledger.records.previewBatch", input, false);
-    if (!preview) return false;
-    return Boolean(await action.run("ledger.records.confirmBatch", { ...input, previewId: preview.previewId }));
-  }
 
-  function scheduleDelete(row: RecordView) {
-    if (deleteTimer.current || pendingDelete || locked) return;
-    setPendingDelete(row.record.id);
-    deleteTimer.current = setTimeout(() => {
-      deleteTimer.current = null;
-      void deleteOne(row.record).then((removed) => {
-        setPendingDelete(undefined);
-        if (removed) setSelection((previous) => previous.filter(({ record }) => record.id !== row.record.id));
-        else feedback("无法删除流水，请刷新后重试。", "error");
-      });
-    }, 5000);
-    feedback("将在 5 秒后删除流水。", "info", {
-      action: {
-        label: "撤销",
-        onClick: () => {
-          if (!deleteTimer.current) return;
-          clearTimeout(deleteTimer.current);
-          deleteTimer.current = null;
-          setPendingDelete(undefined);
-        },
-      },
-    });
+  function scheduleDelete({ record }: RecordView) {
+    if (!locked && !deletion.blocksDelete(book.id, record.id) && deletion.start(book.id, record.id, record.revision)) {
+      setSelection((previous) => previous.filter(({ record: selected }) => selected.id !== record.id));
+    }
   }
 
   async function clone(row: RecordView) {
-    const copy = await action.run<LedgerRecord>("ledger.records.clone", { ...bookVersion(displayBook), recordId: row.record.id, recordRevision: row.record.revision });
+    const copy = await action.run<LedgerRecord>("ledger.records.clone", {
+      ...bookVersion(displayBook),
+      recordId: row.record.id,
+      recordRevision: row.record.revision,
+    });
     if (copy)
       feedback("已复制流水。", "success", {
         action: {
           label: "撤销",
-          onClick: () =>
-            void deleteOne(copy).then((removed) => {
-              if (!removed) feedback("无法撤销复制，流水可能已变更。", "error");
-            }),
+          onClick: () => void deletion.undoClone(copy),
         },
       });
   }
@@ -485,7 +601,11 @@ const RecordsList = memo(function RecordsList({
       }
       toolbarEnd={
         <div className="ledger-option">
-          <ChoiceSwitch label="包含已平账流水" checked={includeOffset} onChange={(checked) => setOffset(checked ? undefined : false)} />
+          <ChoiceSwitch
+            label="包含已平账流水"
+            checked={includeOffset}
+            onChange={(checked) => setOffset(checked ? undefined : false)}
+          />
           <span aria-hidden>包含已平账流水</span>
         </div>
       }
@@ -504,25 +624,52 @@ const RecordsList = memo(function RecordsList({
       </div>
       {narrow ? (
         <div className="hu-toolbar">
-          <Button icon={ListFilter} aria-haspopup="dialog" data-active={filtered ? "" : undefined} onClick={() => setFilterOpen(true)}>
+          <Button
+            icon={ListFilter}
+            aria-haspopup="dialog"
+            data-active={filtered ? "" : undefined}
+            onClick={() => setFilterOpen(true)}
+          >
             筛选
             {filterCount > 0 && <span className="ledger-filter-count">{filterCount}</span>}
           </Button>
           {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
         </div>
       ) : (
-        <form className="ledger-record-filters" role="search" aria-label="筛选流水" onSubmit={(event) => event.preventDefault()}>
+        <form
+          className="ledger-record-filters"
+          role="search"
+          aria-label="筛选流水"
+          onSubmit={(event) => event.preventDefault()}
+        >
           <div className="hu-toolbar" data-control-toolbar="">
             {searchField}
             {rangeField}
             {pickers}
-            <Button ref={setMoreAnchor} icon={ListFilter} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
+            <Button
+              ref={setMoreAnchor}
+              icon={ListFilter}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              aria-controls={moreOpen ? moreId : undefined}
+              onClick={() => setMoreOpen(!moreOpen)}
+            >
               更多筛选
               {advancedCount > 0 && <span className="ledger-filter-count">{advancedCount}</span>}
             </Button>
             {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
           </div>
-          <AnchoredPopover id={moreId} anchor={moreAnchor} open={moreOpen} onOpenChange={setMoreOpen} returnFocus={moreAnchor} variant="list" role="dialog" aria-label="更多筛选" align="end">
+          <AnchoredPopover
+            id={moreId}
+            anchor={moreAnchor}
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            returnFocus={moreAnchor}
+            variant="list"
+            role="dialog"
+            aria-label="更多筛选"
+            align="end"
+          >
             {advancedFields}
             {range.error && <Banner tone="danger">{range.error}</Banner>}
             <div className="ledger-filter-actions">
@@ -542,6 +689,7 @@ const RecordsList = memo(function RecordsList({
       )}
       {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
       {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
+      {reviewBanner}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>
@@ -551,16 +699,29 @@ const RecordsList = memo(function RecordsList({
           <ul className="ledger-record-totals" aria-label="筛选汇总">
             {data.totals.map((total) => (
               <li key={total.currency}>
-                {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出 {displayMoney(total.expenseMinor, total.currency)}
+                {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出{" "}
+                {displayMoney(total.expenseMinor, total.currency)}
                 {" · 净收入 "}
-                {displayMoney(total.netMinor, total.currency)} · 转入 {displayMoney(total.transferInMinor, total.currency)} · 转出 {displayMoney(total.transferOutMinor, total.currency)}
+                {displayMoney(total.netMinor, total.currency)} · 转入{" "}
+                {displayMoney(total.transferInMinor, total.currency)} · 转出{" "}
+                {displayMoney(total.transferOutMinor, total.currency)}
               </li>
             ))}
           </ul>
         ) : null}
         <DataTable
           label="流水明细"
-          rows={records.isError ? [] : (data?.rows.filter(({ record }) => record.id !== pendingDelete) ?? [])}
+          rows={
+            records.isError
+              ? []
+              : (data?.rows.filter(
+                  ({ record }) =>
+                    Boolean(reviewPhase) ||
+                    !pendingDelete ||
+                    record.id !== pendingDelete.recordId ||
+                    record.revision !== pendingDelete.version,
+                ) ?? [])
+          }
           rowKey={(row) => row.record.id}
           loading={records.isPending && !data}
           loadingLabel="正在读取流水…"
@@ -612,7 +773,11 @@ const RecordsList = memo(function RecordsList({
               width: 176,
               cell: (row) => (
                 <span>
-                  <Button variant="ghost" onDoubleClick={(event) => event.stopPropagation()} onClick={() => openLinkedRecord(row.record.id)}>
+                  <Button
+                    variant="ghost"
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    onClick={() => openLinkedRecord(row.record.id)}
+                  >
                     {row.title}
                   </Button>
                   {row.offset ? " · 已平账" : ""}
@@ -628,22 +793,40 @@ const RecordsList = memo(function RecordsList({
               width: 124,
               cell: ({ record }) => {
                 const name = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
-                return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
+                return record.type === "transfer"
+                  ? name(record.fromAccountId) + " → " + name(record.toAccountId)
+                  : name(record.accountId);
               },
             },
-            { id: "amount", header: "金额", width: 160, compact: true, format: "amount", cell: ({ record }) => <RecordAmount record={record} /> },
+            {
+              id: "amount",
+              header: "金额",
+              width: 160,
+              compact: true,
+              format: "amount",
+              cell: ({ record }) => <RecordAmount record={record} />,
+            },
           ]}
           rowActionsWidth={114}
           rowActions={(row) => (
             <RecordActions
               row={row}
-              locked={locked || pendingDelete === row.record.id}
+              locked={locked}
               edit={() => editRecord(row)}
               items={[
-                { id: "clone", label: "复制", disabled: locked || action.working || pendingDelete === row.record.id, run: () => void clone(row) },
+                { id: "clone", label: "复制", disabled: locked || action.working, run: () => void clone(row) },
                 { id: "attachments", label: "票据附件", run: () => setAttachment(row.record.id) },
                 { id: "notes", label: "财务笔记", run: () => setFinancialRecord(row) },
-                ...(row.record.type === "transfer" ? [] : [{ id: "reconcile", label: row.offset ? "撤销平账" : "平账", disabled: locked, run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }) }]),
+                ...(row.record.type === "transfer"
+                  ? []
+                  : [
+                      {
+                        id: "reconcile",
+                        label: row.offset ? "撤销平账" : "平账",
+                        disabled: locked,
+                        run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }),
+                      },
+                    ]),
                 ...(row.legacyOffset
                   ? [
                       {
@@ -651,12 +834,21 @@ const RecordsList = memo(function RecordsList({
                         label: "清除历史平账标记",
                         disabled: locked || action.working,
                         run: () => {
-                          void action.run("ledger.reconciliation.clearLegacyOffset", { ...bookVersion(displayBook), recordId: row.record.id });
+                          void action.run("ledger.reconciliation.clearLegacyOffset", {
+                            ...bookVersion(displayBook),
+                            recordId: row.record.id,
+                          });
                         },
                       },
                     ]
                   : []),
-                { id: "delete", label: pendingDelete === row.record.id ? "等待删除" : "删除流水", tone: "danger", disabled: locked || action.working || Boolean(pendingDelete), run: () => scheduleDelete(row) },
+                {
+                  id: "delete",
+                  label: "删除流水",
+                  tone: "danger",
+                  disabled: locked || action.working || Boolean(pending),
+                  run: () => scheduleDelete(row),
+                },
               ]}
             />
           )}
@@ -697,13 +889,52 @@ const RecordsList = memo(function RecordsList({
           </>
         )}
       />
-      <DialogPresence>{(presentation) => linkedRecordId && <LinkedRecord key={linkedRecordId} presentation={presentation} book={book} view={view} recordId={linkedRecordId} close={closeLinkedRecord} />}</DialogPresence>
-      <DialogPresence>{(presentation) => importOpen && <ImportWizard presentation={presentation} view={view} onClose={() => setImportOpen(false)} />}</DialogPresence>
       <DialogPresence>
-        {(presentation) => reconciliation && <ReconciliationDialog key={JSON.stringify(reconciliation)} presentation={presentation} view={view} target={reconciliation} filters={filters} onClose={() => setReconciliation(undefined)} />}
+        {(presentation) =>
+          linkedRecordId && (
+            <LinkedRecord
+              key={linkedRecordId}
+              presentation={presentation}
+              book={book}
+              view={view}
+              recordId={linkedRecordId}
+              close={closeLinkedRecord}
+            />
+          )
+        }
       </DialogPresence>
       <DialogPresence>
-        {(presentation) => attachment && <AttachmentsDialog key={attachment} presentation={presentation} book={data?.book ?? view.book} recordId={attachment} readOnly={locked} onClose={() => setAttachment(undefined)} />}
+        {(presentation) =>
+          importOpen && <ImportWizard presentation={presentation} view={view} onClose={() => setImportOpen(false)} />
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          reconciliation && (
+            <ReconciliationDialog
+              key={JSON.stringify(reconciliation)}
+              presentation={presentation}
+              view={view}
+              target={reconciliation}
+              filters={filters}
+              onClose={() => setReconciliation(undefined)}
+            />
+          )
+        }
+      </DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          attachment && (
+            <AttachmentsDialog
+              key={attachment}
+              presentation={presentation}
+              book={data?.book ?? view.book}
+              recordId={attachment}
+              readOnly={locked}
+              onClose={() => setAttachment(undefined)}
+            />
+          )
+        }
       </DialogPresence>
       <DialogPresence>
         {(presentation) =>
@@ -737,7 +968,12 @@ const RecordsList = memo(function RecordsList({
                   <Button ref={cancel} disabled={action.working} onClick={() => setBatchAction(undefined)}>
                     取消
                   </Button>
-                  <Button type="submit" form={dialogForm} variant={batchAction === "delete" && batch ? "danger" : "primary"} disabled={action.working}>
+                  <Button
+                    type="submit"
+                    form={dialogForm}
+                    variant={batchAction === "delete" && batch ? "danger" : "primary"}
+                    disabled={action.working}
+                  >
                     {batch ? (batchAction === "delete" ? "确认删除" : "确认修改") : "预览变更"}
                   </Button>
                 </>
@@ -782,25 +1018,42 @@ const RecordsList = memo(function RecordsList({
   );
 });
 
-function LinkedRecord({ presentation, book, view, recordId, close }: { book: Book; view: AccountsView; recordId: string; close(): void } & { presentation?: DialogPresentation }) {
+function LinkedRecord({
+  presentation,
+  book,
+  view,
+  recordId,
+  close,
+}: { book: Book; view: AccountsView; recordId: string; close(): void } & { presentation?: DialogPresentation }) {
   const result = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
   const record = result.data?.record;
   const account = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
   return (
-    <Dialog {...(presentation ?? { open: true })} title="查看流水" error={result.error?.message} onClose={close} actions={<Button onClick={close}>返回流水</Button>}>
+    <Dialog
+      {...(presentation ?? { open: true })}
+      title="查看流水"
+      error={result.error?.message}
+      onClose={close}
+      actions={<Button onClick={close}>返回流水</Button>}
+    >
       {result.isPending && <p role="status">正在读取流水…</p>}
       {result.data && (
         <div className="hu-stack">
           <h3>{result.data.title}</h3>
           <p>
-            <time dateTime={result.data.businessDate}>{result.data.businessDate}</time> · <RecordAmount record={result.data.record} />
+            <time dateTime={result.data.businessDate}>{result.data.businessDate}</time> ·{" "}
+            <RecordAmount record={result.data.record} />
           </p>
           {record && (
             <dl className="ledger-book-details">
               <dt>账本</dt>
               <dd>{book.name}</dd>
               <dt>{recordKinds[record.type]}</dt>
-              <dd>{record.type === "transfer" ? account(record.fromAccountId) + " → " + account(record.toAccountId) : account(record.accountId)}</dd>
+              <dd>
+                {record.type === "transfer"
+                  ? account(record.fromAccountId) + " → " + account(record.toAccountId)
+                  : account(record.accountId)}
+              </dd>
               {record.categoryId && (
                 <>
                   <dt>分类</dt>

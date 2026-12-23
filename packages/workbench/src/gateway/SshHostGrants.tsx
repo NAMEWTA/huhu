@@ -1,5 +1,22 @@
-import { sshManagementGrantActive, type SshManagementGrant, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select, SwipeActionRow, formatVaultInstant, useRetainedValue } from "@huhu/ui";
+import {
+  sshManagementGrantActive,
+  type SshManagementGrant,
+  type ToolAccessResources,
+  type ToolAccessSnapshot,
+} from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  Badge,
+  Banner,
+  Button,
+  CalendarDateField,
+  DataTable,
+  Dialog,
+  Field,
+  Select,
+  SwipeActionRow,
+  useRetainedValue,
+} from "@huhu/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -12,7 +29,17 @@ type Draft = { revision: number; ids: ReadonlySet<string> };
 type Token = { id: string; name: string };
 type Tokens = readonly Token[] | null | undefined;
 
-export function SshHostGrants({ policy, writable, desktop, tokens }: { policy: ToolAccessSnapshot | undefined; writable: boolean; desktop: boolean; tokens: Tokens }) {
+export function SshHostGrants({
+  policy,
+  writable,
+  desktop,
+  tokens,
+}: {
+  policy: ToolAccessSnapshot | undefined;
+  writable: boolean;
+  desktop: boolean;
+  tokens: Tokens;
+}) {
   return (
     <>
       <SelectedHosts policy={policy} writable={writable} />
@@ -33,7 +60,14 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
   const saved = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []) : [];
   const selected = draft?.ids ?? new Set(saved);
   const currentHosts = hosts.isSuccess ? hosts.data : [];
-  const rows = new Map(currentHosts.filter(({ auth }) => auth.source === "ssh").map(({ id, name, host, port, user }) => [id, `${name} · ${user}@${host.includes(":") ? `[${host}]` : host}:${port}`]));
+  const rows = new Map(
+    currentHosts
+      .filter(({ auth }) => auth.source === "ssh")
+      .map(({ id, name, host, port, user }) => [
+        id,
+        `${name} · ${user}@${host.includes(":") ? `[${host}]` : host}:${port}`,
+      ]),
+  );
   for (const id of saved) if (!rows.has(id)) rows.set(id, `主机不可用 · …${id.slice(-6)}`);
   const changed = selected.size !== saved.length || saved.some((id) => !selected.has(id));
   const stale = draft !== null && policy?.state === "ready" && draft.revision !== policy.revision;
@@ -60,13 +94,26 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
     setMessage("");
     try {
       const resources: ToolAccessResources = { "ssh.hosts": [...draft.ids].sort() };
-      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources, expectedRevision: draft.revision });
-      await engine.call("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }, { write: true });
+      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
+        resources,
+        expectedRevision: draft.revision,
+      });
+      await engine.call(
+        "gateway.policy.update",
+        { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
+        { write: true },
+      );
       setDraft(null);
       await refresh();
       setMessage("已保存 SSH 主机授权。");
     } catch (failure) {
-      setError(failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT" ? "授权策略已变化。请核对当前授权后重新选择。" : failure instanceof Error ? failure.message : String(failure));
+      setError(
+        failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
+          ? "授权策略已变化。请核对当前授权后重新选择。"
+          : failure instanceof Error
+            ? failure.message
+            : String(failure),
+      );
       await refresh();
     } finally {
       setBusy(false);
@@ -85,15 +132,30 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
     >
       <header className="hu-card-head">
         <h2 id={title}>允许外部工具访问的 SSH 主机</h2>
-        {policy?.state === "ready" && <Badge tone={saved.length ? "success" : "neutral"}>已授权 {saved.length} 台</Badge>}
+        {policy?.state === "ready" && (
+          <Badge tone={saved.length ? "success" : "neutral"}>已授权 {saved.length} 台</Badge>
+        )}
         {draft && <Badge>选中 {selected.size} 台</Badge>}
       </header>
       <fieldset className="hu-gateway-grants" aria-labelledby={title} disabled={editingBlocked}>
-        {sshDisabled ? <Banner>SSH 模块已停用。</Banner> : hosts.isError ? <Banner tone="danger">无法读取已保存的 SSH 主机。</Banner> : null}
-        {rows.size === 0 && !hosts.isError ? <p>{hosts.isPending ? "正在读取 SSH 主机…" : "没有已保存的 SSH 主机。"}</p> : null}
+        {sshDisabled ? (
+          <Banner>SSH 模块已停用。</Banner>
+        ) : hosts.isError ? (
+          <Banner tone="danger">无法读取已保存的 SSH 主机。</Banner>
+        ) : null}
+        {rows.size === 0 && !hosts.isError ? (
+          <p>{hosts.isPending ? "正在读取 SSH 主机…" : "没有已保存的 SSH 主机。"}</p>
+        ) : null}
         {[...rows].map(([id, label]) => (
           <label className="hu-gateway-grant-host" key={id}>
-            <input type="checkbox" name="ssh.hosts" value={id} checked={selected.has(id)} disabled={stale} onChange={(event) => choose(id, event.target.checked)} />
+            <input
+              type="checkbox"
+              name="ssh.hosts"
+              value={id}
+              checked={selected.has(id)}
+              disabled={stale}
+              onChange={(event) => choose(id, event.target.checked)}
+            />
             <span>{label}</span>
           </label>
         ))}
@@ -131,7 +193,15 @@ function expiryLabel(grant: SshManagementGrant, zone: string | null) {
   return zone ? `本库时间 ${formatVaultInstant(end, zone, { includeYear: true })} 失效` : "失效时间暂不可用";
 }
 
-function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAccessSnapshot, { state: "ready" }>; writable: boolean; tokens: Tokens }) {
+function ManagementGrants({
+  policy,
+  writable,
+  tokens,
+}: {
+  policy: Extract<ToolAccessSnapshot, { state: "ready" }>;
+  writable: boolean;
+  tokens: Tokens;
+}) {
   const engine = useEngine();
   const timeZone = useWorkbenchTimeZone();
   const query = useQueryClient();
@@ -164,10 +234,13 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
   if (exit?.done && grantRows.length === grants.length) setExit(undefined);
   const subjects = new Map<SshManagementGrant["subject"], string>([["cli", "CLI（本机）"]]);
   for (const { id, name } of tokens ?? []) subjects.set(`mcp:${id}`, `MCP · ${name} · …${id.slice(-6)}`);
-  const subjectLabel = (subject: SshManagementGrant["subject"]) => subjects.get(subject) ?? `MCP · …${subject.slice(-6)}`;
+  const subjectLabel = (subject: SshManagementGrant["subject"]) =>
+    subjects.get(subject) ?? `MCP · …${subject.slice(-6)}`;
   const selectedCount = policy.resources?.["ssh.hosts"]?.length ?? 0;
-  const active = (grant: SshManagementGrant) => subjects.has(grant.subject) && sshManagementGrantActive(grant, policyTime);
-  const credentialIssue = tokens === undefined ? "正在读取凭据" : tokens === null ? "无法核实凭据" : "凭据已撤销或不可用";
+  const active = (grant: SshManagementGrant) =>
+    subjects.has(grant.subject) && sshManagementGrantActive(grant, policyTime);
+  const credentialIssue =
+    tokens === undefined ? "正在读取凭据" : tokens === null ? "无法核实凭据" : "凭据已撤销或不可用";
   const bySubject = new Map(grants.map((grant) => [grant.subject, grant]));
   if (exit) bySubject.delete(exit.grant.subject);
   const permissions = [...new Set([...subjects.keys(), ...bySubject.keys()])].map((subject) => {
@@ -176,7 +249,15 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
     const managed = grant && active(grant);
     return {
       subject,
-      hosts: !available ? (tokens ? "不可用" : "待核实") : managed ? "Vault 中的 SSH 主机" : selectedCount ? `${selectedCount} 台已选主机` : "未授权主机",
+      hosts: !available
+        ? tokens
+          ? "不可用"
+          : "待核实"
+        : managed
+          ? "Vault 中的 SSH 主机"
+          : selectedCount
+            ? `${selectedCount} 台已选主机`
+            : "未授权主机",
       manage: !available ? credentialIssue : managed ? "可管理" : grant ? "不可管理，授权已到期" : "不可管理，尚未授权",
     };
   });
@@ -193,7 +274,10 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
 
   async function save({ action, grant, revision }: ManagementDraft) {
     if (busy || !writable) return;
-    if (action === "grant" && (!subjects.has(grant.subject) || (grant.expiresOn && !timeZone.zone) || !sshManagementGrantActive(grant))) {
+    if (
+      action === "grant" &&
+      (!subjects.has(grant.subject) || (grant.expiresOn && !timeZone.zone) || !sshManagementGrantActive(grant))
+    ) {
       setPolicyTime(new Date());
       return;
     }
@@ -204,8 +288,15 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
     try {
       const others = grants.filter(({ subject }) => subject !== grant.subject);
       const resources: ToolAccessResources = { "ssh.management": action === "revoke" ? others : [...others, grant] };
-      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources, expectedRevision: revision });
-      const saved = await engine.call<{ revision: number }>("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }, { write: true });
+      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
+        resources,
+        expectedRevision: revision,
+      });
+      const saved = await engine.call<{ revision: number }>(
+        "gateway.policy.update",
+        { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
+        { write: true },
+      );
       setDraft(null);
       if (action === "grant" && exit?.grant.subject === grant.subject) setExit(undefined);
       if (action === "revoke") {
@@ -221,7 +312,13 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
       }
       setMessage(action === "revoke" ? "已撤销 SSH 配置管理权。" : "已保存 SSH 配置管理权。");
     } catch (failure) {
-      setError(failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT" ? conflict : failure instanceof Error ? failure.message : String(failure));
+      setError(
+        failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
+          ? conflict
+          : failure instanceof Error
+            ? failure.message
+            : String(failure),
+      );
     } finally {
       await query.invalidateQueries({ queryKey: [engine.vaultId, "gateway.get"] });
       setBusy(false);
@@ -234,7 +331,14 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
       <p>可创建 SSH 主机并修改端点和路由。工具开放、任务委派、主机信任和设备权限仍适用。</p>
       <WorkbenchTimeZoneStatus status={timeZone} />
       {!tokens && <p role="status">{credentialIssue}，暂不能授予 MCP 管理权。</p>}
-      <Button type="button" variant="primary" disabled={!writable || busy} onClick={() => open("grant", grants.find(({ subject }) => subject === "cli") ?? { subject: "cli", expiresOn: null })}>
+      <Button
+        type="button"
+        variant="primary"
+        disabled={!writable || busy}
+        onClick={() =>
+          open("grant", grants.find(({ subject }) => subject === "cli") ?? { subject: "cli", expiresOn: null })
+        }
+      >
         授予管理权
       </Button>
       {grantRows.length ? (
@@ -252,8 +356,22 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
               <div className="row">
                 <strong>{subjectLabel(grant.subject)}</strong>
                 <span>{expiryLabel(grant, timeZone.zone)}</span>
-                <span>{exit?.grant.subject === grant.subject ? "已撤销" : active(grant) ? "有效" : !sshManagementGrantActive(grant, policyTime) ? "已到期" : credentialIssue}</span>
-                <Button type="button" variant="ghost" disabled={!writable || busy || Boolean(exit && !exit.done)} aria-label={`撤销 ${subjectLabel(grant.subject)} 的管理权`} onClick={() => open("revoke", grant)}>
+                <span>
+                  {exit?.grant.subject === grant.subject
+                    ? "已撤销"
+                    : active(grant)
+                      ? "有效"
+                      : !sshManagementGrantActive(grant, policyTime)
+                        ? "已到期"
+                        : credentialIssue}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!writable || busy || Boolean(exit && !exit.done)}
+                  aria-label={`撤销 ${subjectLabel(grant.subject)} 的管理权`}
+                  onClick={() => open("revoke", grant)}
+                >
                   撤销
                 </Button>
               </div>
@@ -277,7 +395,17 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
       {error && !draft && <p role="alert">{error}</p>}
       <p role="status">{message}</p>
       {undo && (
-        <Button type="button" disabled={busy || !writable || Boolean(exit && !exit.done) || !active(undo.grant) || (!!undo.grant.expiresOn && !timeZone.zone)} onClick={() => void save({ action: "grant", ...undo })}>
+        <Button
+          type="button"
+          disabled={
+            busy ||
+            !writable ||
+            Boolean(exit && !exit.done) ||
+            !active(undo.grant) ||
+            (!!undo.grant.expiresOn && !timeZone.zone)
+          }
+          onClick={() => void save({ action: "grant", ...undo })}
+        >
           恢复管理权
         </Button>
       )}
@@ -290,13 +418,28 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
           onClose={() => {
             if (!busy) setDraft(null);
           }}
-          error={error || (stale ? conflict : missingSubject ? credentialIssue : expired ? "此授权已到期，请选择更晚的到期日。" : undefined)}
+          error={
+            error ||
+            (stale
+              ? conflict
+              : missingSubject
+                ? credentialIssue
+                : expired
+                  ? "此授权已到期，请选择更晚的到期日。"
+                  : undefined)
+          }
           actions={
             <>
               <Button type="button" ref={cancelRevoke} disabled={busy} onClick={() => setDraft(null)}>
                 取消
               </Button>
-              <Button type="submit" form={form} variant={retainedDraft.action === "grant" ? "primary" : "danger"} disabled={busy || stale || expired || missingSubject || missingZone || !writable} loading={busy}>
+              <Button
+                type="submit"
+                form={form}
+                variant={retainedDraft.action === "grant" ? "primary" : "danger"}
+                disabled={busy || stale || expired || missingSubject || missingZone || !writable}
+                loading={busy}
+              >
                 {retainedDraft.action === "grant" ? "保存管理授权" : "确认撤销"}
               </Button>
             </>
@@ -319,7 +462,11 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
                     disabled={busy}
                     onChange={(event) => {
                       const next = [...subjects.keys()].find((subject) => subject === event.target.value);
-                      if (next) setDraft({ ...retainedDraft, grant: grants.find(({ subject }) => subject === next) ?? { subject: next, expiresOn: null } });
+                      if (next)
+                        setDraft({
+                          ...retainedDraft,
+                          grant: grants.find(({ subject }) => subject === next) ?? { subject: next, expiresOn: null },
+                        });
                     }}
                   >
                     {[...subjects].map(([id, label]) => (
@@ -338,7 +485,11 @@ function ManagementGrants({ policy, writable, tokens }: { policy: Extract<ToolAc
                   onChange={(expiresOn) => setDraft({ ...retainedDraft, grant: { ...retainedDraft.grant, expiresOn } })}
                 />
                 <WorkbenchTimeZoneStatus status={timeZone} />
-                <p role="status">{retainedDraft.grant.expiresOn ? expiryLabel(retainedDraft.grant, timeZone.zone) : "留空为长期授权。选择到期日后可核对本库失效时间。"}</p>
+                <p role="status">
+                  {retainedDraft.grant.expiresOn
+                    ? expiryLabel(retainedDraft.grant, timeZone.zone)
+                    : "留空为长期授权。选择到期日后可核对本库失效时间。"}
+                </p>
               </>
             ) : (
               <p>{subjectLabel(retainedDraft.grant.subject)} 将失去配置管理权。已选主机仍可按当前工具授权使用。</p>

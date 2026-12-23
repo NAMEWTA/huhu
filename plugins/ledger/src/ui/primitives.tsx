@@ -72,8 +72,15 @@ export function useLedgerAction() {
     setError(undefined);
     setWorking(true);
     try {
-      const reply = await engine.call<T>(capability, input, { write, ...(intentKey && { intentKey, idempotencyKey: intentKey }) });
-      if (write) await queries.invalidateQueries({ predicate: ({ queryKey: [vault, name] }) => vault === engine.vaultId && typeof name === "string" && name.startsWith("ledger.") });
+      const reply = await engine.call<T>(capability, input, {
+        write,
+        ...(intentKey && { intentKey, idempotencyKey: intentKey }),
+      });
+      if (write)
+        await queries.invalidateQueries({
+          predicate: ({ queryKey: [vault, name] }) =>
+            vault === engine.vaultId && typeof name === "string" && name.startsWith("ledger."),
+        });
       return reply;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "账本操作失败");

@@ -17,13 +17,26 @@ const arrowDays = new Map<string, number>([
   ["ArrowDown", 7],
 ]);
 
-export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; onDay(day: string | null): void }) {
+export function TaskCalendar({
+  tasks,
+  day,
+  ctx,
+  onDay,
+}: {
+  tasks: readonly TaskDto[];
+  day: string;
+  ctx: RowContext;
+  onDay(day: string | null): void;
+}) {
   const ym = day.slice(0, 7);
   const year = Number(ym.slice(0, 4));
   const month = Number(ym.slice(5));
   const title = t.calendar.month(year, month);
   const byDay = useMemo(() => projectCalendar(tasks, ctx.zone), [tasks, ctx.zone]);
-  const selected = useMemo(() => [...(byDay.get(day) ?? [])].sort((a, b) => compareTaskOrder(a.task, b.task)), [byDay, day]);
+  const selected = useMemo(
+    () => [...(byDay.get(day) ?? [])].sort((a, b) => compareTaskOrder(a.task, b.task)),
+    [byDay, day],
+  );
   const grid = useRef<HTMLTableElement>(null);
   const keyboardDay = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -55,7 +68,12 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
     <>
       <div className="tasks-calendar" data-testid="task-calendar">
         <div className="tasks-calendar-head">
-          <IconButton data-control-hit-box="" icon={ChevronLeft} label={t.calendar.prev} onClick={() => onDay(`${shiftMonth(ym, -1)}-01`)} />
+          <IconButton
+            data-control-hit-box=""
+            icon={ChevronLeft}
+            label={t.calendar.prev}
+            onClick={() => onDay(`${shiftMonth(ym, -1)}-01`)}
+          />
           <strong data-testid="calendar-month" aria-live="polite">
             {title}
           </strong>
@@ -64,7 +82,12 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
               今天
             </Button>
           </span>
-          <IconButton data-control-hit-box="" icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
+          <IconButton
+            data-control-hit-box=""
+            icon={ChevronRight}
+            label={t.calendar.next}
+            onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)}
+          />
         </div>
         <table ref={grid} className="tasks-calendar-grid" aria-label={title}>
           <thead>

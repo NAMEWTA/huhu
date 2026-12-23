@@ -45,8 +45,13 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]
 const SHIFT = 7;
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 
-const isUnfocused = (active: Element | null, detail: HTMLElement) => !active || active === document.body || active === document.documentElement || detail.contains(active);
-const usable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement && element.isConnected && !element.closest("[inert]") && !element.hasAttribute("disabled");
+const isUnfocused = (active: Element | null, detail: HTMLElement) =>
+  !active || active === document.body || active === document.documentElement || detail.contains(active);
+const usable = (element: Element | null | undefined): element is HTMLElement =>
+  element instanceof HTMLElement &&
+  element.isConnected &&
+  !element.closest("[inert]") &&
+  !element.hasAttribute("disabled");
 
 function focusDetail(detail: HTMLElement) {
   const target = detail.querySelector<HTMLElement>("[data-detail-focus]") ?? detail;
@@ -133,7 +138,12 @@ export function MasterDetailPane({
       const active = document.activeElement;
       const detailElement = detailRef.current;
       const masterElement = masterRef.current;
-      handoff.current = active && detailElement?.contains(active) ? "detail" : active && masterElement?.contains(active) ? "master" : null;
+      handoff.current =
+        active && detailElement?.contains(active)
+          ? "detail"
+          : active && masterElement?.contains(active)
+            ? "master"
+            : null;
       setLayout(next);
       latest.current.onLayoutChange?.(next);
     };
@@ -166,8 +176,13 @@ export function MasterDetailPane({
     const masterElement = masterRef.current;
     if (!detailElement || !masterElement || !isUnfocused(document.activeElement, detailElement)) return;
     const original = trigger.current;
-    const target = usable(original) && masterElement.contains(original) ? original : (latest.current.resolveReturnFocus?.(original) ?? null);
-    const fallback = usable(target) ? target : Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable);
+    const target =
+      usable(original) && masterElement.contains(original)
+        ? original
+        : (latest.current.resolveReturnFocus?.(original) ?? null);
+    const fallback = usable(target)
+      ? target
+      : Array.from(masterElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find(usable);
     fallback?.focus({ preventScroll: true });
   };
 
@@ -197,15 +212,27 @@ export function MasterDetailPane({
     settled.current = open;
     if (!stack || !detailElement || !masterElement || wasOpen === open) return;
 
-    const start = dragged.current ?? (animations.current.length > 0 ? readOffset(detailElement, open ? 1 : 0) : open ? 1 : 0);
+    const start =
+      dragged.current ?? (animations.current.length > 0 ? readOffset(detailElement, open ? 1 : 0) : open ? 1 : 0);
     cancelAnimations();
     clearDrag();
     const end = open ? 0 : 1;
     const distance = Math.abs(start - end);
     let finished = true;
-    if (!latest.current.reduced && distance > 0 && typeof detailElement.animate === "function" && typeof masterElement.animate === "function") {
-      const options = { duration: Math.max(1, Math.round(MOTION_TOKENS.move * distance)), easing: springEasing("smooth") };
-      animations.current = [detailElement.animate([detailFrame(start), detailFrame(end)], options), masterElement.animate([masterFrame(start), masterFrame(end)], options)];
+    if (
+      !latest.current.reduced &&
+      distance > 0 &&
+      typeof detailElement.animate === "function" &&
+      typeof masterElement.animate === "function"
+    ) {
+      const options = {
+        duration: Math.max(1, Math.round(MOTION_TOKENS.move * distance)),
+        easing: springEasing("smooth"),
+      };
+      animations.current = [
+        detailElement.animate([detailFrame(start), detailFrame(end)], options),
+        masterElement.animate([masterFrame(start), masterFrame(end)], options),
+      ];
       finished = false;
     }
     const token = moving?.token;
@@ -220,7 +247,8 @@ export function MasterDetailPane({
         () => {
           if (!live || !settled.current) return;
           const active = detailElement.ownerDocument.activeElement;
-          if (!detailElement.contains(active) && (active === focusBeforePush || isUnfocused(active, detailElement))) focusDetail(detailElement);
+          if (!detailElement.contains(active) && (active === focusBeforePush || isUnfocused(active, detailElement)))
+            focusDetail(detailElement);
         },
         () => undefined,
       );
@@ -280,7 +308,11 @@ export function MasterDetailPane({
     direction: 1,
     canStart: (event) => {
       const distance = event.clientX - event.currentTarget.getBoundingClientRect().left;
-      return distance >= 0 && distance <= 24 && (!(event.target instanceof Element) || !event.target.closest("[popover], dialog"));
+      return (
+        distance >= 0 &&
+        distance <= 24 &&
+        (!(event.target instanceof Element) || !event.target.closest("[popover], dialog"))
+      );
     },
     onMove(distance, width) {
       const root = rootRef.current;
@@ -300,9 +332,19 @@ export function MasterDetailPane({
       const masterElement = masterRef.current;
       const detailElement = detailRef.current;
       clearDrag();
-      if (from !== null && !reduced && detailElement && masterElement && typeof detailElement.animate === "function" && typeof masterElement.animate === "function") {
+      if (
+        from !== null &&
+        !reduced &&
+        detailElement &&
+        masterElement &&
+        typeof detailElement.animate === "function" &&
+        typeof masterElement.animate === "function"
+      ) {
         const options = { duration: MOTION_TOKENS.settle, easing: springEasing("settle") };
-        const returning = [detailElement.animate([detailFrame(from), detailFrame(0)], options), masterElement.animate([masterFrame(from), masterFrame(0)], options)];
+        const returning = [
+          detailElement.animate([detailFrame(from), detailFrame(0)], options),
+          masterElement.animate([masterFrame(from), masterFrame(0)], options),
+        ];
         animations.current = returning;
         rootRef.current?.setAttribute("data-settling", "");
         void Promise.allSettled(returning.map(({ finished }) => finished)).then(() => {
@@ -333,13 +375,34 @@ export function MasterDetailPane({
         if (stack && open && event.target === event.currentTarget) event.preventDefault();
       }}
     >
-      <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
+      <div
+        ref={masterRef}
+        className={`hu-master-detail-master ${masterClassName}`.trim()}
+        inert={stack && open}
+        aria-hidden={stack && open ? true : undefined}
+        onClickCapture={remember}
+        onFocusCapture={remember}
+      >
         {master}
       </div>
       {!stack && separator}
-      <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown} {...swipe}>
+      <div
+        ref={detailRef}
+        className={`hu-master-detail-detail ${detailClassName}`.trim()}
+        tabIndex={-1}
+        inert={!detailActive}
+        aria-hidden={!detailActive ? true : undefined}
+        onKeyDown={onDetailKeyDown}
+        {...swipe}
+      >
         {stack ? (
-          <button type="button" className="hu-master-detail-back" data-back-action={backAction} onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>
+          <button
+            type="button"
+            className="hu-master-detail-back"
+            data-back-action={backAction}
+            onClick={onBack}
+            data-testid={testId ? `${testId}-back` : undefined}
+          >
             <ChevronLeft size={16} aria-hidden />
             <span>返回{backLabel}</span>
           </button>

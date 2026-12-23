@@ -12,6 +12,11 @@ export type PlanSource = z.infer<typeof PlanSourceSchema>;
 export const PlanOwnerSchema = z.discriminatedUnion("scope", [
   z.strictObject({ scope: z.literal("vault"), vaultId: automationId }),
   z.strictObject({ scope: z.literal("device"), vaultId: automationId, machineId: automationId }),
-  z.strictObject({ scope: z.literal("connection"), vaultId: automationId, machineId: automationId, connectionId: automationId }),
+  z.strictObject({
+    scope: z.literal("connection"),
+    vaultId: automationId,
+    machineId: automationId,
+    connectionId: automationId,
+  }),
 ]);
 export type PlanOwner = z.infer<typeof PlanOwnerSchema>;

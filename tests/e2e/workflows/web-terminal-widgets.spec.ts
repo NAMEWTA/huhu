@@ -12,7 +12,9 @@ type Candidate = Awaited<ReturnType<typeof openCandidateDesktop>>;
 type WebFixture = { desktop: Candidate; web: Page; origin: string; join: () => Promise<void> };
 type ShellSession = { id: string; spaceId: string; terminalId: string | null; provider: string; state: string };
 
-const test = base.extend<{ openWebFixture: (identityAttachment: string, plugins?: Readonly<Record<string, boolean>>) => Promise<WebFixture> }>({
+const test = base.extend<{
+  openWebFixture: (identityAttachment: string, plugins?: Readonly<Record<string, boolean>>) => Promise<WebFixture>;
+}>({
   openWebFixture: [
     async ({ browserName }, use) => {
       void browserName;
@@ -23,9 +25,16 @@ const test = base.extend<{ openWebFixture: (identityAttachment: string, plugins?
       const requireActive = () => {
         if (tearingDown) throw new Error("Web 候选夹具已开始清理");
       };
-      const open = async (identityAttachment: string, plugins: Readonly<Record<string, boolean>> = {}): Promise<WebFixture> => {
+      const open = async (
+        identityAttachment: string,
+        plugins: Readonly<Record<string, boolean>> = {},
+      ): Promise<WebFixture> => {
         requireActive();
-        desktopLaunch = openCandidateDesktop({ identityAttachment, disableProviderDetection: true, prepareVault: withPluginChoices(plugins) });
+        desktopLaunch = openCandidateDesktop({
+          identityAttachment,
+          disableProviderDetection: true,
+          prepareVault: withPluginChoices(plugins),
+        });
         const desktop = await desktopLaunch;
         requireActive();
         const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "终端和卡片");
@@ -105,7 +114,21 @@ async function printShellPid(terminal: Locator, label: string) {
 
 type RawObserverSamples = { size: string; intervalMs: number; samplesBeforeSignal: number; samplesAfterSignal: number };
 
-async function probeRawObserver({ desktop, terminal, web, url, pid, controllerTraffic }: { desktop: Candidate; terminal: Locator; web: Page; url: string; pid: number; controllerTraffic: () => number }) {
+async function probeRawObserver({
+  desktop,
+  terminal,
+  web,
+  url,
+  pid,
+  controllerTraffic,
+}: {
+  desktop: Candidate;
+  terminal: Locator;
+  web: Page;
+  url: string;
+  pid: number;
+  controllerTraffic: () => number;
+}) {
   const directory = path.join(path.dirname(desktop.vault), "raw-observer");
   mkdirSync(directory, { mode: 0o700 });
   const script = path.join(directory, "sample.sh");
@@ -153,7 +176,9 @@ touch complete
 
   await web.exposeFunction("verifyRawObserverWindow", async () => {
     writeFileSync(framesSent, "", { flag: "wx" });
-    await expect.poll(() => existsSync(path.join(directory, "complete")), { timeout: 5_000, intervals: [50] }).toBe(true);
+    await expect
+      .poll(() => existsSync(path.join(directory, "complete")), { timeout: 5_000, intervals: [50] })
+      .toBe(true);
     const readSizes = (file: string) => readFileSync(path.join(directory, file), "utf8").trimEnd().split("\n");
     const beforeSignal = readSizes("before-signal");
     const afterSignal = readSizes("after-signal");
@@ -169,68 +194,75 @@ touch complete
 
   const probe = await web.evaluate(
     ({ url, inputMarker, resize }) => {
-      const { verifyRawObserverWindow } = window as unknown as Window & { verifyRawObserverWindow: () => Promise<RawObserverSamples> };
+      const { verifyRawObserverWindow } = window as unknown as Window & {
+        verifyRawObserverWindow: () => Promise<RawObserverSamples>;
+      };
       const socket = new WebSocket(url);
       socket.binaryType = "arraybuffer";
       const decoder = new TextDecoder();
       type Observation = RawObserverSamples & { windowMs: number };
-      return new Promise<Observation & { observed: boolean; replayed: boolean; wasClean: boolean; closeCode: number }>((resolve, reject) => {
-        let observed = false;
-        let replayed = false;
-        let sentAt: number | undefined;
-        let result: Observation | undefined;
-        let tail = "";
-        const timer = setTimeout(() => fail(new Error("观察者协议探针超时")), 10_000);
-        function fail(error: unknown) {
-          clearTimeout(timer);
-          socket.close();
-          reject(error);
-        }
+      return new Promise<Observation & { observed: boolean; replayed: boolean; wasClean: boolean; closeCode: number }>(
+        (resolve, reject) => {
+          let observed = false;
+          let replayed = false;
+          let sentAt: number | undefined;
+          let result: Observation | undefined;
+          let tail = "";
+          const timer = setTimeout(() => fail(new Error("观察者协议探针超时")), 10_000);
+          function fail(error: unknown) {
+            clearTimeout(timer);
+            socket.close();
+            reject(error);
+          }
 
-        socket.onmessage = ({ data }) => {
-          if (typeof data === "string") {
-            observed ||= data === JSON.stringify({ type: "mode", mode: "observe" });
-            if (data === JSON.stringify({ type: "mode", mode: "control-free" }) || data === JSON.stringify({ type: "mode", mode: "control" })) {
-              fail(new Error("探针连接在观察窗口内收到控制权通知"));
-              return;
-            }
-          } else if (data instanceof ArrayBuffer && data.byteLength > 0) {
-            replayed = true;
-            if (sentAt !== undefined) {
-              tail += decoder.decode(data, { stream: true });
-              if (tail.includes(inputMarker)) {
-                fail(new Error("原始观察者输入到达了 shell"));
+          socket.onmessage = ({ data }) => {
+            if (typeof data === "string") {
+              observed ||= data === JSON.stringify({ type: "mode", mode: "observe" });
+              if (
+                data === JSON.stringify({ type: "mode", mode: "control-free" }) ||
+                data === JSON.stringify({ type: "mode", mode: "control" })
+              ) {
+                fail(new Error("探针连接在观察窗口内收到控制权通知"));
                 return;
               }
-              tail = tail.slice(1 - inputMarker.length);
+            } else if (data instanceof ArrayBuffer && data.byteLength > 0) {
+              replayed = true;
+              if (sentAt !== undefined) {
+                tail += decoder.decode(data, { stream: true });
+                if (tail.includes(inputMarker)) {
+                  fail(new Error("原始观察者输入到达了 shell"));
+                  return;
+                }
+                tail = tail.slice(1 - inputMarker.length);
+              }
             }
-          }
-          // The observe notification and PTY replay establish attachment before either send.
-          if (observed && replayed && sentAt === undefined) {
-            socket.send(new TextEncoder().encode("printf 'raw-observer:%s\\n' \"$$\"\r"));
-            socket.send(JSON.stringify(resize));
-            const startedAt = performance.now();
-            sentAt = startedAt;
-            void verifyRawObserverWindow()
-              .then((samples) => {
-                if (socket.readyState !== WebSocket.OPEN) throw new Error("完成采样前观察连接已关闭");
-                if (socket.bufferedAmount !== 0) throw new Error("采样结束时探针仍有未发送的数据");
-                result = { ...samples, windowMs: Math.round(performance.now() - startedAt) };
-                socket.close(1000, "observer probe complete");
-              })
-              .catch(fail);
-          }
-        };
-        socket.onerror = () => fail(new Error("观察者协议探针连接失败"));
-        socket.onclose = ({ wasClean, code }) => {
-          clearTimeout(timer);
-          if (!result || !wasClean || code !== 1000) {
-            reject(new Error(`观察者协议探针未正常完成（关闭码 ${code}，正常关闭 ${wasClean}）`));
-            return;
-          }
-          resolve({ ...result, observed, replayed, wasClean, closeCode: code });
-        };
-      });
+            // The observe notification and PTY replay establish attachment before either send.
+            if (observed && replayed && sentAt === undefined) {
+              socket.send(new TextEncoder().encode("printf 'raw-observer:%s\\n' \"$$\"\r"));
+              socket.send(JSON.stringify(resize));
+              const startedAt = performance.now();
+              sentAt = startedAt;
+              void verifyRawObserverWindow()
+                .then((samples) => {
+                  if (socket.readyState !== WebSocket.OPEN) throw new Error("完成采样前观察连接已关闭");
+                  if (socket.bufferedAmount !== 0) throw new Error("采样结束时探针仍有未发送的数据");
+                  result = { ...samples, windowMs: Math.round(performance.now() - startedAt) };
+                  socket.close(1000, "observer probe complete");
+                })
+                .catch(fail);
+            }
+          };
+          socket.onerror = () => fail(new Error("观察者协议探针连接失败"));
+          socket.onclose = ({ wasClean, code }) => {
+            clearTimeout(timer);
+            if (!result || !wasClean || code !== 1000) {
+              reject(new Error(`观察者协议探针未正常完成（关闭码 ${code}，正常关闭 ${wasClean}）`));
+              return;
+            }
+            resolve({ ...result, observed, replayed, wasClean, closeCode: code });
+          };
+        },
+      );
     },
     { url, inputMarker, resize },
   );
@@ -312,7 +344,9 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await openAgent(web);
   await expect(webTerminal).toHaveAttribute("data-state", "open", { timeout: 20_000 });
   await expect(webTerminal.getByTestId("terminal-observer")).toBeVisible();
-  await expect.poll(() => serverObserverMode, { message: "候选 Engine 应向同一会话的 Web socket 发送观察态通知" }).toBe(true);
+  await expect
+    .poll(() => serverObserverMode, { message: "候选 Engine 应向同一会话的 Web socket 发送观察态通知" })
+    .toBe(true);
   await printShellPid(webTerminal, "observer-input");
   await printShellPid(desktopTerminal, "desktop-control");
   await expect(webRows).toContainText(`desktop-control:${pid}`);
@@ -341,7 +375,9 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await expect(webRows).toContainText(`web-control:${pid}`);
   await openAgent(page);
   await expect(desktopTerminal.getByTestId("terminal-observer")).toBeVisible();
-  await expect(call(page, "homecli.sessions.interrupt", { id, controlId: originalControl })).rejects.toThrow(/控制权已变化/u);
+  await expect(call(page, "homecli.sessions.interrupt", { id, controlId: originalControl })).rejects.toThrow(
+    /控制权已变化/u,
+  );
   await printShellPid(desktopTerminal, "former-controller");
   await printShellPid(webTerminal, "current-controller");
   await expect(webRows).toContainText(`current-controller:${pid}`);
@@ -368,7 +404,17 @@ test("G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话", async ({ 
   await expect.poll(sessions).toMatchObject([{ id, spaceId, terminalId, provider: "shell", state: "running" }]);
   expect((await desktop.confirmCore()).pid).toBe(core.pid);
   await testInfo.attach("web-shell-session", {
-    body: JSON.stringify({ origin, corePid: core.pid, sessionId: id, spaceId, terminalId, shellPid: pid, serverObserverMode, serverControlReleased, directObserver }),
+    body: JSON.stringify({
+      origin,
+      corePid: core.pid,
+      sessionId: id,
+      spaceId,
+      terminalId,
+      shellPid: pid,
+      serverObserverMode,
+      serverControlReleased,
+      directObserver,
+    }),
     contentType: "application/json",
   });
 });
@@ -420,7 +466,9 @@ test("W05-W06 浏览器卡片退化：缺少读取能力时仅停用该卡片", 
   await expect(tasks.getByText(title, { exact: true })).toHaveCount(0);
   await expect(web.locator("[data-sonner-toast]").filter({ hasText: "5 秒内可撤销" })).toBeVisible();
   expect(calls).not.toContain("tasks.setStatus");
-  await expect.poll(() => call<TaskDto>(desktop.page, "tasks.read", { id }), { timeout: 15_000 }).toMatchObject({ id, status: "completed" });
+  await expect
+    .poll(() => call<TaskDto>(desktop.page, "tasks.read", { id }), { timeout: 15_000 })
+    .toMatchObject({ id, status: "completed" });
   expect(calls.filter((name) => name === "tasks.setStatus")).toHaveLength(1);
   expect(calls).toEqual(expect.arrayContaining(["tasks.list", "tasks.setStatus"]));
   expect(calls).not.toContain(read);
@@ -449,5 +497,9 @@ test("W05-W06 浏览器卡片退化：撤回写能力后仍可读取且不发写
   await expect(web.getByTestId("detail-title")).toHaveValue(title);
   expect(calls).toContain("tasks.list");
   expect(calls).not.toContain(write);
-  expect(await call<TaskDto>(desktop.page, "tasks.read", { id })).toMatchObject({ id, status: original.status, version: original.version });
+  expect(await call<TaskDto>(desktop.page, "tasks.read", { id })).toMatchObject({
+    id,
+    status: original.status,
+    version: original.version,
+  });
 });

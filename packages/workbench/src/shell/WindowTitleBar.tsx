@@ -4,7 +4,21 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
 
-export function WindowTitleBar({ onHome, navigation, vault, center, actions, menuItems }: { onHome?: () => void; navigation?: ReactNode; vault?: ReactNode; center?: ReactNode; actions?: ReactNode; menuItems?: readonly MenuAction[] }) {
+export function WindowTitleBar({
+  onHome,
+  navigation,
+  vault,
+  center,
+  actions,
+  menuItems,
+}: {
+  onHome?: () => void;
+  navigation?: ReactNode;
+  vault?: ReactNode;
+  center?: ReactNode;
+  actions?: ReactNode;
+  menuItems?: readonly MenuAction[];
+}) {
   const chrome = host()?.windowChrome;
   const [state, setState] = useState<WindowChromeState>();
   useEffect(() => {

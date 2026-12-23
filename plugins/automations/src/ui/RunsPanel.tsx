@@ -1,12 +1,29 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { DOMAIN_AUTOMATION_ACTIONS, type Occurrence, type RecentTaskRun, type TaskDto } from "@huhu/contracts";
-import { Badge, Banner, Button, DataTable, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
-import { CapabilityError, requestOpenTask, useCapability, useTaskAutomationViews, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
+import {
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  SearchBox,
+  useRetainedValue,
+  type BadgeTone,
+} from "@huhu/ui";
+import {
+  CapabilityError,
+  requestOpenTask,
+  useCapability,
+  useTaskAutomationViews,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+} from "@huhu/workbench";
 import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
 type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string; planId: string };
 type Navigate = ((module: string) => void) | undefined;
@@ -23,10 +40,28 @@ const runTone: Record<string, BadgeTone> = {
   waiting_input: "warning",
 };
 
-export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }: { active?: boolean; onNavigate?: Navigate; onCreatePlan?: () => void; openPlan?(id: string): void }) {
+export function RunsPanel({
+  active = true,
+  onNavigate,
+  onCreatePlan,
+  openPlan,
+}: {
+  active?: boolean;
+  onNavigate?: Navigate;
+  onCreatePlan?: () => void;
+  openPlan?(id: string): void;
+}) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent", {}, { enabled: active });
-  const terminal = useCapability<{ occurrences: Occurrence[] }>("automations.plans.history", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
-  const plans = useCapability<{ plans: { planId: string; title: string }[] }>("automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
+  const terminal = useCapability<{ occurrences: Occurrence[] }>(
+    "automations.plans.history",
+    { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 },
+    { enabled: active },
+  );
+  const plans = useCapability<{ plans: { planId: string; title: string }[] }>(
+    "automations.plans.list",
+    { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 },
+    { enabled: active },
+  );
   const views = useTaskAutomationViews();
   const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -57,12 +92,22 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
     return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
   }, [tasks.data, tasks.error, terminal.data, terminal.error, plans.data, views]);
   const needle = query.trim().toLocaleLowerCase();
-  const rows = needle ? runs.filter((row) => [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) => part.toLocaleLowerCase().includes(needle))) : runs;
-  const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id);
+  const rows = needle
+    ? runs.filter((row) =>
+        [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) =>
+          part.toLocaleLowerCase().includes(needle),
+        ),
+      )
+    : runs;
+  const task = (tasks.error ? undefined : tasks.data)?.find(
+    ({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id,
+  );
   const selected = runs.find(({ id, kind }) => id === shown?.id && kind === shown.kind);
   const taskError = tasksDisabled ? null : tasks.error;
   const terminalError = terminal.error;
-  const failure = [taskError && `任务运行：${taskError.message}`, terminalError && `终端运行：${terminalError.message}`].filter(Boolean).join("；");
+  const failure = [taskError && `任务运行：${taskError.message}`, terminalError && `终端运行：${terminalError.message}`]
+    .filter(Boolean)
+    .join("；");
   const pending = tasks.isPending || terminal.isPending;
   const retry = (
     <Button
@@ -142,12 +187,30 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
               </ContentButton>
             ),
           },
-          { id: "time", header: "时间", width: 184, format: "nowrap", cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time> },
-          { id: "state", header: "状态", width: 88, cell: (row) => <Badge tone={runTone[row.state] ?? "neutral"}>{row.label}</Badge> },
+          {
+            id: "time",
+            header: "时间",
+            width: 184,
+            format: "nowrap",
+            cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time>,
+          },
+          {
+            id: "state",
+            header: "状态",
+            width: 88,
+            cell: (row) => <Badge tone={runTone[row.state] ?? "neutral"}>{row.label}</Badge>,
+          },
         ]}
         rowActionsWidth={96}
         rowActions={(row) => (
-          <Button icon={ArrowUpRight} variant="ghost" controlSize="compact" aria-haspopup="dialog" aria-label={`查看 ${row.title}`} onClick={() => setSelection(row)}>
+          <Button
+            icon={ArrowUpRight}
+            variant="ghost"
+            controlSize="compact"
+            aria-haspopup="dialog"
+            aria-label={`查看 ${row.title}`}
+            onClick={() => setSelection(row)}
+          >
             查看
           </Button>
         )}
@@ -212,7 +275,16 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
         </p>
       ) : null}
       {task.isPending ? <p role="status">正在读取原任务…</p> : null}
-      {task.data && !task.error && TaskRunDetails ? <TaskRunDetails task={task.data} taskRefreshing={task.isFetching} row={dispatch} run={run} showQueue onOpenAgent={onNavigate ? () => onNavigate("homecli") : undefined} /> : null}
+      {task.data && !task.error && TaskRunDetails ? (
+        <TaskRunDetails
+          task={task.data}
+          taskRefreshing={task.isFetching}
+          row={dispatch}
+          run={run}
+          showQueue
+          onOpenAgent={onNavigate ? () => onNavigate("homecli") : undefined}
+        />
+      ) : null}
     </section>
   );
 }

@@ -28,7 +28,11 @@ test("导出 CSS 规则覆盖率", async () => {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     const cdp = await page.context().newCDPSession(page);
     cdp.on("CSS.styleSheetAdded", (e: { header: { styleSheetId: string; sourceURL: string; isInline: boolean } }) => {
-      sheets.set(e.header.styleSheetId, { id: e.header.styleSheetId, url: e.header.sourceURL, isInline: e.header.isInline });
+      sheets.set(e.header.styleSheetId, {
+        id: e.header.styleSheetId,
+        url: e.header.sourceURL,
+        isInline: e.header.isInline,
+      });
     });
     await cdp.send("DOM.enable");
     await cdp.send("CSS.enable");
@@ -40,7 +44,9 @@ test("导出 CSS 规则覆盖率", async () => {
       await page.waitForTimeout(300);
       await screen.leave?.(page);
     }
-    const { ruleUsage } = (await cdp.send("CSS.stopRuleUsageTracking")) as { ruleUsage: { styleSheetId: string; startOffset: number; endOffset: number; used: boolean }[] };
+    const { ruleUsage } = (await cdp.send("CSS.stopRuleUsageTracking")) as {
+      ruleUsage: { styleSheetId: string; startOffset: number; endOffset: number; used: boolean }[];
+    };
     // 注意：stopRuleUsageTracking 只返回“用过”的规则；没出现在结果里的才是覆盖率为 0 的规则，所以要自己枚举全部规则再相减
     for (const [id, info] of sheets) {
       if (info.isInline || !info.url) continue; // 只看打包出来的项目样式表（外链）；运行时注入的 <style> 不是本项目的规则
@@ -57,8 +63,13 @@ test("导出 CSS 规则覆盖率", async () => {
         const start = r.source?.start?.offset;
         if (start === undefined || usedStarts.has(start)) return;
         const at: string[] = [];
-        for (let p = r.parent; p && p.type !== "root"; p = p.parent) if (p.type === "atrule") at.push(`@${(p as postcss.AtRule).name} ${(p as postcss.AtRule).params}`);
-        unused.push({ sheet: path.basename(info.url), selector: r.selector.replace(/\s+/g, " "), at: at.reverse().join(" > ") });
+        for (let p = r.parent; p && p.type !== "root"; p = p.parent)
+          if (p.type === "atrule") at.push(`@${(p as postcss.AtRule).name} ${(p as postcss.AtRule).params}`);
+        unused.push({
+          sheet: path.basename(info.url),
+          selector: r.selector.replace(/\s+/g, " "),
+          at: at.reverse().join(" > "),
+        });
       });
     }
   } finally {
@@ -66,7 +77,10 @@ test("导出 CSS 规则覆盖率", async () => {
   }
   const dir = path.resolve(import.meta.dirname, "../../.visual", NAME);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "css-coverage.json"), JSON.stringify({ total, unusedCount: unused.length, unused }, null, 1));
+  writeFileSync(
+    path.join(dir, "css-coverage.json"),
+    JSON.stringify({ total, unusedCount: unused.length, unused }, null, 1),
+  );
   console.log(`规则 ${total} 条；固定 Vault 全部屏幕上从未匹配的项目规则 ${unused.length} 条`);
   expect(total).toBeGreaterThan(0);
 });

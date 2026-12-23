@@ -1,7 +1,12 @@
 import { Select, SettingsGroup, SettingsRow, Button } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { useState } from "react";
-import { defaultStartupPreferences, readStartupPreferences, saveStartupPreferences, type StartupPreferences } from "./startup-preferences.js";
+import {
+  defaultStartupPreferences,
+  readStartupPreferences,
+  saveStartupPreferences,
+  type StartupPreferences,
+} from "./startup-preferences.js";
 
 export function SshStartupSettings() {
   const { vaultId } = useEngine();
@@ -14,7 +19,12 @@ export function SshStartupSettings() {
 
   if (!desktop) return <p>启动自动连接与工作区恢复策略在桌面设备上设置。</p>;
   const connected = hosts.data?.filter(({ id }) => id.startsWith("host-owned-")) ?? [];
-  const choices = [...connected, ...draft.hostIds.filter((id) => !connected.some((item) => item.id === id)).map((id) => ({ id, name: "已移除或不可用的主机" }))];
+  const choices = [
+    ...connected,
+    ...draft.hostIds
+      .filter((id) => !connected.some((item) => item.id === id))
+      .map((id) => ({ id, name: "已移除或不可用的主机" })),
+  ];
   return (
     <SettingsGroup
       as="form"
@@ -31,7 +41,12 @@ export function SshStartupSettings() {
       }}
     >
       <SettingsRow label title="工作区恢复策略">
-        <Select value={draft.restore} onChange={(event) => setDraft({ ...draft, restore: event.currentTarget.value as StartupPreferences["restore"] })}>
+        <Select
+          value={draft.restore}
+          onChange={(event) =>
+            setDraft({ ...draft, restore: event.currentTarget.value as StartupPreferences["restore"] })
+          }
+        >
           <option value="manual">手动重连</option>
           <option value="last">重连上次打开的工作区</option>
           <option value="all">重连已保存的工作区</option>
@@ -46,7 +61,12 @@ export function SshStartupSettings() {
               checked={draft.hostIds.includes(id)}
               disabled={draft.hostIds.length >= 8 && !draft.hostIds.includes(id)}
               onChange={(event) => {
-                setDraft({ ...draft, hostIds: event.currentTarget.checked ? [...draft.hostIds, id] : draft.hostIds.filter((hostId) => hostId !== id) });
+                setDraft({
+                  ...draft,
+                  hostIds: event.currentTarget.checked
+                    ? [...draft.hostIds, id]
+                    : draft.hostIds.filter((hostId) => hostId !== id),
+                });
               }}
             />
           </SettingsRow>

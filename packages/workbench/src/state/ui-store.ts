@@ -35,7 +35,10 @@ export const SIDEBAR_MIN = 176; // 原型 navWidth：默认 220，范围 176–3
 export const SIDEBAR_MAX = 300;
 export const SIDEBAR_DEFAULT = 220;
 
-export type UiPersisted = Pick<UiState, "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth" | "tabLayout">;
+export type UiPersisted = Pick<
+  UiState,
+  "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth" | "tabLayout"
+>;
 
 const TAB_LAYOUT_KEY = "huhu.workbench.tab-layout";
 
@@ -62,7 +65,10 @@ export function registerModuleLeaveGuard(store: StoreApi<UiState>, module: strin
  * 界面状态，按 vaultId 分片（每个 Vault 一个 store）。
  * 点击当前已选模块切换侧栏折叠；每个模块最多一个标签。
  */
-export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s: UiPersisted) => void): StoreApi<UiState> {
+export function createUiStore(
+  initial: Partial<UiPersisted> = {},
+  onPersist?: (s: UiPersisted) => void,
+): StoreApi<UiState> {
   const leave = (from: string | null, action: () => void, isCurrent?: () => boolean) => {
     const proceed = (allowed: boolean) => {
       if (!allowed || store.getState().activeModule !== from || isCurrent?.() === false) return false;
@@ -132,7 +138,15 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
     setPaletteOpen: (open) => set({ paletteOpen: open }),
   }));
   if (onPersist) {
-    store.subscribe((s) => onPersist({ activeModule: s.activeModule, openTabs: s.openTabs, sidebarCollapsed: s.sidebarCollapsed, sidebarWidth: s.sidebarWidth, tabLayout: s.tabLayout }));
+    store.subscribe((s) =>
+      onPersist({
+        activeModule: s.activeModule,
+        openTabs: s.openTabs,
+        sidebarCollapsed: s.sidebarCollapsed,
+        sidebarWidth: s.sidebarWidth,
+        tabLayout: s.tabLayout,
+      }),
+    );
   }
   return store;
 }

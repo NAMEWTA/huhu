@@ -1,7 +1,17 @@
 import { Button, ContentButton } from "@huhu/ui/controls";
 import { AnchoredPopover, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry } from "../contributions.js";
@@ -103,7 +113,10 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         if (state.paletteOpen === previous.paletteOpen) return;
         if (state.paletteOpen) {
           const focused = document.activeElement;
-          openerRef.current = focused instanceof HTMLElement && focused !== document.body && !rootRef.current?.contains(focused) ? focused : buttonRef.current;
+          openerRef.current =
+            focused instanceof HTMLElement && focused !== document.body && !rootRef.current?.contains(focused)
+              ? focused
+              : buttonRef.current;
           restoreFocus.current = false;
           pendingAction.current = null;
           resetSearch();
@@ -118,7 +131,16 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "n") {
-        if (!newNote || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 || e.altKey || document.querySelector("dialog[open]")) return;
+        if (
+          !newNote ||
+          e.defaultPrevented ||
+          e.repeat ||
+          e.isComposing ||
+          e.keyCode === 229 ||
+          e.altKey ||
+          document.querySelector("dialog[open]")
+        )
+          return;
         e.preventDefault();
         const fromSearch = ui.getState().paletteOpen;
         if (fromSearch) close(false);
@@ -127,7 +149,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return;
-        if (e.target instanceof Element && e.target.closest('[data-editor-link-shortcut] .ProseMirror[contenteditable="true"]')) return;
+        if (
+          e.target instanceof Element &&
+          e.target.closest('[data-editor-link-shortcut] .ProseMirror[contenteditable="true"]')
+        )
+          return;
         // A modal dialog or drawer makes the title bar inert; the shortcut must not open a search nobody can reach.
         if (document.querySelector("dialog[open]")) return;
         e.preventDefault();
@@ -154,7 +180,12 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !resultsRef.current?.contains(event.target)) close(false);
+      if (
+        event.target instanceof Node &&
+        !rootRef.current?.contains(event.target) &&
+        !resultsRef.current?.contains(event.target)
+      )
+        close(false);
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
@@ -201,7 +232,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     setSearching(true);
     const timer = setTimeout(() => {
       client
-        .call<{ indexing: boolean; hits: PaletteSearchHit[] }>("vault.search", { query, limit: 8 }, { signal: request.signal })
+        .call<{ indexing: boolean; hits: PaletteSearchHit[] }>(
+          "vault.search",
+          { query, limit: 8 },
+          { signal: request.signal },
+        )
         .then((r) => {
           if (!isLatest()) return;
           const mapped = r.hits.map((h) => ({
@@ -244,7 +279,13 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         },
       })),
       ...commands.flatMap((command): PaletteItem[] => {
-        const item = { id: "cmd:" + command.id, group: "command" as const, title: command.title, icon: <Command />, run: command.run };
+        const item = {
+          id: "cmd:" + command.id,
+          group: "command" as const,
+          title: command.title,
+          icon: <Command />,
+          run: command.run,
+        };
         if (!isQuickCommand(command)) return [item];
         const action = actions.find(({ id }) => id === command.id);
         if (!action) return [];
@@ -271,7 +312,10 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
           hint: `扩展 · ${c.pluginId}`,
           isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
           run: () => {
-            if (client) void runExternalCommand(client, c).catch((cause: unknown) => feedback(cause instanceof Error ? cause.message : "命令执行失败", "error"));
+            if (client)
+              void runExternalCommand(client, c).catch((cause: unknown) =>
+                feedback(cause instanceof Error ? cause.message : "命令执行失败", "error"),
+              );
           },
         })),
     ],
@@ -294,7 +338,8 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               focusOpenedModule(ui, "notes");
             },
             guardCurrent: true,
-            isCurrent: () => currentClient.current === client && registry.getSnapshot().modules.some(({ id }) => id === "notes"),
+            isCurrent: () =>
+              currentClient.current === client && registry.getSnapshot().modules.some(({ id }) => id === "notes"),
           });
         },
       });
@@ -322,7 +367,8 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       // 命令没有把焦点交给别处时，回到放大镜而不是落在 body。
       requestAnimationFrame(() => {
         const active = document.activeElement;
-        if (!ui.getState().paletteOpen && (!active || active === document.body)) buttonRef.current?.focus({ preventScroll: true });
+        if (!ui.getState().paletteOpen && (!active || active === document.body))
+          buttonRef.current?.focus({ preventScroll: true });
       });
     };
     close(false);
@@ -333,10 +379,17 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       className="shell-search"
       data-open={open || undefined}
       onBlur={(event) => {
-        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !resultsRef.current?.contains(event.relatedTarget)) close(false);
+        if (
+          open &&
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget) &&
+          !resultsRef.current?.contains(event.relatedTarget)
+        )
+          close(false);
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (event.key !== "Escape" || !open || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+          return;
         event.preventDefault();
         close(true);
       }}
@@ -364,7 +417,15 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         </span>
       </Button>
       {open || showField ? (
-        <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette" aria-hidden={!open || undefined} inert={!open} data-closing={!open || undefined}>
+        <div
+          className="shell-search-panel"
+          role="search"
+          aria-label="搜索与命令"
+          data-testid="command-palette"
+          aria-hidden={!open || undefined}
+          inert={!open}
+          data-closing={!open || undefined}
+        >
           <div className="hu-palette-search" ref={setField}>
             <input
               ref={inputRef}
@@ -425,7 +486,13 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
             {searching ? "搜索中…" : "没有找到结果"}
           </p>
         )}
-        <div id={listId} className="shell-command-results" role="listbox" aria-label="搜索结果" aria-busy={searching || undefined}>
+        <div
+          id={listId}
+          className="shell-command-results"
+          role="listbox"
+          aria-label="搜索结果"
+          aria-busy={searching || undefined}
+        >
           {items.map((it, i) => (
             <Fragment key={it.id}>
               {it.groupLabel && items[i - 1]?.groupLabel !== it.groupLabel ? (

@@ -10,14 +10,24 @@ export function RemoteCopyDialog({
   error,
   onClose,
   onCopy,
-}: { source: FileSession; name: string; error: string | null; onClose: () => void; onCopy: (fileSessionId: string, path: string) => Promise<boolean> } & { presentation?: DialogPresentation }) {
+}: {
+  source: FileSession;
+  name: string;
+  error: string | null;
+  onClose: () => void;
+  onCopy: (fileSessionId: string, path: string) => Promise<boolean>;
+} & { presentation?: DialogPresentation }) {
   const sessions = useCapability<FileSession[]>("ssh.fileSessions.list");
-  const valid = sessions.data?.filter((session) => session.state === "ready" && session.connectionId !== source.connectionId) ?? [];
+  const valid =
+    sessions.data?.filter((session) => session.state === "ready" && session.connectionId !== source.connectionId) ?? [];
   const [selected, setSelected] = useState("");
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const formId = useId();
-  const canCopy = valid.some(({ fileSessionId }) => fileSessionId === selected) && path.trim().startsWith("/") && !path.trim().endsWith("/");
+  const canCopy =
+    valid.some(({ fileSessionId }) => fileSessionId === selected) &&
+    path.trim().startsWith("/") &&
+    !path.trim().endsWith("/");
   return (
     <Dialog
       {...(presentation ?? { open: true })}
@@ -56,7 +66,12 @@ export function RemoteCopyDialog({
       >
         <div className="ssh-workspace-field">
           <label htmlFor={`${formId}-session`}>目标文件会话</label>
-          <Select id={`${formId}-session`} required value={selected} onChange={(event) => setSelected(event.target.value)}>
+          <Select
+            id={`${formId}-session`}
+            required
+            value={selected}
+            onChange={(event) => setSelected(event.target.value)}
+          >
             <option value="">选择其他已连接的独立会话</option>
             {valid.map((session) => (
               <option key={session.fileSessionId} value={session.fileSessionId}>

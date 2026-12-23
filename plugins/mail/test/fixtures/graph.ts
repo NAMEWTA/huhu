@@ -10,7 +10,10 @@ export const graphScopes = "https://graph.microsoft.com/Mail.Read https://graph.
 type InboxMessage = { id: string; receivedDateTime: string; isRead: boolean; isDraft: boolean; parentFolderId: string };
 
 export function graphFixture(access: () => string | readonly string[] | undefined) {
-  const pages = new Map<string, { value: unknown[]; next?: string; cursor?: string; nextLink?: string; deltaLink?: string }>();
+  const pages = new Map<
+    string,
+    { value: unknown[]; next?: string; cursor?: string; nextLink?: string; deltaLink?: string }
+  >();
   const inbox = new Map<string, InboxMessage>();
   const staleListEntries = new Map<string, InboxMessage>();
   const omittedFromList = new Set<string>();
@@ -55,7 +58,13 @@ export function graphFixture(access: () => string | readonly string[] | undefine
         "",
       ].join("\r\n"),
     );
-    const item = { id, receivedDateTime: new Date(Date.UTC(2026, 0, index)).toISOString(), isRead: false, isDraft: false, parentFolderId: inboxId };
+    const item = {
+      id,
+      receivedDateTime: new Date(Date.UTC(2026, 0, index)).toISOString(),
+      isRead: false,
+      isDraft: false,
+      parentFolderId: inboxId,
+    };
     inbox.set(id, item);
     return item;
   }
@@ -66,10 +75,14 @@ export function graphFixture(access: () => string | readonly string[] | undefine
     if (!url.pathname.startsWith(`${prefix}/`)) return false;
     const key = url.searchParams.get("$skiptoken") ?? url.searchParams.get("$deltatoken");
     requests.push({ path: url.pathname.slice(prefix.length), key, resource: req.url ?? "" });
-    const json = (status: number, data: unknown) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+    const json = (status: number, data: unknown) =>
+      res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data));
     const allowed = access();
     const tokens = typeof allowed === "string" ? [allowed] : allowed;
-    if (!tokens?.some((token) => req.headers.authorization === `Bearer ${token}`) || !req.headers.prefer?.includes('IdType="ImmutableId"')) {
+    if (
+      !tokens?.some((token) => req.headers.authorization === `Bearer ${token}`) ||
+      !req.headers.prefer?.includes('IdType="ImmutableId"')
+    ) {
       json(401, {});
     } else if (url.pathname === `${prefix}/mailFolders/inbox`) {
       json(state.probeStatus, { id: inboxId });
@@ -77,7 +90,9 @@ export function graphFixture(access: () => string | readonly string[] | undefine
       const offset = Number(url.searchParams.get("$skip") ?? 0);
       if (offset === state.failingInboxOffset) json(500, {});
       else {
-        const ordered = [...new Map([...inbox, ...staleListEntries]).values()].filter(({ id }) => !omittedFromList.has(id)).sort((a, b) => b.receivedDateTime.localeCompare(a.receivedDateTime));
+        const ordered = [...new Map([...inbox, ...staleListEntries]).values()]
+          .filter(({ id }) => !omittedFromList.has(id))
+          .sort((a, b) => b.receivedDateTime.localeCompare(a.receivedDateTime));
         const end = offset + 100;
         json(200, {
           value: ordered.slice(offset, end),
@@ -93,8 +108,12 @@ export function graphFixture(access: () => string | readonly string[] | undefine
         else
           json(200, {
             value: page.value,
-            ...(page.next && { "@odata.nextLink": `${host}${nativeInboxMessages}/delta?$skiptoken=${encodeURIComponent(page.next)}` }),
-            ...(page.cursor && { "@odata.deltaLink": `${host}${nativeInboxMessages}/delta?$deltatoken=${encodeURIComponent(page.cursor)}` }),
+            ...(page.next && {
+              "@odata.nextLink": `${host}${nativeInboxMessages}/delta?$skiptoken=${encodeURIComponent(page.next)}`,
+            }),
+            ...(page.cursor && {
+              "@odata.deltaLink": `${host}${nativeInboxMessages}/delta?$deltatoken=${encodeURIComponent(page.cursor)}`,
+            }),
             ...(page.nextLink && { "@odata.nextLink": page.nextLink }),
             ...(page.deltaLink && { "@odata.deltaLink": page.deltaLink }),
           });

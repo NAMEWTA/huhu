@@ -45,7 +45,13 @@ export function FileOpenExternal({ path }: { path: string }) {
     }
   };
   return (
-    <Button icon={ExternalLink} title={v.openExternal} aria-label={v.openExternal} data-testid="file-open-external" onClick={() => void openExternally()}>
+    <Button
+      icon={ExternalLink}
+      title={v.openExternal}
+      aria-label={v.openExternal}
+      data-testid="file-open-external"
+      onClick={() => void openExternally()}
+    >
       <span className="notes-file-action-label">{v.openExternal}</span>
     </Button>
   );
@@ -54,7 +60,12 @@ export function FileOpenExternal({ path }: { path: string }) {
 export function FileRevealVault() {
   if (!host()?.revealVault) return null;
   return (
-    <ContentButton variant="link" title={v.showVault} aria-label={v.showVault} onClick={() => void host()?.revealVault()}>
+    <ContentButton
+      variant="link"
+      title={v.showVault}
+      aria-label={v.showVault}
+      onClick={() => void host()?.revealVault()}
+    >
       <FolderSearch size={12} aria-hidden /> <span className="notes-file-action-label">{v.showVault}</span>
     </ContentButton>
   );

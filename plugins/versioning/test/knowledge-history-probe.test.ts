@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
@@ -108,23 +117,29 @@ function createProbe(root: string, backend: Backend) {
         await git.run(["read-tree", commit], { env });
         await git.run(["update-index", "--force-remove", "--", ...TARGET_PATHS], { env });
         const tree = (await git.run(["write-tree"], { env })).stdout.trim();
-        const metadata = (await git.run(["show", "-s", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%B", commit])).stdout;
-        const [author, authorEmail, authorDate, committer, committerEmail, committerDate, message = ""] = metadata.split("\0");
+        const metadata = (
+          await git.run(["show", "-s", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%B", commit])
+        ).stdout;
+        const [author, authorEmail, authorDate, committer, committerEmail, committerDate, message = ""] =
+          metadata.split("\0");
         // FileHistory's named-checkpoint fallback searches messages for an exact path suffix.
         const subject = message.trimEnd().split("\n")[0] ?? "";
         const cleaned = TARGET_PATHS.some((rel) => subject.endsWith(`|${rel}`)) ? "edit|" : message.trimEnd();
         parent = (
-          await git.run(["-c", "commit.gpgSign=false", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-F", "-"], {
-            env: {
-              GIT_AUTHOR_NAME: author,
-              GIT_AUTHOR_EMAIL: authorEmail,
-              GIT_AUTHOR_DATE: authorDate,
-              GIT_COMMITTER_NAME: committer,
-              GIT_COMMITTER_EMAIL: committerEmail,
-              GIT_COMMITTER_DATE: committerDate,
+          await git.run(
+            ["-c", "commit.gpgSign=false", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-F", "-"],
+            {
+              env: {
+                GIT_AUTHOR_NAME: author,
+                GIT_AUTHOR_EMAIL: authorEmail,
+                GIT_AUTHOR_DATE: authorDate,
+                GIT_COMMITTER_NAME: committer,
+                GIT_COMMITTER_EMAIL: committerEmail,
+                GIT_COMMITTER_DATE: committerDate,
+              },
+              input: cleaned,
             },
-            input: cleaned,
-          })
+          )
         ).stdout.trim();
       }
       await git.run(["update-ref", "HEAD", parent!, head]);
@@ -135,7 +150,9 @@ function createProbe(root: string, backend: Backend) {
 
   async function run(interrupt?: Stage, beforeCheckpoint = false) {
     async function checkpoint(stage: Stage, action: () => void | Promise<void>) {
-      const current = existsSync(intent) ? (JSON.parse(readFileSync(intent, "utf8")) as { stage: string }).stage : undefined;
+      const current = existsSync(intent)
+        ? (JSON.parse(readFileSync(intent, "utf8")) as { stage: string }).stage
+        : undefined;
       if (current === "complete" || (current && STAGES.indexOf(current as Stage) >= STAGES.indexOf(stage))) return;
       await action();
       if (stage === interrupt && beforeCheckpoint) throw new Error(FAILURE);
@@ -172,7 +189,8 @@ function createProbe(root: string, backend: Backend) {
   async function assertPruned() {
     for (const rel of TARGET_PATHS) expect(existsSync(journalPath(rel))).toBe(false);
     expect(readdirSync(pending).every((name) => name === path.basename(journalPath(NOTE_PATH)))).toBe(true);
-    const objects = (await git.run(["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"])).stdout;
+    const objects = (await git.run(["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"]))
+      .stdout;
     for (const object of objects.trim().split("\n")) {
       const [oid, type] = object.split(" ");
       if (type === "blob") expect((await git.run(["cat-file", "blob", oid!])).stdout).not.toContain(FORGOTTEN);
@@ -191,7 +209,13 @@ function createProbe(root: string, backend: Backend) {
     return readdirSync(directory)
       .sort()
       .reverse()
-      .map((revision) => [revision, (JSON.parse(readFileSync(path.join(directory, revision), "utf8")) as { text: string }).text] as const);
+      .map(
+        (revision) =>
+          [
+            revision,
+            (JSON.parse(readFileSync(path.join(directory, revision), "utf8")) as { text: string }).text,
+          ] as const,
+      );
   }
 
   async function restoreUnrelatedPending() {
@@ -213,13 +237,18 @@ test.each(["shadow-git", "entry-objects"] as const)(
   "purges aliases, old revisions and pending bytes with restart at each durable boundary (%s)",
   async (backend) => {
     const timings: { stage: Stage; beforeCheckpoint: boolean; ms: number }[] = [];
-    const interruptions = [...STAGES.map((stage) => ({ stage, beforeCheckpoint: false })), { stage: "versions-detached", beforeCheckpoint: true }] as const;
+    const interruptions = [
+      ...STAGES.map((stage) => ({ stage, beforeCheckpoint: false })),
+      { stage: "versions-detached", beforeCheckpoint: true },
+    ] as const;
     for (const { stage, beforeCheckpoint } of interruptions) {
       const root = mkdtempSync(path.join(tmpdir(), "huhu-knowledge-history-"));
       try {
         const probe = createProbe(root, backend);
         await probe.seed();
-        expect((await probe.managedVersions(FORGOTTEN_ID)).map((row) => row[1])).toEqual(expect.arrayContaining(VERSIONS));
+        expect((await probe.managedVersions(FORGOTTEN_ID)).map((row) => row[1])).toEqual(
+          expect.arrayContaining(VERSIONS),
+        );
         const unrelated = await probe.managedVersions(KEEP_ID);
         expect(unrelated.map((row) => row[1])).toEqual(KEEP.toReversed());
         const start = performance.now();

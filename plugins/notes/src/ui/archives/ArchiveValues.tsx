@@ -22,12 +22,20 @@ export function ArchiveValuesDialog({ record, defs, disabled, error, onClose, on
   const [baseline] = useState(record);
   const [initialDefs] = useState(defs);
   const [busy, setBusy] = useState(false);
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(defs.map(({ name }) => [name, String(record.fields[name] ?? "")])));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(defs.map(({ name }) => [name, String(record.fields[name] ?? "")])),
+  );
   const [removeKeys, setRemoveKeys] = useState<string[]>([]);
   const id = useId();
-  const fields = Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== String(baseline.fields[key] ?? "")));
-  const invalid = initialDefs.some((def) => Object.hasOwn(fields, def.name) && fieldValueProblem(def, values[def.name]));
-  const schemaChanged = initialDefs.length !== defs.length || initialDefs.some((def, i) => def.name !== defs[i]?.name || def.type !== defs[i]?.type);
+  const fields = Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => value !== String(baseline.fields[key] ?? "")),
+  );
+  const invalid = initialDefs.some(
+    (def) => Object.hasOwn(fields, def.name) && fieldValueProblem(def, values[def.name]),
+  );
+  const schemaChanged =
+    initialDefs.length !== defs.length ||
+    initialDefs.some((def, i) => def.name !== defs[i]?.name || def.type !== defs[i]?.type);
   const blocked = disabled || schemaChanged || invalid || (!Object.keys(fields).length && !removeKeys.length);
   const save = async () => {
     if (busy || blocked) return;
@@ -52,7 +60,14 @@ export function ArchiveValuesDialog({ record, defs, disabled, error, onClose, on
           <Button disabled={busy} onClick={onClose}>
             {a.cancel}
           </Button>
-          <Button type="submit" form={id} variant="primary" loading={busy} disabled={blocked} data-testid="archive-values-save">
+          <Button
+            type="submit"
+            form={id}
+            variant="primary"
+            loading={busy}
+            disabled={blocked}
+            data-testid="archive-values-save"
+          >
             {a.save}
           </Button>
         </>
@@ -89,7 +104,13 @@ export function ArchiveValuesDialog({ record, defs, disabled, error, onClose, on
             <legend>{a.undefinedFields}</legend>
             {baseline.undefinedFields.map((key) => (
               <label key={key} className="row">
-                <input type="checkbox" checked={removeKeys.includes(key)} onChange={(e) => setRemoveKeys(e.target.checked ? [...removeKeys, key] : removeKeys.filter((k) => k !== key))} />
+                <input
+                  type="checkbox"
+                  checked={removeKeys.includes(key)}
+                  onChange={(e) =>
+                    setRemoveKeys(e.target.checked ? [...removeKeys, key] : removeKeys.filter((k) => k !== key))
+                  }
+                />
                 {a.removeKey(key)}
               </label>
             ))}

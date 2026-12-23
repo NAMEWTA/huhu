@@ -2,9 +2,15 @@ import { type CapabilityContext, canonicalJson } from "@huhu/kernel";
 import { randomUUID } from "node:crypto";
 import { errors, McpSourceConfigSchema, type McpImportConfirmation, type McpSource } from "@huhu/contracts";
 import { z } from "zod";
+import { secretArgument } from "./diagnostics.js";
 import type { McpSourceStore } from "./store.js";
 import { validateCredentialHeaders, validateRemoteHeaders } from "./transport.js";
-import { credentialReference, type McpCredentials, type McpCredentialMaterial, type SourceCredentialStage } from "./credentials.js";
+import {
+  credentialReference,
+  type McpCredentials,
+  type McpCredentialMaterial,
+  type SourceCredentialStage,
+} from "./credentials.js";
 
 export const MAX_MCP_SOURCES = 32;
 export const sourceNamespace = z
@@ -59,12 +65,18 @@ export const mcpImportPreview = z.strictObject({
 type Preview = z.infer<typeof mcpImportPreview>;
 type Entry = Preview["entries"][number];
 type Draft = Pick<McpSource, "displayName" | "namespace" | "configuration"> & { material?: McpCredentialMaterial };
-type Plan = { owner: string; expires: number; version: string | null; preview: Preview; drafts: Map<string, Draft>; timer: NodeJS.Timeout };
+type Plan = {
+  owner: string;
+  expires: number;
+  version: string | null;
+  preview: Preview;
+  drafts: Map<string, Draft>;
+  timer: NodeJS.Timeout;
+};
 const previewLifetime = 5 * 60_000;
 class BlockedImport extends Error {}
 const needsCredentials = () => new BlockedImport("包含凭据，请在认证管理中绑定或改用显式环境变量引用");
 const reference = (value: string) => /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value)?.[1];
-const ambiguousArgument = (value: string) => /^--?(?:token|secret|password|api[-_]?key|authorization)(?:=|$)/i.test(value) || /^bearer\s/i.test(value);
 
 function normalized(namespace: string, value: unknown): Draft {
   const raw = dictionary.safeParse(value);
@@ -82,8 +94,9 @@ function normalized(namespace: string, value: unknown): Draft {
   let configuration: unknown;
   let material: McpCredentialMaterial | undefined;
   if (transport === "stdio") {
-    if (!row.command || row.url || row.headers || row.nonSecretHeaders || row.authentication) throw Error("stdio 来源与远程连接字段冲突");
-    if (row.args?.some(ambiguousArgument)) throw needsCredentials();
+    if (!row.command || row.url || row.headers || row.nonSecretHeaders || row.authentication)
+      throw Error("stdio 来源与远程连接字段冲突");
+    if (secretArgument(row.command) || row.args?.some(secretArgument)) throw needsCredentials();
     const environment: Record<string, string> = {};
     const sensitive: Record<string, string> = {};
     for (const [variable, supplied] of Object.entries(row.env ?? {})) {
@@ -96,10 +109,18 @@ function normalized(namespace: string, value: unknown): Draft {
     const names = [...new Set([...Object.keys(sensitive), ...(row.credentialEnvironment?.names ?? [])])].sort();
     if (Object.keys(sensitive).length && names.some((name) => !(name in sensitive))) throw needsCredentials();
     if (Object.keys(sensitive).length) material = { kind: "stdio", environment: sensitive };
-    configuration = { transport, command: row.command, args: row.args ?? [], ...(row.cwd !== undefined && { cwd: row.cwd }), environment, ...(names.length && { credentialEnvironment: { names } }) };
+    configuration = {
+      transport,
+      command: row.command,
+      args: row.args ?? [],
+      ...(row.cwd !== undefined && { cwd: row.cwd }),
+      environment,
+      ...(names.length && { credentialEnvironment: { names } }),
+    };
   } else {
     if (transport !== "streamable-http" && transport !== "sse") throw Error("不支持该 MCP 传输");
-    if (!row.url || row.command || row.args || row.cwd || row.env || row.credentialEnvironment) throw Error("远程来源与 stdio 字段冲突");
+    if (!row.url || row.command || row.args || row.cwd || row.env || row.credentialEnvironment)
+      throw Error("远程来源与 stdio 字段冲突");
     const endpoint = URL.parse(row.url);
     if (endpoint?.username || endpoint?.password) throw needsCredentials();
     const query = endpoint?.search ?? "";
@@ -181,7 +202,13 @@ export class McpSourceImport {
     for (const [rawNamespace, value] of values) {
       const override = dictionary.safeParse(value);
       const ns = sourceNamespace.safeParse(override.data?.["namespace"] ?? rawNamespace);
-      const entry: Entry = { entryId: randomUUID(), state: "invalid", namespace: ns.success ? ns.data : null, displayName: null, diagnostic: null };
+      const entry: Entry = {
+        entryId: randomUUID(),
+        state: "invalid",
+        namespace: ns.success ? ns.data : null,
+        displayName: null,
+        diagnostic: null,
+      };
       entries.push(entry);
       if (!ns.success) {
         entry.diagnostic = "命名空间无效";
@@ -194,12 +221,14 @@ export class McpSourceImport {
           if (!this.credentials.available) throw needsCredentials();
           entry.sensitive = true;
         }
-        if (seenNamespaces.has(draft.namespace) || seenNames.has(draft.displayName)) throw Error("导入列表含重复来源或名称");
+        if (seenNamespaces.has(draft.namespace) || seenNames.has(draft.displayName))
+          throw Error("导入列表含重复来源或名称");
         seenNamespaces.add(draft.namespace);
         seenNames.add(draft.displayName);
         const existing = data.sources.find((source) => source.namespace === draft.namespace);
         if (!existing && Object.hasOwn(data.namespaces, draft.namespace)) throw Error("命名空间已被历史来源保留");
-        if (data.sources.some((source) => source !== existing && source.displayName === draft.displayName)) throw Error("来源名称已使用");
+        if (data.sources.some((source) => source !== existing && source.displayName === draft.displayName))
+          throw Error("来源名称已使用");
         if (existing) {
           entry.state = "conflict";
           entry.sourceId = existing.sourceId;
@@ -215,7 +244,14 @@ export class McpSourceImport {
     const preview = { previewId: randomUUID(), sourcesRevision: data.revision, entries };
     const timer = setTimeout(() => this.forget(preview.previewId), previewLifetime);
     timer.unref();
-    this.plans.set(preview.previewId, { owner: ownerOf(context), expires: now + previewLifetime, version, preview, drafts, timer });
+    this.plans.set(preview.previewId, {
+      owner: ownerOf(context),
+      expires: now + previewLifetime,
+      version,
+      preview,
+      drafts,
+      timer,
+    });
     return preview;
   }
 
@@ -226,9 +262,14 @@ export class McpSourceImport {
 
   async commit(context: CapabilityContext, selection: McpImportConfirmation) {
     const plan = this.plans.get(selection.previewId);
-    if (!plan || plan.owner !== ownerOf(context) || plan.expires <= Date.now()) throw errors.invalidInput("MCP 导入预览已失效，请重新预览");
+    if (!plan || plan.owner !== ownerOf(context) || plan.expires <= Date.now())
+      throw errors.invalidInput("MCP 导入预览已失效，请重新预览");
     const { data, version } = this.store.read();
-    if (plan.version !== version || plan.preview.sourcesRevision !== selection.sourcesRevision || data.revision !== selection.sourcesRevision) {
+    if (
+      plan.version !== version ||
+      plan.preview.sourcesRevision !== selection.sourcesRevision ||
+      data.revision !== selection.sourcesRevision
+    ) {
       throw errors.versionConflict(String(data.revision));
     }
     const seen = new Set<string>();
@@ -243,14 +284,28 @@ export class McpSourceImport {
       if (!draft) throw errors.invalidInput("所选来源需要修复配置或认证");
       const { material, ...config } = draft;
       if (choice.action === "create" && entry.state === "ready") {
-        choices.push({ source: { ...config, sourceId: randomUUID(), enabled: false, revision: 1 }, ...(material && { material }) });
-      } else if (choice.action === "update" && entry.state === "conflict" && choice.sourceId === entry.sourceId && choice.sourceRevision === entry.sourceRevision) {
-        choices.push({ source: { ...config, sourceId: choice.sourceId, enabled: false, revision: choice.sourceRevision + 1 }, ...(material && { material }) });
+        choices.push({
+          source: { ...config, sourceId: randomUUID(), enabled: false, revision: 1 },
+          ...(material && { material }),
+        });
+      } else if (
+        choice.action === "update" &&
+        entry.state === "conflict" &&
+        choice.sourceId === entry.sourceId &&
+        choice.sourceRevision === entry.sourceRevision
+      ) {
+        choices.push({
+          source: { ...config, sourceId: choice.sourceId, enabled: false, revision: choice.sourceRevision + 1 },
+          ...(material && { material }),
+        });
       } else throw errors.invalidInput("所选导入操作与预览不一致");
     }
     if (!choices.length) throw errors.invalidInput("请选择要提交的来源");
     const staged: SourceCredentialStage[] = [];
-    const stillValid = () => this.plans.get(selection.previewId) === plan && plan.expires > Date.now() && this.store.read().version === version;
+    const stillValid = () =>
+      this.plans.get(selection.previewId) === plan &&
+      plan.expires > Date.now() &&
+      this.store.read().version === version;
     const changes: McpSource[] = [];
     let written: Awaited<ReturnType<McpSourceStore["change"]>>;
     try {
@@ -311,8 +366,15 @@ export class McpSourceImport {
                   command: configuration.command,
                   args: configuration.args,
                   ...(configuration.cwd !== undefined && { cwd: configuration.cwd }),
-                  env: Object.fromEntries(Object.entries(configuration.environment).map(([name, reference]) => [name, "$" + "{" + reference + "}"])),
-                  ...(configuration.credentialEnvironment && { credentialEnvironment: { names: configuration.credentialEnvironment.names } }),
+                  env: Object.fromEntries(
+                    Object.entries(configuration.environment).map(([name, reference]) => [
+                      name,
+                      "$" + "{" + reference + "}",
+                    ]),
+                  ),
+                  ...(configuration.credentialEnvironment && {
+                    credentialEnvironment: { names: configuration.credentialEnvironment.names },
+                  }),
                 }
               : {
                   type: configuration.transport,
@@ -330,4 +392,16 @@ export class McpSourceImport {
       ),
     };
   }
+}
+
+/** A22 synchronizes declarations only. Even a URL path or display name may
+ * carry credentials. Each destination must bind its own address or command. */
+export function exportPortableMcpSources(sources: readonly McpSource[]) {
+  return {
+    format: 1 as const,
+    sources: sources.map(({ namespace, configuration }) => ({
+      namespace: sourceNamespace.parse(namespace),
+      transport: configuration.transport,
+    })),
+  };
 }

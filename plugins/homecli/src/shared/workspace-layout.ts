@@ -9,18 +9,40 @@ export type SplitDirection = "up" | "down" | "left" | "right";
 export type PaneDrop = SplitDirection | "center";
 export type PaneLocation = { tab: string; leaf: string };
 export type PaneLeaf = { kind: "leaf"; id: string; sessionId: string | null; unbound?: true | undefined };
-export type PaneBranch = { kind: "split"; id: string; axis: "columns" | "rows"; ratio: number; first: Pane; second: Pane };
+export type PaneBranch = {
+  kind: "split";
+  id: string;
+  axis: "columns" | "rows";
+  ratio: number;
+  first: Pane;
+  second: Pane;
+};
 export type Pane = PaneLeaf | PaneBranch;
 
-const leaf: z.ZodType<PaneLeaf> = z.strictObject({ kind: z.literal("leaf"), id, sessionId: id.nullable(), unbound: z.literal(true).optional() }).refine((value) => !value.unbound || value.sessionId === null);
-const pane: z.ZodType<Pane> = z.lazy(() => z.union([leaf, z.strictObject({ kind: z.literal("split"), id, axis: z.enum(["columns", "rows"]), ratio: z.number().min(0.05).max(0.95), first: pane, second: pane })]));
+const leaf: z.ZodType<PaneLeaf> = z
+  .strictObject({ kind: z.literal("leaf"), id, sessionId: id.nullable(), unbound: z.literal(true).optional() })
+  .refine((value) => !value.unbound || value.sessionId === null);
+const pane: z.ZodType<Pane> = z.lazy(() =>
+  z.union([
+    leaf,
+    z.strictObject({
+      kind: z.literal("split"),
+      id,
+      axis: z.enum(["columns", "rows"]),
+      ratio: z.number().min(0.05).max(0.95),
+      first: pane,
+      second: pane,
+    }),
+  ]),
+);
 const tab = z.strictObject({ id, pane });
 const SpaceLayout = z.strictObject({ tabs: z.array(tab).max(64) });
 export type SpaceLayout = z.infer<typeof SpaceLayout>;
 export type WorkspaceView = { spaceId: string; version: number; layout: SpaceLayout; writable: boolean };
 
 function hasBoundedTrees(input: unknown): boolean {
-  if (!input || typeof input !== "object" || !("tabs" in input) || !Array.isArray(input.tabs) || input.tabs.length > 64) return false;
+  if (!input || typeof input !== "object" || !("tabs" in input) || !Array.isArray(input.tabs) || input.tabs.length > 64)
+    return false;
   const todo = input.tabs.map((entry: { pane?: unknown }) => ({ node: entry?.pane, depth: 0 }));
   let leaves = 0;
   for (const { node, depth } of todo) {
@@ -59,9 +81,26 @@ export const WorkspaceDocumentSchema = z.strictObject({
   spaces: z.record(id, SpaceLayoutSchema),
   revisions: z.record(id, z.int().nonnegative()).optional(),
 });
-export const WorkspaceViewSchema = z.strictObject({ spaceId: id, version: z.int().nonnegative(), layout: SpaceLayoutSchema, writable: z.boolean() });
-export const WorkspaceEditSchema = z.strictObject({ spaceId: id, baseVersion: z.int().nonnegative(), layout: SpaceLayoutSchema });
-export const WorkspaceTargetSchema = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("tab") }), z.strictObject({ kind: z.literal("leaf"), tab: id, leaf: id, direction: z.enum(["up", "down", "left", "right"]).optional() })]);
+export const WorkspaceViewSchema = z.strictObject({
+  spaceId: id,
+  version: z.int().nonnegative(),
+  layout: SpaceLayoutSchema,
+  writable: z.boolean(),
+});
+export const WorkspaceEditSchema = z.strictObject({
+  spaceId: id,
+  baseVersion: z.int().nonnegative(),
+  layout: SpaceLayoutSchema,
+});
+export const WorkspaceTargetSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("tab") }),
+  z.strictObject({
+    kind: z.literal("leaf"),
+    tab: id,
+    leaf: id,
+    direction: z.enum(["up", "down", "left", "right"]).optional(),
+  }),
+]);
 export type WorkspaceTarget = z.infer<typeof WorkspaceTargetSchema>;
 export const LaunchDisplayNameSchema = z
   .string()
@@ -111,12 +150,25 @@ export function replacePane(pane: Pane, id: string, edit: (current: Pane) => Pan
   return first === pane.first && second === pane.second ? pane : { ...pane, first, second };
 }
 
-export function splitPane(pane: Pane, target: string, direction: SplitDirection, dividerId: string, inserted: PaneLeaf): Pane {
+export function splitPane(
+  pane: Pane,
+  target: string,
+  direction: SplitDirection,
+  dividerId: string,
+  inserted: PaneLeaf,
+): Pane {
   return replacePane(pane, target, (current) => {
     if (current.kind !== "leaf") return current;
     const before = direction === "up" || direction === "left";
     const axis = direction === "left" || direction === "right" ? "columns" : "rows";
-    return { kind: "split", id: dividerId, axis, ratio: 0.5, first: before ? inserted : current, second: before ? current : inserted };
+    return {
+      kind: "split",
+      id: dividerId,
+      axis,
+      ratio: 0.5,
+      first: before ? inserted : current,
+      second: before ? current : inserted,
+    };
   });
 }
 
@@ -130,7 +182,13 @@ export function removePane(pane: Pane, id: string): Pane | null {
   return first === pane.first && second === pane.second ? pane : { ...pane, first, second };
 }
 
-export function movePane(layout: SpaceLayout, source: PaneLocation, target: PaneLocation, direction: PaneDrop, dividerId: string): SpaceLayout {
+export function movePane(
+  layout: SpaceLayout,
+  source: PaneLocation,
+  target: PaneLocation,
+  direction: PaneDrop,
+  dividerId: string,
+): SpaceLayout {
   if (source.tab === target.tab && source.leaf === target.leaf) return layout;
   const from = layout.tabs.find(({ id }) => id === source.tab);
   const into = layout.tabs.find(({ id }) => id === target.tab);
@@ -142,7 +200,14 @@ export function movePane(layout: SpaceLayout, source: PaneLocation, target: Pane
     return {
       tabs: layout.tabs.map((tab) => {
         if (tab.id !== source.tab && tab.id !== target.tab) return tab;
-        const swap = (node: Pane): Pane => (node.kind === "split" ? { ...node, first: swap(node.first), second: swap(node.second) } : node.id === moved.id ? destination : node.id === destination.id ? moved : node);
+        const swap = (node: Pane): Pane =>
+          node.kind === "split"
+            ? { ...node, first: swap(node.first), second: swap(node.second) }
+            : node.id === moved.id
+              ? destination
+              : node.id === destination.id
+                ? moved
+                : node;
         return { ...tab, pane: swap(tab.pane) };
       }),
     };
@@ -176,7 +241,12 @@ export function sessionPlacement(layout: SpaceLayout, sessionId: string): { tab:
   return null;
 }
 
-export function placeSession(layout: SpaceLayout, target: WorkspaceTarget, sessionId: string, operationId: string): { layout: SpaceLayout; tab: string; leaf: string } | null {
+export function placeSession(
+  layout: SpaceLayout,
+  target: WorkspaceTarget,
+  sessionId: string,
+  operationId: string,
+): { layout: SpaceLayout; tab: string; leaf: string } | null {
   const opened: PaneLeaf = { kind: "leaf", id: `pane-${operationId}`, sessionId };
   if (target.kind === "tab") {
     const tab = `tab-${operationId}`;
@@ -192,7 +262,9 @@ export function placeSession(layout: SpaceLayout, target: WorkspaceTarget, sessi
     layout: {
       tabs: layout.tabs.map((item) => {
         if (item.id !== tab) return item;
-        const pane = direction ? splitPane(item.pane, leaf, direction, `split-${operationId}`, opened) : replacePane(item.pane, leaf, () => ({ kind: "leaf", id: leaf, sessionId }));
+        const pane = direction
+          ? splitPane(item.pane, leaf, direction, `split-${operationId}`, opened)
+          : replacePane(item.pane, leaf, () => ({ kind: "leaf", id: leaf, sessionId }));
         return { ...item, pane };
       }),
     },

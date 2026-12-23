@@ -105,18 +105,40 @@ async function close(engine: RunningEngine) {
   engines.delete(engine);
 }
 
-async function call<T = unknown>(engine: RunningEngine, capability: string, input: object, caller: Caller = "desktop", subject = String(caller)): Promise<T> {
-  const result = await engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, subject);
+async function call<T = unknown>(
+  engine: RunningEngine,
+  capability: string,
+  input: object,
+  caller: Caller = "desktop",
+  subject = String(caller),
+): Promise<T> {
+  const result = await engine.dispatcher.call(
+    caller,
+    { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+    undefined,
+    subject,
+  );
   if (!result.ok) throw Object.assign(new Error(result.error.message), result.error);
   return result.data as T;
 }
-const planCall = (engine: RunningEngine, operation: string, input: object) => call(engine, `automations.plans.${operation}`, input);
-const mutation = async (engine: RunningEngine, operation: string, input: object) => PlanMutationResultSchema.parse(await planCall(engine, operation, input));
-const draft = (actionId: string, target: PlanDraft["target"], trigger: PlanDraft["trigger"], params: PlanDraft["params"] = {}): PlanDraft => ({ actionId, target, trigger, params, intent: "enabled" });
+const planCall = (engine: RunningEngine, operation: string, input: object) =>
+  call(engine, `automations.plans.${operation}`, input);
+const mutation = async (engine: RunningEngine, operation: string, input: object) =>
+  PlanMutationResultSchema.parse(await planCall(engine, operation, input));
+const draft = (
+  actionId: string,
+  target: PlanDraft["target"],
+  trigger: PlanDraft["trigger"],
+  params: PlanDraft["params"] = {},
+): PlanDraft => ({ actionId, target, trigger, params, intent: "enabled" });
 const once = (at: number) => ({ kind: "once", at: new Date(at).toISOString() }) as const;
 const vaultTarget = (engine: RunningEngine) => ({ kind: "vault", id: engine.vault.id });
 const taskTarget = (task: TaskDto) => ({ kind: "task", id: task.id });
-const ref = (plan: PlanRef, intentId = randomUUID()) => ({ planId: plan.planId, expectedRevision: plan.revision, intentId });
+const ref = (plan: PlanRef, intentId = randomUUID()) => ({
+  planId: plan.planId,
+  expectedRevision: plan.revision,
+  intentId,
+});
 
 async function create(engine: RunningEngine, input: PlanDraft) {
   const result = await mutation(engine, "createUser", { ...input, intentId: randomUUID() });
@@ -136,16 +158,27 @@ async function agent(engine: RunningEngine, title: string, tag?: string) {
   });
 }
 const tick = () => fixture.runtime!.tick();
-const history = async (engine: RunningEngine, plan: PlanRef) => PlanHistoryPageSchema.parse(await planCall(engine, "history", { planId: plan.planId, limit: 100 })).occurrences;
-const receipt = async (engine: RunningEngine, operationRef: string) => TaskAutomationReceiptView.parse(await call(engine, "tasks.automation.receipt", { operationRef }));
+const history = async (engine: RunningEngine, plan: PlanRef) =>
+  PlanHistoryPageSchema.parse(await planCall(engine, "history", { planId: plan.planId, limit: 100 })).occurrences;
+const receipt = async (engine: RunningEngine, operationRef: string) =>
+  TaskAutomationReceiptView.parse(await call(engine, "tasks.automation.receipt", { operationRef }));
 
 test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停恢复默认", async () => {
   const engine = await open();
-  const list = async (current: RunningEngine) => PlanListPageSchema.parse(await planCall(current, "list", { sourcePlugin: "tasks", limit: 100 })).plans;
+  const list = async (current: RunningEngine) =>
+    PlanListPageSchema.parse(await planCall(current, "list", { sourcePlugin: "tasks", limit: 100 })).plans;
   const [builtin] = await list(engine);
-  expect(builtin).toMatchObject({ managementKind: "builtin", actionId: actions.scan, owner: { scope: "device", vaultId: engine.vault.id } });
+  expect(builtin).toMatchObject({
+    managementKind: "builtin",
+    actionId: actions.scan,
+    owner: { scope: "device", vaultId: engine.vault.id },
+  });
   expect(await mutation(engine, "delete", ref(builtin!))).toMatchObject({ outcome: "not-accepted" });
-  for (const patch of [{ "trigger.every": 20 }, { "trigger.every": 30, "params.tags": "替换" }, { owner: vaultTarget(engine) }]) {
+  for (const patch of [
+    { "trigger.every": 20 },
+    { "trigger.every": 30, "params.tags": "替换" },
+    { owner: vaultTarget(engine) },
+  ]) {
     expect(await mutation(engine, "update", { ...ref(builtin!), patch })).toMatchObject({ outcome: "not-accepted" });
   }
   const changed = await mutation(engine, "update", { ...ref(builtin!), patch: { "trigger.every": 30 } });
@@ -154,14 +187,22 @@ test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停�
   if (paused.outcome !== "completed") throw new Error(JSON.stringify(paused));
   const reset = await mutation(engine, "restoreDefaults", ref(paused.plan));
   expect(reset).toMatchObject({ outcome: "completed", plan: { intent: "paused" } });
-  await create(engine, draft(actions.scan, vaultTarget(engine), { kind: "interval", every: 60, unit: "minutes" }, { tags: "fixtures" }));
+  await create(
+    engine,
+    draft(actions.scan, vaultTarget(engine), { kind: "interval", every: 60, unit: "minutes" }, { tags: "fixtures" }),
+  );
   const root = engine.vault.root;
   const oldMarker = path.join(engine.vault.stateDir, "automations", "default-task-scan.json");
   mkdirSync(path.dirname(oldMarker), { recursive: true });
   writeFileSync(oldMarker, "legacy marker");
   await close(engine);
   const reopened = await open(root);
-  expect(await list(reopened)).toEqual(expect.arrayContaining([expect.objectContaining({ planId: builtin!.planId, managementKind: "builtin" }), expect.objectContaining({ actionId: actions.scan, managementKind: "user" })]));
+  expect(await list(reopened)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ planId: builtin!.planId, managementKind: "builtin" }),
+      expect.objectContaining({ actionId: actions.scan, managementKind: "user" }),
+    ]),
+  );
   const detail = PlanDetailSchema.parse(await planCall(reopened, "read", { planId: builtin!.planId }));
   expect(detail.policy.fieldValues["trigger.every"]).toEqual({ safeValue: 15, source: "default" });
   expect(existsSync(oldMarker)).toBe(true);
@@ -178,20 +219,35 @@ test("任务提醒接受每日与每周，按资料库时区推进，完成后�
   const calendar = { kind: "calendar", startOn: "2030-02-01", time: "09:01" } as const;
   const weekly = { ...calendar, frequency: "weekly" as const, weekdays: [5] };
   const daily = { ...calendar, frequency: "daily" as const };
-  for (const input of [draft(actions.reminder, target, { ...calendar, frequency: "monthly", dayOfMonth: 1 }), draft(actions.reminder, target, { ...weekly, weekdays: [3] }), draft(actions.followUp, target, daily)]) {
-    expect(await mutation(engine, "createUser", { ...input, intentId: randomUUID() })).toMatchObject({ outcome: "not-accepted" });
+  for (const input of [
+    draft(actions.reminder, target, { ...calendar, frequency: "monthly", dayOfMonth: 1 }),
+    draft(actions.reminder, target, { ...weekly, weekdays: [3] }),
+    draft(actions.followUp, target, daily),
+  ]) {
+    expect(await mutation(engine, "createUser", { ...input, intentId: randomUUID() })).toMatchObject({
+      outcome: "not-accepted",
+    });
   }
   const week = await create(engine, draft(actions.reminder, target, weekly));
   const day = await create(engine, draft(actions.reminder, target, daily));
   fixture.now = time + minute;
   await tick();
   await tick();
-  for (const plan of [week, day]) expect(await history(engine, plan)).toMatchObject([{ timing: { scheduledFor: new Date(fixture.now).toISOString() } }]);
+  for (const plan of [week, day])
+    expect(await history(engine, plan)).toMatchObject([
+      { timing: { scheduledFor: new Date(fixture.now).toISOString() } },
+    ]);
   expect(await call(engine, "notifications.list", {})).toHaveLength(2);
-  const done = await call<TaskDto>(engine, "tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version });
+  const done = await call<TaskDto>(engine, "tasks.setStatus", {
+    id: task.id,
+    status: "completed",
+    expectedVersion: task.version,
+  });
   fixture.now += 24 * 60 * minute;
   await tick();
-  expect(await history(engine, day)).toContainEqual(expect.objectContaining({ state: "skipped", reason: "task-completed" }));
+  expect(await history(engine, day)).toContainEqual(
+    expect.objectContaining({ state: "skipped", reason: "task-completed" }),
+  );
   await call(engine, "tasks.setStatus", { id: task.id, status: "open", expectedVersion: done.version });
   await tick();
   expect(await call(engine, "notifications.list", {})).toHaveLength(2);
@@ -203,7 +259,8 @@ test("完成与删除记不同跳过原因，丢失通知确认只保留同一�
   const live = await call<TaskDto>(engine, "tasks.create", { title: "有效任务", type: "human" });
   const at = time + minute;
   const plans = [];
-  for (const task of [complete, deleted, live]) plans.push(await create(engine, draft(actions.reminder, taskTarget(task), once(at))));
+  for (const task of [complete, deleted, live])
+    plans.push(await create(engine, draft(actions.reminder, taskTarget(task), once(at))));
   await call(engine, "tasks.setStatus", { id: complete.id, expectedVersion: complete.version, status: "completed" });
   rmSync(path.join(engine.vault.root, deleted.path));
   const original = NotificationStore.prototype.create;
@@ -221,9 +278,15 @@ test("完成与删除记不同跳过原因，丢失通知确认只保留同一�
   fixture.now += 6_000;
   const reopened = await open(root);
   await tick();
-  const detail = OccurrenceDetailSchema.parse(await planCall(reopened, "readOccurrence", { occurrenceId: delivery!.occurrenceId }));
-  expect(detail.effects).toMatchObject([{ state: "completed", domainRef: { kind: "notification", id: expect.any(String) } }]);
-  expect(await call(reopened, "notifications.list", {})).toMatchObject([{ id: detail.effects[0]!.domainRef!.id, module: "tasks", occurrence: { occurrenceId: delivery!.occurrenceId } }]);
+  const detail = OccurrenceDetailSchema.parse(
+    await planCall(reopened, "readOccurrence", { occurrenceId: delivery!.occurrenceId }),
+  );
+  expect(detail.effects).toMatchObject([
+    { state: "completed", domainRef: { kind: "notification", id: expect.any(String) } },
+  ]);
+  expect(await call(reopened, "notifications.list", {})).toMatchObject([
+    { id: detail.effects[0]!.domainRef!.id, module: "tasks", occurrence: { occurrenceId: delivery!.occurrenceId } },
+  ]);
 });
 
 test("跟进过期记错过，重复领取和重开读取原 Task、派遣及运行", async () => {
@@ -236,7 +299,9 @@ test("跟进过期记错过，重复领取和重开读取原 Task、派遣及运
   expect(await history(engine, expired)).toMatchObject([{ state: "missed" }]);
   const [occurrence] = await history(engine, eligible);
   const first = await receipt(engine, occurrence!.operationRef);
-  expect(first.executions).toMatchObject([{ receipt: { taskId: task.id, runId: expect.any(String), dispatchId: expect.any(String) } }]);
+  expect(first.executions).toMatchObject([
+    { receipt: { taskId: task.id, runId: expect.any(String), dispatchId: expect.any(String) } },
+  ]);
   await vi.waitFor(() => expect(fixture.dispatch).toHaveBeenCalledTimes(1));
   const root = engine.vault.root;
   await close(engine);
@@ -259,22 +324,42 @@ test("模板每个时隙只创建一份，保留模板版本并按原身份重�
       dispatchId,
       runId,
       attempt,
-      sessionBinding: { machineId: machineId(), sessionId: runId, coreId: "fixture-core", coreAddress: "t2", processGeneration: runId, provider: "codex", nativeSessionId: runId },
+      sessionBinding: {
+        machineId: machineId(),
+        sessionId: runId,
+        coreId: "fixture-core",
+        coreAddress: "t2",
+        processGeneration: runId,
+        provider: "codex",
+        nativeSessionId: runId,
+      },
     };
     return { state: "accepted", execution: delivery };
   });
   const template = await agent(engine, "计划模板");
-  const plan = await create(engine, draft(actions.template, vaultTarget(engine), { kind: "interval", unit: "minutes", every: 1 }, { template: taskTarget(template) }));
+  const plan = await create(
+    engine,
+    draft(
+      actions.template,
+      vaultTarget(engine),
+      { kind: "interval", unit: "minutes", every: 1 },
+      { template: taskTarget(template) },
+    ),
+  );
   const firstIntent = ref(plan);
   const admitted = await mutation(engine, "runNow", firstIntent);
   expect(await mutation(engine, "runNow", firstIntent)).toEqual(admitted);
   await Promise.all([tick(), tick()]);
   if (admitted.outcome !== "admitted") throw new Error(JSON.stringify(admitted));
   const operationRef = admitted.occurrence.operationRef;
-  await vi.waitFor(async () => expect((await receipt(engine, operationRef)).executions[0]?.receipt.session?.id).toBeTruthy());
+  await vi.waitFor(async () =>
+    expect((await receipt(engine, operationRef)).executions[0]?.receipt.session?.id).toBeTruthy(),
+  );
   const result = { version: 1, kind: "no_update", receiptId: randomUUID(), execution: delivery!, payload: {} };
   await call(engine, "tasks.receipts.consume", result, "plugin:homecli");
-  await vi.waitFor(async () => expect((await receipt(engine, operationRef)).executions[0]?.run?.finishedAt).toBeTruthy());
+  await vi.waitFor(async () =>
+    expect((await receipt(engine, operationRef)).executions[0]?.run?.finishedAt).toBeTruthy(),
+  );
   fixture.now += 6_000;
   await tick();
   fixture.now = time + minute;
@@ -286,11 +371,17 @@ test("模板每个时隙只创建一份，保留模板版本并按原身份重�
     expect(row).toMatchObject({
       kind: "template",
       template: { id: template.id, version: template.version, inputHash: template.inputHash },
-      executions: [{ receipt: { taskId: expect.any(String), dispatchId: expect.any(String), runId: expect.any(String) } }],
+      executions: [
+        { receipt: { taskId: expect.any(String), dispatchId: expect.any(String), runId: expect.any(String) } },
+      ],
     });
   expect(new Set(projection.map(({ executions }) => executions[0]!.receipt.taskId)).size).toBe(2);
   expect(await call(engine, "tasks.list", {})).toHaveLength(3);
-  const bypass = await engine.dispatcher.call("desktop", { capability: "homecli.runs.dispatch", input: {}, requestId: randomUUID() });
+  const bypass = await engine.dispatcher.call("desktop", {
+    capability: "homecli.runs.dispatch",
+    input: {},
+    requestId: randomUUID(),
+  });
   expect(bypass).toMatchObject({ ok: false });
 });
 
@@ -326,10 +417,21 @@ test("工作台预览复用候选与跳过原因，外部读取和运行历史�
     caller: "desktop",
     subject: "desktop",
     signal: new AbortController().signal,
-    delegatedBy: { pluginId: "tasks", command: "tasks.fixture", caller: "desktop", subject: "desktop", vaultInstance: fixture.runtime!.plans.executionScope().instance },
+    delegatedBy: {
+      pluginId: "tasks",
+      command: "tasks.fixture",
+      caller: "desktop",
+      subject: "desktop",
+      vaultInstance: fixture.runtime!.plans.executionScope().instance,
+    },
   };
   expect((await fixture.runtime!.plans.preview(delegated, input)).details).toBeUndefined();
-  await expect(fixture.runtime!.plans.preview({ ...delegated, delegatedBy: { ...delegated.delegatedBy, pluginId: "notes" } }, input)).rejects.toThrow();
+  await expect(
+    fixture.runtime!.plans.preview(
+      { ...delegated, delegatedBy: { ...delegated.delegatedBy, pluginId: "notes" } },
+      input,
+    ),
+  ).rejects.toThrow();
   const audit = await call<{ capability: string }[]>(engine, "gateway.audit.list", {});
   expect(audit.filter((row) => row.capability === capability)).toHaveLength(3);
   expect(JSON.stringify(audit)).not.toContain("预览候选甲");
@@ -344,7 +446,9 @@ test("工作台预览复用候选与跳过原因，外部读取和运行历史�
   await mutation(engine, "runNow", ref(plan));
   await tick();
   const [occurrence] = await history(engine, plan);
-  const detail = OccurrenceDetailSchema.parse(await planCall(engine, "readOccurrence", { occurrenceId: occurrence!.occurrenceId }));
+  const detail = OccurrenceDetailSchema.parse(
+    await planCall(engine, "readOccurrence", { occurrenceId: occurrence!.occurrenceId }),
+  );
   expect(detail.effects).toMatchObject([{ domainRef: { kind: "task-automation", id: occurrence!.operationRef } }]);
   expect(JSON.stringify(detail)).not.toContain(chosen.title);
   expect(JSON.stringify(detail)).not.toContain(excluded.title);
@@ -380,7 +484,10 @@ test("工作台详情遵循知识可见范围并限制两类列表的长度", as
     },
     input,
   );
-  expect(preview.details).toMatchObject({ candidateCount: PLAN_PREVIEW_ROW_LIMIT + 1, skippedCount: PLAN_PREVIEW_ROW_LIMIT + 1 });
+  expect(preview.details).toMatchObject({
+    candidateCount: PLAN_PREVIEW_ROW_LIMIT + 1,
+    skippedCount: PLAN_PREVIEW_ROW_LIMIT + 1,
+  });
   expect(preview.details?.candidates).toHaveLength(PLAN_PREVIEW_ROW_LIMIT);
   expect(preview.details?.skipped).toHaveLength(PLAN_PREVIEW_ROW_LIMIT);
   expect(JSON.stringify(preview)).not.toContain(hidden.title);
@@ -392,7 +499,10 @@ test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派�
   const included = await agent(engine, "匹配扫描的任务", "match");
   const excluded = await agent(engine, "其他任务", "outside");
   fixture.ready.mockResolvedValue("busy");
-  const { id, token } = await call<{ id: string; token: string }>(engine, "access.keys.create", { purpose: "tool", name: "计划执行夹具" });
+  const { id, token } = await call<{ id: string; token: string }>(engine, "access.keys.create", {
+    purpose: "tool",
+    name: "计划执行夹具",
+  });
   const capability = "automations.plans.runNow";
   await call(engine, "gateway.update", { capability, exposed: true });
   const plan = await create(engine, draft(actions.scan, vaultTarget(engine), once(time + minute), { tags: "match" }));
@@ -460,20 +570,39 @@ test("已运行的任务跟进等待原轮结束，重开后沿同一原生会�
     binding ??= execution;
     return { state: "accepted", execution };
   });
-  await call(engine, "tasks.dispatch", { taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash, dispatchId: randomUUID() });
+  await call(engine, "tasks.dispatch", {
+    taskId: task.id,
+    expectedVersion: task.version,
+    inputRevision: task.inputRevision,
+    inputHash: task.inputHash,
+    dispatchId: randomUUID(),
+  });
   await vi.waitFor(() => expect(binding).toBeDefined());
-  await vi.waitFor(async () => expect(await call(engine, "tasks.dispatch.list", { taskId: task.id })).toMatchObject([{ state: "running" }]));
+  await vi.waitFor(async () =>
+    expect(await call(engine, "tasks.dispatch.list", { taskId: task.id })).toMatchObject([{ state: "running" }]),
+  );
   const plan = await create(engine, draft(actions.followUp, taskTarget(task), once(time + minute)));
   fixture.now += minute;
   await tick();
   const [occurrence] = await history(engine, plan);
-  expect((await receipt(engine, occurrence!.operationRef)).executions).toMatchObject([{ receipt: { taskId: task.id, parentRunId: binding!.runId } }]);
+  expect((await receipt(engine, occurrence!.operationRef)).executions).toMatchObject([
+    { receipt: { taskId: task.id, parentRunId: binding!.runId } },
+  ]);
   expect(fixture.dispatch).toHaveBeenCalledTimes(1);
   const root = engine.vault.root;
   await close(engine);
   const reopened = await open(root);
-  await call(reopened, "tasks.receipts.consume", { version: 1, kind: "no_update", receiptId: randomUUID(), execution: binding!, payload: {} }, "plugin:homecli");
-  await vi.waitFor(async () => expect((await receipt(reopened, occurrence!.operationRef)).executions).toMatchObject([{ receipt: { taskId: task.id, parentRunId: binding!.runId, session: { id: binding!.sessionBinding.sessionId } } }]));
+  await call(
+    reopened,
+    "tasks.receipts.consume",
+    { version: 1, kind: "no_update", receiptId: randomUUID(), execution: binding!, payload: {} },
+    "plugin:homecli",
+  );
+  await vi.waitFor(async () =>
+    expect((await receipt(reopened, occurrence!.operationRef)).executions).toMatchObject([
+      { receipt: { taskId: task.id, parentRunId: binding!.runId, session: { id: binding!.sessionBinding.sessionId } } },
+    ]),
+  );
   expect(fixture.dispatch).toHaveBeenCalledTimes(2);
 });
 

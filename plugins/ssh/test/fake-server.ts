@@ -66,12 +66,27 @@ export function genHostKey(): string {
 }
 
 /** 假 SSH 服务器：密码认证、exec（echo/sleep/exit/出错）、tcpip 转发（供跳板测试）。 */
-export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: number; fingerprint: string; close(): Promise<void>; conns: Connection[]; closed(): number; sftpChannels(): { opened: number; closed: number }; fs: FakeFs }> {
+export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{
+  port: number;
+  fingerprint: string;
+  close(): Promise<void>;
+  conns: Connection[];
+  closed(): number;
+  sftpChannels(): { opened: number; closed: number };
+  fs: FakeFs;
+}> {
   let sftpOpened = 0;
   let sftpClosed = 0;
   const publicKey = o.publicKey === undefined ? undefined : utils.parseKey(o.publicKey);
   if (publicKey instanceof Error) throw new Error("测试公钥无法解析");
-  const fs: FakeFs = { files: new Map(), dirs: new Set(["/", "/home", "/home/test"]), links: new Map(), permissions: new Map(), timestamps: new Map(), owners: new Map() };
+  const fs: FakeFs = {
+    files: new Map(),
+    dirs: new Set(["/", "/home", "/home/test"]),
+    links: new Map(),
+    permissions: new Map(),
+    timestamps: new Map(),
+    owners: new Map(),
+  };
   let writes = 0;
   const conns: Connection[] = [];
   let closed = 0;
@@ -89,7 +104,11 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
     client.on("authentication", (ctx) => {
       o.onAuth?.(ctx.username, ctx.method);
       if (o.username !== undefined && ctx.username !== o.username) return ctx.reject();
-      const rounds = o.keyboardRounds ?? (o.keyboardResponse === undefined ? undefined : [[{ text: "Fixture response", echo: false, answer: o.keyboardResponse }]]);
+      const rounds =
+        o.keyboardRounds ??
+        (o.keyboardResponse === undefined
+          ? undefined
+          : [[{ text: "Fixture response", echo: false, answer: o.keyboardResponse }]]);
       if (rounds) {
         if (ctx.method !== "keyboard-interactive") return ctx.reject(["keyboard-interactive"]);
         function prompt(index: number) {
@@ -99,7 +118,11 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
           ctx.prompt(
             questions.map(({ text, echo }) => ({ prompt: text, echo })),
             (responses) => {
-              if (responses.length !== questions.length || questions.some(({ answer }, item) => answer !== responses[item])) return ctx.reject();
+              if (
+                responses.length !== questions.length ||
+                questions.some(({ answer }, item) => answer !== responses[item])
+              )
+                return ctx.reject();
               prompt(index + 1);
             },
           );
@@ -107,10 +130,17 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
         prompt(0);
         return;
       }
-      if (publicKey !== undefined && ctx.method === "publickey" && ctx.key.algo === publicKey.type && ctx.key.data.equals(publicKey.getPublicSSH())) {
-        if (!ctx.signature || (ctx.blob && publicKey.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)) return ctx.accept();
+      if (
+        publicKey !== undefined &&
+        ctx.method === "publickey" &&
+        ctx.key.algo === publicKey.type &&
+        ctx.key.data.equals(publicKey.getPublicSSH())
+      ) {
+        if (!ctx.signature || (ctx.blob && publicKey.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true))
+          return ctx.accept();
       }
-      if (publicKey === undefined && ctx.method === "password" && ctx.password === (o.password ?? "pw")) return ctx.accept();
+      if (publicKey === undefined && ctx.method === "password" && ctx.password === (o.password ?? "pw"))
+        return ctx.accept();
       ctx.reject(publicKey === undefined ? ["password"] : ["publickey"]);
     });
     client.on("error", () => undefined);
@@ -138,7 +168,12 @@ export async function startFakeSsh(o: FakeSshOptions = {}): Promise<{ port: numb
           for (const listener of listeners.values()) listener.close();
         });
         client.on("request", (accept, reject, name, info) => {
-          if ((name !== "tcpip-forward" && name !== "cancel-tcpip-forward") || info.bindAddr !== "127.0.0.1" || (info.bindPort !== 0 && info.bindPort < 1024)) return reject?.();
+          if (
+            (name !== "tcpip-forward" && name !== "cancel-tcpip-forward") ||
+            info.bindAddr !== "127.0.0.1" ||
+            (info.bindPort !== 0 && info.bindPort < 1024)
+          )
+            return reject?.();
           let port = info.bindPort;
           if (name === "cancel-tcpip-forward") {
             const listener = listeners.get(port);
@@ -324,7 +359,16 @@ function serveSftp(
   sftp: import("ssh2").SFTPWrapper,
   fs: FakeFs,
   onWrite: (file: string) => boolean,
-  { holdReadDirectory, waitReadDirectory, waitWriteFile, failRename, waitReadFile, dropRenameReply, denySetAttributes, onStat }: FakeSshOptions,
+  {
+    holdReadDirectory,
+    waitReadDirectory,
+    waitWriteFile,
+    failRename,
+    waitReadFile,
+    dropRenameReply,
+    denySetAttributes,
+    onStat,
+  }: FakeSshOptions,
 ): void {
   type H = { kind: "file"; path: string; flags: number } | { kind: "dir"; path: string; sent: boolean };
   const handles = new Map<number, H>();
@@ -345,7 +389,9 @@ function serveSftp(
     const isDir = fs.dirs.has(p);
     const f = fs.files.get(p);
     return {
-      mode: (isDir ? 0o040000 : fs.links.has(p) ? 0o120000 : 0o100000) | (fs.permissions.get(p) ?? (isDir ? 0o755 : fs.links.has(p) ? 0o777 : 0o644)),
+      mode:
+        (isDir ? 0o040000 : fs.links.has(p) ? 0o120000 : 0o100000) |
+        (fs.permissions.get(p) ?? (isDir ? 0o755 : fs.links.has(p) ? 0o777 : 0o644)),
       size: f?.length ?? 0,
       ...(fs.owners.get(p) ?? { uid: 1000, gid: 1000 }),
       atime: 1_700_000_000,
@@ -374,7 +420,8 @@ function serveSftp(
     if (denySetAttributes?.(n)) return st(id, STATUS_CODE.PERMISSION_DENIED);
     if (typeof attrs.mode === "number") fs.permissions.set(n, attrs.mode & 0o7777);
     if (typeof attrs.mtime === "number") fs.timestamps.set(n, attrs.mtime);
-    if (typeof attrs.uid === "number" && typeof attrs.gid === "number") fs.owners.set(n, { uid: attrs.uid, gid: attrs.gid });
+    if (typeof attrs.uid === "number" && typeof attrs.gid === "number")
+      fs.owners.set(n, { uid: attrs.uid, gid: attrs.gid });
     st(id, STATUS_CODE.OK);
   };
   sftp.on("SETSTAT", setAttributes);
@@ -411,7 +458,9 @@ function serveSftp(
     const read = () => {
       if (closed) return;
       const prefix = d.path === "/" ? "/" : `${d.path}/`;
-      const names = [...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].filter((x) => x !== d.path && x.startsWith(prefix) && !x.slice(prefix.length).includes("/"));
+      const names = [...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].filter(
+        (x) => x !== d.path && x.startsWith(prefix) && !x.slice(prefix.length).includes("/"),
+      );
       if (names.length === 0) return st(id, STATUS_CODE.EOF);
       sftp.name(
         id,
@@ -503,7 +552,8 @@ function serveSftp(
   sftp.on("RMDIR", (id, p) => {
     const n = norm(p);
     if (!fs.dirs.has(n)) return st(id, STATUS_CODE.NO_SUCH_FILE);
-    if ([...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].some((x) => x !== n && x.startsWith(`${n}/`))) return st(id, STATUS_CODE.FAILURE);
+    if ([...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].some((x) => x !== n && x.startsWith(`${n}/`)))
+      return st(id, STATUS_CODE.FAILURE);
     fs.dirs.delete(n);
     fs.permissions.delete(n);
     fs.timestamps.delete(n);

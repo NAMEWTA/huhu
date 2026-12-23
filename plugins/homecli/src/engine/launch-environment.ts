@@ -10,7 +10,11 @@ export interface AgentEnvironmentSelection {
   revision: string;
 }
 
-export function mergeLaunchEnvironment(base: Record<string, string> | undefined, overlay: Record<string, string>, platform = process.platform): Record<string, string> {
+export function mergeLaunchEnvironment(
+  base: Record<string, string> | undefined,
+  overlay: Record<string, string>,
+  platform = process.platform,
+): Record<string, string> {
   if (platform !== "win32") return { ...base, ...overlay };
   const entries = new Map<string, [string, string]>();
   for (const [name, value] of [...Object.entries(base ?? {}), ...Object.entries(overlay)]) {
@@ -100,30 +104,44 @@ export function registerAgentEnvironments(api: HuhuApi) {
     }),
   );
   api.defineCapability(
-    bindCapability(agentEnvironmentDescriptors.save, async ({ signal, caller, parentOperationId }, { id, expectedRevision, ...fields }) => {
-      if ((id === undefined) !== (expectedRevision === null)) throw errors.invalidInput("环境 ID 和预期版本必须一起提供");
-      if (new Set(fields.ordinary.map(({ name }) => name.toUpperCase())).size !== fields.ordinary.length) throw errors.invalidInput("环境变量名不能重复");
-      const entry = { ...fields, id: id ?? randomUUID(), revision: randomUUID() };
-      await files.withCommit([profileFile], async (write) => {
-        const { profiles, version } = read();
-        if (id && profiles.find((item) => item.id === id)?.revision !== expectedRevision) conflict();
-        const updated = id ? profiles.map((item) => (item.id === id ? entry : item)) : [...profiles, entry];
-        await write(profileFile, Buffer.from(JSON.stringify({ profiles: updated })), { expectedVersion: version, beforeCommit: () => signal.throwIfAborted() });
-      });
-      return isAgentTool(caller) || parentOperationId ? summarize(entry) : entry;
-    }),
+    bindCapability(
+      agentEnvironmentDescriptors.save,
+      async ({ signal, caller, parentOperationId }, { id, expectedRevision, ...fields }) => {
+        if ((id === undefined) !== (expectedRevision === null))
+          throw errors.invalidInput("环境 ID 和预期版本必须一起提供");
+        if (new Set(fields.ordinary.map(({ name }) => name.toUpperCase())).size !== fields.ordinary.length)
+          throw errors.invalidInput("环境变量名不能重复");
+        const entry = { ...fields, id: id ?? randomUUID(), revision: randomUUID() };
+        await files.withCommit([profileFile], async (write) => {
+          const { profiles, version } = read();
+          if (id && profiles.find((item) => item.id === id)?.revision !== expectedRevision) conflict();
+          const updated = id ? profiles.map((item) => (item.id === id ? entry : item)) : [...profiles, entry];
+          await write(profileFile, Buffer.from(JSON.stringify({ profiles: updated })), {
+            expectedVersion: version,
+            beforeCommit: () => signal.throwIfAborted(),
+          });
+        });
+        return isAgentTool(caller) || parentOperationId ? summarize(entry) : entry;
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(agentEnvironmentDescriptors.remove, async ({ signal }, { id, expectedRevision }) => {
       await files.withCommit([profileFile], async (write) => {
         const { profiles, version } = read();
         if (profiles.find((item) => item.id === id)?.revision !== expectedRevision) conflict();
-        await write(profileFile, Buffer.from(JSON.stringify({ profiles: profiles.filter((item) => item.id !== id) })), { expectedVersion: version, beforeCommit: () => signal.throwIfAborted() });
+        await write(profileFile, Buffer.from(JSON.stringify({ profiles: profiles.filter((item) => item.id !== id) })), {
+          expectedVersion: version,
+          beforeCommit: () => signal.throwIfAborted(),
+        });
       });
       return { removed: true as const };
     }),
   );
-  return (selection: AgentEnvironmentSelection, program: AgentEnvironmentProfile["provider"]): AgentEnvironmentProfile => {
+  return (
+    selection: AgentEnvironmentSelection,
+    program: AgentEnvironmentProfile["provider"],
+  ): AgentEnvironmentProfile => {
     const entry = read().profiles.find(({ id }) => id === selection.id);
     if (!entry || entry.revision !== selection.revision || entry.provider !== program) return conflict();
     return entry;

@@ -29,7 +29,9 @@
   min-inline-size: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--tag-1) 4%, transparent), transparent 52%), color-mix(in srgb, var(--muted-bg) 44%, var(--bg));
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--tag-1) 4%, transparent), transparent 52%),
+    color-mix(in srgb, var(--muted-bg) 44%, var(--bg));
   color: var(--text);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;

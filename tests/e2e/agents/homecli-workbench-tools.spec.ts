@@ -35,14 +35,20 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
     ] as const) {
       const marker = `REACHED-${kind}`;
       const output = new RegExp(`${marker}:${windows ? "[A-Za-z]:[\\\\/]" : "/"}`);
-      await terminal.locator(".xterm-helper-textarea").pressSequentially(windows ? `'${marker}:' + ` : `printf '${marker}:%s\\n' `);
+      await terminal
+        .locator(".xterm-helper-textarea")
+        .pressSequentially(windows ? `'${marker}:' + ` : `printf '${marker}:%s\\n' `);
       await expect(screen).toContainText(marker);
       await terminal.evaluate(
         (node, { kind, name, type }) => {
           const payload = new DataTransfer();
           payload.items.add(new File([new Uint8Array([32, 64, 255])], name, { type }));
-          if (kind === "drop") node.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: payload }));
-          else node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: payload }));
+          if (kind === "drop")
+            node.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: payload }));
+          else
+            node.dispatchEvent(
+              new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: payload }),
+            );
         },
         { kind, name, type },
       );
@@ -80,7 +86,10 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
-    await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "工作台命令" })
+      .getByRole("button", { name: "工作区变更", exact: true })
+      .click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     await changes.getByRole("treeitem", { name: /reviewed\.txt/ }).click();
     const diff = changes.getByRole("region", { name: "差异 reviewed.txt" });
@@ -104,7 +113,22 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
 test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动跟随原窗格", async () => {
   test.setTimeout(90_000);
   let review = "";
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-C",
+        cwd,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { encoding: "utf8" },
+    ).trim();
   const { page, vault, close } = await openApp(
     {},
     withPluginChoices({ homecli: true }, (root) => {
@@ -126,20 +150,37 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
   );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(
+      page,
+      "homecli.workspaces.local.list",
+    );
     const space = spaces.find(({ root }) => root === vault)!;
     const scope = { spaceId: space.id, spaceRevision: space.revision };
     const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
     const start = (name: string, baseVersion: number, target: object, checkoutRoot?: string) =>
-      desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", { ...scope, requestId: randomUUID(), baseVersion, name, target, checkoutRoot, provider: "shell" });
+      desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
+        ...scope,
+        requestId: randomUUID(),
+        baseVersion,
+        name,
+        target,
+        checkoutRoot,
+        provider: "shell",
+      });
     const left = await start("hc05-main-shell", basis.version, { kind: "tab" });
-    const right = await start("hc05-review-shell", left.workspace.version, { kind: "leaf", ...left.placement!, direction: "right" }, review);
+    const right = await start(
+      "hc05-review-shell",
+      left.workspace.version,
+      { kind: "leaf", ...left.placement!, direction: "right" },
+      review,
+    );
     expect(right.placement?.tab).toBe(left.placement?.tab);
     expect(right.receipt.checkoutRoot).toBe(review);
 
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
-    for (const item of [left, right]) await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    for (const item of [left, right])
+      await expect(pane(item.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     const focus = async (session: WorkspaceLaunchView) => {
       const target = pane(session.sessionId);
       const input = target.locator(".xterm-helper-textarea");
@@ -198,7 +239,9 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
     const reviewPanel = page.getByTestId("review-panel");
-    const reviewToggle = page.getByRole("menu", { name: "分栏更多操作", exact: true }).getByTestId("homecli-review-toggle");
+    const reviewToggle = page
+      .getByRole("menu", { name: "分栏更多操作", exact: true })
+      .getByTestId("homecli-review-toggle");
     for (const [session, checkoutRoot, label] of [
       [left, undefined, "左栏未提交"],
       [right, review, "右栏未提交"],
@@ -214,7 +257,10 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
         reviewToggle.click(),
       ]);
       expect(response.request().postDataJSON().input.checkoutRoot).toBe(checkoutRoot);
-      expect(await response.json()).toMatchObject({ ok: true, data: { files: [expect.objectContaining({ path: "src/same.md" })] } });
+      expect(await response.json()).toMatchObject({
+        ok: true,
+        data: { files: [expect.objectContaining({ path: "src/same.md" })] },
+      });
       await reviewPanel.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
       await expect(reviewPanel.getByTestId("review-file-title")).toHaveText("src/same.md");
       await expect(reviewPanel).toContainText(label);
@@ -249,7 +295,20 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
   const historyTitle = "右侧工作树原始会话";
   let review = "";
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", [
+      "-C",
+      cwd,
+      "-c",
+      "core.symlinks=false",
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      ...args,
+    ]);
   try {
     const script =
       process.platform === "win32"
@@ -267,9 +326,18 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
         const timestamp = "2026-12-01T10:00:00.000Z";
         const rows = [
           { type: "session", version: 3, id: historyId, timestamp, cwd: path.join(review, "src") },
-          { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: historyTitle }] } },
+          {
+            type: "message",
+            id: "p1",
+            parentId: null,
+            timestamp,
+            message: { role: "user", content: [{ type: "text", text: historyTitle }] },
+          },
         ];
-        writeFileSync(path.join(config, historyId + ".jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
+        writeFileSync(
+          path.join(config, historyId + ".jsonl"),
+          rows.map((row) => JSON.stringify(row)).join("\n") + "\n",
+        );
       }),
     );
     const { page, vault } = fixture;
@@ -284,7 +352,10 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
         agy: { enabled: false },
       },
     });
-    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(
+      page,
+      "homecli.workspaces.local.list",
+    );
     const space = spaces.find(({ root }) => root === vault)!;
     const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: space.id });
     const shell = await desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
@@ -312,15 +383,27 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     expect(reply.request().postDataJSON().input.checkoutRoot).toBe(review);
     expect(await reply.json()).toMatchObject({
       ok: true,
-      data: { entries: [expect.objectContaining({ nativeSessionId: historyId, title: historyTitle, cwd: path.join(review, "src"), canResume: true })] },
+      data: {
+        entries: [
+          expect.objectContaining({
+            nativeSessionId: historyId,
+            title: historyTitle,
+            cwd: path.join(review, "src"),
+            canResume: true,
+          }),
+        ],
+      },
     });
     const history = page.getByRole("complementary", { name: "会话历史", exact: true });
     const historyEntry = history.getByRole("button", { name: `查看记录 ${historyTitle}`, exact: true });
     await historyEntry.click();
     await history.getByTestId("history-resume").click();
     await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
-    const sessions = () => desktopCall<{ id: string; nativeSessionId?: string; cwd: string }[]>(page, "homecli.sessions.list");
-    await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)).toMatchObject({ cwd: path.join(review, "src") });
+    const sessions = () =>
+      desktopCall<{ id: string; nativeSessionId?: string; cwd: string }[]>(page, "homecli.sessions.list");
+    await expect
+      .poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId))
+      .toMatchObject({ cwd: path.join(review, "src") });
     const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)!;
     expect(restored.id).not.toBe(shell.sessionId);
     await expect(pane(restored.id).locator(".xterm-rows")).toContainText("hc05 Pi ready");
@@ -341,13 +424,23 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
       history.getByTestId("history-locate").click(),
     ]);
     const placement = await located.json();
-    expect(placement).toMatchObject({ ok: true, data: { sessionId: restored.id, generation: expect.any(String), tab: expect.any(String), leaf: expect.any(String) } });
+    expect(placement).toMatchObject({
+      ok: true,
+      data: {
+        sessionId: restored.id,
+        generation: expect.any(String),
+        tab: expect.any(String),
+        leaf: expect.any(String),
+      },
+    });
     await expect(history).toBeHidden();
     await expect(pane(restored.id)).toHaveAttribute("data-pane-id", placement.data.leaf);
     await expect(pane(restored.id)).toHaveAttribute("data-active", "true");
     await expect(pane(restored.id).locator(".xterm-helper-textarea")).toBeFocused();
     await expect(tabs).toHaveCount(2);
-    expect((await sessions()).filter(({ nativeSessionId }) => nativeSessionId === historyId).map(({ id }) => id)).toEqual([restored.id]);
+    expect(
+      (await sessions()).filter(({ nativeSessionId }) => nativeSessionId === historyId).map(({ id }) => id),
+    ).toEqual([restored.id]);
   } finally {
     await fixture?.close();
     if (review) rmSync(review, { recursive: true, force: true });
@@ -358,7 +451,22 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
 test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文件和原终端", async () => {
   const scratch = mkdtempSync(path.join(tmpdir(), "huhu-hc05-sync-"));
   const remote = path.join(scratch, "vault.git");
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-C",
+        cwd,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { encoding: "utf8" },
+    ).trim();
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     git(scratch, "init", "--bare", "-q", "-b", "main", remote);
@@ -383,7 +491,12 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     let previewRequests = 0;
     page.on("request", (request) => {
-      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "sync.preview") previewRequests++;
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/v1/call" &&
+        request.postDataJSON()?.capability === "sync.preview"
+      )
+        previewRequests++;
     });
     await desktopCall(page, "sync.update", { remote, branch: "main" });
 
@@ -397,7 +510,8 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     await expect(terminal).toHaveAttribute("data-state", "open");
     const originalTerminal = await terminal.elementHandle();
     const originalSession = await pane.getAttribute("data-session-id");
-    if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    if (process.platform === "win32")
+      await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
     await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
     await openWorkspaceTool(page, "变更");

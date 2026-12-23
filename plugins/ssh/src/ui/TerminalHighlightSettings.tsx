@@ -1,5 +1,15 @@
 import { useRef, useState } from "react";
-import { DialogPresence, Select, SettingsRow, Button, Dialog, SortableControls, SortableList, SwipeActionRow, validTerminalPattern } from "@huhu/ui";
+import {
+  DialogPresence,
+  Select,
+  SettingsRow,
+  Button,
+  Dialog,
+  SortableControls,
+  SortableList,
+  SwipeActionRow,
+  validTerminalPattern,
+} from "@huhu/ui";
 import { randomUuidV4 } from "@huhu/workbench";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 
@@ -7,7 +17,15 @@ type Rules = DevicePreferences["terminalHighlightRules"];
 
 const ruleName = (rule: Rules[number], index: number) => rule.pattern.trim() || `规则 ${index + 1}`;
 
-export function TerminalHighlightSettings({ label, rules, change }: { label: string; rules: Rules; change(next: Rules): void }) {
+export function TerminalHighlightSettings({
+  label,
+  rules,
+  change,
+}: {
+  label: string;
+  rules: Rules;
+  change(next: Rules): void;
+}) {
   const [deleting, setDeleting] = useState<{ id: string; name: string }>();
   const [exit, setExit] = useState<{ row: Rules[number]; index: number }>();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -65,10 +83,19 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
               <fieldset className="hu-stack" disabled={exit?.row.id === rule.id}>
                 <legend>规则 {index + 1}</legend>
                 <SettingsRow label title="启用">
-                  <input type="checkbox" checked={rule.enabled} onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={rule.enabled}
+                    onChange={(event) => patch(rule.id, { enabled: event.currentTarget.checked })}
+                  />
                 </SettingsRow>
                 <SettingsRow label title="匹配方式">
-                  <Select value={rule.mode} onChange={(event) => patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })}>
+                  <Select
+                    value={rule.mode}
+                    onChange={(event) =>
+                      patch(rule.id, { mode: event.currentTarget.value === "regex" ? "regex" : "literal" })
+                    }
+                  >
                     <option value="literal">字面文本</option>
                     <option value="regex">正则表达式</option>
                   </Select>
@@ -117,7 +144,12 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
         }
       </DialogPresence>
       <div>
-        <Button ref={addButton} type="button" disabled={rules.length >= maxHighlightRules} onClick={() => change([...rules, { id: randomUuidV4(), pattern: "", mode: "literal", enabled: true }])}>
+        <Button
+          ref={addButton}
+          type="button"
+          disabled={rules.length >= maxHighlightRules}
+          onClick={() => change([...rules, { id: randomUuidV4(), pattern: "", mode: "literal", enabled: true }])}
+        >
           添加高亮规则
         </Button>
       </div>

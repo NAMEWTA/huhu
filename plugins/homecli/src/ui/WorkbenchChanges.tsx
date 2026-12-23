@@ -1,4 +1,16 @@
-import { DialogPresence, Button, ChangeFileTree, CommitGraph, Dialog, Field, IconButton, ReviewDiff, type CommitGraphDevice, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import {
+  DialogPresence,
+  Button,
+  ChangeFileTree,
+  CommitGraph,
+  Dialog,
+  Field,
+  IconButton,
+  ReviewDiff,
+  type CommitGraphDevice,
+  type CommitGraphSelection,
+  type LoadGitHistory,
+} from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
@@ -41,7 +53,12 @@ export function WorkspaceChangeGraph({
   const engine = useEngine();
   const { id: spaceId, revision: spaceRevision } = space;
   const load = useCallback<LoadGitHistory>(
-    (request, signal) => engine.call(remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory", { spaceId, spaceRevision, checkoutRoot, request }, { signal }),
+    (request, signal) =>
+      engine.call(
+        remote ? "homecli.workspaces.gitHistory" : "homecli.workspaces.local.gitHistory",
+        { spaceId, spaceRevision, checkoutRoot, request },
+        { signal },
+      ),
     [engine, remote, spaceId, spaceRevision, checkoutRoot],
   );
   return (
@@ -85,22 +102,43 @@ export function WorkbenchChanges({
   const { id: spaceId, revision: spaceRevision } = space;
   const scope = { spaceId, spaceRevision, checkoutRoot };
   const root = checkoutRoot ?? space.root;
-  const keys = remote ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const) : (["homecli.workspaces.local.changes", "homecli.workspaces.local.diff", "homecli.workspaces.local.commit"] as const);
+  const keys = remote
+    ? (["homecli.workspaces.changes", "homecli.workspaces.diff", "homecli.workspaces.commit"] as const)
+    : ([
+        "homecli.workspaces.local.changes",
+        "homecli.workspaces.local.diff",
+        "homecli.workspaces.local.commit",
+      ] as const);
   const changes = useCapability<Status>(keys[0], scope);
   useEffect(() => onChangeCount?.(changes.data?.files.length), [changes.data, onChangeCount]);
-  const files = useMemo(() => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [], [changes.data]);
+  const files = useMemo(
+    () => changes.data?.files.map(({ path, state }) => ({ id: path, path, status: state })) ?? [],
+    [changes.data],
+  );
   const { selected, message = "", confirm, receipt, busy = false, error } = browsing ?? {};
   const file = changes.data?.files.find(({ path }) => path === selected);
-  const diff = useCapability<string>(keys[1], { ...scope, path: selected, revision: changes.data?.revision }, { enabled: !!file });
+  const diff = useCapability<string>(
+    keys[1],
+    { ...scope, path: selected, revision: changes.data?.revision },
+    { enabled: !!file },
+  );
 
   async function commit(checked: Confirmation) {
     if (busy) return;
     remember({ busy: true, error: undefined });
     try {
-      const result = await engine.call<{ commit: string }>(keys[2], { ...checked.scope, paths: checked.paths, message: message.trim(), revision: checked.status.revision }, { write: true });
+      const result = await engine.call<{ commit: string }>(
+        keys[2],
+        { ...checked.scope, paths: checked.paths, message: message.trim(), revision: checked.status.revision },
+        { write: true },
+      );
       remember({ confirm: undefined, message: "", receipt: result.commit.slice(0, 10) });
       await changes.refetch();
-      void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && (queryKey[1] === "homecli.workspaces.gitSummary" || queryKey[1] === "homecli.workspaces.local.gitSummary") });
+      void qc.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === engine.vaultId &&
+          (queryKey[1] === "homecli.workspaces.gitSummary" || queryKey[1] === "homecli.workspaces.local.gitSummary"),
+      });
     } catch (cause) {
       remember({ error: cause instanceof Error ? cause.message : String(cause) });
     } finally {
@@ -129,13 +167,22 @@ export function WorkbenchChanges({
                 disabled={changes.isFetching || busy}
                 onClick={() => {
                   if (!changes.data) return;
-                  remember({ error: undefined, confirm: { scope, root, status: changes.data, paths: changes.data.files.map(({ path }) => path) } });
+                  remember({
+                    error: undefined,
+                    confirm: { scope, root, status: changes.data, paths: changes.data.files.map(({ path }) => path) },
+                  });
                 }}
               >
                 提交…
               </Button>
             ) : null}
-            <IconButton controlSize="compact" icon={RotateCw} label="刷新" disabled={changes.isFetching} onClick={() => void changes.refetch()} />
+            <IconButton
+              controlSize="compact"
+              icon={RotateCw}
+              label="刷新"
+              disabled={changes.isFetching}
+              onClick={() => void changes.refetch()}
+            />
           </div>
         </div>
       ) : null}
@@ -158,7 +205,12 @@ export function WorkbenchChanges({
         ) : diff.data === undefined ? (
           <p role="status">正在读取差异…</p>
         ) : (
-          <ReviewDiff path={file.path} gitPatch={diff.data} comparison={{ labels: ["HEAD", "工作树"] }} mode="unified" />
+          <ReviewDiff
+            path={file.path}
+            gitPatch={diff.data}
+            comparison={{ labels: ["HEAD", "工作树"] }}
+            mode="unified"
+          />
         )
       ) : null}
       <DialogPresence key={String(writable)}>
@@ -176,7 +228,11 @@ export function WorkbenchChanges({
                   <Button disabled={busy} onClick={() => remember({ confirm: undefined })}>
                     取消
                   </Button>
-                  <Button variant="primary" disabled={busy || !confirm.paths.length || !message.trim()} onClick={() => void commit(confirm)}>
+                  <Button
+                    variant="primary"
+                    disabled={busy || !confirm.paths.length || !message.trim()}
+                    onClick={() => void commit(confirm)}
+                  >
                     提交所选 {confirm.paths.length} 个文件
                   </Button>
                 </>
@@ -195,7 +251,12 @@ export function WorkbenchChanges({
                         disabled={busy}
                         onChange={(event) => {
                           const checked = event.target.checked;
-                          remember({ confirm: { ...confirm, paths: checked ? [...confirm.paths, path] : confirm.paths.filter((name) => name !== path) } });
+                          remember({
+                            confirm: {
+                              ...confirm,
+                              paths: checked ? [...confirm.paths, path] : confirm.paths.filter((name) => name !== path),
+                            },
+                          });
                         }}
                       />{" "}
                       {state} {path}
@@ -204,7 +265,15 @@ export function WorkbenchChanges({
                 ))}
               </ul>
               <Field label="提交说明" htmlFor={messageId}>
-                <input id={messageId} name="message" value={message} disabled={busy} onChange={(event) => remember({ message: event.target.value })} maxLength={2048} required />
+                <input
+                  id={messageId}
+                  name="message"
+                  value={message}
+                  disabled={busy}
+                  onChange={(event) => remember({ message: event.target.value })}
+                  maxLength={2048}
+                  required
+                />
               </Field>
             </Dialog>
           ) : null

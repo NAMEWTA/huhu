@@ -1,10 +1,36 @@
-import { useRetainedValue, DialogPresence, type DialogPresentation, Select, SortableControls, SortableList, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
-import { AutomationPlanLink, host as desktopHost, useCapability, useEngine, useEngineEvents, type ModuleProps } from "@huhu/workbench";
+import {
+  useRetainedValue,
+  DialogPresence,
+  type DialogPresentation,
+  Select,
+  SortableControls,
+  SortableList,
+  Button,
+  Dialog,
+  EmptyState,
+  PageHead,
+} from "@huhu/ui";
+import {
+  AutomationPlanLink,
+  host as desktopHost,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import type { MonitorPanelRuntime } from "../engine/public-monitors.js";
-import { PANEL_INTERVALS, RETENTION_MINUTES, SaveMonitorPanel, type MonitorPanel, type MonitorPanelChange, type MonitorPanelRun, type MonitorSession } from "../shared/monitoring.js";
+import {
+  PANEL_INTERVALS,
+  RETENTION_MINUTES,
+  SaveMonitorPanel,
+  type MonitorPanel,
+  type MonitorPanelChange,
+  type MonitorPanelRun,
+  type MonitorSession,
+} from "../shared/monitoring.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
 import { HostKeyDialog } from "./HostKeyDialog.js";
 import { MonitorMetrics, useMonitorPoll, useMonitorVisibility } from "./MonitorSidebar.js";
@@ -21,7 +47,14 @@ function Editor({
   busy,
   close,
   save,
-}: { previous?: MonitorPanel; directory?: Directory | undefined; error: string; busy: boolean; close(): void; save(input: SaveMonitorPanel): void } & { presentation?: DialogPresentation }) {
+}: {
+  previous?: MonitorPanel;
+  directory?: Directory | undefined;
+  error: string;
+  busy: boolean;
+  close(): void;
+  save(input: SaveMonitorPanel): void;
+} & { presentation?: DialogPresentation }) {
   const form = useId();
   const [chosen, select] = useState(previous?.hostIds ?? []);
   const [query, setQuery] = useState("");
@@ -101,7 +134,13 @@ function Editor({
           <legend>选择主机</legend>
           <div className="ssh-workspace-controls">
             <label>
-              搜索主机 <input className="hu-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+              搜索主机{" "}
+              <input
+                className="hu-input"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
             </label>
             <label>
               主机分组{" "}
@@ -126,7 +165,9 @@ function Editor({
                 type="checkbox"
                 checked={chosen.includes(host.hostId)}
                 disabled={chosen.length >= 12 && !chosen.includes(host.hostId)}
-                onChange={(event) => select(event.target.checked ? [...chosen, host.hostId] : chosen.filter((id) => id !== host.hostId))}
+                onChange={(event) =>
+                  select(event.target.checked ? [...chosen, host.hostId] : chosen.filter((id) => id !== host.hostId))
+                }
               />
               {host.name} · {host.user}@{host.host}
             </label>
@@ -148,7 +189,11 @@ function Editor({
                 <div className="ssh-workspace-controls">
                   <span>{name(id)}</span>
                   <SortableControls controls={controls} label={name(id)} />
-                  <Button type="button" onClick={() => select(chosen.filter((entry) => entry !== id))} aria-label={`从面板移除 ${name(id)}`}>
+                  <Button
+                    type="button"
+                    onClick={() => select(chosen.filter((entry) => entry !== id))}
+                    aria-label={`从面板移除 ${name(id)}`}
+                  >
                     移除
                   </Button>
                 </div>
@@ -179,11 +224,24 @@ export function MonitorDashboard({
   const desktop = Boolean(desktopHost());
   const visible = useMonitorVisibility();
   const panels = useCapability<MonitorPanel[]>("ssh.monitor.panels.list");
-  const subscriptions = useCapability<MonitorSession[]>("ssh.monitor.session.list", {}, { enabled: visible && desktop });
-  const externalPanels = useCapability<z.infer<typeof MonitorPanelRuntime>[]>("ssh.monitor.panels.external.list", {}, { enabled: visible && desktop });
+  const subscriptions = useCapability<MonitorSession[]>(
+    "ssh.monitor.session.list",
+    {},
+    { enabled: visible && desktop },
+  );
+  const externalPanels = useCapability<z.infer<typeof MonitorPanelRuntime>[]>(
+    "ssh.monitor.panels.external.list",
+    {},
+    { enabled: visible && desktop },
+  );
   const [selected, select] = useState(initialPanelId ?? "");
-  const current = panels.data?.find(({ id }) => id === selected) ?? (selected === initialPanelId ? undefined : panels.data?.[0]);
-  const runs = useCapability<MonitorPanelRun | null>("ssh.monitor.panels.run", { id: current?.id ?? "" }, { enabled: Boolean(current && visible) });
+  const current =
+    panels.data?.find(({ id }) => id === selected) ?? (selected === initialPanelId ? undefined : panels.data?.[0]);
+  const runs = useCapability<MonitorPanelRun | null>(
+    "ssh.monitor.panels.run",
+    { id: current?.id ?? "" },
+    { enabled: Boolean(current && visible) },
+  );
   const run = runs.data?.revision === current?.revision ? runs.data : null;
   const [edit, setEdit] = useState<MonitorPanel | "new">();
   const cancelRemove = useRef<HTMLButtonElement>(null);
@@ -202,10 +260,19 @@ export function MonitorDashboard({
       visible &&
       event.type === "entity.changed" &&
       "kind" in event.payload &&
-      (event.payload.kind === "ssh-monitor-panel" || ((event.payload.kind === "automation-plan" || event.payload.kind === "automation-occurrence") && "sourcePlugin" in event.payload && event.payload.sourcePlugin === "ssh"))
+      (event.payload.kind === "ssh-monitor-panel" ||
+        ((event.payload.kind === "automation-plan" || event.payload.kind === "automation-occurrence") &&
+          "sourcePlugin" in event.payload &&
+          event.payload.sourcePlugin === "ssh"))
     )
       void panels.refetch();
-    if (visible && desktop && event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-monitor") {
+    if (
+      visible &&
+      desktop &&
+      event.type === "entity.changed" &&
+      "kind" in event.payload &&
+      event.payload.kind === "ssh-external-monitor"
+    ) {
       void subscriptions.refetch();
       void externalPanels.refetch();
     }
@@ -227,7 +294,8 @@ export function MonitorDashboard({
   function command(action: Action | "retry", hostId?: string) {
     if (!current) return;
     const ref = { ...revision(current), expectedPlanRevision: current.plan?.revision ?? null };
-    const request: z.infer<typeof MonitorPanelChange> = action === "retry" ? { ...ref, action, hostId: hostId! } : { ...ref, action };
+    const request: z.infer<typeof MonitorPanelChange> =
+      action === "retry" ? { ...ref, action, hostId: hostId! } : { ...ref, action };
     void call("ssh.monitor.panels.change", request);
   }
   return (
@@ -244,7 +312,11 @@ export function MonitorDashboard({
                   <span className="hu-flex-fill">
                     {hostName(host.hostId)} · {interval} 秒
                   </span>
-                  <Button disabled={busy} aria-label={`关闭监控订阅 ${id}`} onClick={() => void call("ssh.monitor.session.change", { id, action: "close" })}>
+                  <Button
+                    disabled={busy}
+                    aria-label={`关闭监控订阅 ${id}`}
+                    onClick={() => void call("ssh.monitor.session.change", { id, action: "close" })}
+                  >
                     关闭监控订阅
                   </Button>
                 </div>
@@ -261,7 +333,13 @@ export function MonitorDashboard({
               <li key={runId}>
                 <div className="row">
                   <span className="hu-flex-fill">{name}</span>
-                  <Button disabled={busy || state === "stopped"} aria-label={`停止监控面板 ${name} ${runId}`} onClick={() => void call("ssh.monitor.panels.change", { id, expectedRevision, runId, action: "stop" })}>
+                  <Button
+                    disabled={busy || state === "stopped"}
+                    aria-label={`停止监控面板 ${name} ${runId}`}
+                    onClick={() =>
+                      void call("ssh.monitor.panels.change", { id, expectedRevision, runId, action: "stop" })
+                    }
+                  >
                     停止监控面板
                   </Button>
                 </div>
@@ -297,9 +375,13 @@ export function MonitorDashboard({
           </Button>
         ))}
       </div>
-      {(panels.error || runs.error || (error && !edit && !remove)) && <p role="alert">{panels.error?.message ?? runs.error?.message ?? error}</p>}
+      {(panels.error || runs.error || (error && !edit && !remove)) && (
+        <p role="alert">{panels.error?.message ?? runs.error?.message ?? error}</p>
+      )}
       {panels.data?.length === 0 && <EmptyState title="尚未保存监控面板" />}
-      {initialPanelId && selected === initialPanelId && panels.data && !current && <p role="status">原监控面板已不可用。</p>}
+      {initialPanelId && selected === initialPanelId && panels.data && !current && (
+        <p role="status">原监控面板已不可用。</p>
+      )}
       {current && (
         <section className="hu-stack" aria-label={current.name}>
           <h2>{current.name}</h2>
@@ -308,7 +390,9 @@ export function MonitorDashboard({
             采样周期 {current.interval} 秒 · 历史 {historyLabel[current.retention]}
           </p>
           <div className="ssh-workspace-controls">
-            {current.plan && current.plan.state !== "retired" && <AutomationPlanLink planId={current.plan.planId} onNavigate={onNavigate} />}
+            {current.plan && current.plan.state !== "retired" && (
+              <AutomationPlanLink planId={current.plan.planId} onNavigate={onNavigate} />
+            )}
             {desktop && (!run || run.state === "stopped") && (
               <Button variant="primary" disabled={busy} onClick={() => command("start")}>
                 开始监控
@@ -374,11 +458,14 @@ export function MonitorDashboard({
                     </Button>
                   )}
                   {desktop && reading?.prompt && <Button onClick={() => setTrust(hostId)}>核对主机指纹</Button>}
-                  {desktop && run?.state === "running" && reading && ["disconnected", "failed", "denied", "unsupported", "missing"].includes(reading.state) && (
-                    <Button disabled={busy} onClick={() => command("retry", hostId)}>
-                      重试此主机
-                    </Button>
-                  )}
+                  {desktop &&
+                    run?.state === "running" &&
+                    reading &&
+                    ["disconnected", "failed", "denied", "unsupported", "missing"].includes(reading.state) && (
+                      <Button disabled={busy} onClick={() => command("retry", hostId)}>
+                        重试此主机
+                      </Button>
+                    )}
                 </li>
               );
             })}

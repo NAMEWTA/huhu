@@ -22,7 +22,11 @@ export const ExecJobId = z.strictObject({ jobId: z.uuidv4() });
 export const StartExecJob = StartPublicProbe.extend({ ...ExecJobId.shape, sessionId: z.uuidv4() });
 const Cursor = z.int().nonnegative();
 const StreamName = z.enum(["stdout", "stderr"]);
-export const ReadOutputFields = { cursor: Cursor.default(0), limit: z.int().min(4).max(16384).default(4096), waitMs: z.int().min(0).max(5000).default(0) };
+export const ReadOutputFields = {
+  cursor: Cursor.default(0),
+  limit: z.int().min(4).max(16384).default(4096),
+  waitMs: z.int().min(0).max(5000).default(0),
+};
 export const ReadExecOutput = ExecJobId.extend({ stream: StreamName, ...ReadOutputFields });
 
 const Reason = z.enum([
@@ -49,7 +53,17 @@ const lifecycle = z.strictObject({
   ...StartPublicProbe.shape,
   attemptId: z.string().nullable(),
   sessionId: z.uuidv4().nullable(),
-  state: z.enum(["connecting", "ready", "dispatching", "running", "stopping", "exited", "failed", "cancelled", "unknown"]),
+  state: z.enum([
+    "connecting",
+    "ready",
+    "dispatching",
+    "running",
+    "stopping",
+    "exited",
+    "failed",
+    "cancelled",
+    "unknown",
+  ]),
   reason: Reason.nullable(),
   exitCode: z.int().nonnegative().nullable(),
   exitSignal: z.string().nullable(),
@@ -57,7 +71,10 @@ const lifecycle = z.strictObject({
   stdoutEnd: Cursor,
   stderrEnd: Cursor,
 });
-export const ExecJobStatus = z.union([lifecycle, ExecJobId.extend({ state: z.literal("unknown"), reason: z.literal("engine-interrupted") })]);
+export const ExecJobStatus = z.union([
+  lifecycle,
+  ExecJobId.extend({ state: z.literal("unknown"), reason: z.literal("engine-interrupted") }),
+]);
 
 type Status = z.infer<typeof lifecycle>;
 type FinalState = "exited" | "failed" | "cancelled" | "unknown";
@@ -138,7 +155,8 @@ export class PublicExecJobs {
     const chain = readBoundRoute(this.files, context, input);
     this.trimOutput();
     const running = [...this.jobs.values()].filter((job) => job.endedAt === undefined);
-    if (running.filter((job) => job.owner === owner).length >= 4 || running.length >= 16) throw errors.invalidInput("SSH 作业运行数量已达上限");
+    if (running.filter((job) => job.owner === owner).length >= 4 || running.length >= 16)
+      throw errors.invalidInput("SSH 作业运行数量已达上限");
     context.signal.throwIfAborted();
     const hostIds = chain.map(({ id }) => id);
     const { entry, fresh } = this.receipts.claim(receiptOwner, capability, intentKey, input, { "ssh.hosts": hostIds });
@@ -197,7 +215,12 @@ export class PublicExecJobs {
 
   start(context: CapabilityContext, input: z.infer<typeof StartExecJob>) {
     const { job, status } = this.find(context, input.jobId);
-    if (!("sessionId" in status) || status.sessionId !== input.sessionId || status.hostId !== input.hostId || status.routeRevision !== input.routeRevision) {
+    if (
+      !("sessionId" in status) ||
+      status.sessionId !== input.sessionId ||
+      status.hostId !== input.hostId ||
+      status.routeRevision !== input.routeRevision
+    ) {
       throw errors.notFound("原 SSH 作业与会话");
     }
     if (status.state !== "ready") return { jobId: input.jobId };
@@ -222,13 +245,21 @@ export class PublicExecJobs {
           return;
         }
         if (error) {
-          this.finish(job, error.message === "Unable to exec" ? { state: "failed", reason: "exec-rejected" } : this.uncertain(job, "disconnected"));
+          this.finish(
+            job,
+            error.message === "Unable to exec"
+              ? { state: "failed", reason: "exec-rejected" }
+              : this.uncertain(job, "disconnected"),
+          );
           return;
         }
         this.observe(job, channel);
       });
     } catch (error) {
-      const end: End = error instanceof Error && error.message === "Not connected" ? { state: "failed", reason: "connection-failed" } : this.uncertain(job, "disconnected");
+      const end: End =
+        error instanceof Error && error.message === "Not connected"
+          ? { state: "failed", reason: "connection-failed" }
+          : this.uncertain(job, "disconnected");
       this.finish(job, end);
     }
     return { jobId: input.jobId };
@@ -265,11 +296,21 @@ export class PublicExecJobs {
   list(context: CapabilityContext, hostId?: string) {
     const owner = externalSshOwner(context);
     const routes = visibleSshRoutes(this.files, context);
-    return [...this.jobs.values()].filter((job) => job.owner === owner && !job.revoked && (!hostId || job.status.hostId === hostId) && routes.get(job.status.hostId)?.routeRevision === job.status.routeRevision).map((job) => this.view(job));
+    return [...this.jobs.values()]
+      .filter(
+        (job) =>
+          job.owner === owner &&
+          !job.revoked &&
+          (!hostId || job.status.hostId === hostId) &&
+          routes.get(job.status.hostId)?.routeRevision === job.status.routeRevision,
+      )
+      .map((job) => this.view(job));
   }
 
   workbenchList(hostId?: string) {
-    return [...this.jobs.values()].filter((job) => !hostId || job.status.hostId === hostId).map((job) => this.view(job));
+    return [...this.jobs.values()]
+      .filter((job) => !hostId || job.status.hostId === hostId)
+      .map((job) => this.view(job));
   }
 
   cancelWorkbench(jobId: string) {
@@ -281,7 +322,11 @@ export class PublicExecJobs {
 
   async read(context: CapabilityContext, input: z.infer<typeof ReadExecOutput>) {
     const { job, status } = this.find(context, input.jobId);
-    if (!("stdoutEnd" in status)) throw new HuhuError("INTERNAL", "SSH 作业结果待核实", { retryable: false, details: { outcome: "unknown", jobId: input.jobId } });
+    if (!("stdoutEnd" in status))
+      throw new HuhuError("INTERNAL", "SSH 作业结果待核实", {
+        retryable: false,
+        details: { outcome: "unknown", jobId: input.jobId },
+      });
     if (job && (job.endedAt === undefined || Date.now() - job.endedAt < outputLifetime)) {
       const stream = job.streams[input.stream];
       await stream.wait(input.cursor, input.waitMs, context.signal);
@@ -295,7 +340,8 @@ export class PublicExecJobs {
   cancel(context: CapabilityContext, jobId: string, binding?: z.infer<typeof StartPublicProbe>) {
     const { job, status } = this.find(context, jobId);
     if (binding) {
-      if (!("hostId" in status) || status.hostId !== binding.hostId || status.routeRevision !== binding.routeRevision) throw errors.notFound("原 SSH 作业与路由");
+      if (!("hostId" in status) || status.hostId !== binding.hostId || status.routeRevision !== binding.routeRevision)
+        throw errors.notFound("原 SSH 作业与路由");
       readBoundRoute(this.files, context, binding);
     }
     context.signal.throwIfAborted();
@@ -322,7 +368,10 @@ export class PublicExecJobs {
 
   private uncertain(job: Job, reason: End["reason"]): End {
     const stop = job.status.stopRequested;
-    return { state: "unknown", reason: stop === "cancel" ? "cancel-unconfirmed" : stop === "timeout" ? "timeout-unconfirmed" : reason };
+    return {
+      state: "unknown",
+      reason: stop === "cancel" ? "cancel-unconfirmed" : stop === "timeout" ? "timeout-unconfirmed" : reason,
+    };
   }
 
   private timer(job: Job, ms: number, run: () => void) {
@@ -346,14 +395,23 @@ export class PublicExecJobs {
       delete job.detachOutput;
       job.streams.stdout.finish();
       job.streams.stderr.finish();
-      job.status = { ...this.view(job), state: end.state, reason: end.reason, exitCode: end.exitCode ?? null, exitSignal: end.exitSignal ?? null };
+      job.status = {
+        ...this.view(job),
+        state: end.state,
+        reason: end.reason,
+        exitCode: end.exitCode ?? null,
+        exitSignal: end.exitSignal ?? null,
+      };
       this.changed?.(job.status.jobId);
       job.close?.();
       delete job.close;
       delete job.client;
       delete job.channel;
       try {
-        this.receipts.complete(job.claim, end.state === "unknown" ? "unknown" : "completed", { ok: true, data: job.status });
+        this.receipts.complete(job.claim, end.state === "unknown" ? "unknown" : "completed", {
+          ok: true,
+          data: job.status,
+        });
       } catch {
         // Keep the live result. A restarted Engine sees the durable admission as unknown.
       }
@@ -395,7 +453,8 @@ export class PublicExecJobs {
     if (job?.revoked) throw errors.permissionDenied("SSH 主机授权");
     if (receipt.phase === "accepted" || !receipt.result.ok) return;
     const status = lifecycle.safeParse(receipt.result.data);
-    if (status.success && status.data.reason === "host-authorization-revoked") throw errors.permissionDenied("SSH 主机授权");
+    if (status.success && status.data.reason === "host-authorization-revoked")
+      throw errors.permissionDenied("SSH 主机授权");
   }
 
   revokeUnauthorized(): void {
@@ -420,7 +479,8 @@ export class PublicExecJobs {
   dispose(): void {
     for (const job of this.jobs.values()) {
       if (job.endedAt === undefined) {
-        if (job.status.state === "connecting" || job.status.state === "ready") this.finish(job, { state: "cancelled", reason: "cancelled-before-dispatch" });
+        if (job.status.state === "connecting" || job.status.state === "ready")
+          this.finish(job, { state: "cancelled", reason: "cancelled-before-dispatch" });
         else this.finish(job, this.uncertain(job, "engine-interrupted"));
       }
       clearTimeout(job.timer);

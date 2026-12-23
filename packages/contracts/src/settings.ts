@@ -12,7 +12,10 @@ export const MAIL_PANE_WIDTHS = {
   accountWidth: { min: 220, max: 440, default: 260 },
   contactWidth: { min: 160, max: 360, default: 336 },
 } as const;
-const mailDefaults = { accountWidth: MAIL_PANE_WIDTHS.accountWidth.default, contactWidth: MAIL_PANE_WIDTHS.contactWidth.default };
+const mailDefaults = {
+  accountWidth: MAIL_PANE_WIDTHS.accountWidth.default,
+  contactWidth: MAIL_PANE_WIDTHS.contactWidth.default,
+};
 
 /** `.huhu/settings.json`（data-model.md §6）。读取时缺省补全，非法值回退默认。 */
 export const SettingsSchema = z.object({
@@ -25,7 +28,14 @@ export const SettingsSchema = z.object({
       motion: z.enum(["system", "standard", "reduced"]).catch("system"),
       navWidth: z.number().int().min(176).max(300).catch(220),
     })
-    .catch({ theme: DEFAULT_THEME, mode: "system", fontSize: 14, density: DEFAULT_DENSITY, motion: "system", navWidth: 220 }),
+    .catch({
+      theme: DEFAULT_THEME,
+      mode: "system",
+      fontSize: 14,
+      density: DEFAULT_DENSITY,
+      motion: "system",
+      navWidth: 220,
+    }),
   editor: z
     .object({
       fontSize: z.number().int().min(14).max(20).catch(16),
@@ -37,7 +47,16 @@ export const SettingsSchema = z.object({
       knowledgeLocale: z.enum(["zh-Hans", "en"]).catch("zh-Hans"),
       readableWidth: z.enum(["680", "760", "880", "full"]).catch("full"),
     })
-    .catch({ fontSize: 16, lineHeight: 1.8, autosave: true, lineNumbers: true, spellcheck: false, linkPreviews: false, knowledgeLocale: "zh-Hans", readableWidth: "full" }),
+    .catch({
+      fontSize: 16,
+      lineHeight: 1.8,
+      autosave: true,
+      lineNumbers: true,
+      spellcheck: false,
+      linkPreviews: false,
+      knowledgeLocale: "zh-Hans",
+      readableWidth: "full",
+    }),
   dateTime: z
     .object({
       zone: z
@@ -59,8 +78,16 @@ export const SettingsSchema = z.object({
   storage: z.object({ promptBackupBeforeClose: z.boolean().catch(false) }).catch({ promptBackupBeforeClose: false }),
   mail: z
     .object({
-      accountWidth: z.int().min(MAIL_PANE_WIDTHS.accountWidth.min).max(MAIL_PANE_WIDTHS.accountWidth.max).catch(mailDefaults.accountWidth),
-      contactWidth: z.int().min(MAIL_PANE_WIDTHS.contactWidth.min).max(MAIL_PANE_WIDTHS.contactWidth.max).catch(mailDefaults.contactWidth),
+      accountWidth: z
+        .int()
+        .min(MAIL_PANE_WIDTHS.accountWidth.min)
+        .max(MAIL_PANE_WIDTHS.accountWidth.max)
+        .catch(mailDefaults.accountWidth),
+      contactWidth: z
+        .int()
+        .min(MAIL_PANE_WIDTHS.contactWidth.min)
+        .max(MAIL_PANE_WIDTHS.contactWidth.max)
+        .catch(mailDefaults.contactWidth),
     })
     .catch(mailDefaults),
 });

@@ -1,5 +1,19 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, PlanDetailSchema, type ActionDefinition, type AutomationPlanHost } from "@huhu/contracts";
-import { AutomationCheckpoints, automationIntentId, bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  errors,
+  PlanDetailSchema,
+  type ActionDefinition,
+  type AutomationPlanHost,
+} from "@huhu/contracts";
+import {
+  AutomationCheckpoints,
+  automationIntentId,
+  bindCapability,
+  defineCapabilityDescriptor,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { ForwardRevision } from "../shared/forwarding.js";
 import type { ForwardRules } from "./forward-rules.js";
@@ -13,7 +27,18 @@ const action: ActionDefinition = {
   title: "恢复 SSH 隧道",
   description: "仅按已批准的原规则和路由恢复中断的 SSH 隧道",
   triggers: ["interval"],
-  fields: [{ path: "trigger.every", kind: "number", label: "重连间隔", required: true, nullable: false, min: 30, max: 3600, step: 1 }],
+  fields: [
+    {
+      path: "trigger.every",
+      kind: "number",
+      label: "重连间隔",
+      required: true,
+      nullable: false,
+      min: 30,
+      max: 3600,
+      step: 1,
+    },
+  ],
   selectors: [{ selectorId: "rule", kind: targetKind, label: "已批准的断线恢复规则" }],
   targetSelectorId: "rule",
   missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
@@ -68,7 +93,10 @@ export class ForwardPlans {
             return "not-owned";
           }
         },
-        validatePlan: ({ trigger }) => (trigger.kind === "interval" && trigger.unit === "seconds" ? [] : [{ path: "trigger.unit", reason: "fixed", message: "恢复间隔按秒计算" }]),
+        validatePlan: ({ trigger }) =>
+          trigger.kind === "interval" && trigger.unit === "seconds"
+            ? []
+            : [{ path: "trigger.unit", reason: "fixed", message: "恢复间隔按秒计算" }],
         availability: ({ target }) => {
           try {
             const rule = this.rules.require(binding(target.id));
@@ -80,14 +108,21 @@ export class ForwardPlans {
         preflight: async ({ target }) => {
           const { id } = binding(target.id);
           const current = this.runs.list().find(({ ruleId }) => ruleId === id);
-          return current?.state === "interrupted" ? { kind: "ready", safeSummary: "原 SSH 隧道已中断" } : { kind: "skipped", reason: "forward-not-interrupted" };
+          return current?.state === "interrupted"
+            ? { kind: "ready", safeSummary: "原 SSH 隧道已中断" }
+            : { kind: "skipped", reason: "forward-not-interrupted" };
         },
         execute: async ({ target }, context) =>
           checkpoints.run(context, async () => {
             context.assertAdmissible();
             const rule = binding(target.id);
             const resumed = await this.runs.resumeScheduled(rule, context.signal);
-            return { state: resumed ? "completed" : "failed", operationRef: context.occurrence.operationRef, domainRef: { kind: "ssh-forward", id: rule.id }, safeSummary: resumed ? "已恢复原 SSH 隧道" : "原 SSH 隧道仍未恢复" };
+            return {
+              state: resumed ? "completed" : "failed",
+              operationRef: context.occurrence.operationRef,
+              domainRef: { kind: "ssh-forward", id: rule.id },
+              safeSummary: resumed ? "已恢复原 SSH 隧道" : "原 SSH 隧道仍未恢复",
+            };
           }),
         inspect: async (ref) => checkpoints.inspect(ref),
       });
@@ -99,7 +134,10 @@ export class ForwardPlans {
     api.defineCapability(bindCapability(forwardPlanDescriptor, (context, input) => this.configure(input, context)));
   }
 
-  private async configure({ everySeconds, ...input }: z.output<typeof forwardPlanDescriptor.input>, context: CapabilityContext) {
+  private async configure(
+    { everySeconds, ...input }: z.output<typeof forwardPlanDescriptor.input>,
+    context: CapabilityContext,
+  ) {
     if (context.caller !== "desktop") throw errors.permissionDenied("SSH 隧道自动恢复计划");
     const rule = this.rules.require(input);
     if (!rule.resume) throw errors.invalidInput("请先启用规则的断线恢复");
@@ -110,8 +148,27 @@ export class ForwardPlans {
     if (current && everySeconds === undefined) return current;
     const intentId = automationIntentId(context.intentKey ?? context.idempotencyKey ?? context.requestId);
     const result = current
-      ? await host.updateUser({ planId: current.planId, expectedRevision: current.revision, intentId, patch: { "trigger.every": everySeconds! } }, context, { expectedTarget: target })
-      : await host.createUser({ actionId, target, trigger: { kind: "interval", unit: "seconds", every: everySeconds ?? 60 }, params: {}, intent: "enabled", intentId }, context);
+      ? await host.updateUser(
+          {
+            planId: current.planId,
+            expectedRevision: current.revision,
+            intentId,
+            patch: { "trigger.every": everySeconds! },
+          },
+          context,
+          { expectedTarget: target },
+        )
+      : await host.createUser(
+          {
+            actionId,
+            target,
+            trigger: { kind: "interval", unit: "seconds", every: everySeconds ?? 60 },
+            params: {},
+            intent: "enabled",
+            intentId,
+          },
+          context,
+        );
     if (result.outcome !== "completed") throw errors.invalidInput("SSH 隧道恢复计划未保存", result);
     const saved = host.userPlan(actionId, target)?.detail;
     if (!saved) throw errors.notFound("SSH 隧道恢复计划");

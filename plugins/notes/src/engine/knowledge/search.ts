@@ -21,7 +21,13 @@ function snippet(body: string, query: string, q: string, words: string[], relaxe
   let position = 0;
   const line = body.split(/(?<=\n)/).find((line) => {
     const value = knowledgeTerms(line);
-    if (value.includes(q) || (relaxed ? words.some((term) => value.includes(term)) : words.length && words.every((term) => value.includes(term)))) return true;
+    if (
+      value.includes(q) ||
+      (relaxed
+        ? words.some((term) => value.includes(term))
+        : words.length && words.every((term) => value.includes(term)))
+    )
+      return true;
     position += line.length;
     return false;
   });
@@ -33,11 +39,24 @@ function snippet(body: string, query: string, q: string, words: string[], relaxe
 
 function identity(row: SearchDocument, enumerate: boolean) {
   const { item } = row;
-  if (enumerate || !item.rootEvidenceIds.length || item.trust.epistemic === "disputed" || item.evidence.some(({ relation }) => relation === "contradicts")) return item.ref;
+  if (
+    enumerate ||
+    !item.rootEvidenceIds.length ||
+    item.trust.epistemic === "disputed" ||
+    item.evidence.some(({ relation }) => relation === "contradicts")
+  )
+    return item.ref;
   return JSON.stringify([Object.entries(item.applicability.scope).sort(), [...new Set(item.rootEvidenceIds)].sort()]);
 }
 
-export function rankKnowledge(documents: readonly SearchDocument[], query: string, enumerate: boolean, deadline: number, auto = false, scan?: LexicalScan) {
+export function rankKnowledge(
+  documents: readonly SearchDocument[],
+  query: string,
+  enumerate: boolean,
+  deadline: number,
+  auto = false,
+  scan?: LexicalScan,
+) {
   const rows = new Map<string, SearchDocument>();
   const term = knowledgeTerms(query);
   const words = tokenize(term);
@@ -53,7 +72,9 @@ export function rankKnowledge(documents: readonly SearchDocument[], query: strin
     rows.set(row.item.ref, row);
   }
   const reuse = partial ? undefined : scan;
-  const fts = enumerate ? { hits: [], exact: new Set(rows.keys()), relaxed: false, partial: false, failed: false } : (reuse?.pool ?? new KnowledgeTables()).match(rows, term, query, deadline, reuse);
+  const fts = enumerate
+    ? { hits: [], exact: new Set(rows.keys()), relaxed: false, partial: false, failed: false }
+    : (reuse?.pool ?? new KnowledgeTables()).match(rows, term, query, deadline, reuse);
   const { exact } = fts;
   const scores = new Map(fts.hits.map((hit) => [hit.id!, hit.score] as const));
   const candidates = [...new Set([...exact, ...scores.keys()])]
@@ -64,14 +85,17 @@ export function rankKnowledge(documents: readonly SearchDocument[], query: strin
       score: scores.get(ref) ?? 0,
     }));
   const compare = (a: (typeof candidates)[number], b: (typeof candidates)[number]) =>
-    Number(b.exact) - Number(a.exact) || (enumerate ? 0 : Number(!!b.row.preferred) - Number(!!a.row.preferred) || b.score - a.score) || a.row.item.id.localeCompare(b.row.item.id);
+    Number(b.exact) - Number(a.exact) ||
+    (enumerate ? 0 : Number(!!b.row.preferred) - Number(!!a.row.preferred) || b.score - a.score) ||
+    a.row.item.id.localeCompare(b.row.item.id);
   candidates.sort(compare);
   // Rerank only the best matches, never truncate the explicit browsing tail.
   if (auto && !enumerate) {
     const head = candidates.slice(0, SELECTION_WINDOW);
     for (const hit of head) {
       const { item, links = [], body } = hit.row;
-      if ([item.title, body.slice(0, 120), ...links].some((value) => knowledgeTerms(value).includes(term))) hit.score *= 1.1;
+      if ([item.title, body.slice(0, 120), ...links].some((value) => knowledgeTerms(value).includes(term)))
+        hit.score *= 1.1;
     }
     candidates.splice(0, head.length, ...head.sort(compare));
   }

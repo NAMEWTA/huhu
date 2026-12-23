@@ -1,4 +1,12 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, type ActionDefinition, type AutomationPlanHost, type BuiltinPlanDefinition, type OwnedAutomationPlan } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  errors,
+  type ActionDefinition,
+  type AutomationPlanHost,
+  type BuiltinPlanDefinition,
+  type OwnedAutomationPlan,
+} from "@huhu/contracts";
 import { AutomationCheckpoints, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { MAX_INTERVAL_SEC, MIN_INTERVAL_SEC, type AutoSync, type AutoSyncConfig, type RunMode } from "./auto-sync.js";
 
@@ -14,8 +22,22 @@ const action: ActionDefinition = {
   triggers: ["interval"],
   selectors: [{ selectorId: "mode", kind: "git-sync", label: "固定仓库和同步方式" }],
   targetSelectorId: "mode",
-  fields: [{ path: "trigger.every", kind: "number", label: "运行间隔", required: true, nullable: false, min: MIN_INTERVAL_SEC, max: MAX_INTERVAL_SEC, step: 1 }],
-  missed: { allowed: [{ kind: "latest-within-grace", graceMinutes: 30 }], default: { kind: "latest-within-grace", graceMinutes: 30 } },
+  fields: [
+    {
+      path: "trigger.every",
+      kind: "number",
+      label: "运行间隔",
+      required: true,
+      nullable: false,
+      min: MIN_INTERVAL_SEC,
+      max: MAX_INTERVAL_SEC,
+      step: 1,
+    },
+  ],
+  missed: {
+    allowed: [{ kind: "latest-within-grace", graceMinutes: 30 }],
+    default: { kind: "latest-within-grace", graceMinutes: 30 },
+  },
   externalUse: "none",
   overlap: "coalesce",
   redeliver: "never",
@@ -39,7 +61,9 @@ function definition(mode: RunMode): BuiltinPlanDefinition {
 
 function seconds(plan: OwnedAutomationPlan | null, fallback: number): number {
   const trigger = plan?.configuration?.trigger;
-  return trigger?.kind === "interval" ? trigger.every * { seconds: 1, minutes: 60, hours: 3600 }[trigger.unit] : fallback;
+  return trigger?.kind === "interval"
+    ? trigger.every * { seconds: 1, minutes: 60, hours: 3600 }[trigger.unit]
+    : fallback;
 }
 
 export type GitPlanRevisions = Record<RunMode, string | null>;
@@ -58,7 +82,12 @@ export class GitSyncPlans {
         availability: ({ target }) => {
           if (!hasRemote()) return { state: "blocked", reason: "target-unavailable" };
           const status = auto.availability(syncMode(target.id));
-          return status.state === "ready" ? status : { state: "blocked", reason: status.reason === "credentials-unavailable" ? "credentials-unavailable" : "domain-conflict" };
+          return status.state === "ready"
+            ? status
+            : {
+                state: "blocked",
+                reason: status.reason === "credentials-unavailable" ? "credentials-unavailable" : "domain-conflict",
+              };
         },
         async preflight() {
           return { kind: "ready", safeSummary: "当前 Git 仓库和固定同步方式" };
@@ -74,10 +103,27 @@ export class GitSyncPlans {
                 return false;
               }
             };
-            const result = await auto.run(syncMode(target.id), { signal: context.signal, isCurrent, manual: context.occurrence.timing.trigger === "manual" });
-            if (result === "skipped") return { state: "completed", outcome: "skipped", reason: "git-unavailable", operationRef: ref, domainRef: null, safeSummary: "Git 同步条件已变化" };
+            const result = await auto.run(syncMode(target.id), {
+              signal: context.signal,
+              isCurrent,
+              manual: context.occurrence.timing.trigger === "manual",
+            });
+            if (result === "skipped")
+              return {
+                state: "completed",
+                outcome: "skipped",
+                reason: "git-unavailable",
+                operationRef: ref,
+                domainRef: null,
+                safeSummary: "Git 同步条件已变化",
+              };
             const commit = await head();
-            return { state: "completed", operationRef: ref, domainRef: commit ? { kind: "git-commit", id: commit } : null, safeSummary: "Git 同步完成" };
+            return {
+              state: "completed",
+              operationRef: ref,
+              domainRef: commit ? { kind: "git-commit", id: commit } : null,
+              safeSummary: "Git 同步完成",
+            };
           });
         },
         async inspect(ref) {
@@ -85,7 +131,8 @@ export class GitSyncPlans {
         },
       });
       for (const mode of modes) host.registerBuiltin(definition(mode));
-      if (!this.api.vault.files.readOnly) for (const mode of modes) await host.ensureBuiltin(definitions[mode], object(mode));
+      if (!this.api.vault.files.readOnly)
+        for (const mode of modes) await host.ensureBuiltin(definitions[mode], object(mode));
       binding.assertActive();
       this.host = host;
       return () => {
@@ -126,7 +173,12 @@ export class GitSyncPlans {
     if (plan?.detail.intent === "enabled") this.host?.wake(plan.detail);
   }
 
-  async configure(config: AutoSyncConfig, touched: { pull: boolean; sync: boolean; mode: boolean }, expected: GitPlanRevisions, caller: CapabilityContext): Promise<void> {
+  async configure(
+    config: AutoSyncConfig,
+    touched: { pull: boolean; sync: boolean; mode: boolean },
+    expected: GitPlanRevisions,
+    caller: CapabilityContext,
+  ): Promise<void> {
     const host = this.host;
     if (!host) throw errors.pluginDisabled("automations");
     const updates = modes.flatMap((mode) => {

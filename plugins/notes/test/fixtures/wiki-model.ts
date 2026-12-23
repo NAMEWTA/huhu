@@ -1,7 +1,16 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 
-export type WikiModelRequest = { stage: string; material?: Array<{ ref: string; text: string }>; text?: string; fragment?: string; sourceId?: string; keys?: string[]; facts?: Array<{ id: string }>; pending?: Array<{ id: string }> };
+export type WikiModelRequest = {
+  stage: string;
+  material?: Array<{ ref: string; text: string }>;
+  text?: string;
+  fragment?: string;
+  sourceId?: string;
+  keys?: string[];
+  facts?: Array<{ id: string }>;
+  pending?: Array<{ id: string }>;
+};
 
 export async function wikiModel(reply?: (request: WikiModelRequest) => Promise<unknown> | unknown) {
   const calls: WikiModelRequest[] = [];
@@ -39,8 +48,10 @@ export async function wikiModel(reply?: (request: WikiModelRequest) => Promise<u
 
 export function wikiReply(request: WikiModelRequest) {
   if (request.stage === "organizer") return { order: request.keys };
-  if (request.stage === "analyzer") return { findings: request.facts?.map(({ id }) => ({ factId: id, state: "verified", reason: "测试原句存在" })) };
-  if (request.stage === "resolver") return { questions: request.pending?.map(({ id }) => ({ id, state: "still-open", factIds: [] })) };
+  if (request.stage === "analyzer")
+    return { findings: request.facts?.map(({ id }) => ({ factId: id, state: "verified", reason: "测试原句存在" })) };
+  if (request.stage === "resolver")
+    return { questions: request.pending?.map(({ id }) => ({ id, state: "still-open", factIds: [] })) };
   const facts = (request.text ?? "")
     .split("\n")
     .filter((line) => /^铜湾|^南港|^星桥/.test(line))

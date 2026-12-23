@@ -44,7 +44,9 @@ const questionFields = {
 
 const receiptEnvelope = { version, receiptId: nonBlank, execution: ExecutionBindingSchema };
 const questionEnvelope = { ...receiptEnvelope, kind: z.literal("question") };
-const nativeExecution = ExecutionBindingSchema.extend({ sessionBinding: ExecutionSessionBindingSchema.extend({ nativeSessionId: nonBlank }) });
+const nativeExecution = ExecutionBindingSchema.extend({
+  sessionBinding: ExecutionSessionBindingSchema.extend({ nativeSessionId: nonBlank }),
+});
 
 export const ExecutionReceiptSchema = z.union([
   z.strictObject({ ...receiptEnvelope, kind: z.literal("progress"), payload: z.strictObject({ message: nonBlank }) }),
@@ -56,7 +58,11 @@ export const ExecutionReceiptSchema = z.union([
   }),
   z.strictObject({ ...receiptEnvelope, kind: z.literal("result"), payload: z.strictObject({ message: nonBlank }) }),
   z.strictObject({ ...receiptEnvelope, kind: z.literal("no_update"), payload: z.strictObject({}) }),
-  z.strictObject({ ...receiptEnvelope, kind: z.literal("failed"), payload: z.strictObject({ code: nonBlank, message: nonBlank }) }),
+  z.strictObject({
+    ...receiptEnvelope,
+    kind: z.literal("failed"),
+    payload: z.strictObject({ code: nonBlank, message: nonBlank }),
+  }),
 ]);
 export type ExecutionReceipt = z.infer<typeof ExecutionReceiptSchema>;
 
@@ -69,7 +75,10 @@ export type ExecutionReceiptIdentity = z.infer<typeof ExecutionReceiptIdentitySc
 export const ExecutionReceiptAckStageSchema = z.enum(["agent_received", "tasks_consumed"]);
 export type ExecutionReceiptAckStage = z.infer<typeof ExecutionReceiptAckStageSchema>;
 
-export const ExecutionReceiptAckSchema = z.strictObject({ stage: ExecutionReceiptAckStageSchema, receipt: ExecutionReceiptIdentitySchema });
+export const ExecutionReceiptAckSchema = z.strictObject({
+  stage: ExecutionReceiptAckStageSchema,
+  receipt: ExecutionReceiptIdentitySchema,
+});
 export type ExecutionReceiptAck = z.infer<typeof ExecutionReceiptAckSchema>;
 
 // Markdown 属性编码会改写引号和 CR/LF，UTF-8 写入会替换孤立代理码元。
@@ -79,6 +88,10 @@ const commentMessageId = nonBlank.regex(/^(?:[^"\r\n\uD800-\uDFFF]|[\uD800-\uDBF
 /** Tasks 权威接收记录的回读投影，供原 payload 重建 delivery。 */
 export const TasksReceiptConsumptionSchema = z.strictObject({
   execution: ExecutionBindingSchema,
-  delivery: z.strictObject({ receipt: ExecutionReceiptIdentitySchema, deliveryId: nonBlank, messageId: commentMessageId }),
+  delivery: z.strictObject({
+    receipt: ExecutionReceiptIdentitySchema,
+    deliveryId: nonBlank,
+    messageId: commentMessageId,
+  }),
 });
 export type TasksReceiptConsumption = z.infer<typeof TasksReceiptConsumptionSchema>;

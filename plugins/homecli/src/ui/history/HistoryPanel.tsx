@@ -1,18 +1,56 @@
-import { formatVaultInstant, ActionListItem, Badge, Button, EmptyState, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  ActionListItem,
+  Badge,
+  Button,
+  EmptyState,
+  controlMotion,
+  Dialog,
+  DialogPresence,
+  IconButton,
+  Select,
+} from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine, useEngineEvents } from "@huhu/workbench";
 import { History, Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
-import { leaves, type SplitDirection, type WorkspaceTarget, type WorkspaceView } from "../../shared/workspace-layout.js";
+import {
+  leaves,
+  type SplitDirection,
+  type WorkspaceTarget,
+  type WorkspaceView,
+} from "../../shared/workspace-layout.js";
 import { AgentIcon } from "../AgentIcon.js";
 import { dropDirection } from "../WorkspaceCanvas.js";
 import { HistoryFilters, hasHistoryFilters } from "./HistoryFilters.js";
 import { HistoryDetail } from "./HistoryDetail.js";
-import { verifyLocal, collect, defaults, localInput, ordered, readTranscript, type Catalog, type Context, type HistoryAction, type HistorySelection, type Options, type Row, type Source } from "./catalog.js";
+import {
+  verifyLocal,
+  collect,
+  defaults,
+  localInput,
+  ordered,
+  readTranscript,
+  type Catalog,
+  type Context,
+  type HistoryAction,
+  type HistorySelection,
+  type Options,
+  type Row,
+  type Source,
+} from "./catalog.js";
 
 export type { HistoryAction, HistorySelection } from "./catalog.js";
-type LaunchPlan = { tab: () => Promise<void>; pane?: () => Promise<void>; split?(direction: SplitDirection): Promise<void> };
-export function historyLaunchPlan(view: WorkspaceView, leaf: string | undefined, start: (target: WorkspaceTarget) => Promise<void>): LaunchPlan {
+type LaunchPlan = {
+  tab: () => Promise<void>;
+  pane?: () => Promise<void>;
+  split?(direction: SplitDirection): Promise<void>;
+};
+export function historyLaunchPlan(
+  view: WorkspaceView,
+  leaf: string | undefined,
+  start: (target: WorkspaceTarget) => Promise<void>,
+): LaunchPlan {
   const plan: LaunchPlan = { tab: () => start({ kind: "tab" }) };
   if (!leaf) return plan;
   for (const tab of view.layout.tabs) {
@@ -25,8 +63,18 @@ export function historyLaunchPlan(view: WorkspaceView, leaf: string | undefined,
   }
   return plan;
 }
-export type HistoryMemory = { options: Options; scroll: number; detail?: string | undefined; pane?: string | undefined };
-export type Preferences = { memory?: Map<string, HistoryMemory>; paneKey?: string; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
+export type HistoryMemory = {
+  options: Options;
+  scroll: number;
+  detail?: string | undefined;
+  pane?: string | undefined;
+};
+export type Preferences = {
+  memory?: Map<string, HistoryMemory>;
+  paneKey?: string;
+  directoryKey?: string;
+  onNew?(button: HTMLButtonElement): void;
+};
 type Props = Context &
   Preferences & {
     machine?: string;
@@ -52,12 +100,21 @@ export function HistoryPanel(props: Props) {
   const engine = useEngine();
   const { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees, directoryKey, memory } = props;
   // The bookmark is not an authorization grant. Rebuild rows and actions for every new scope.
-  const scope = JSON.stringify([engine.vaultId, engine.connectionGeneration, { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees }]);
+  const scope = JSON.stringify([
+    engine.vaultId,
+    engine.connectionGeneration,
+    { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees },
+  ]);
   const saved = directoryKey ? memory?.get(directoryKey) : undefined;
   return <Browser key={scope} {...props} initial={saved ?? { options: defaults, scroll: 0 }} />;
 }
 
-function groupedRows(catalog: Catalog | undefined, filters: Options, category: AgentId | "", zone: string | null | undefined) {
+function groupedRows(
+  catalog: Catalog | undefined,
+  filters: Options,
+  category: AgentId | "",
+  zone: string | null | undefined,
+) {
   const sorted = ordered(catalog?.rows ?? [], filters, category);
   const groups = new Map<string, Row[]>();
   for (const row of sorted) {
@@ -72,7 +129,15 @@ function groupedRows(catalog: Catalog | undefined, filters: Options, category: A
 
 function detailIdentity(row: Row) {
   const revision = "historyRevision" in row.source ? row.source.historyRevision : row.source.sourceRevision;
-  return JSON.stringify([row.owner.space.id, row.owner.space.revision, row.owner.root, row.key, row.nativeSessionId, row.cwd, revision]);
+  return JSON.stringify([
+    row.owner.space.id,
+    row.owner.space.revision,
+    row.owner.root,
+    row.key,
+    row.nativeSessionId,
+    row.cwd,
+    revision,
+  ]);
 }
 
 function Browser(props: Props & { initial: HistoryMemory }) {
@@ -102,7 +167,8 @@ function Browser(props: Props & { initial: HistoryMemory }) {
   useLayoutEffect(() => {
     if (!catalog) return;
     if (chosen && !entry) setChosen(undefined);
-    if (directoryKey) memory?.set(directoryKey, { options, scroll: lastScroll.current, detail: entry && chosen, pane: props.paneKey });
+    if (directoryKey)
+      memory?.set(directoryKey, { options, scroll: lastScroll.current, detail: entry && chosen, pane: props.paneKey });
     if (!entry && restoreList.current) {
       const viewport = panel.current?.querySelector<HTMLElement>(".homecli-history-results");
       if (viewport) viewport.scrollTop = lastScroll.current;
@@ -115,7 +181,12 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     const controller = new AbortController();
     const { signal } = controller;
     const load = () =>
-      void collect(engine, context.current, { ...defaults, range, provider, hideEmpty, sort, dialogue, query: search }, signal)
+      void collect(
+        engine,
+        context.current,
+        { ...defaults, range, provider, hideEmpty, sort, dialogue, query: search },
+        signal,
+      )
         .then((page) => {
           if (signal.aborted) return;
           setCatalog(page);
@@ -153,7 +224,14 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     if (operation.current) return;
     const next = { ...options, ...value, limit: 12 };
     reset();
-    if (next.range !== range || next.provider !== provider || next.sort !== sort || next.hideEmpty !== hideEmpty || next.dialogue !== dialogue || (dialogue && next.query.trim() !== search)) {
+    if (
+      next.range !== range ||
+      next.provider !== provider ||
+      next.sort !== sort ||
+      next.hideEmpty !== hideEmpty ||
+      next.dialogue !== dialogue ||
+      (dialogue && next.query.trim() !== search)
+    ) {
       setCatalog(undefined);
     }
     update(next);
@@ -192,9 +270,15 @@ function Browser(props: Props & { initial: HistoryMemory }) {
       signal.throwIfAborted();
       const pinned = !row.pinned;
       const local = "historyId" in row.source;
-      await engine.call(local ? "homecli.history.local.pin" : "homecli.history.pin", local ? { ...localInput(row), pinned } : { source: row.source, pinned }, { write: true, signal });
+      await engine.call(
+        local ? "homecli.history.local.pin" : "homecli.history.pin",
+        local ? { ...localInput(row), pinned } : { source: row.source, pinned },
+        { write: true, signal },
+      );
       if (signal.aborted) return;
-      setCatalog((page) => page && { ...page, rows: page.rows.map((item) => (item === row ? { ...item, pinned } : item)) });
+      setCatalog(
+        (page) => page && { ...page, rows: page.rows.map((item) => (item === row ? { ...item, pinned } : item)) },
+      );
       if (!pinned && options.pinned) setChosen(undefined);
     });
   }
@@ -219,7 +303,13 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     if (!workspace || !canLaunch) return;
     const drop = (event: DragEvent) => {
       const row = dragging.current;
-      if (!row || !catalog?.rows.includes(row) || !(event.target instanceof Element) || event.target.closest("[hidden], [inert]")) return;
+      if (
+        !row ||
+        !catalog?.rows.includes(row) ||
+        !(event.target instanceof Element) ||
+        event.target.closest("[hidden], [inert]")
+      )
+        return;
       const pane = event.target.closest<HTMLElement>("[data-pane-id]:not([hidden])");
       if (!pane && !event.target.closest('[data-testid="homecli-workspace-tabstrip"]')) return;
       event.preventDefault();
@@ -282,14 +372,22 @@ function Browser(props: Props & { initial: HistoryMemory }) {
               title="当前范围没有匹配的会话。"
               action={
                 <div className="homecli-history-actions">
-                  {(options.provider || options.query || hasHistoryFilters(options)) && <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>}
-                  {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
+                  {(options.provider || options.query || hasHistoryFilters(options)) && (
+                    <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>
+                  )}
+                  {props.onNew && canLaunch && (
+                    <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>
+                  )}
                 </div>
               }
             />
           </div>
         )}
-        <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending}>
+        <ul
+          className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"}
+          aria-busy={pending}
+          inert={pending}
+        >
           {(entry ? [entry] : visible).map((row) => {
             const selected = row === entry;
             const title = heading(row, filters.group, filters.sort, zone);
@@ -306,7 +404,14 @@ function Browser(props: Props & { initial: HistoryMemory }) {
                   aria-expanded={selected}
                   aria-label={`查看记录 ${row.title}`}
                   data-testid="history-view"
-                  draggable={canLaunch && !busy && !pending && !row.local?.active && !row.local?.possiblyActive && (!row.local || row.local.canResume)}
+                  draggable={
+                    canLaunch &&
+                    !busy &&
+                    !pending &&
+                    !row.local?.active &&
+                    !row.local?.possiblyActive &&
+                    (!row.local || row.local.canResume)
+                  }
                   onDragStart={(event) => {
                     dragging.current = row;
                     event.dataTransfer.setData("application/x-huhu-history", "resume");
@@ -326,13 +431,18 @@ function Browser(props: Props & { initial: HistoryMemory }) {
                 >
                   <AgentIcon id={row.provider} />
                   <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
-                  <Badge tone={row.partial ? "warning" : "success"}>{row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}</Badge>
+                  <Badge tone={row.partial ? "warning" : "success"}>
+                    {row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}
+                  </Badge>
                   <small className="homecli-history-meta">
                     <span title={row.cwd}>
                       {showHeading ? `${title} · ` : ""}
                       {machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}
                     </span>
-                    <time dateTime={row.updatedAt} title={formatVaultInstant(row.updatedAt, zone, { includeYear: true, seconds: true })}>
+                    <time
+                      dateTime={row.updatedAt}
+                      title={formatVaultInstant(row.updatedAt, zone, { includeYear: true, seconds: true })}
+                    >
                       {formatVaultInstant(row.updatedAt, zone)}
                     </time>
                   </small>
@@ -352,7 +462,9 @@ function Browser(props: Props & { initial: HistoryMemory }) {
             );
           })}
         </ul>
-        {!entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
+        {!entry && visible.length < rows.length && (
+          <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>
+        )}
         {entry && (
           <HistoryDetail
             key={entry.key}
@@ -376,14 +488,21 @@ function Browser(props: Props & { initial: HistoryMemory }) {
 
   function rememberScroll(event: UIEvent<HTMLElement>) {
     const target = event.target;
-    if (!catalog || entry || !(target instanceof HTMLElement) || !target.classList.contains("homecli-history-results")) return;
+    if (!catalog || entry || !(target instanceof HTMLElement) || !target.classList.contains("homecli-history-results"))
+      return;
     lastScroll.current = target.scrollTop;
     const saved = directoryKey && memory?.get(directoryKey);
     if (saved) saved.scroll = target.scrollTop;
   }
 
   return (
-    <section ref={panel} onScrollCapture={rememberScroll} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
+    <section
+      ref={panel}
+      onScrollCapture={rememberScroll}
+      className="homecli-history-section"
+      aria-label={remote ? "目标机会话历史" : "本机会话历史"}
+      data-testid="homecli-history"
+    >
       <HistoryFilters options={options} change={change} refresh={refresh}>
         {renderPanel()}
       </HistoryFilters>
@@ -430,7 +549,10 @@ function Browser(props: Props & { initial: HistoryMemory }) {
               )}
               <label>
                 打开位置
-                <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value as Destination)}>
+                <Select
+                  value={destination}
+                  onChange={(event) => setDestination(event.currentTarget.value as Destination)}
+                >
                   <option value="tab">打开新标签页</option>
                   {plan.pane && <option value="pane">在当前空分栏打开</option>}
                   {plan.split && (

@@ -27,7 +27,8 @@ function readIndexText(abs: string, expected?: BigIntStats): string | null | und
     while (length < bytes.length) {
       const count = readSync(fd, bytes, length, bytes.length - length, null);
       if (count === 0) {
-        if (length !== Number(stat.size) || (expected && !sameRevision(stat, lstatSync(abs, { bigint: true })))) return undefined;
+        if (length !== Number(stat.size) || (expected && !sameRevision(stat, lstatSync(abs, { bigint: true }))))
+          return undefined;
         return bytes.toString("utf8", 0, length);
       }
       length += count;
@@ -66,6 +67,8 @@ export class VaultIndex {
   private search = new SearchIndex();
   private _indexing = false;
   private cancelRequested = false;
+  private closed = false;
+  private building: Promise<boolean> | undefined;
   /** 已经完成过一次内容索引（之后重建才有“旧索引”可以保留）。 */
   private built = false;
   private searchCleared = false;
@@ -80,12 +83,18 @@ export class VaultIndex {
   }
 
   /** 先同步给出路径树，再后台（分批让出事件循环）建立内容索引。 */
-  async build(): Promise<boolean> {
-    const snap = takeSnapshot(this.root, false);
+  async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>): Promise<boolean> {
+    if (this.closed || this._indexing || signal?.aborted) return false;
+    const snap = snapshot ?? takeSnapshot(this.root, false);
     this.tree = this.treeFrom(snap);
     this.sortedPaths = undefined;
     this.revision++;
-    return this.rebuildContent([...snap.keys()]);
+    const building = (this.building = this.rebuildContent([...snap.keys()], signal));
+    try {
+      return await building;
+    } finally {
+      if (this.building === building) this.building = undefined;
+    }
   }
 
   /** 重建；返回 false 表示被取消（旧索引保持不变）。 */
@@ -95,7 +104,7 @@ export class VaultIndex {
 
   /** 清除全文搜索索引（可随时从原文件重建）；路径树、笔记元数据与反链不动。正在重建时不清，返回 false。 */
   clearSearch(): boolean {
-    if (this._indexing) return false;
+    if (this.closed || this._indexing) return false;
     this.search.clear();
     this.searchCleared = true;
     return true;
@@ -105,14 +114,23 @@ export class VaultIndex {
     return !this.built || this.searchCleared || this.failedPaths.size > 0;
   }
 
-  /** 是否有已完成的旧索引（首次建立索引时取消没有意义：取消后搜索会是空的）。 */
+  /** 是否有已完成的旧索引。 */
   get hasContentIndex(): boolean {
     return this.built;
   }
 
-  /** 取消正在进行的重建；首次建立索引不可取消（没有旧索引可保留）。 */
   cancel(): void {
-    if (this.built) this.cancelRequested = true;
+    this.cancelRequested = true;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    this.cancel();
+    try {
+      await this.building;
+    } finally {
+      this.search.close();
+    }
   }
 
   private treeFrom(snap: ReturnType<typeof takeSnapshot>): Map<string, TreeEntry> {
@@ -130,25 +148,22 @@ export class VaultIndex {
     return t;
   }
 
-  private async rebuildContent(paths: string[]): Promise<boolean> {
+  private async rebuildContent(paths: string[], signal?: AbortSignal): Promise<boolean> {
+    const nextSearch = new SearchIndex();
     this._indexing = true;
     this.cancelRequested = false;
     this.dirty.clear();
     const nextNotes = new Map<string, NoteMeta>();
-    const nextSearch = new SearchIndex();
     const nextFailures = new Set<string>();
     try {
+      if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
       let i = 0;
       for (const p of paths) {
-        if (++i % 50 === 0) {
-          await new Promise((r) => setImmediate(r));
-          if (this.cancelRequested) {
-            nextSearch.close();
-            return false;
-          }
-        }
+        if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
+        if (this.cancelRequested || signal?.aborted) return false;
         if (!this.indexFile(p, nextNotes, nextSearch)) nextFailures.add(p);
       }
+      if (this.cancelRequested || signal?.aborted) return false;
       this.notes = nextNotes;
       const old = this.search;
       this.search = nextSearch;
@@ -195,9 +210,20 @@ export class VaultIndex {
     const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(fm.data).success;
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
-    const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
+    const title =
+      typeof fm.data["title"] === "string"
+        ? (fm.data["title"] as string)
+        : folder !== null
+          ? path.posix.basename(folder)
+          : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
     const yamlTags = fm.data["tags"];
-    const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))];
+    const tags = [
+      ...new Set(
+        (Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) =>
+          typeof tag === "string" && tag.trim() ? [tag.trim()] : [],
+        ),
+      ),
+    ];
     const links = parseWikiLinks(body);
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
@@ -216,7 +242,8 @@ export class VaultIndex {
     for (const [p, info] of snap) {
       const known = this.tree.get(p);
       if (!known || known.type !== "file") changes.push({ path: p, change: "created" });
-      else if (known.size !== info.size || known.mtimeMs !== info.mtimeMs) changes.push({ path: p, change: "modified" });
+      else if (known.size !== info.size || known.mtimeMs !== info.mtimeMs)
+        changes.push({ path: p, change: "modified" });
     }
     for (const [p, e] of this.tree) if (e.type === "file" && !snap.has(p)) changes.push({ path: p, change: "deleted" });
     if (changes.length > 0) this.applyChanges(changes);
@@ -224,7 +251,10 @@ export class VaultIndex {
   }
 
   /** 监听事件的增量更新。 */
-  applyChanges(changes: { path: string; change: "created" | "modified" | "deleted" | "renamed"; from?: string }[]): void {
+  applyChanges(
+    changes: { path: string; change: "created" | "modified" | "deleted" | "renamed"; from?: string }[],
+  ): void {
+    if (this.closed) return;
     if (this._indexing)
       for (const c of changes) {
         this.dirty.add(c.path);
@@ -295,6 +325,7 @@ export class VaultIndex {
 
   /** 自写后主动刷新，返回无法确认已更新或已删除的路径。 */
   refreshPaths(paths: string[]): Set<string> {
+    if (this.closed) return new Set();
     const failed = new Set<string>();
     const directoryNames = new Map<string, Set<string> | null>();
     const removedDirs = new Set<string>();
@@ -367,7 +398,10 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): { indexing: boolean; hits: SearchHit[] } {
+  query(
+    term: string,
+    opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {},
+  ): { indexing: boolean; hits: SearchHit[] } {
     return { indexing: this._indexing, hits: this.search.query(term, opts) };
   }
 
@@ -393,7 +427,9 @@ export class VaultIndex {
         matches.add(path.basename(target, path.extname(target)));
       }
     }
-    return [...this.notes.values()].filter((n) => !targets.has(n.path) && n.links.some((l) => matches.has(l.target))).map((n) => ({ path: n.path, title: n.title }));
+    return [...this.notes.values()]
+      .filter((n) => !targets.has(n.path) && n.links.some((l) => matches.has(l.target)))
+      .map((n) => ({ path: n.path, title: n.title }));
   }
 
   /** 全部标签及出现的笔记数（标签云用）。 */
@@ -403,7 +439,9 @@ export class VaultIndex {
       if (allow && !allow(n.path)) continue;
       for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
     }
-    return [...m.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    return [...m.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
   tagsOf(rel: string): string[] {

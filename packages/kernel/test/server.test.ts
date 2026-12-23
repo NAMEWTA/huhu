@@ -4,7 +4,18 @@ import type { NetworkInterfaceInfo } from "node:os";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { z } from "zod";
-import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, TokenTable, defineCapability, startEngineServer, type RunningServer, EventReplay } from "../src/index.js";
+import {
+  CapabilityRegistry,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  IdempotencyStore,
+  TokenTable,
+  defineCapability,
+  startEngineServer,
+  type RunningServer,
+  EventReplay,
+} from "../src/index.js";
 import { WebListener, type WebListenerConfig } from "../src/server/web-listener.js";
 import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "./fixtures/mcp-http.js";
@@ -19,7 +30,18 @@ afterEach(async () => {
 
 async function boot(mcp?: { service: () => AbortSignal; enabled?: () => boolean; choices: Record<string, boolean> }) {
   const registry = new CapabilityRegistry();
-  registry.register(defineCapability({ name: "vault.info", plugin: "kernel", scope: "read", input: z.object({}), output: z.object({ name: z.string() }), exposable: true, defaultExposed: true, handler: () => ({ name: "占位" }) }));
+  registry.register(
+    defineCapability({
+      name: "vault.info",
+      plugin: "kernel",
+      scope: "read",
+      input: z.object({}),
+      output: z.object({ name: z.string() }),
+      exposable: true,
+      defaultExposed: true,
+      handler: () => ({ name: "占位" }),
+    }),
+  );
   const tokens = new TokenTable();
   const events = new EventBus(() => "vault-t");
   const dispatcher = new Dispatcher({
@@ -31,12 +53,26 @@ async function boot(mcp?: { service: () => AbortSignal; enabled?: () => boolean;
     grantedPermissions: () => [],
     pluginOrigin: () => "external",
   });
-  running = await startEngineServer({ dispatcher, registry, tokens, events, ...(mcp && { vaultInstance: "fixture-vault-instance", mcpHttp: { enabled: mcp.enabled ?? (() => true) }, mcpSignal: mcp.service }) });
+  running = await startEngineServer({
+    dispatcher,
+    registry,
+    tokens,
+    events,
+    ...(mcp && {
+      vaultInstance: "fixture-vault-instance",
+      mcpHttp: { enabled: mcp.enabled ?? (() => true) },
+      mcpSignal: mcp.service,
+    }),
+  });
   const base = `http://127.0.0.1:${running.port}`;
   return { base, tokens, events, registry, server: running, port: running.port };
 }
 const call = (base: string, token: string | null, body: unknown, headers: Record<string, string> = {}) =>
-  fetch(`${base}/api/v1/call`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  fetch(`${base}/api/v1/call`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
 const REQ = { capability: "vault.info", input: {}, requestId: "r1" };
 
 test("关闭 Engine 时回收待完成的 HTTP 读取和工作台事件连接", async () => {
@@ -101,7 +137,10 @@ test("关闭 Engine 时回收待完成的 HTTP 读取和工作台事件连接", 
 
 test("MCP 运行时主体跟随会话撤销和过期，调用取消保留会话", async () => {
   let service = new AbortController();
-  const { base, tokens, registry, server } = await boot({ service: () => service.signal, choices: { "fixture.session": true, "fixture.pending": true } });
+  const { base, tokens, registry, server } = await boot({
+    service: () => service.signal,
+    choices: { "fixture.session": true, "fixture.pending": true },
+  });
   registry.register(
     defineCapability({
       name: "fixture.session",
@@ -111,7 +150,12 @@ test("MCP 运行时主体跟随会话撤销和过期，调用取消保留会话"
       output: z.unknown(),
       exposable: true,
       defaultExposed: false,
-      handler: ({ caller, subject, session }) => ({ caller, subject, session, current: !!subject && caller === "http" && server.hasMcpPrincipal(caller, subject) }),
+      handler: ({ caller, subject, session }) => ({
+        caller,
+        subject,
+        session,
+        current: !!subject && caller === "http" && server.hasMcpPrincipal(caller, subject),
+      }),
     }),
   );
   let arrived!: () => void;
@@ -141,12 +185,17 @@ test("MCP 运行时主体跟随会话撤销和过期，调用取消保留会话"
   const identity = async (handle: string) => {
     const response = await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "fixture_session" }), handle);
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { result: { structuredContent: { data: { caller: "http"; subject: string; current: boolean; session: unknown } } } };
+    const body = (await response.json()) as {
+      result: { structuredContent: { data: { caller: "http"; subject: string; current: boolean; session: unknown } } };
+    };
     return body.result.structuredContent.data;
   };
   const a = await identity(first);
   const b = await identity(second);
-  expect(a).toMatchObject({ current: true, session: { entry: "mcp-http", credentialId: expect.any(String), vaultInstance: "fixture-vault-instance" } });
+  expect(a).toMatchObject({
+    current: true,
+    session: { entry: "mcp-http", credentialId: expect.any(String), vaultInstance: "fixture-vault-instance" },
+  });
   expect(a.subject).not.toBe(b.subject);
   expect(JSON.stringify(a)).not.toContain(first);
   expect(tokens.hasPrincipal(a.caller, a.subject)).toBe(false);
@@ -155,7 +204,16 @@ test("MCP 运行时主体跟随会话撤销和过期，调用取消保留会话"
   const pending = mcpRequest(endpoint, token, request, first);
   await arrival;
   expect((await mcpRequest(endpoint, token, request, first)).status).toBe(400);
-  expect((await mcpRequest(endpoint, token, { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: request.id } }, first)).status).toBe(202);
+  expect(
+    (
+      await mcpRequest(
+        endpoint,
+        token,
+        { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: request.id } },
+        first,
+      )
+    ).status,
+  ).toBe(202);
   expect((await pending).status).toBe(200);
   expect(await identity(first)).toEqual(a);
 
@@ -191,7 +249,11 @@ describe("独立 Web 监听器", () => {
       expect(listen.mock.calls.length).toBeGreaterThanOrEqual(2);
       expect(active.port).not.toBe(10080);
       expect(await (await fetch(`http://127.0.0.1:${active.port}`)).text()).toBe("listening");
-      expect(await web.start({ mode: "local", port: 10080 })).toEqual({ state: "error", config: { mode: "local", port: 10080 }, reason: "browser-blocked-port" });
+      expect(await web.start({ mode: "local", port: 10080 })).toEqual({
+        state: "error",
+        config: { mode: "local", port: 10080 },
+        reason: "browser-blocked-port",
+      });
     } finally {
       if (server.listening) await closeHttp(server);
       await web.stop();
@@ -213,7 +275,9 @@ describe("独立 Web 监听器", () => {
     });
     try {
       expect(web.status()).toEqual({ state: "stopped" });
-      await expect(web.start({ mode: "other", port: 0 } as unknown as WebListenerConfig)).rejects.toThrow("Web 监听范围无效");
+      await expect(web.start({ mode: "other", port: 0 } as unknown as WebListenerConfig)).rejects.toThrow(
+        "Web 监听范围无效",
+      );
       await expect(web.start({ mode: "local", port: -1 })).rejects.toThrow("Web 服务端口无效");
       expect(web.status()).toEqual({ state: "stopped" });
       const failed = await web.start({ mode: "local", port });
@@ -261,9 +325,32 @@ describe("独立 Web 监听器", () => {
 
   test("显式开启 LAN 后按实际协议列出地址和接口，网卡消失后移除地址", async () => {
     let entries: NetworkInterfaceInfo[] = [
-      { address: "192.0.2.10", family: "IPv4", internal: false, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: "192.0.2.10/24" },
-      { address: "2001:db8::20", family: "IPv6", internal: false, netmask: "ffff:ffff:ffff:ffff::", mac: "00:00:00:00:00:00", cidr: "2001:db8::20/64", scopeid: 0 },
-      { address: "fe80::30", family: "IPv6", internal: false, netmask: "ffff:ffff:ffff:ffff::", mac: "00:00:00:00:00:00", cidr: "fe80::30/64", scopeid: 1 },
+      {
+        address: "192.0.2.10",
+        family: "IPv4",
+        internal: false,
+        netmask: "255.255.255.0",
+        mac: "00:00:00:00:00:00",
+        cidr: "192.0.2.10/24",
+      },
+      {
+        address: "2001:db8::20",
+        family: "IPv6",
+        internal: false,
+        netmask: "ffff:ffff:ffff:ffff::",
+        mac: "00:00:00:00:00:00",
+        cidr: "2001:db8::20/64",
+        scopeid: 0,
+      },
+      {
+        address: "fe80::30",
+        family: "IPv6",
+        internal: false,
+        netmask: "ffff:ffff:ffff:ffff::",
+        mac: "00:00:00:00:00:00",
+        cidr: "fe80::30/64",
+        scopeid: 1,
+      },
     ];
     const web = new WebListener(
       (_req, res) => res.end("LAN share"),
@@ -285,7 +372,10 @@ describe("独立 Web 监听器", () => {
         expect(lan.addresses.some(({ url }) => url.includes("2001:db8"))).toBe(false);
       }
       entries = [];
-      expect(web.status()).toEqual({ ...lan, addresses: lan.addresses.filter(({ interfaceName }) => interfaceName === null) });
+      expect(web.status()).toEqual({
+        ...lan,
+        addresses: lan.addresses.filter(({ interfaceName }) => interfaceName === null),
+      });
     } finally {
       await web.stop();
     }
@@ -300,7 +390,9 @@ describe("HTTP", () => {
   test("ACC-PL-08 401：无令牌/错误令牌", async () => {
     const { base, tokens } = await boot();
     tokens.issue("desktop");
-    expect((await call(base, null, REQ)).status).toBe(401);
+    const res = await call(base, null, REQ);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", retryable: false } });
     expect((await call(base, "wrong", REQ)).status).toBe(401);
   });
   test("调用成功；身份来自令牌", async () => {
@@ -320,7 +412,14 @@ describe("HTTP", () => {
   test("CORS：Renderer 源预检通过且响应带头；其他源预检不放行", async () => {
     const { base, tokens } = await boot();
     const t = tokens.issue("desktop");
-    const pre = await fetch(`${base}/api/v1/call`, { method: "OPTIONS", headers: { origin: "huhu-app://workbench", "access-control-request-method": "POST", "access-control-request-headers": "authorization,content-type" } });
+    const pre = await fetch(`${base}/api/v1/call`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "huhu-app://workbench",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
     expect(pre.status).toBe(204);
     expect(pre.headers.get("access-control-allow-origin")).toBe("huhu-app://workbench");
     expect(pre.headers.get("access-control-allow-headers")).toContain("authorization");
@@ -332,8 +431,23 @@ describe("HTTP", () => {
   test("413：请求体过大；400：非法 JSON", async () => {
     const { base, tokens } = await boot();
     const t = tokens.issue("desktop");
-    expect((await call(base, t, "x".repeat(9 * 1024 * 1024))).status).toBe(413);
-    expect((await call(base, t, "{bad")).status).toBe(400);
+    for (const [body, status] of [
+      ["x".repeat(9 * 1024 * 1024), 413],
+      ["{bad", 400],
+      ["{}", 400],
+    ] as const) {
+      const res = await call(base, t, body);
+      expect(res.status).toBe(status);
+      expect(await res.json()).toMatchObject({
+        ok: false,
+        error: {
+          code: "INVALID_INPUT",
+          message: expect.any(String),
+          retryable: false,
+          details: { outcome: "rejected" },
+        },
+      });
+    }
   });
   test("413：chunked 请求（无 Content-Length）超限即被拒", async () => {
     const { base, tokens } = await boot();
@@ -347,13 +461,26 @@ describe("HTTP", () => {
         c.enqueue(chunk);
       },
     });
-    const r = await fetch(`${base}/api/v1/call`, { method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: stream, duplex: "half" } as RequestInit);
+    const r = await fetch(`${base}/api/v1/call`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
     expect(r.status).toBe(413);
   });
   test("403：Host 不是回环地址", async () => {
     const { port } = await boot();
     const res = await new Promise<number>((resolve, reject) => {
-      const req = httpRequest({ host: "127.0.0.1", port, path: "/api/v1/capabilities", headers: { host: "evil.example", authorization: "Bearer x" } }, (r) => resolve(r.statusCode ?? 0));
+      const req = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          path: "/api/v1/capabilities",
+          headers: { host: "evil.example", authorization: "Bearer x" },
+        },
+        (r) => resolve(r.statusCode ?? 0),
+      );
       req.on("error", reject);
       req.end();
     });
@@ -362,7 +489,9 @@ describe("HTTP", () => {
   test("能力清单含 JSON Schema", async () => {
     const { base, tokens } = await boot();
     const t = tokens.issue("desktop");
-    const list = (await (await fetch(`${base}/api/v1/capabilities`, { headers: { authorization: `Bearer ${t}` } })).json()) as { name: string; input: { type: string } }[];
+    const list = (await (
+      await fetch(`${base}/api/v1/capabilities`, { headers: { authorization: `Bearer ${t}` } })
+    ).json()) as { name: string; input: { type: string } }[];
     expect(list[0]).toMatchObject({ name: "vault.info", input: { type: "object" } });
   });
 });
@@ -402,7 +531,9 @@ describe("WS 事件", () => {
     const mcp = new AbortController();
     let enabled = true;
     const { tokens, port, base } = await boot({ service: () => mcp.signal, enabled: () => enabled, choices });
-    const credentials = (["cli", "mcp", "http", "plugin:fixture", "web:fixture"] as const).map((caller) => tokens.issue(caller));
+    const credentials = (["cli", "mcp", "http", "plugin:fixture", "web:fixture"] as const).map((caller) =>
+      tokens.issue(caller),
+    );
     const check = async () => {
       for (const token of credentials) {
         await expect(openWs(port, token)).rejects.toThrow(/403/);
@@ -432,7 +563,9 @@ describe("WS 事件", () => {
     tokens.removeHash(TokenTable.hashHex(first));
     await closed;
     events.publish("entity.changed", { kind: "task", id: "fixture", op: "created" });
-    await expect.poll(() => b.msgs.at(-1)).toMatchObject({ type: "entity.changed", seq: 1, payload: { kind: "task", id: "fixture", op: "created" } });
+    await expect
+      .poll(() => b.msgs.at(-1))
+      .toMatchObject({ type: "entity.changed", seq: 1, payload: { kind: "task", id: "fixture", op: "created" } });
     await expect(openWs(port, first)).rejects.toThrow(/401/);
     expect(b.ws.readyState).toBe(WebSocket.OPEN);
     b.ws.close();
@@ -448,23 +581,31 @@ describe("WS 事件", () => {
     const sizes = new Map<WebSocket, number>();
     const actualSend = WebSocket.prototype.send;
     const spy = vi.spyOn(WebSocket.prototype, "send").mockImplementation(function (this: WebSocket, data, ...options) {
-      if (typeof data === "string") sizes.set(this, Math.max(sizes.get(this) ?? 0, this.bufferedAmount + Buffer.byteLength(data) + 10));
+      if (typeof data === "string")
+        sizes.set(this, Math.max(sizes.get(this) ?? 0, this.bufferedAmount + Buffer.byteLength(data) + 10));
       Reflect.apply(actualSend, this, [data, ...options]);
     });
     const count = 128;
     const bodyLength = 64 * 1024;
     try {
       for (let seq = 0; seq < count; seq++) {
-        events.publish("vault.fileChanged", { path: "fixture/" + "x".repeat(bodyLength) + String(seq), change: "modified" });
+        events.publish("vault.fileChanged", {
+          path: "fixture/" + "x".repeat(bodyLength) + String(seq),
+          change: "modified",
+        });
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
       await expect.poll(server.activeConnections).toBe(1);
       await expect.poll(() => fast.msgs.filter(({ type }) => type === "vault.fileChanged").length).toBe(count);
-      expect(fast.msgs.filter(({ type }) => type === "vault.fileChanged").map(({ seq }) => seq)).toEqual(Array.from({ length: count }, (_, i) => i + 1));
+      expect(fast.msgs.filter(({ type }) => type === "vault.fileChanged").map(({ seq }) => seq)).toEqual(
+        Array.from({ length: count }, (_, i) => i + 1),
+      );
       const maxQueued = Math.max(...sizes.values());
       expect(maxQueued).toBeGreaterThan(EVENT_SOCKET_BYTES / 2);
       expect(maxQueued).toBeLessThanOrEqual(EVENT_SOCKET_BYTES);
-      console.info(`F18 本地慢连接，${count * bodyLength} B 合成载荷，发送前峰值估计 ${maxQueued} B，快连接完整收到 ${count} 帧`);
+      console.info(
+        `F18 本地慢连接，${count * bodyLength} B 合成载荷，发送前峰值估计 ${maxQueued} B，快连接完整收到 ${count} 帧`,
+      );
       const reconnected = await openWs(port, token, "?lastSeq=0");
       await expect.poll(() => reconnected.msgs.at(0)).toMatchObject({ type: "resync", seq: count });
       reconnected.ws.close();
@@ -478,13 +619,23 @@ describe("WS 事件", () => {
 
   test("巨大事件变为 resync，补发按字节淘汰后仍能继续收新事件", async () => {
     const replay = new EventReplay();
-    const event = { id: "evt", vaultId: "v", type: "vault.fileChanged", at: "", payload: { path: "x".repeat(64 * 1024), change: "modified" } } as const;
+    const event = {
+      id: "evt",
+      vaultId: "v",
+      type: "vault.fileChanged",
+      at: "",
+      payload: { path: "x".repeat(64 * 1024), change: "modified" },
+    } as const;
     for (let i = 0; i < 100; i++) replay.push(event);
     expect(replay.since(0)).toEqual({ resync: true });
     const tail = replay.since(100 - 4);
     expect(tail.resync).toBe(false);
-    expect(!tail.resync && tail.events.reduce((total, { frame }) => total + frame.bytes, 0)).toBeLessThan(EVENT_REPLAY_BYTES);
-    expect(replay.push({ ...event, payload: { ...event.payload, path: "x".repeat(EVENT_SOCKET_BYTES) } })).not.toHaveProperty("frame");
+    expect(!tail.resync && tail.events.reduce((total, { frame }) => total + frame.bytes, 0)).toBeLessThan(
+      EVENT_REPLAY_BYTES,
+    );
+    expect(
+      replay.push({ ...event, payload: { ...event.payload, path: "x".repeat(EVENT_SOCKET_BYTES) } }),
+    ).not.toHaveProperty("frame");
     expect(replay.since(100)).toEqual({ resync: true });
     replay.push(event);
     expect(replay.since(101)).toMatchObject({ resync: false, events: [{ seq: 102 }] });
@@ -515,6 +666,25 @@ describe("WS 事件", () => {
       connection.ws.close();
     }
   });
+  test("断开超过宽限，旧水位即使相同也收到 resync，恢复后正常接收", async () => {
+    const { tokens, events, port } = await boot();
+    const token = tokens.issue("desktop");
+    const first = await openWs(port, token);
+    await expect.poll(() => first.msgs[0]).toMatchObject({ type: "hello" });
+    const { epoch } = first.msgs[0]!;
+    events.publish("entity.changed", { kind: "task", id: "old", op: "created" });
+    await expect.poll(() => first.msgs.at(-1)).toMatchObject({ seq: 1 });
+    const closed = once(first.ws, "close");
+    first.ws.close();
+    await closed;
+    await new Promise((resolve) => setTimeout(resolve, 1150));
+    events.publish("entity.changed", { kind: "task", id: "gap", op: "created" });
+    const next = await openWs(port, token, `?lastSeq=1&epoch=${epoch}`);
+    await expect.poll(() => next.msgs[0]).toMatchObject({ type: "resync" });
+    events.publish("entity.changed", { kind: "task", id: "new", op: "created" });
+    await expect.poll(() => next.msgs.at(-1)).toMatchObject({ type: "entity.changed", payload: { id: "new" } });
+    next.ws.close();
+  });
   test("补发缓冲只保留 1000 条", () => {
     const r = new EventReplay();
     const ev = { id: "e", vaultId: "v", type: "engine.closing", at: "", payload: {} } as const;
@@ -523,5 +693,10 @@ describe("WS 事件", () => {
     const ok = r.since(1100);
     expect(ok.resync).toBe(false);
     expect(!ok.resync && ok.events.length).toBe(100);
+    const all = r.since(200);
+    expect(!all.resync && all.events.map((e) => e.seq)).toEqual(Array.from({ length: 1000 }, (_, i) => 201 + i));
+    r.releaseFrames();
+    expect(r.lastSeq).toBe(1200);
+    expect(r.since(1199)).toEqual({ resync: true });
   });
 });

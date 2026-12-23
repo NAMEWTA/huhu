@@ -8,7 +8,7 @@ import { fingerprint } from "./dispatch-store.js";
 import { TaskReplyInput, TaskReplyLookup } from "./native-replies.js";
 import { GitHubDeliveries, resultDeliveryDescriptors } from "./result-delivery.js";
 import type { TasksService } from "./service.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 
 const sourceId = z.uuidv4();
 const eventId = z.string().regex(/^\d{1,40}$/u);
@@ -66,7 +66,17 @@ const receipt = z.object({
   ...lookup.shape,
   fingerprint: z.string(),
   taskId: z.string().nullable(),
-  state: z.enum(["pending", "created", "updated", "discussion", "stale", "reply-accepted", "reply-denied", "reply-rejected", "echo"]),
+  state: z.enum([
+    "pending",
+    "created",
+    "updated",
+    "discussion",
+    "stale",
+    "reply-accepted",
+    "reply-denied",
+    "reply-rejected",
+    "echo",
+  ]),
   reply: TaskReplyLookup.optional(),
   deliveryId: z.string().optional(),
 });
@@ -94,8 +104,21 @@ const objectMapping = z.strictObject({
 const replyGrant = TaskReplyLookup.omit({ replyId: true }).extend({ sourceId, issueId: githubId });
 type ReplyGrant = z.infer<typeof replyGrant>;
 
-const desktop = { plugin: "tasks", exposable: false, defaultExposed: false, desktopOnly: true, scope: "write", risk: "high" } as const;
-const external = { plugin: "tasks", exposable: true, defaultExposed: false, individualExposure: true, risk: "high" } as const;
+const desktop = {
+  plugin: "tasks",
+  exposable: false,
+  defaultExposed: false,
+  desktopOnly: true,
+  scope: "write",
+  risk: "high",
+} as const;
+const external = {
+  plugin: "tasks",
+  exposable: true,
+  defaultExposed: false,
+  individualExposure: true,
+  risk: "high",
+} as const;
 
 export const githubSourceDescriptors = {
   githubCreate: defineCapabilityDescriptor({
@@ -155,7 +178,15 @@ function parseReply(taskId: string, body: string, replyId: string) {
   const firstLine = body.match(/^\/huhu answer (\S+) (\S+) (\S+) (\d+)\r?\n([\s\S]+)$/u);
   if (!firstLine) return undefined;
   const [, runId, sessionId, requestId, version, answer] = firstLine;
-  const parsed = TaskReplyInput.safeParse({ taskId, runId, sessionId, requestId, requestVersion: Number(version), replyId, answer });
+  const parsed = TaskReplyInput.safeParse({
+    taskId,
+    runId,
+    sessionId,
+    requestId,
+    requestVersion: Number(version),
+    replyId,
+    answer,
+  });
   if (!parsed.success) return undefined;
   return parsed.data;
 }
@@ -185,7 +216,12 @@ export class GitHubSources {
   }
 
   private async write(file: string, value: unknown, expectedVersion: string | null, beforeCommit?: () => void) {
-    return (await this.files.write(file, Buffer.from(JSON.stringify(value)), { expectedVersion, ...(beforeCommit && { beforeCommit }) })).version;
+    return (
+      await this.files.write(file, Buffer.from(JSON.stringify(value)), {
+        expectedVersion,
+        ...(beforeCommit && { beforeCommit }),
+      })
+    ).version;
   }
 
   private configPath(id: string) {
@@ -214,22 +250,38 @@ export class GitHubSources {
     c.signal.throwIfAborted();
     c.assertCapabilityCurrent?.();
     const config = this.active(id);
-    if (c.caller !== "http" || c.subject !== config.connectorId) throw errors.permissionDenied("该 HTTP 凭据未绑定到此 GitHub 来源");
+    if (c.caller !== "http" || c.subject !== config.connectorId)
+      throw errors.permissionDenied("该 HTTP 凭据未绑定到此 GitHub 来源");
     return config;
   }
 
   private deliveryScope(config: Source, issueId: number, taskId?: string) {
     const mapped = this.read(this.objectPath(config.sourceId, issueId), objectMapping)?.value;
-    if (!mapped?.provisioned || (taskId !== undefined && mapped.taskId !== taskId)) throw errors.notFound("GitHub Issue 未关联此任务");
-    return { sourceId: config.sourceId, repository: config.repository, repositoryId: config.repositoryId, issueId, issueNumber: mapped.issueNumber };
+    if (!mapped?.provisioned || (taskId !== undefined && mapped.taskId !== taskId))
+      throw errors.notFound("GitHub Issue 未关联此任务");
+    return {
+      sourceId: config.sourceId,
+      repository: config.repository,
+      repositoryId: config.repositoryId,
+      issueId,
+      issueNumber: mapped.issueNumber,
+    };
   }
 
-  allowDelivery(c: CapabilityContext, { sourceId, issueId, actorId }: z.output<typeof resultDeliveryDescriptors.githubAllowDelivery.input>) {
+  allowDelivery(
+    c: CapabilityContext,
+    { sourceId, issueId, actorId }: z.output<typeof resultDeliveryDescriptors.githubAllowDelivery.input>,
+  ) {
     if (c.caller !== "desktop") throw errors.permissionDenied("需要从本机批准 GitHub 投递");
-    return this.writes.run(sourceId, () => this.deliveries.allow(this.deliveryScope(this.active(sourceId), issueId), actorId, c.assertCapabilityCurrent));
+    return this.writes.run(sourceId, () =>
+      this.deliveries.allow(this.deliveryScope(this.active(sourceId), issueId), actorId, c.assertCapabilityCurrent),
+    );
   }
 
-  claimDelivery(c: CapabilityContext, { actorId, ...key }: z.output<typeof resultDeliveryDescriptors.githubClaimDelivery.input>) {
+  claimDelivery(
+    c: CapabilityContext,
+    { actorId, ...key }: z.output<typeof resultDeliveryDescriptors.githubClaimDelivery.input>,
+  ) {
     return this.writes.run(key.sourceId, () => {
       const scope = this.deliveryScope(this.connector(c, key.sourceId), key.issueId, key.taskId);
       return this.deliveries.claim(key, scope, actorId, () => {
@@ -251,7 +303,10 @@ export class GitHubSources {
     });
   }
 
-  requestVerification(c: CapabilityContext, { verificationId, ...key }: z.output<typeof resultDeliveryDescriptors.githubRequestVerification.input>) {
+  requestVerification(
+    c: CapabilityContext,
+    { verificationId, ...key }: z.output<typeof resultDeliveryDescriptors.githubRequestVerification.input>,
+  ) {
     if (!isWorkbenchCaller(c.caller)) throw errors.permissionDenied("需要从工作台核实原投递");
     return this.writes.run(key.sourceId, () => {
       c.signal.throwIfAborted();
@@ -297,7 +352,15 @@ export class GitHubSources {
       if (!mapped?.provisioned || mapped.taskId !== grant.taskId) throw errors.notFound("GitHub Issue 未关联此任务");
       const question = this.dispatch
         .questions(grant.taskId)
-        .find((item) => item.runId === grant.runId && item.sessionId === grant.sessionId && item.requestId === grant.requestId && item.requestVersion === grant.requestVersion && item.status === "awaiting" && !("reply" in item));
+        .find(
+          (item) =>
+            item.runId === grant.runId &&
+            item.sessionId === grant.sessionId &&
+            item.requestId === grant.requestId &&
+            item.requestVersion === grant.requestVersion &&
+            item.status === "awaiting" &&
+            !("reply" in item),
+        );
       if (!question) throw errors.notFound("任务问题已变化");
       const path = this.grantPath(grant);
       if (!this.read(path, replyGrant)) await this.write(path, grant, null, c.assertCapabilityCurrent);
@@ -322,13 +385,19 @@ export class GitHubSources {
       const prior = this.read(eventPath, admission);
       const digest = fingerprint(raw);
       if (prior && prior.value.fingerprint !== digest) throw errors.idempotencyMismatch();
-      if (parsed.repo.id !== config.repositoryId || parsed.repo.name !== config.repository) throw errors.permissionDenied("GitHub 事件仓库与来源绑定不符");
+      if (parsed.repo.id !== config.repositoryId || parsed.repo.name !== config.repository)
+        throw errors.permissionDenied("GitHub 事件仓库与来源绑定不符");
       if (prior && prior.value.state !== "pending") return receipt.parse(prior.value);
       const issueUrl = `https://github.com/${config.repository}/issues/${issueNumber}`;
       const author = parsed.type === "IssueCommentEvent" ? parsed.payload.comment.user : parsed.actor;
       const url = parsed.type === "IssueCommentEvent" ? parsed.payload.comment.html_url : payload.issue.html_url;
-      const expected = parsed.type === "IssueCommentEvent" ? `${issueUrl}#issuecomment-${parsed.payload.comment.id}` : issueUrl;
-      if (payload.issue.html_url.toLowerCase() !== issueUrl || url.toLowerCase() !== expected || (parsed.type === "IssueCommentEvent" && author.id !== parsed.actor.id)) {
+      const expected =
+        parsed.type === "IssueCommentEvent" ? `${issueUrl}#issuecomment-${parsed.payload.comment.id}` : issueUrl;
+      if (
+        payload.issue.html_url.toLowerCase() !== issueUrl ||
+        url.toLowerCase() !== expected ||
+        (parsed.type === "IssueCommentEvent" && author.id !== parsed.actor.id)
+      ) {
         throw errors.invalidInput("GitHub 事件中的对象地址或评论作者不一致");
       }
 
@@ -361,7 +430,13 @@ export class GitHubSources {
     });
   }
 
-  private async applyEvent(c: CapabilityContext, config: Source, parsed: Event, record: Admission, authorize: () => void): Promise<Admission> {
+  private async applyEvent(
+    c: CapabilityContext,
+    config: Source,
+    parsed: Event,
+    record: Admission,
+    authorize: () => void,
+  ): Promise<Admission> {
     const path = this.objectPath(config.sourceId, record.issueId);
     const prior = this.read(path, objectMapping);
     const mapping = prior?.value ?? {
@@ -375,9 +450,17 @@ export class GitHubSources {
     if (mapping.issueNumber !== record.issueNumber) throw errors.idempotencyMismatch();
     let version = prior?.version ?? (await this.write(path, mapping, null, authorize));
     if (!mapping.provisioned) {
-      const original = mapping.createdBy === record.eventId ? record : this.readEvent(c, { sourceId: config.sourceId, eventId: mapping.createdBy });
+      const original =
+        mapping.createdBy === record.eventId
+          ? record
+          : this.readEvent(c, { sourceId: config.sourceId, eventId: mapping.createdBy });
       const originalIssue = parseEvent(original.raw).payload.issue;
-      const github = { sourceId: config.sourceId, repositoryId: config.repositoryId, issueId: record.issueId, eventId: original.eventId };
+      const github = {
+        sourceId: config.sourceId,
+        repositoryId: config.repositoryId,
+        issueId: record.issueId,
+        eventId: original.eventId,
+      };
       // Ingestion already holds the source queue. Task creation acquires the Vault graph queue.
       authorize();
       let existing: TaskDto | undefined;
@@ -387,7 +470,12 @@ export class GitHubSources {
         if (!isHuhuError(error) || error.code !== "NOT_FOUND") throw error;
       }
       if (existing) {
-        if (existing.origin.kind !== "external" || !existing.origin.github || fingerprint(existing.origin.github) !== fingerprint(github)) throw errors.idempotencyMismatch();
+        if (
+          existing.origin.kind !== "external" ||
+          !existing.origin.github ||
+          fingerprint(existing.origin.github) !== fingerprint(github)
+        )
+          throw errors.idempotencyMismatch();
       } else {
         const input = TaskWritableSchema.safeParse({ title: originalIssue.title, body: originalIssue.body ?? "" });
         if (!input.success) throw errors.invalidInput("GitHub Issue 内容不能作为任务正文保存");
@@ -423,21 +511,33 @@ export class GitHubSources {
     }
 
     const body = parsed.payload.comment.body;
-    const deliveryId = await this.deliveries.echo(this.deliveryScope(config, record.issueId, mapping.taskId), { id: parsed.payload.comment.id, actorId: record.actor.id, url: record.url, body }, authorize);
+    const deliveryId = await this.deliveries.echo(
+      this.deliveryScope(config, record.issueId, mapping.taskId),
+      { id: parsed.payload.comment.id, actorId: record.actor.id, url: record.url, body },
+      authorize,
+    );
     if (deliveryId) return { ...result, state: "echo", deliveryId };
     const reply = parseReply(mapping.taskId, body, commentId);
     if (reply) {
       const { answer: _answer, messageIds: _messageIds, ...ref } = reply;
       const { replyId: _replyId, ...question } = ref;
       const grant = replyGrant.parse({ ...question, sourceId: config.sourceId, issueId: record.issueId });
-      if (!config.replyActorIds.includes(record.actor.id) || !this.read(this.grantPath(grant), replyGrant)) return { ...result, state: "reply-denied", reply: ref };
+      if (!config.replyActorIds.includes(record.actor.id) || !this.read(this.grantPath(grant), replyGrant))
+        return { ...result, state: "reply-denied", reply: ref };
       try {
         await this.dispatch.reply(
           reply,
           {
             caller: "http",
             subject: config.connectorId,
-            github: { sourceId: config.sourceId, repositoryId: config.repositoryId, issueId: record.issueId, eventId: record.eventId, actorId: record.actor.id, login: record.actor.login },
+            github: {
+              sourceId: config.sourceId,
+              repositoryId: config.repositoryId,
+              issueId: record.issueId,
+              eventId: record.eventId,
+              actorId: record.actor.id,
+              login: record.actor.login,
+            },
           },
           c.signal,
           authorize,

@@ -25,7 +25,8 @@ function prepare(root: string) {
 }
 
 const item = (tree: Locator, relative: string) => tree.locator(`[role="treeitem"][data-item-path="${relative}"]`);
-const spriteGlyph = (row: Locator, glyph: string) => row.locator(`[data-item-section="icon"] use[href="#huhu-tree-${glyph}"]`);
+const spriteGlyph = (row: Locator, glyph: string) =>
+  row.locator(`[data-item-section="icon"] use[href="#huhu-tree-${glyph}"]`);
 
 test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切换", async () => {
   const { page, close } = await openApp(
@@ -49,7 +50,9 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     const source = item(tree, "source/");
     const nested = item(tree, "source/nested/");
     await expect(item(tree, "a-sibling.md")).toBeVisible();
-    const kinds = await tree.getByRole("treeitem").evaluateAll((elements) => elements.map((el) => el.getAttribute("data-item-type")));
+    const kinds = await tree
+      .getByRole("treeitem")
+      .evaluateAll((elements) => elements.map((el) => el.getAttribute("data-item-type")));
     expect(kinds).toContain("folder");
     expect(kinds).toContain("file");
     expect(kinds.lastIndexOf("folder")).toBeLessThan(kinds.indexOf("file"));
@@ -59,7 +62,8 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     await expect(spriteGlyph(source, "folder-open")).toHaveCount(1);
     await nested.press("Enter");
     await expect(nested).toHaveAttribute("aria-expanded", "true");
-    for (const [name, glyph] of fixtures) await expect(spriteGlyph(item(tree, `source/nested/${name}`), glyph)).toHaveCount(1);
+    for (const [name, glyph] of fixtures)
+      await expect(spriteGlyph(item(tree, `source/nested/${name}`), glyph)).toHaveCount(1);
     const markdown = item(tree, "source/nested/readme.md");
     await markdown.press("Enter");
     await expect(markdown).toHaveAttribute("aria-selected", "true");
@@ -95,7 +99,10 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     await expect(changed).toHaveAttribute("aria-selected", "true");
     await expect(spriteGlyph(changed, "code")).toHaveCount(1);
     await changes.getByRole("button", { name: "切换为路径列表", exact: true }).click();
-    await expect(changes.getByRole("button", { name: /source\/nested\/main\.ts/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(changes.getByRole("button", { name: /source\/nested\/main\.ts/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await changes.getByRole("button", { name: "切换为目录树", exact: true }).click();
     await page.emulateMedia({ forcedColors: "active" });
     await expect(changed).toHaveAttribute("aria-selected", "true");
@@ -113,7 +120,8 @@ test("A10 笔记沿用文件字形，改名后保留打开文件和目录位置"
     const explorer = page.getByTestId("notes-resource-tree");
     await item(explorer, "source/").press("ArrowRight");
     await item(explorer, "source/nested/").press("ArrowRight");
-    for (const [name, glyph] of fixtures.filter(([name]) => !name.startsWith("."))) await expect(spriteGlyph(treeItem(page, name), glyph)).toHaveCount(1);
+    for (const [name, glyph] of fixtures.filter(([name]) => !name.startsWith(".")))
+      await expect(spriteGlyph(treeItem(page, name), glyph)).toHaveCount(1);
     const markdown = item(explorer, "source/nested/readme.md");
     await markdown.press("Enter");
     await expect(markdown).toHaveAttribute("data-item-selected", "true");
@@ -138,7 +146,8 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
   const password = randomUUID();
   const server = await startFakeSsh({
     password,
-    waitReadDirectory: (directory) => (directory === "/home/test/blocked" ? Promise.reject(new Error("fixture denied")) : undefined),
+    waitReadDirectory: (directory) =>
+      directory === "/home/test/blocked" ? Promise.reject(new Error("fixture denied")) : undefined,
   });
   for (const relative of ["nested", "empty", "blocked", ".hidden"]) server.fs.dirs.add(`/home/test/${relative}`);
   for (const [name] of fixtures) server.fs.files.set(`/home/test/nested/${name}`, Buffer.from(name));
@@ -177,7 +186,8 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     await sshSessionPanel(page, "文件");
     const nav = page.getByRole("navigation", { name: "远端目录树" });
     const tree = nav.getByRole("tree", { name: "远端目录" });
-    for (const directory of ["根目录/", "根目录/home/", "根目录/home/test/"]) await item(tree, directory).press("ArrowRight");
+    for (const directory of ["根目录/", "根目录/home/", "根目录/home/test/"])
+      await item(tree, directory).press("ArrowRight");
     const empty = item(tree, "根目录/home/test/empty/");
     await expect(empty).toBeVisible();
     await expect(item(tree, "根目录/home/test/.hidden/")).toHaveCount(0);
@@ -191,7 +201,9 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
     await expect(nested).toHaveAttribute("aria-selected", "true");
     const table = page.getByRole("table", { name: "远端目录项目" });
     for (const [name, glyph] of fixtures.filter(([name]) => !name.startsWith("."))) {
-      await expect(table.getByRole("button", { name, exact: true }).locator(`[data-file-icon="${glyph}"]`)).toHaveCount(1);
+      await expect(table.getByRole("button", { name, exact: true }).locator(`[data-file-icon="${glyph}"]`)).toHaveCount(
+        1,
+      );
     }
     await expect(table.getByRole("button", { name: ".gitignore", exact: true })).toHaveCount(0);
   } finally {

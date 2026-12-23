@@ -15,7 +15,9 @@ const ready = (page: Page) => expect(page.getByTestId("engine-state")).toHaveTex
 
 async function overlayGeometry(page: Page) {
   return titlebar(page).evaluate((header) => {
-    const overlay = (navigator as Navigator & { windowControlsOverlay: { visible: boolean; getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay;
+    const overlay = (
+      navigator as Navigator & { windowControlsOverlay: { visible: boolean; getTitlebarAreaRect(): DOMRect } }
+    ).windowControlsOverlay;
     const content = header.querySelector(".shell-window-titlebar-content") ?? header.firstElementChild!;
     const { x, y, width, height } = overlay.getTitlebarAreaRect();
     const rect = content.getBoundingClientRect();
@@ -23,7 +25,13 @@ async function overlayGeometry(page: Page) {
       const { left, right, top, bottom } = button.getBoundingClientRect();
       return { name: button.getAttribute("aria-label"), left, right, top, bottom };
     });
-    return { visible: overlay.visible, area: { x, y, width, height }, content: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, viewport: innerWidth, buttons };
+    return {
+      visible: overlay.visible,
+      area: { x, y, width, height },
+      content: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      viewport: innerWidth,
+      buttons,
+    };
   });
 }
 
@@ -56,31 +64,53 @@ function trackedOverlay(app: ElectronApplication) {
   });
 }
 
-async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" | "workbench" | "search" | "fullscreen") {
-  const handle = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getNativeWindowHandle().readBigUInt64LE().toString());
+async function nativeHits(
+  app: ElectronApplication,
+  page: Page,
+  phase: "launch" | "workbench" | "search" | "fullscreen",
+) {
+  const handle = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.getNativeWindowHandle().readBigUInt64LE().toString(),
+  );
   const probe = await titlebar(page).evaluate((header, mode) => {
     const middle = (name: string, element: Element) => {
       const rect = element.getBoundingClientRect();
       return { name, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     };
-    const area = (navigator as Navigator & { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay.getTitlebarAreaRect();
+    const area = (
+      navigator as Navigator & { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }
+    ).windowControlsOverlay.getTitlebarAreaRect();
     const left = mode === "fullscreen" ? innerWidth - 140 : area.right;
     const span = innerWidth - left;
     if (mode === "search") {
       return [
         middle("searchToggle", header.querySelector('[data-testid="search-toggle"]')!),
         middle("searchInput", header.querySelector('[role="search"] input')!),
-        ...["minimize", "maximize", "close"].map((name, index) => ({ name, x: left + ((index + 0.5) * span) / 3, y: area.y + area.height / 2 })),
+        ...["minimize", "maximize", "close"].map((name, index) => ({
+          name,
+          x: left + ((index + 0.5) * span) / 3,
+          y: area.y + area.height / 2,
+        })),
       ];
     }
     // CDP clicks bypass Windows caption routing. Sample the real hit map across the button.
     const bell = header.querySelector('[data-testid="bell"]')?.getBoundingClientRect();
-    const points = bell ? [bell.left + 4, bell.left + bell.width / 2, bell.right - 4].map((x, index) => ({ name: `bell${index}`, x, y: bell.top + bell.height / 2 })) : [];
+    const points = bell
+      ? [bell.left + 4, bell.left + bell.width / 2, bell.right - 4].map((x, index) => ({
+          name: `bell${index}`,
+          x,
+          y: bell.top + bell.height / 2,
+        }))
+      : [];
     return [
       ...points,
       middle("drag", header.querySelector(".shell-window-titlebar-drag")!),
       middle("appMenu", header.querySelector("[data-testid=app-menu-button]")!),
-      ...["minimize", "maximize", "close"].map((name, index) => ({ name, x: left + ((index + 0.5) * span) / 3, y: mode === "fullscreen" ? 20 : area.y + area.height / 2 })),
+      ...["minimize", "maximize", "close"].map((name, index) => ({
+        name,
+        x: left + ((index + 0.5) * span) / 3,
+        y: mode === "fullscreen" ? 20 : area.y + area.height / 2,
+      })),
     ];
   }, phase);
   const script = path.join(import.meta.dirname, "helpers", "window-chrome-native.ps1");
@@ -101,7 +131,8 @@ async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" 
     screenshot,
   ]);
   const result = JSON.parse(stdout) as { dpi: number; hits: Record<string, number>; captured: boolean };
-  if (result.captured) await test.info().attach("Windows native window", { path: screenshot, contentType: "image/png" });
+  if (result.captured)
+    await test.info().attach("Windows native window", { path: screenshot, contentType: "image/png" });
   return result;
 }
 
@@ -118,7 +149,10 @@ test("launch and workbench share one native caption at minimum size with a long 
       const win = BrowserWindow.getAllWindows()[0]!;
       const [width, height] = win.getMinimumSize();
       win.setContentSize(width!, height!);
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [selected] })) as typeof dialog.showOpenDialog;
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [selected],
+      })) as typeof dialog.showOpenDialog;
     }, target);
     await expectOverlay(page);
     const native = await nativeHits(app, page, "launch");
@@ -131,24 +165,39 @@ test("launch and workbench share one native caption at minimum size with a long 
     await expect(page.getByTestId("vault-name")).toContainText(name);
     const workbench = await nativeHits(app, page, "workbench");
     console.log(JSON.stringify({ phase: "workbench", ...workbench }));
-    expect(workbench.hits).toMatchObject({ bell0: 1, bell1: 1, bell2: 1, drag: 2, appMenu: 1, minimize: 8, maximize: 9, close: 20 });
+    expect(workbench.hits).toMatchObject({
+      bell0: 1,
+      bell1: 1,
+      bell2: 1,
+      drag: 2,
+      appMenu: 1,
+      minimize: 8,
+      maximize: 9,
+      close: 20,
+    });
     expect(
       await page
         .getByTestId("vault-name")
         .locator("span")
         .evaluate((label) => label.scrollWidth > label.clientWidth),
     ).toBe(true);
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle())).toBe(`${name} — HUHU`);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle())).toBe(
+      `${name} — HUHU`,
+    );
     await page.evaluate(() => {
       document.title = "ignored renderer title";
     });
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle())).toBe(`${name} — HUHU`);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle())).toBe(
+      `${name} — HUHU`,
+    );
     const search = page.getByRole("button", { name: "搜索与命令", exact: true });
     await expect(search).toHaveCount(1);
     await search.click();
     const expanded = titlebar(page).getByRole("search", { name: "搜索与命令" });
     await expect(expanded.getByRole("combobox")).toBeFocused();
-    await expanded.locator(".hu-palette-search").evaluate((field) => Promise.allSettled(field.getAnimations().map((animation) => animation.finished)));
+    await expanded
+      .locator(".hu-palette-search")
+      .evaluate((field) => Promise.allSettled(field.getAnimations().map((animation) => animation.finished)));
     const expandedHits = await nativeHits(app, page, "search");
     expect(expandedHits.hits).toMatchObject({ searchToggle: 1, searchInput: 1, minimize: 8, maximize: 9, close: 20 });
     await page.keyboard.press("Escape");
@@ -180,12 +229,21 @@ test("four themes and system mode keep the native caption transparent and send r
     const currentColors = () =>
       page.evaluate(() => {
         const css = getComputedStyle(document.documentElement);
-        return { color: "#00000000", symbolColor: css.getPropertyValue("--text").trim(), canvas: css.getPropertyValue("--bg").trim(), height: window.huhuHost.windowChrome!.height };
+        return {
+          color: "#00000000",
+          symbolColor: css.getPropertyValue("--text").trim(),
+          canvas: css.getPropertyValue("--bg").trim(),
+          height: window.huhuHost.windowChrome!.height,
+        };
       });
     const nativeColors = () =>
       app.evaluate(({ BrowserWindow }, id) => {
-        const win = BrowserWindow.fromId(id)! as Electron.BrowserWindow & { chromeTestOverlay?: Electron.TitleBarOverlayOptions };
-        return win.chromeTestOverlay ? { ...win.chromeTestOverlay, canvas: win.getBackgroundColor().toLowerCase() } : null;
+        const win = BrowserWindow.fromId(id)! as Electron.BrowserWindow & {
+          chromeTestOverlay?: Electron.TitleBarOverlayOptions;
+        };
+        return win.chromeTestOverlay
+          ? { ...win.chromeTestOverlay, canvas: win.getBackgroundColor().toLowerCase() }
+          : null;
       }, windowId);
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
     await page.getByTestId("settings-nav-appearance").click();
@@ -199,7 +257,9 @@ test("four themes and system mode keep the native caption transparent and send r
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         const colors = await currentColors();
         await expect.poll(nativeColors).toEqual(colors);
-        const chromeToken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--chrome").trim());
+        const chromeToken = await page.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue("--chrome").trim(),
+        );
         const background = await titlebar(page).evaluate((element) => {
           const style = getComputedStyle(element).backgroundColor;
           const nums = style.match(/\d+/g)!.map(Number);
@@ -215,7 +275,10 @@ test("four themes and system mode keep the native caption transparent and send r
         expect(background).toBe(chromeToken);
       }
     }
-    await page.getByRole("tablist", { name: "明暗模式", exact: true }).getByRole("tab", { name: "跟随系统", exact: true }).click();
+    await page
+      .getByRole("tablist", { name: "明暗模式", exact: true })
+      .getByRole("tab", { name: "跟随系统", exact: true })
+      .click();
     for (const mode of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme: mode });
       await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
@@ -224,7 +287,11 @@ test("four themes and system mode keep the native caption transparent and send r
     const before = await nativeColors();
     const error = await page.evaluate(async () => {
       try {
-        await window.huhuHost.windowChrome?.setColors({ background: "transparent", foreground: "#000000", canvas: "#ffffff" });
+        await window.huhuHost.windowChrome?.setColors({
+          background: "transparent",
+          foreground: "#000000",
+          canvas: "#ffffff",
+        });
         return "";
       } catch (error) {
         return String(error);
@@ -279,7 +346,9 @@ test("native caption tracks focus, maximizing, minimizing and system fullscreen"
     await expect
       .poll(async () => {
         const { content, viewport } = await overlayGeometry(page);
-        const railEnd = await page.locator('[data-region="rail"]').evaluate((rail) => rail.getBoundingClientRect().right);
+        const railEnd = await page
+          .locator('[data-region="rail"]')
+          .evaluate((rail) => rail.getBoundingClientRect().right);
         return Math.max(Math.abs(content.x - railEnd), Math.abs(content.x + content.width - viewport));
       })
       .toBeLessThan(1);
@@ -287,9 +356,13 @@ test("native caption tracks focus, maximizing, minimizing and system fullscreen"
     await expect(title).toHaveAttribute("data-window-fullscreen", "false");
     await expectOverlay(page);
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.minimize(), id);
-    await expect.poll(() => app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isMinimized(), id)).toBe(true);
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isMinimized(), id))
+      .toBe(true);
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.restore(), id);
-    await expect.poll(() => app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isMinimized(), id)).toBe(false);
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isMinimized(), id))
+      .toBe(false);
     await expectOverlay(page);
 
     // A detached callback must stay detached across real native events.
@@ -342,20 +415,28 @@ test("failed Main load and renderer crash retain one safe title area without a w
     expect(buttons).toEqual(["保留窗口", "重新加载工作台", "未确认保存，仍关闭"]);
     await close;
   } finally {
-    await failed.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => undefined);
+    await failed.app
+      .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy())
+      .catch(() => undefined);
     await failed.close();
   }
   const active = await openApp();
   try {
     await ready(active.page);
-    await active.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.forcefullyCrashRenderer());
+    await active.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.webContents.forcefullyCrashRenderer(),
+    );
     await expect
       .poll(
         () =>
           active.app.evaluate(({ BrowserWindow }) => {
             const sender = BrowserWindow.getAllWindows()[0]?.webContents;
             const url = sender?.getURL() ?? "";
-            return { recovery: url.startsWith("data:text/html") && decodeURIComponent(url).includes("工作台进程已退出"), crashed: sender?.isCrashed(), loading: sender?.isLoading() };
+            return {
+              recovery: url.startsWith("data:text/html") && decodeURIComponent(url).includes("工作台进程已退出"),
+              crashed: sender?.isCrashed(),
+              loading: sender?.isLoading(),
+            };
           }),
         { timeout: 15_000 },
       )
@@ -373,13 +454,21 @@ test("failed Main load and renderer crash retain one safe title area without a w
         engine: document.querySelector("[data-testid=engine-state]")?.textContent,
       })`);
       });
-    await expect.poll(inspect, { timeout: 20_000 }).toMatchObject({ heading: "HUHU 无法加载界面", bars: 1, overlay: true, browserBridge: false });
+    await expect
+      .poll(inspect, { timeout: 20_000 })
+      .toMatchObject({ heading: "HUHU 无法加载界面", bars: 1, overlay: true, browserBridge: false });
     await active.app.evaluate(({ BrowserWindow }) => {
-      void BrowserWindow.getAllWindows()[0]?.webContents.mainFrame.executeJavaScript('document.querySelector("main a").click()');
+      void BrowserWindow.getAllWindows()[0]?.webContents.mainFrame.executeJavaScript(
+        'document.querySelector("main a").click()',
+      );
     });
-    await expect.poll(inspect, { timeout: 20_000 }).toMatchObject({ bars: 1, overlay: true, browserBridge: true, engine: "引擎就绪" });
+    await expect
+      .poll(inspect, { timeout: 20_000 })
+      .toMatchObject({ bars: 1, overlay: true, browserBridge: true, engine: "引擎就绪" });
   } finally {
-    await active.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => undefined);
+    await active.app
+      .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy())
+      .catch(() => undefined);
     await active.close();
   }
 });
@@ -387,7 +476,10 @@ test("failed Main load and renderer crash retain one safe title area without a w
 test("isolated preview accepts pointer and text selection without acquiring window access", async () => {
   const { page, vault, close } = await openApp();
   try {
-    writeFileSync(path.join(vault, "标题栏预览.md"), '# 标题栏预览\n\n```html preview\n<textarea id="sample">预览可选文本</textarea>\n```\n');
+    writeFileSync(
+      path.join(vault, "标题栏预览.md"),
+      '# 标题栏预览\n\n```html preview\n<textarea id="sample">预览可选文本</textarea>\n```\n',
+    );
     await ready(page);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeItem(page, "标题栏预览.md").click();
@@ -405,7 +497,11 @@ test("isolated preview accepts pointer and text selection without acquiring wind
         } catch {
           /* opaque origin */
         }
-        return { ownChrome: Boolean(window.huhuHost?.windowChrome), topChrome, selected: entry.value.slice(entry.selectionStart, entry.selectionEnd) };
+        return {
+          ownChrome: Boolean(window.huhuHost?.windowChrome),
+          topChrome,
+          selected: entry.value.slice(entry.selectionStart, entry.selectionEnd),
+        };
       }),
     ).toEqual({ ownChrome: false, topChrome: false, selected: "预览可选文本" });
     await expect(titlebar(page)).toHaveCount(1);

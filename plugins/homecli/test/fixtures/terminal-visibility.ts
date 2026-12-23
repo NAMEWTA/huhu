@@ -12,7 +12,12 @@ export type TerminalGeometry = {
 };
 
 function overlap(a: Box, b: Box): Box {
-  return { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
+  return {
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
 }
 
 function extent(box: Box | null) {
@@ -36,7 +41,8 @@ export function terminalIntersection(g: TerminalGeometry) {
     screen,
     firstRow: clipped(g.firstRow),
     cursorRow: clipped(g.cursorRow),
-    visible: screen.width > 0 && screen.height > 0 && !!g.observed?.isIntersecting && actual.width > 0 && actual.height > 0,
+    visible:
+      screen.width > 0 && screen.height > 0 && !!g.observed?.isIntersecting && actual.width > 0 && actual.height > 0,
   };
 }
 
@@ -45,10 +51,22 @@ export function diagnosticScrollTop(upper: TerminalGeometry, lower: TerminalGeom
   const port = viewport(lower);
   const { canvas, screen, firstRow } = lower;
   if (!port || !canvas || !screen || !firstRow || !upper.screen || !terminalIntersection(upper).visible) return null;
-  if (lower.observed?.isIntersecting !== false || screen.top < canvas.bottom || upper.screen.bottom > screen.top) return null;
-  if (extent(overlap(screen, port)).width <= 0 || extent(overlap(screen, upper.screen)).width <= 0 || firstRow.bottom <= firstRow.top) return null;
+  if (lower.observed?.isIntersecting !== false || screen.top < canvas.bottom || upper.screen.bottom > screen.top)
+    return null;
+  if (
+    extent(overlap(screen, port)).width <= 0 ||
+    extent(overlap(screen, upper.screen)).width <= 0 ||
+    firstRow.bottom <= firstRow.top
+  )
+    return null;
   const min = Math.ceil(firstRow.bottom - port.bottom);
-  const max = Math.floor(Math.min(upper.screen.bottom - port.top - 1, firstRow.top - port.top, canvas.scrollHeight - canvas.clientHeight - canvas.scrollTop));
+  const max = Math.floor(
+    Math.min(
+      upper.screen.bottom - port.top - 1,
+      firstRow.top - port.top,
+      canvas.scrollHeight - canvas.clientHeight - canvas.scrollTop,
+    ),
+  );
   if (min <= 0 || min > max) return null;
   return canvas.scrollTop + Math.floor((min + max) / 2);
 }

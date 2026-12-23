@@ -1,7 +1,7 @@
 import { ledgerBusinessDate, type LedgerRecord } from "@huhu/contracts";
 import type { z } from "zod";
-import { financialHealth, scoreSavings } from "../domain/financial-health.js";
-import { loanSchedule } from "../domain/loans.js";
+import { financialHealth, scoreSavings } from "../shared/financial-health.js";
+import { loanSchedule } from "../shared/loan-schedule.js";
 import { reportPeriods, type ReportQuery, type ReportView } from "../shared/reports.js";
 import { balanceCheckpoints } from "./accounts.js";
 import { expenseBudgetTotals } from "./budgets.js";
@@ -12,7 +12,13 @@ type Currency = ReportView["currencies"][number];
 type Amounts = Record<ReturnType<typeof legs>[number]["column"], bigint>;
 type Bucket = { count: number } & Amounts;
 
-const bucket = (): Bucket => ({ count: 0, incomeMinor: 0n, expenseMinor: 0n, transferOutMinor: 0n, transferInMinor: 0n });
+const bucket = (): Bucket => ({
+  count: 0,
+  incomeMinor: 0n,
+  expenseMinor: 0n,
+  transferOutMinor: 0n,
+  transferInMinor: 0n,
+});
 const amounts = ({ count, incomeMinor, expenseMinor, transferOutMinor, transferInMinor }: Bucket) => ({
   count,
   incomeMinor: incomeMinor.toString(),
@@ -31,7 +37,11 @@ function at<Key, Value>(map: Map<Key, Value>, key: Key, make: () => Value) {
 
 type Category = { id: string | null; kind: "income" | "expense"; amount: bigint; count: number };
 
-function sumCategory(categories: Map<string, Category>, row: Extract<LedgerRecord, { type: "income" | "expense" }>, amount: bigint) {
+function sumCategory(
+  categories: Map<string, Category>,
+  row: Extract<LedgerRecord, { type: "income" | "expense" }>,
+  amount: bigint,
+) {
   const key = JSON.stringify([row.type, row.categoryId]);
   const category = at(categories, key, () => ({ id: row.categoryId, kind: row.type, amount: 0n, count: 0 }));
   category.amount += amount;
@@ -39,9 +49,13 @@ function sumCategory(categories: Map<string, Category>, row: Extract<LedgerRecor
 }
 
 function chartLoans(state: BookState, currency: Currency, through: string) {
-  const loans = state.loans.filter(({ definition }) => definition.currency === currency && definition.startOn <= through);
+  const loans = state.loans.filter(
+    ({ definition }) => definition.currency === currency && definition.startOn <= through,
+  );
   if (!loans.length) return [];
-  const businessDates = state.loanPayments.length ? new Map(state.records.map((record) => [record.id, record.occurredAt])) : undefined;
+  const businessDates = state.loanPayments.length
+    ? new Map(state.records.map((record) => [record.id, record.occurredAt]))
+    : undefined;
   return loans.map(({ id, definition }) => {
     const paidOn = new Map(
       state.loanPayments
@@ -56,8 +70,13 @@ function chartLoans(state: BookState, currency: Currency, through: string) {
   });
 }
 
-export function report(state: BookState, { from, to, currency, includeOffset, chartDetail }: z.output<typeof ReportQuery>): ReportView {
-  const available = [...new Set(state.accounts.map((account) => account.currency).concat(state.book.defaultCurrency))].sort();
+export function report(
+  state: BookState,
+  { from, to, currency, includeOffset, chartDetail }: z.output<typeof ReportQuery>,
+): ReportView {
+  const available = [
+    ...new Set(state.accounts.map((account) => account.currency).concat(state.book.defaultCurrency)),
+  ].sort();
   const selected = currency ? [currency] : available;
   const months = reportPeriods(from, to, false);
   const daily = Date.parse(to) - Date.parse(from) < 31 * 86_400_000;
@@ -76,7 +95,12 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
       },
     ]),
   );
-  for (const row of filteredRecords(state, { from, to, ...(currency && { currency }), ...(!includeOffset && { offset: false }) })) {
+  for (const row of filteredRecords(state, {
+    from,
+    to,
+    ...(currency && { currency }),
+    ...(!includeOffset && { offset: false }),
+  })) {
     const day = ledgerBusinessDate(row.occurredAt, state.zone);
     const counted = new Set<Currency>();
     for (const { currency: code, amount, column, accountId } of legs(row)) {
@@ -117,11 +141,19 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
   );
   const monthEnds = new Set(months.map(({ to }) => to));
   const lastAccounts = checkpoints.at(-1)!.accounts;
-  const categories = new Map(state.dictionary.filter(({ kind }) => kind === "category").map(({ id, name }) => [id, name]));
+  const categories = new Map(
+    state.dictionary.filter(({ kind }) => kind === "category").map(({ id, name }) => [id, name]),
+  );
   function categoryTotals(entries: Map<string, Category> | undefined) {
     return [...(entries?.values() ?? [])]
       .sort((a, b) => (a.amount === b.amount ? (a.id ?? "").localeCompare(b.id ?? "") : a.amount > b.amount ? -1 : 1))
-      .map(({ id, kind, amount, count }) => ({ id, kind, count, label: id ? (categories.get(id) ?? "已移除的分类") : "未分类", amountMinor: amount.toString() }));
+      .map(({ id, kind, amount, count }) => ({
+        id,
+        kind,
+        count,
+        label: id ? (categories.get(id) ?? "已移除的分类") : "未分类",
+        amountMinor: amount.toString(),
+      }));
   }
 
   return {
@@ -142,8 +174,15 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
       const summary = {
         ...amounts(group.aggregate),
         currency,
-        days: [...group.days].sort(([a], [b]) => a.localeCompare(b)).map(([date, total]) => ({ date, ...amounts(total) })),
-        accounts: accounts.map(({ id, name, balanceMinor }) => ({ id, label: name, balanceMinor, ...amounts(group.accounts.get(id) ?? bucket()) })),
+        days: [...group.days]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, total]) => ({ date, ...amounts(total) })),
+        accounts: accounts.map(({ id, name, balanceMinor }) => ({
+          id,
+          label: name,
+          balanceMinor,
+          ...amounts(group.accounts.get(id) ?? bucket()),
+        })),
         categories: categoryTotals(group.categories),
         balance,
         savingsScore: scoreSavings(group.aggregate.incomeMinor, group.aggregate.expenseMinor),
@@ -167,11 +206,27 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
             if (!paid || paid > date) liabilities += BigInt(installment.principalMinor);
           }
         }
-        return { date, assetsMinor: assets.toString(), liabilitiesMinor: liabilities.toString(), amountMinor: (assets - liabilities).toString() };
+        return {
+          date,
+          assetsMinor: assets.toString(),
+          liabilitiesMinor: liabilities.toString(),
+          amountMinor: (assets - liabilities).toString(),
+        };
       });
       const closing = netWorth.at(-1)!;
-      const byCategory = (kind: Category["kind"], names: string[]) => [...group.categories.values()].reduce((sum, entry) => (entry.kind === kind && entry.id && names.includes(categories.get(entry.id) ?? "") ? sum + entry.amount : sum), 0n);
-      const sumBalances = (types: string[]) => accounts.reduce((sum, account) => (types.includes(account.type) ? sum + BigInt(account.balanceMinor) : sum), 0n);
+      const byCategory = (kind: Category["kind"], names: string[]) =>
+        [...group.categories.values()].reduce(
+          (sum, entry) =>
+            entry.kind === kind && entry.id && names.includes(categories.get(entry.id) ?? "")
+              ? sum + entry.amount
+              : sum,
+          0n,
+        );
+      const sumBalances = (types: string[]) =>
+        accounts.reduce(
+          (sum, account) => (types.includes(account.type) ? sum + BigInt(account.balanceMinor) : sum),
+          0n,
+        );
       const monthlyPayment = loans.reduce((sum, { schedule, paidOn }) => {
         const next = schedule.find(({ number }) => {
           const paid = paidOn.get(number);
@@ -183,12 +238,21 @@ export function report(state: BookState, { from, to, currency, includeOffset, ch
       return {
         ...summary,
         charts: {
-          months: months.map((period) => ({ ...period, ...amounts(group.monthTotals.get(period.from.slice(0, 7)) ?? bucket()) })),
-          periods: periods.map((period) => ({ ...period, categories: categoryTotals(group.periodCategories.get(daily ? period.from : period.from.slice(0, 7))) })),
+          months: months.map((period) => ({
+            ...period,
+            ...amounts(group.monthTotals.get(period.from.slice(0, 7)) ?? bucket()),
+          })),
+          periods: periods.map((period) => ({
+            ...period,
+            categories: categoryTotals(group.periodCategories.get(daily ? period.from : period.from.slice(0, 7))),
+          })),
           accounts: accounts.map(({ id, name }) => ({
             id,
             label: name,
-            points: checkpoints.map(({ date, accounts }) => ({ date, amountMinor: accounts.find((account) => account.id === id)!.balanceMinor })),
+            points: checkpoints.map(({ date, accounts }) => ({
+              date,
+              amountMinor: accounts.find((account) => account.id === id)!.balanceMinor,
+            })),
           })),
           netWorth,
           ...financialHealth({

@@ -28,7 +28,8 @@ function installProbe(dom: Element) {
   const prototype = Object.getPrototypeOf((dom as EditorDOM).editor.extensionManager);
   const attributes = Object.getOwnPropertyDescriptor(prototype, "attributes");
   const views = Object.getOwnPropertyDescriptor(prototype, "nodeViews");
-  if (!attributes?.get || !views?.get || !attributes.configurable || !views.configurable) throw new Error("Unsupported Tiptap ExtensionManager getters");
+  if (!attributes?.get || !views?.get || !attributes.configurable || !views.configurable)
+    throw new Error("Unsupported Tiptap ExtensionManager getters");
   const readAttributes = attributes.get;
   const nodeViews = views.get;
   let counts = new WeakMap<object, Counts>();
@@ -87,10 +88,15 @@ test("同进程比较首次与再次打开任务时两份真实编辑器的节�
     expect((await readUxMotionCounts(page)).tasks).toBe(1000);
     const win = await app.browserWindow(page);
     await win.evaluate((w) => w.setContentSize(1280, 800));
-    await call(page, "settings.update", { patch: { appearance: { theme: "apple", mode: "light", motion: "system", density: "default", fontSize: 14 } } });
+    await call(page, "settings.update", {
+      patch: { appearance: { theme: "apple", mode: "light", motion: "system", density: "default", fontSize: 14 } },
+    });
     await page.reload();
     await engineReady(page);
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
     await page.getByTestId("task-nav-next").click();
     const rows = page.getByTestId("task-row");
     const detail = page.getByTestId("task-detail");
@@ -101,9 +107,13 @@ test("同进程比较首次与再次打开任务时两份真实编辑器的节�
     // Warm shared chunks and obtain the prototype from a disposable task.
     // Select identities once so virtualized DOM indexes cannot change the cohort.
     await expect(rows.nth(16)).toBeAttached();
-    const ids = await rows.evaluateAll((nodes) => nodes.slice(0, 17).map((node) => (node as HTMLElement).dataset["taskId"]));
-    if (ids.length !== 17 || !ids.every((id): id is string => !!id) || new Set(ids).size !== ids.length) throw new Error("Expected 17 distinct task IDs");
-    const open = (id: string) => page.locator(`[data-testid="task-row"][data-task-id=${JSON.stringify(id)}]`).getByTestId("task-open");
+    const ids = await rows.evaluateAll((nodes) =>
+      nodes.slice(0, 17).map((node) => (node as HTMLElement).dataset["taskId"]),
+    );
+    if (ids.length !== 17 || !ids.every((id): id is string => !!id) || new Set(ids).size !== ids.length)
+      throw new Error("Expected 17 distinct task IDs");
+    const open = (id: string) =>
+      page.locator(`[data-testid="task-row"][data-task-id=${JSON.stringify(id)}]`).getByTestId("task-open");
     await open(ids[0]!).click();
     await expect(comment).toBeEditable();
     await body.evaluate(installProbe);
@@ -120,7 +130,11 @@ test("同进程比较首次与再次打开任务时两份真实编辑器的节�
         const opened = await clickMotion(page, open(id!), { label: "open", feedback: { selector } });
         await expect(body).toBeEditable();
         await expect(comment).toBeEditable();
-        const counts = await Promise.all([body, comment].map((field) => field.evaluate((node) => window.compactAttributeProbe.counts((node as EditorDOM).editor.extensionManager))));
+        const counts = await Promise.all(
+          [body, comment].map((field) =>
+            field.evaluate((node) => window.compactAttributeProbe.counts((node as EditorDOM).editor.extensionManager)),
+          ),
+        );
         for (const work of counts) {
           if (!work) throw new Error("Editor did not build node views in this visit");
           expect(work.scans).toBeGreaterThan(0);
@@ -133,7 +147,10 @@ test("同进程比较首次与再次打开任务时两份真实编辑器的节�
         samples.push({ visit, id, reuse, counts, openMs: opened.feedbackMs, closeMs: closed.feedbackMs });
       }
     }
-    await info.attach("compact-attributes", { body: JSON.stringify({ build, samples }), contentType: "application/json" });
+    await info.attach("compact-attributes", {
+      body: JSON.stringify({ build, samples }),
+      contentType: "application/json",
+    });
 
     // Outside timing, exercise the actual host ports under each mode.
     for (const [index, reuse] of [false, true].entries()) {
@@ -144,7 +161,9 @@ test("同进程比较首次与再次打开任务时两份真实编辑器的节�
       const message = `评论 ${id}`;
       await body.fill(markdown);
       await detail.getByTestId("detail-save").click();
-      await expect.poll(() => call<{ body: string }>(page, "tasks.read", { id }).then((task) => task.body)).toContain(markdown);
+      await expect
+        .poll(() => call<{ body: string }>(page, "tasks.read", { id }).then((task) => task.body))
+        .toContain(markdown);
       await comment.fill(message);
       await detail.getByTestId("comment-submit").click();
       await expect(detail.getByTestId("task-comment").filter({ hasText: message })).toHaveCount(1);

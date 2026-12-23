@@ -44,7 +44,15 @@ export function useCrossfadePaneActive(): boolean {
  * animation, so lazy module code or data never delays the first visual response. The outgoing pane is inert and
  * aria-hidden immediately; it only lingers as a picture. A newer navigation cancels the previous one on the spot.
  */
-export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "", paneClassName = "", peerOffset = 0, ...rest }: CrossfadeSwitchProps) {
+export function CrossfadeSwitch({
+  activeKey,
+  panes,
+  mode = "peer",
+  className = "",
+  paneClassName = "",
+  peerOffset = 0,
+  ...rest
+}: CrossfadeSwitchProps) {
   const { reduced } = useMotionPolicy();
   const parentActive = useCrossfadePaneActive();
   const [tracked, setTracked] = React.useState(activeKey);
@@ -63,7 +71,8 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
   // A change of intent is derived while rendering so the first painted frame already has both layers.
   if (tracked !== activeKey) {
     setTracked(activeKey);
-    const previous = mode === "instant" || tracked === null ? undefined : committed.current.find((pane) => pane.key === tracked);
+    const previous =
+      mode === "instant" || tracked === null ? undefined : committed.current.find((pane) => pane.key === tracked);
     if (previous && !reduced) {
       setSeq(seq + 1);
       setLeaving({ key: previous.key, node: previous.node, token: seq + 1 });
@@ -75,7 +84,8 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
   React.useLayoutEffect(() => {
     committed.current = panes;
     for (const [key, target] of lastFocus.current) {
-      if (!panes.some((pane) => pane.key === key) || !paneElements.current.get(key)?.contains(target)) lastFocus.current.delete(key);
+      if (!panes.some((pane) => pane.key === key) || !paneElements.current.get(key)?.contains(target))
+        lastFocus.current.delete(key);
     }
   });
 
@@ -85,7 +95,13 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
     if (!target || target.closest("[inert], [hidden], :disabled")) return;
     const { activeElement, body, documentElement } = target.ownerDocument;
     // A tab button, dialog or deep link may already have put focus at its destination.
-    if (activeElement && activeElement !== body && activeElement !== documentElement && !activeElement.closest("[inert]")) return;
+    if (
+      activeElement &&
+      activeElement !== body &&
+      activeElement !== documentElement &&
+      !activeElement.closest("[inert]")
+    )
+      return;
     target.focus({ preventScroll: true });
   }, [activeKey, parentActive]);
 
@@ -114,7 +130,11 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
     const incomingTransform = peerOffset ? `translateY(${peerOffset}px)` : undefined;
     const outgoingTransform = peerOffset ? `translateY(${-peerOffset}px)` : undefined;
     const outgoingStart = fromOutgoing ?? (outgoingTransform ? { opacity: 1, transform: "none" } : { opacity: 1 });
-    const outgoingEnd = outgoingTransform ? { opacity: 0, transform: outgoingTransform } : fromOutgoing ? { opacity: 0, transform: fromOutgoing.transform } : { opacity: 0 };
+    const outgoingEnd = outgoingTransform
+      ? { opacity: 0, transform: outgoingTransform }
+      : fromOutgoing
+        ? { opacity: 0, transform: fromOutgoing.transform }
+        : { opacity: 0 };
     const animations = [outgoing.animate([outgoingStart, outgoingEnd], { ...options, fill: "forwards" })];
     const participants = new Set([outgoing]);
     if (incoming && typeof incoming.animate === "function") {
@@ -134,7 +154,8 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
     ...pane,
     layer: pane.key === activeKey ? "active" : leaving?.key === pane.key ? "leaving" : "hidden",
   }));
-  if (leaving && !panes.some((pane) => pane.key === leaving.key)) entries.push({ key: leaving.key, node: leaving.node, layer: "leaving" });
+  if (leaving && !panes.some((pane) => pane.key === leaving.key))
+    entries.push({ key: leaving.key, node: leaving.node, layer: "leaving" });
 
   return (
     <div {...rest} className={`hu-crossfade ${className}`.trim()} data-transition={leaving ? "peer" : undefined}>
@@ -154,7 +175,8 @@ export function CrossfadeSwitch({ activeKey, panes, mode = "peer", className = "
           onFocusCapture={
             restoreFocus && parentActive && layer === "active"
               ? (event) => {
-                  if (event.target instanceof HTMLElement && event.currentTarget.contains(event.target)) lastFocus.current.set(key, event.target);
+                  if (event.target instanceof HTMLElement && event.currentTarget.contains(event.target))
+                    lastFocus.current.set(key, event.target);
                 }
               : undefined
           }

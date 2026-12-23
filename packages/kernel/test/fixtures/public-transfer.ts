@@ -28,7 +28,13 @@ export async function publicTransferFixture(ttlMs?: number) {
     vaultId: vault.id,
     vaultInstance,
     authenticateKey: (bearer) => keys.authenticateKey(bearer),
-    policy: { ttlMs: 30 * 60_000, maxSessionsPerKey: 4, maxSessions: 8, failuresPerAddress: { attempts: 10, windowMs: 10_000 }, failuresGlobal: { attempts: 10, windowMs: 10_000 } },
+    policy: {
+      ttlMs: 30 * 60_000,
+      maxSessionsPerKey: 4,
+      maxSessions: 8,
+      failuresPerAddress: { attempts: 10, windowMs: 10_000 },
+      failuresGlobal: { attempts: 10, windowMs: 10_000 },
+    },
   });
   let current: WebSessionGeneration | undefined;
   const webSessions = createPublicWebSessionHttp({
@@ -69,14 +75,19 @@ export async function publicTransferFixture(ttlMs?: number) {
   const running = await service.start("required", { enabled: true, bind: "127.0.0.1", port: 0 });
   if (running.state !== "running") throw new Error("Transfer fixture failed to bind");
   const origin = `http://127.0.0.1:${running.port}`;
-  const request = (pathname: string, init?: RequestInit) => fetch(origin + pathname, { signal: AbortSignal.timeout(15_000), ...init });
+  const request = (pathname: string, init?: RequestInit) =>
+    fetch(origin + pathname, { signal: AbortSignal.timeout(15_000), ...init });
   const login = async () => {
-    const res = await request("/api/v1/session", { method: "POST", headers: { origin, authorization: `Bearer ${accessKey.token}` } });
+    const res = await request("/api/v1/session", {
+      method: "POST",
+      headers: { origin, authorization: `Bearer ${accessKey.token}` },
+    });
     const cookie = res.headers.get("set-cookie")?.split(";", 1)[0];
     const admitted = webSessions.authenticate(cookie, { origin, via: "direct", generation: running.generation });
     if (res.status !== 204 || !cookie || !admitted) throw new Error("Transfer fixture failed to log in");
     const principal = current?.principal(admitted.caller, admitted.subject);
-    if (principal !== admitted) throw new Error("Domain authorization and HTTP authentication must use the same live principal");
+    if (principal !== admitted)
+      throw new Error("Domain authorization and HTTP authentication must use the same live principal");
     return { cookie, principal };
   };
   return { root, vault, stagingRoot, origin, handles, login, request, revokeKey: () => keys.revoke(accessKey.id) };

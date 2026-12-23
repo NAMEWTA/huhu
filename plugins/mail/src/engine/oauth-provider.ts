@@ -62,14 +62,24 @@ const exchange = "https://outlook.office.com/";
 const exchangeImapScope = `${exchange}IMAP.AccessAsUser.All`;
 const exchangeSmtpScope = `${exchange}SMTP.Send`;
 const graph = "https://graph.microsoft.com/";
-const graphMailScopes = new Map(Object.entries({ "mail.readbasic": "Mail.ReadBasic", "mail.read": "Mail.Read", "mail.readwrite": "Mail.ReadWrite", "mail.send": "Mail.Send" }));
+const graphMailScopes = new Map(
+  Object.entries({
+    "mail.readbasic": "Mail.ReadBasic",
+    "mail.read": "Mail.Read",
+    "mail.readwrite": "Mail.ReadWrite",
+    "mail.send": "Mail.Send",
+  }),
+);
 const graphScope = (scope: string) => scope.toLowerCase().replace(/^https:\/\/graph\.microsoft\.com\//, "");
 const personalMicrosoftTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
 export function oauthMailEndpoints(provider: OAuthProvider, email: string, personal: boolean) {
   const { imap, smtp } = mailPreset(provider, email);
   return { imap, smtp: provider === "outlook" && personal ? { ...smtp, host: "smtp-mail.outlook.com" } : smtp };
 }
-export function createMailOAuth(clients: MailOAuthClients, host: Pick<MailOAuthRuntime, "openBrowser" | "hostLabel">): MailOAuthRuntime {
+export function createMailOAuth(
+  clients: MailOAuthClients,
+  host: Pick<MailOAuthRuntime, "openBrowser" | "hostLabel">,
+): MailOAuthRuntime {
   return { ...host, issuers: mailOAuthIssuers(clients) };
 }
 
@@ -103,7 +113,9 @@ function mailOAuthIssuers(clients: MailOAuthClients): MailOAuthRuntime["issuers"
     const configured = process.env["HUHU_MAIL_MICROSOFT_PREAUTHORIZED_GRAPH_SCOPES"]?.trim();
     const graphScopes = configured?.split(/\s+/);
     const preauthorizedGraph =
-      graphScopes !== undefined && graphScopes.every((scope) => scope.startsWith(graph) && graphMailScopes.has(graphScope(scope))) && graphScopes.some((scope) => ["mail.read", "mail.readwrite"].includes(graphScope(scope)));
+      graphScopes !== undefined &&
+      graphScopes.every((scope) => scope.startsWith(graph) && graphMailScopes.has(graphScope(scope))) &&
+      graphScopes.some((scope) => ["mail.read", "mail.readwrite"].includes(graphScope(scope)));
     issuers.outlook = {
       ...clients.microsoft,
       authorize: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -150,21 +162,41 @@ export function tokenResource(token: SealedOAuthToken) {
 }
 
 /** Interpret the token endpoint's scope receipt in the context of the requested resource. */
-export function mailPermission(provider: OAuthProvider, receipt: string, resource?: "graph"): { imap: boolean; smtp: boolean; graph?: { send: boolean; scopes: string[] }; problem?: OAuthIssue } {
+export function mailPermission(
+  provider: OAuthProvider,
+  receipt: string,
+  resource?: "graph",
+): { imap: boolean; smtp: boolean; graph?: { send: boolean; scopes: string[] }; problem?: OAuthIssue } {
   const scopes = new Set(receipt.toLowerCase().split(/\s+/));
-  if (provider === "gmail") return scopes.has(googleMail) ? { imap: true, smtp: true } : { imap: false, smtp: false, problem: "permission-missing" };
+  if (provider === "gmail")
+    return scopes.has(googleMail)
+      ? { imap: true, smtp: true }
+      : { imap: false, smtp: false, problem: "permission-missing" };
   const graphReceipt = [...new Set([...scopes].map(graphScope))].filter((scope) => graphMailScopes.has(scope));
   const imap = scopes.has(`${exchange}imap.accessasuser.all`) || scopes.has("imap.accessasuser.all");
   const smtp = scopes.has(`${exchange}smtp.send`) || scopes.has("smtp.send");
   if (resource === "graph") {
-    if (imap || smtp || [...scopes].some((scope) => scope.startsWith(exchange))) return { imap: false, smtp: false, problem: "wrong-resource" };
+    if (imap || smtp || [...scopes].some((scope) => scope.startsWith(exchange)))
+      return { imap: false, smtp: false, problem: "wrong-resource" };
     const granted = graphReceipt;
     if (granted.includes("mail.read") || granted.includes("mail.readwrite")) {
-      return { imap: false, smtp: false, graph: { send: granted.includes("mail.send"), scopes: granted.map((scope) => `${graph}${graphMailScopes.get(scope)!}`) } };
+      return {
+        imap: false,
+        smtp: false,
+        graph: {
+          send: granted.includes("mail.send"),
+          scopes: granted.map((scope) => `${graph}${graphMailScopes.get(scope)!}`),
+        },
+      };
     }
-    return { imap: false, smtp: false, problem: granted.includes("mail.readbasic") ? "graph-metadata-only" : "permission-missing" };
+    return {
+      imap: false,
+      smtp: false,
+      problem: granted.includes("mail.readbasic") ? "graph-metadata-only" : "permission-missing",
+    };
   }
-  if (graphReceipt.length || [...scopes].some((scope) => scope.startsWith(graph))) return { imap: false, smtp: false, problem: "wrong-resource" };
+  if (graphReceipt.length || [...scopes].some((scope) => scope.startsWith(graph)))
+    return { imap: false, smtp: false, problem: "wrong-resource" };
   return { imap, smtp, ...(!imap && { problem: "permission-missing" as const }) };
 }
 
@@ -186,19 +218,36 @@ async function responseJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function requestOAuthToken(issuer: MailOAuthIssuer, provider: OAuthProvider, grant: Record<string, string>, signal: AbortSignal, now: number, previous?: SealedOAuthToken, graphUpgrade?: readonly string[]) {
+export async function requestOAuthToken(
+  issuer: MailOAuthIssuer,
+  provider: OAuthProvider,
+  grant: Record<string, string>,
+  signal: AbortSignal,
+  now: number,
+  previous?: SealedOAuthToken,
+  graphUpgrade?: readonly string[],
+) {
   const body = new URLSearchParams({ client_id: issuer.clientId, ...grant });
   if (issuer.clientSecret) body.set("client_secret", issuer.clientSecret);
   const resource = graphUpgrade ? "graph" : previous && tokenResource(previous);
   const previousPermission = previous && mailPermission(provider, previous.scopes, tokenResource(previous));
   let graphRequested = graphUpgrade;
   if (previous && provider === "outlook") {
-    if (!previousPermission?.imap && !previousPermission?.graph) throw new MailOAuthError(previousPermission?.problem ?? "permission-missing");
+    if (!previousPermission?.imap && !previousPermission?.graph)
+      throw new MailOAuthError(previousPermission?.problem ?? "permission-missing");
     graphRequested ??= previousPermission.graph?.scopes;
-    const requested = graphRequested ?? [exchangeImapScope, ...(previous.smtp && previousPermission.smtp ? [exchangeSmtpScope] : [])];
+    const requested = graphRequested ?? [
+      exchangeImapScope,
+      ...(previous.smtp && previousPermission.smtp ? [exchangeSmtpScope] : []),
+    ];
     body.set("scope", requested.join(" "));
   }
-  const response = await fetch(issuer.token, { method: "POST", body, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) }).catch(() => {
+  const response = await fetch(issuer.token, {
+    method: "POST",
+    body,
+    redirect: "error",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  }).catch(() => {
     throw new MailOAuthError("exchange-failed");
   });
   const json = await responseJson(response).catch(() => {
@@ -208,7 +257,11 @@ export async function requestOAuthToken(issuer: MailOAuthIssuer, provider: OAuth
     const failure = z.object({ error: z.string() }).safeParse(json);
     if (previous && failure.success && (resource !== "graph" || [400, 401, 403].includes(response.status))) {
       const { error } = failure.data;
-      if (["invalid_grant", "interaction_required", "consent_required", "login_required"].includes(error) || (resource === "graph" && error === "invalid_scope")) throw new MailOAuthError("reauthorize");
+      if (
+        ["invalid_grant", "interaction_required", "consent_required", "login_required"].includes(error) ||
+        (resource === "graph" && error === "invalid_scope")
+      )
+        throw new MailOAuthError("reauthorize");
     }
     throw new MailOAuthError("exchange-failed");
   }
@@ -220,7 +273,16 @@ export async function requestOAuthToken(issuer: MailOAuthIssuer, provider: OAuth
   const scopes = scope ?? graphRequested?.join(" ") ?? previous?.scopes ?? issuer.scopes.join(" ");
   const reported = mailPermission(provider, scopes, resource);
   if (!reported.imap && !reported.graph) throw new MailOAuthError(reported.problem ?? "permission-missing");
-  const permission = reported.graph && graphRequested ? mailPermission(provider, reported.graph.scopes.filter((scope) => graphRequested.some((requested) => graphScope(requested) === graphScope(scope))).join(" "), resource) : reported;
+  const permission =
+    reported.graph && graphRequested
+      ? mailPermission(
+          provider,
+          reported.graph.scopes
+            .filter((scope) => graphRequested.some((requested) => graphScope(requested) === graphScope(scope)))
+            .join(" "),
+          resource,
+        )
+      : reported;
   if (!permission.imap && !permission.graph) throw new MailOAuthError(permission.problem ?? "permission-missing");
   const refresh = refresh_token ?? previous?.refresh;
   if (!refresh) throw new MailOAuthError("reauthorize");
@@ -252,9 +314,30 @@ const claimsSchema = z.object({
   email_verified: z.boolean().optional(),
   preferred_username: z.string().optional(),
 });
-const keysSchema = z.object({ keys: z.array(z.looseObject({ kid: z.string(), kty: z.literal("RSA"), n: z.string(), e: z.string(), use: z.string().optional(), issuer: z.string().optional() })).max(100) });
+const keysSchema = z.object({
+  keys: z
+    .array(
+      z.looseObject({
+        kid: z.string(),
+        kty: z.literal("RSA"),
+        n: z.string(),
+        e: z.string(),
+        use: z.string().optional(),
+        issuer: z.string().optional(),
+      }),
+    )
+    .max(100),
+});
 
-export async function verifyOAuthIdentity(issuer: MailOAuthIssuer, provider: OAuthProvider, token: string | undefined, nonce: string, email: string, signal: AbortSignal, now: number) {
+export async function verifyOAuthIdentity(
+  issuer: MailOAuthIssuer,
+  provider: OAuthProvider,
+  token: string | undefined,
+  nonce: string,
+  email: string,
+  signal: AbortSignal,
+  now: number,
+) {
   let claims: z.infer<typeof claimsSchema>;
   try {
     const parts = token?.split(".");
@@ -264,7 +347,11 @@ export async function verifyOAuthIdentity(issuer: MailOAuthIssuer, provider: OAu
     const { kid } = headerSchema.parse(decode(header));
     claims = claimsSchema.parse(decode(payload));
     const expectedIssuer = issuer.issuer.replace("{tenantid}", claims.tid ?? "");
-    const issuerMatches = claims.iss === expectedIssuer || (provider === "gmail" && expectedIssuer === "https://accounts.google.com" && claims.iss === "accounts.google.com");
+    const issuerMatches =
+      claims.iss === expectedIssuer ||
+      (provider === "gmail" &&
+        expectedIssuer === "https://accounts.google.com" &&
+        claims.iss === "accounts.google.com");
     const seconds = now / 1000;
     if (
       (issuer.issuer.includes("{tenantid}") && !claims.tid) ||
@@ -277,14 +364,42 @@ export async function verifyOAuthIdentity(issuer: MailOAuthIssuer, provider: OAu
       (claims.nbf ?? 0) > seconds + 60
     )
       throw new Error();
-    const response = await fetch(issuer.jwks, { redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
+    const response = await fetch(issuer.jwks, {
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
     if (!response.ok) throw new Error();
-    const matching = keysSchema.parse(await responseJson(response)).keys.filter((key) => key.kid === kid && (!key.use || key.use === "sig") && (!key.issuer || key.issuer.replace("{tenantid}", claims.tid ?? "") === expectedIssuer));
-    if (!matching.some(({ kty, n, e }) => verify("RSA-SHA256", Buffer.from(`${header}.${payload}`), createPublicKey({ key: { kty, n, e } satisfies JsonWebKey, format: "jwk" }), Buffer.from(signature, "base64url")))) throw new Error();
+    const matching = keysSchema
+      .parse(await responseJson(response))
+      .keys.filter(
+        (key) =>
+          key.kid === kid &&
+          (!key.use || key.use === "sig") &&
+          (!key.issuer || key.issuer.replace("{tenantid}", claims.tid ?? "") === expectedIssuer),
+      );
+    if (
+      !matching.some(({ kty, n, e }) =>
+        verify(
+          "RSA-SHA256",
+          Buffer.from(`${header}.${payload}`),
+          createPublicKey({ key: { kty, n, e } satisfies JsonWebKey, format: "jwk" }),
+          Buffer.from(signature, "base64url"),
+        ),
+      )
+    )
+      throw new Error();
   } catch {
     throw new MailOAuthError("identity-invalid");
   }
-  const actual = provider === "gmail" ? (claims.email_verified ? claims.email : undefined) : (claims.email ?? claims.preferred_username);
+  const actual =
+    provider === "gmail"
+      ? claims.email_verified
+        ? claims.email
+        : undefined
+      : (claims.email ?? claims.preferred_username);
   if (!actual || actual.trim().toLowerCase() !== email.toLowerCase()) throw new MailOAuthError("address-mismatch");
-  return { subject: `${issuer.issuer.replace("{tenantid}", claims.tid ?? "")}/${claims.sub}`, personal: provider === "outlook" && claims.tid?.toLowerCase() === personalMicrosoftTenant };
+  return {
+    subject: `${issuer.issuer.replace("{tenantid}", claims.tid ?? "")}/${claims.sub}`,
+    personal: provider === "outlook" && claims.tid?.toLowerCase() === personalMicrosoftTenant,
+  };
 }

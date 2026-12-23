@@ -2,7 +2,13 @@ import { createHash } from "node:crypto";
 import { errors } from "@huhu/contracts";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UriTemplate } from "@modelcontextprotocol/sdk/shared/uriTemplate.js";
-import { ListPromptsResultSchema, ListResourcesResultSchema, ListResourceTemplatesResultSchema, ListToolsResultSchema, type Tool } from "@modelcontextprotocol/sdk/types.js";
+import {
+  ListPromptsResultSchema,
+  ListResourcesResultSchema,
+  ListResourceTemplatesResultSchema,
+  ListToolsResultSchema,
+  type Tool,
+} from "@modelcontextprotocol/sdk/types.js";
 import { externalUriScheme, type McpDirectoryEntry } from "@huhu/kernel";
 
 export function publicToolName(namespace: string, raw: string, reserved: (name: string) => boolean): string {
@@ -21,7 +27,10 @@ const maxEntryBytes = 128 * 1024;
 const maxUriLength = 4096;
 
 type Page<T> = { entries: T[]; nextCursor?: string | undefined };
-export async function discoverCatalog(client: Pick<Client, "getServerCapabilities" | "request">, signal: AbortSignal): Promise<McpDirectoryEntry[]> {
+export async function discoverCatalog(
+  client: Pick<Client, "getServerCapabilities" | "request">,
+  signal: AbortSignal,
+): Promise<McpDirectoryEntry[]> {
   const capabilities = client.getServerCapabilities();
   const entries: McpDirectoryEntry[] = [];
   let bytes = 0;
@@ -36,7 +45,13 @@ export async function discoverCatalog(client: Pick<Client, "getServerCapabilitie
         const entry = map(row);
         const size = Buffer.byteLength(JSON.stringify(row));
         bytes += size;
-        if (size > maxEntryBytes || bytes > maxBytes || entries.length >= maxEntries || !entry.identity || identities.has(entry.identity)) {
+        if (
+          size > maxEntryBytes ||
+          bytes > maxBytes ||
+          entries.length >= maxEntries ||
+          !entry.identity ||
+          identities.has(entry.identity)
+        ) {
           throw errors.invalidInput("上游目录过大或含重复条目");
         }
         identities.add(entry.identity);
@@ -54,7 +69,9 @@ export async function discoverCatalog(client: Pick<Client, "getServerCapabilitie
   if (capabilities?.tools)
     await collect(
       async (cursor) => {
-        const result = await client.request({ method: "tools/list", ...params(cursor) }, ListToolsResultSchema, { signal });
+        const result = await client.request({ method: "tools/list", ...params(cursor) }, ListToolsResultSchema, {
+          signal,
+        });
         return { entries: result.tools, nextCursor: result.nextCursor };
       },
       (definition) => ({ kind: "tool", identity: definition.name, definition }),
@@ -62,14 +79,22 @@ export async function discoverCatalog(client: Pick<Client, "getServerCapabilitie
   if (capabilities?.resources) {
     await collect(
       async (cursor) => {
-        const result = await client.request({ method: "resources/list", ...params(cursor) }, ListResourcesResultSchema, { signal });
+        const result = await client.request(
+          { method: "resources/list", ...params(cursor) },
+          ListResourcesResultSchema,
+          { signal },
+        );
         return { entries: result.resources, nextCursor: result.nextCursor };
       },
       (definition) => ({ kind: "resource", identity: definition.uri, definition }),
     );
     await collect(
       async (cursor) => {
-        const result = await client.request({ method: "resources/templates/list", ...params(cursor) }, ListResourceTemplatesResultSchema, { signal });
+        const result = await client.request(
+          { method: "resources/templates/list", ...params(cursor) },
+          ListResourceTemplatesResultSchema,
+          { signal },
+        );
         return { entries: result.resourceTemplates, nextCursor: result.nextCursor };
       },
       (definition) => ({ kind: "resource-template", identity: definition.uriTemplate, definition }),
@@ -78,17 +103,22 @@ export async function discoverCatalog(client: Pick<Client, "getServerCapabilitie
   if (capabilities?.prompts)
     await collect(
       async (cursor) => {
-        const result = await client.request({ method: "prompts/list", ...params(cursor) }, ListPromptsResultSchema, { signal });
+        const result = await client.request({ method: "prompts/list", ...params(cursor) }, ListPromptsResultSchema, {
+          signal,
+        });
         return { entries: result.prompts, nextCursor: result.nextCursor };
       },
       (definition) => ({ kind: "prompt", identity: definition.name, definition }),
     );
-  return entries.sort((a, b) => a.kind.localeCompare(b.kind) || (a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0));
+  return entries.sort(
+    (a, b) => a.kind.localeCompare(b.kind) || (a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0),
+  );
 }
 
 function validateTemplate(template: string) {
   try {
-    if (template.length > maxUriLength || !UriTemplate.isTemplate(template) || (template.match(/\{/g)?.length ?? 0) > 8) throw Error();
+    if (template.length > maxUriLength || !UriTemplate.isTemplate(template) || (template.match(/\{/g)?.length ?? 0) > 8)
+      throw Error();
     new UriTemplate(template);
   } catch {
     throw errors.invalidInput("上游资源模板无效或超出限制");

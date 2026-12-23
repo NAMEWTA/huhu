@@ -16,11 +16,21 @@ const receipt = z.strictObject({
 });
 
 function contentIdentity(row: MemoryRecord) {
-  return hashKnowledgeBytes(JSON.stringify([row.statement, row.type, row.scope, row.condition, row.validFrom, row.validTo]));
+  return hashKnowledgeBytes(
+    JSON.stringify([row.statement, row.type, row.scope, row.condition, row.validFrom, row.validTo]),
+  );
 }
 
-export function memoryUseWrites(view: KnowledgeSnapshot, memory: Pick<KnowledgeMemory, "get">, ctx: CapabilityContext, refs: readonly KnowledgeRef[], at: string) {
-  const session = hashKnowledgeBytes(JSON.stringify([ctx.session?.credentialId ?? ctx.subject ?? ctx.caller, ctx.session?.clientSessionId ?? null]));
+export function memoryUseWrites(
+  view: KnowledgeSnapshot,
+  memory: Pick<KnowledgeMemory, "get">,
+  ctx: CapabilityContext,
+  refs: readonly KnowledgeRef[],
+  at: string,
+) {
+  const session = hashKnowledgeBytes(
+    JSON.stringify([ctx.session?.credentialId ?? ctx.subject ?? ctx.caller, ctx.session?.clientSessionId ?? null]),
+  );
   return [...new Set(refs)].flatMap((ref) => {
     const target = decodeKnowledgeRef(ref);
     if (target.kind !== "memory") return [];

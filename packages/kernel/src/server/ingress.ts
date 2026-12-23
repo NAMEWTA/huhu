@@ -2,7 +2,16 @@ export const RENDERER_ORIGIN = "huhu-app://workbench";
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
 export const MAX_CONCURRENT_PER_TOKEN = 32;
 
-const FORWARDING_HEADERS = ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded", "x-real-ip", "x-client-ip", "cf-connecting-ip", "true-client-ip"];
+const FORWARDING_HEADERS = [
+  "x-forwarded-for",
+  "x-forwarded-proto",
+  "x-forwarded-host",
+  "forwarded",
+  "x-real-ip",
+  "x-client-ip",
+  "cf-connecting-ip",
+  "true-client-ip",
+];
 
 export function hasForwardingHeaders(readHeader: (name: string) => unknown): boolean {
   return FORWARDING_HEADERS.some((name) => readHeader(name) !== undefined);

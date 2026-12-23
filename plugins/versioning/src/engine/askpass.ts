@@ -45,7 +45,11 @@ try {
 export function scrubEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.keys(process.env)
-      .filter((key) => /^(?:GIT_TRACE|GIT_CURL_VERBOSE$|GIT_ASKPASS$|GIT_CONFIG_(?:COUNT$|KEY_|VALUE_|PARAMETERS$)|GIT_SSL_NO_VERIFY$|NODE_OPTIONS$|(?:HTTPS?|ALL|NO)_PROXY$|HUHU_GIT_)/i.test(key))
+      .filter((key) =>
+        /^(?:GIT_TRACE|GIT_CURL_VERBOSE$|GIT_ASKPASS$|GIT_CONFIG_(?:COUNT$|KEY_|VALUE_|PARAMETERS$)|GIT_SSL_NO_VERIFY$|NODE_OPTIONS$|(?:HTTPS?|ALL|NO)_PROXY$|HUHU_GIT_)/i.test(
+          key,
+        ),
+      )
       .map((key) => [key, undefined]),
   );
 }
@@ -67,7 +71,20 @@ export function askpassCommand(target: string, launcher: string): Pick<Askpass, 
       GIT_ALLOW_PROTOCOL: new URL(target).protocol.slice(0, -1),
       GIT_ASKPASS: launcher,
     },
-    args: ["-c", `core.hooksPath=${path.dirname(launcher)}`, "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "fetch.recurseSubmodules=false", "-c", "push.recurseSubmodules=no"],
+    args: [
+      "-c",
+      `core.hooksPath=${path.dirname(launcher)}`,
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "maintenance.auto=false",
+      "-c",
+      "gc.auto=0",
+      "-c",
+      "fetch.recurseSubmodules=false",
+      "-c",
+      "push.recurseSubmodules=no",
+    ],
   };
 }
 
@@ -108,7 +125,10 @@ export async function openAskpass(target: string, login: GitLogin): Promise<Askp
   };
   try {
     writeFileSync(path.join(directory, "askpass.ps1"), WINDOWS_ASKPASS);
-    writeFileSync(launcher, '@echo off\r\n"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0askpass.ps1" "%~1"\r\n');
+    writeFileSync(
+      launcher,
+      '@echo off\r\n"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0askpass.ps1" "%~1"\r\n',
+    );
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(`\\\\.\\pipe\\${pipe}`, () => {

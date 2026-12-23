@@ -58,7 +58,14 @@ function suggestionRoutes(deps: CoreRouteDeps, suggestions: NonNullable<CoreRout
       const forwardLinks: { kind: "doc"; docName: string; anchor: string | null; title: string; snippet: null }[] = [];
       visit(getSharedMarkdownManager().parseToMdast(text), "wikiLink", ({ data }) => {
         const resolved = resolveWikiLinkTargetDocName(data.target, names);
-        if (resolved) forwardLinks.push({ kind: "doc", docName: resolved, anchor: data.anchor, title: titles.get(resolved) ?? resolved, snippet: null });
+        if (resolved)
+          forwardLinks.push({
+            kind: "doc",
+            docName: resolved,
+            anchor: data.anchor,
+            title: titles.get(resolved) ?? resolved,
+            snippet: null,
+          });
       });
       return { docName, forwardLinks };
     },
@@ -75,12 +82,17 @@ function suggestionRoutes(deps: CoreRouteDeps, suggestions: NonNullable<CoreRout
           .map((name) => name.trim())
           .filter(Boolean),
       );
-      const counts = await Promise.all([...names].map(async (name) => [name, (await suggestions.listBacklinks(name)).length] as const));
+      const counts = await Promise.all(
+        [...names].map(async (name) => [name, (await suggestions.listBacklinks(name)).length] as const),
+      );
       return { counts: Object.fromEntries(counts) };
     },
     "GET /api/backlinks": async ({ url }) => {
       const docName = url.searchParams.get("docName") ?? "";
-      return { docName, backlinks: (await suggestions.listBacklinks(docName)).map((link) => ({ ...link, anchor: null, snippet: null })) };
+      return {
+        docName,
+        backlinks: (await suggestions.listBacklinks(docName)).map((link) => ({ ...link, anchor: null, snippet: null })),
+      };
     },
   };
 }
@@ -90,7 +102,8 @@ export function coreRoutes(deps: CoreRouteDeps): HostRoutes {
     ...(deps.suggestions ? suggestionRoutes(deps, deps.suggestions) : {}),
     "GET /api/pages": async () => ({ pages: await deps.listPages() }),
     // 分级目录列表由 Explorer 的 filesRoutes 提供，编辑器只提供引用候选。
-    "GET /api/documents": async ({ url }) => (url.searchParams.get("showAll") === "true" ? PASS_HOST_ROUTE : { documents: await deps.listDocuments() }),
+    "GET /api/documents": async ({ url }) =>
+      url.searchParams.get("showAll") === "true" ? PASS_HOST_ROUTE : { documents: await deps.listDocuments() },
     "GET /api/principal": () => ({ principal: { id: "local", name: "Huhu", kind: "human" } }),
   };
 }

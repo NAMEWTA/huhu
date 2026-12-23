@@ -27,7 +27,11 @@ export interface SharedImageTransitionHandle {
 }
 
 type MaybePromise<T> = T | Promise<T>;
-type StartViewTransition = (update: () => void | Promise<void>) => { ready: Promise<unknown>; finished: Promise<unknown>; skipTransition(): void };
+type StartViewTransition = (update: () => void | Promise<void>) => {
+  ready: Promise<unknown>;
+  finished: Promise<unknown>;
+  skipTransition(): void;
+};
 
 let active: { skip(): void } | null = null;
 let serial = 0;
@@ -52,15 +56,26 @@ export function skipSharedImageTransition(): void {
 }
 
 /** 源图已解码、可见、环境有视图过渡、且没有减少动效时才值得播放。 */
-export function canRunSharedImageTransition(source: HTMLImageElement | null | undefined, reduced: boolean): source is HTMLImageElement {
+export function canRunSharedImageTransition(
+  source: HTMLImageElement | null | undefined,
+  reduced: boolean,
+): source is HTMLImageElement {
   if (reduced || !source || !source.isConnected) return false;
-  if (typeof document === "undefined" || typeof (document as Document & { startViewTransition?: unknown }).startViewTransition !== "function") return false;
+  if (
+    typeof document === "undefined" ||
+    typeof (document as Document & { startViewTransition?: unknown }).startViewTransition !== "function"
+  )
+    return false;
   if (!source.complete || source.naturalWidth === 0) return false;
   const box = source.getBoundingClientRect();
   return box.width >= 1 && box.height >= 1;
 }
 
-export function runSharedImageTransition({ source, update, reduced }: SharedImageTransitionOptions): SharedImageTransitionHandle {
+export function runSharedImageTransition({
+  source,
+  update,
+  reduced,
+}: SharedImageTransitionOptions): SharedImageTransitionHandle {
   skipSharedImageTransition();
   if (!canRunSharedImageTransition(source, reduced)) {
     void update();
@@ -70,7 +85,9 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
   let target: HTMLElement | null | undefined;
   let settled = false;
   tag(source, name);
-  const start = (document as Document & { startViewTransition: StartViewTransition }).startViewTransition.bind(document);
+  const start = (document as Document & { startViewTransition: StartViewTransition }).startViewTransition.bind(
+    document,
+  );
   let transition: ReturnType<StartViewTransition>;
   try {
     transition = start(async () => {
@@ -123,10 +140,14 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
  * 双方用同一个 imageArrivalKey 约定「哪个界面里的哪张图」，所以来源和目标不必互相引用。
  */
 export type ImageArrivalScene = "detail" | "tile";
-export const imageArrivalKey = (scene: ImageArrivalScene, vaultId: string, path: string) => `${scene}:${vaultId}\u0000${path}`;
+export const imageArrivalKey = (scene: ImageArrivalScene, vaultId: string, path: string) =>
+  `${scene}:${vaultId}\u0000${path}`;
 
 const ARRIVAL_TIMEOUT_MS = 600;
-const waiting = new Map<string, { resolve(image: HTMLImageElement | null): void; timer: ReturnType<typeof setTimeout> }>();
+const waiting = new Map<
+  string,
+  { resolve(image: HTMLImageElement | null): void; timer: ReturnType<typeof setTimeout> }
+>();
 
 export function awaitImageArrival(key: string, timeoutMs = ARRIVAL_TIMEOUT_MS): Promise<HTMLImageElement | null> {
   waiting.get(key)?.resolve(null);

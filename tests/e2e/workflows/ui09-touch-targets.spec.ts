@@ -40,7 +40,13 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
   const sample = await target.evaluate((node) => {
     const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
     const style = getComputedStyle(node);
-    const points = [left + 2, (left + right) / 2, right - 2].flatMap((x) => [top + 2, (top + bottom) / 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
+    const points = [left + 2, (left + right) / 2, right - 2].flatMap((x) =>
+      [top + 2, (top + bottom) / 2, bottom - 2].map((y) => ({
+        x,
+        y,
+        hit: node.contains(document.elementFromPoint(x, y)),
+      })),
+    );
     return {
       module: document.querySelector('[data-module-id][aria-current="page"]')?.getAttribute("data-module-id"),
       controls: node.getAttribute("aria-controls"),
@@ -62,13 +68,30 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
   const box = sample.bounds;
   const start = { x: edge === "left" ? box.left + 2 : box.right - 2, y: (box.top + box.bottom) / 2 };
   const trace = await target.evaluateHandle((node) => {
-    const events: { event: string; pointer: string; trusted: boolean; hit: boolean; x: number; y: number; value: string | null }[] = [];
+    const events: {
+      event: string;
+      pointer: string;
+      trusted: boolean;
+      hit: boolean;
+      x: number;
+      y: number;
+      value: string | null;
+    }[] = [];
     const listeners = new AbortController();
     function record(event: Event) {
       if (!(event instanceof PointerEvent)) return;
-      events.push({ event: event.type, pointer: event.pointerType, trusted: event.isTrusted, hit: event.target instanceof Node && node.contains(event.target), x: event.clientX, y: event.clientY, value: node.getAttribute("aria-valuenow") });
+      events.push({
+        event: event.type,
+        pointer: event.pointerType,
+        trusted: event.isTrusted,
+        hit: event.target instanceof Node && node.contains(event.target),
+        x: event.clientX,
+        y: event.clientY,
+        value: node.getAttribute("aria-valuenow"),
+      });
     }
-    for (const type of ["pointerdown", "pointerup", "pointercancel", "click"]) document.addEventListener(type, record, { capture: true, passive: true, signal: listeners.signal });
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+      document.addEventListener(type, record, { capture: true, passive: true, signal: listeners.signal });
     return { events, stop: () => listeners.abort() };
   });
   let events: object[];
@@ -89,15 +112,24 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
     try {
       if (drag) {
         await expect(target).toHaveAttribute("data-resizing", "true");
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start.x + drag, y: start.y }] });
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: start.x + drag, y: start.y }],
+        });
         // 受控栏在分隔条右侧时向右拖动会减小栏宽。
-        await expect(target).toHaveAttribute("aria-valuenow", String(Number(sample.value) + (edge === "left" ? drag : -drag)));
+        await expect(target).toHaveAttribute(
+          "aria-valuenow",
+          String(Number(sample.value) + (edge === "left" ? drag : -drag)),
+        );
       }
     } finally {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
     if (drag) await expect(target).not.toHaveAttribute("data-resizing", "true");
-    else await expect.poll(() => trace.evaluate((probe) => probe.events.some(({ event }) => event === "click"))).toBe(true);
+    else
+      await expect
+        .poll(() => trace.evaluate((probe) => probe.events.some(({ event }) => event === "click")))
+        .toBe(true);
   } finally {
     events = await trace.evaluate((probe) => {
       probe.stop();
@@ -105,9 +137,10 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
     });
     await trace.dispose();
     const label = sample.pressed === null ? sample.name : `${sample.name} · pressed=${sample.pressed}`;
-    await test
-      .info()
-      .attach(`${sample.module ?? "H5"} · ${label} · ${edge} · ${sample.viewport[0]}px`, { contentType: "application/json", body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2) });
+    await test.info().attach(`${sample.module ?? "H5"} · ${label} · ${edge} · ${sample.viewport[0]}px`, {
+      contentType: "application/json",
+      body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2),
+    });
   }
   const expected = drag ? ["pointerdown", "pointerup"] : ["pointerdown", "pointerup", "click"];
   expect(events).toMatchObject(expected.map((event) => ({ event, pointer: "touch", trusted: true, hit: true })));
@@ -186,8 +219,14 @@ async function checkTrack(left: Locator, separator: Locator, right: Locator) {
   const track = (await separator.boundingBox())!;
   const end = (await right.boundingBox())!;
   const name = await separator.getAttribute("aria-label");
-  const module = await separator.page().locator('[data-region="rail"] [aria-current="page"]').getAttribute("data-module-id");
-  await test.info().attach(`${module} · ${name} · 两侧栏`, { contentType: "application/json", body: JSON.stringify({ left: start, track, right: end }) });
+  const module = await separator
+    .page()
+    .locator('[data-region="rail"] [aria-current="page"]')
+    .getAttribute("data-module-id");
+  await test.info().attach(`${module} · ${name} · 两侧栏`, {
+    contentType: "application/json",
+    body: JSON.stringify({ left: start, track, right: end }),
+  });
   expect(track.width).toBeGreaterThanOrEqual(44);
   expect(track.height).toBeGreaterThanOrEqual(44);
   expect(start.x + start.width).toBeLessThanOrEqual(track.x);
@@ -298,17 +337,27 @@ async function taskCalendar(page: Page, cdp: CDPSession, narrow: boolean) {
     buttons.map((button) => {
       button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
       const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
-      const corners = [left + 1, right - 1].flatMap((x) => [top + 1, bottom - 1].map((y) => ({ x, y, hit: button.contains(document.elementFromPoint(x, y)) })));
+      const corners = [left + 1, right - 1].flatMap((x) =>
+        [top + 1, bottom - 1].map((y) => ({ x, y, hit: button.contains(document.elementFromPoint(x, y)) })),
+      );
       return { date: button.getAttribute("data-date"), left, right, top, bottom, width, height, corners };
     }),
   );
-  const list = await active.getByTestId("task-list").evaluate((node) => ({ width: node.clientWidth, scrollWidth: node.scrollWidth }));
-  await test.info().attach("月历全部日期四角", { contentType: "application/json", body: JSON.stringify({ list, samples }, null, 2) });
+  const list = await active
+    .getByTestId("task-list")
+    .evaluate((node) => ({ width: node.clientWidth, scrollWidth: node.scrollWidth }));
+  await test
+    .info()
+    .attach("月历全部日期四角", { contentType: "application/json", body: JSON.stringify({ list, samples }, null, 2) });
   expect(list.scrollWidth).toBe(list.width);
   const prefix = samples[0]!.date!.slice(0, 7);
   const lastDay = new Date(Date.UTC(Number(prefix.slice(0, 4)), Number(prefix.slice(5)), 0)).getUTCDate();
-  expect(samples.map(({ date }) => date)).toEqual(Array.from({ length: lastDay }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`));
-  expect(samples.filter(({ width, height, corners }) => width < 44 || height < 44 || corners.some(({ hit }) => !hit))).toEqual([]);
+  expect(samples.map(({ date }) => date)).toEqual(
+    Array.from({ length: lastDay }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`),
+  );
+  expect(
+    samples.filter(({ width, height, corners }) => width < 44 || height < 44 || corners.some(({ hit }) => !hit)),
+  ).toEqual([]);
 
   // 第二周固定为完整的一周，从相邻边缘点选两天，再用键盘选回第一天。
   const week = calendar.locator("tbody tr").nth(1).getByRole("button");
@@ -354,7 +403,10 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
   expect((await checkTrack(master, right, detail)).right).toBe(372);
   await right.press("ArrowLeft");
   await expect(right).toHaveAttribute("aria-valuenow", "388");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("huhu.tasks.columns")!))).toEqual({ sidebar: 260, detail: 388 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("huhu.tasks.columns")!))).toEqual({
+    sidebar: 260,
+    detail: 388,
+  });
   await touchEdge(cdp, toggle, left, "left");
   await expect(left).toHaveCount(0);
   await expect(right).toHaveAttribute("aria-valuenow", "388");
@@ -485,7 +537,15 @@ for (const [host, width] of [
         await call(owner, "archives.create", { type: "通讯录", name: "张三", fields: { 电话: "123" } });
         const local = { host: "127.0.0.1", port: imap.port, security: "none" };
         const { setupId } = await call<{ setupId: string }>(owner, "mail.accounts.testConnection", {
-          settings: { provider: "custom_imap", email: "touch@example.test", label: "触控邮箱", auth: "password", imap: local, smtpEnabled: false, smtp: local },
+          settings: {
+            provider: "custom_imap",
+            email: "touch@example.test",
+            label: "触控邮箱",
+            auth: "password",
+            imap: local,
+            smtpEnabled: false,
+            smtp: local,
+          },
           password: "synthetic-loopback-password",
         });
         await call(owner, "mail.accounts.save", { setupId, folders: ["INBOX"] });
@@ -504,8 +564,17 @@ for (const [host, width] of [
         }
         const cdp = await page.context().newCDPSession(page);
         try {
-          if (host === "Electron") await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-          await expect.poll(() => page.evaluate(() => ({ width: innerWidth, coarse: matchMedia("(pointer: coarse)").matches, touch: navigator.maxTouchPoints > 0 }))).toEqual({ width, coarse: true, touch: true });
+          if (host === "Electron")
+            await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+          await expect
+            .poll(() =>
+              page.evaluate(() => ({
+                width: innerWidth,
+                coarse: matchMedia("(pointer: coarse)").matches,
+                touch: navigator.maxTouchPoints > 0,
+              })),
+            )
+            .toEqual({ width, coarse: true, touch: true });
           await test.step("底栏的触控范围完整留在视口内", async () => {
             const footer = page.locator(narrow ? ".hu-breadcrumb-bar" : "footer.shell-status-bar");
             if (narrow) {
@@ -515,10 +584,24 @@ for (const [host, width] of [
             for (const button of await footer.getByRole("button").all()) {
               const rect = await button.evaluate((node) => {
                 const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-                const corners = [left + 2, right - 2].flatMap((x) => [top + 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
-                return { width, height, corners, left, right, top, bottom, innerHeight, label: node.getAttribute("aria-label") || node.textContent };
+                const corners = [left + 2, right - 2].flatMap((x) =>
+                  [top + 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })),
+                );
+                return {
+                  width,
+                  height,
+                  corners,
+                  left,
+                  right,
+                  top,
+                  bottom,
+                  innerHeight,
+                  label: node.getAttribute("aria-label") || node.textContent,
+                };
               });
-              await test.info().attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
+              await test
+                .info()
+                .attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
               expect(rect.width).toBeGreaterThanOrEqual(44);
               expect(rect.height).toBeGreaterThanOrEqual(44);
               expect(
@@ -528,7 +611,8 @@ for (const [host, width] of [
             }
           });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
-          if (!narrow) await test.step("壳层分隔条、相邻导航及 819/820/821 切换", () => shellTracks(page, cdp, host === "Web"));
+          if (!narrow)
+            await test.step("壳层分隔条、相邻导航及 819/820/821 切换", () => shellTracks(page, cdp, host === "Web"));
           await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
           if (narrow) await test.step("月历全月日期四角与相邻选择", () => taskCalendar(page, cdp, true));
           else await test.step("任务双向分隔条与三栏月历", () => taskTracks(page, cdp, host === "Web"));

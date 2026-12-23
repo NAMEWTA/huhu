@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const base = "/api/local-emoji";
 
-export const offlineEmojiAssetPaths = ["en/data.json", "en/messages.json", "zh/data.json", "zh/messages.json"].map((file) => `${base}/${file}`);
+export const offlineEmojiAssetPaths = ["en/data.json", "en/messages.json", "zh/data.json", "zh/messages.json"].map(
+  (file) => `${base}/${file}`,
+);
 
 export function offlineEmojiAssets() {
   const read = (file) => readFileSync(file, "utf8");
@@ -15,7 +17,12 @@ export function offlineEmojiAssets() {
     if (!translation) return entry;
     return { ...entry, tags: [...(entry.tags ?? []), translation.label, ...(translation.tags ?? [])] };
   });
-  const sources = [english, read(require.resolve("emojibase-data/en/messages.json")), JSON.stringify(chinese), read(require.resolve("emojibase-data/zh/messages.json"))];
+  const sources = [
+    english,
+    read(require.resolve("emojibase-data/en/messages.json")),
+    JSON.stringify(chinese),
+    read(require.resolve("emojibase-data/zh/messages.json")),
+  ];
   const assets = new Map(offlineEmojiAssetPaths.map((path, index) => [path, sources[index]]));
   // Frimousse requests its datasets directly. Serve the same local JSON in dev and packaged builds.
   return {

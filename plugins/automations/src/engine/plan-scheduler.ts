@@ -1,9 +1,29 @@
 import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
-import { AutomationInspectResultSchema, AutomationPreflightResultSchema, HuhuError, type Occurrence, type Plan, type PlanMissedPolicy, type PlanPrincipal, type PlanSchedule, type TaskScheduleAdmission } from "@huhu/contracts";
+import {
+  AutomationInspectResultSchema,
+  AutomationPreflightResultSchema,
+  HuhuError,
+  type Occurrence,
+  type Plan,
+  type PlanMissedPolicy,
+  type PlanPrincipal,
+  type PlanSchedule,
+  type TaskScheduleAdmission,
+} from "@huhu/contracts";
 import type { RegisteredAutomationAction } from "./action-registry.js";
 import { currentIntervalSlot, nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
-import { acknowledgeOccurrence, actionReceiptSchema, insertOccurrence, journalEntry, occupiedPlan, pendingOccurrences, skipCoalesced, updateOccurrence, type JournalEntry } from "./plan-journal.js";
+import {
+  acknowledgeOccurrence,
+  actionReceiptSchema,
+  insertOccurrence,
+  journalEntry,
+  occupiedPlan,
+  pendingOccurrences,
+  skipCoalesced,
+  updateOccurrence,
+  type JournalEntry,
+} from "./plan-journal.js";
 import { advanceSchedule, getPlan, type PlanRecord } from "./plan-records.js";
 import type { PlanService } from "./plan-service.js";
 import type { ScheduleGate } from "./schedule-gate.js";
@@ -27,7 +47,12 @@ export interface PlanSchedulerOptions {
   actionTimeoutMs?: number;
   concurrency?: number;
   /** Check the original authenticated web or tool principal before a queued manual send. */
-  principalCurrent?: (principal: PlanPrincipal, plan: Plan, signal: AbortSignal, operation: "createUser" | "runNow") => boolean;
+  principalCurrent?: (
+    principal: PlanPrincipal,
+    plan: Plan,
+    signal: AbortSignal,
+    operation: "createUser" | "runNow",
+  ) => boolean;
   /** The concrete external command adapter must also enforce this on its durable dispatch entry. */
   authorizeExternalRetry?: (request: RetryRequest) => Promise<"first-claim" | "resume-paused" | "blocked">;
   onError?: (error: unknown) => void;
@@ -38,7 +63,15 @@ function windowMs(policy: PlanMissedPolicy, heartbeatMs: number): number {
   return (policy.kind === "latest-within-grace" ? policy.graceMinutes : policy.windowMinutes) * 60_000;
 }
 
-function selectSlots(schedule: PlanSchedule, cursor: PlanSlot, zone: string, now: number, policy: PlanMissedPolicy, heartbeatMs: number, allowedAfter: number): MissedSelection {
+function selectSlots(
+  schedule: PlanSchedule,
+  cursor: PlanSlot,
+  zone: string,
+  now: number,
+  policy: PlanMissedPolicy,
+  heartbeatMs: number,
+  allowedAfter: number,
+): MissedSelection {
   const first = slotDueAt(cursor.scheduledFor);
   const floor = Math.max(first, now - windowMs(policy, heartbeatMs), allowedAfter + 1);
   if (floor > now) return { slots: [], missed: first > allowedAfter };
@@ -108,7 +141,10 @@ export class PlanScheduler {
   start(): void {
     if (this.timer || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
     // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 计划端口。业务排期、领取与恢复均由此心跳驱动。
-    this.timer = setInterval(() => void this.tick().catch((error: unknown) => this.options.onError?.(error)), this.heartbeatMs);
+    this.timer = setInterval(
+      () => void this.tick().catch((error: unknown) => this.options.onError?.(error)),
+      this.heartbeatMs,
+    );
     this.timer.unref();
   }
 
@@ -123,9 +159,20 @@ export class PlanScheduler {
     return (
       this.plans.database.read((db) => {
         const entry = journalEntry(db, occurrenceId);
-        if (!entry || entry.occurrence.phase === "claimed" || !(["running", "completed", "unknown"].includes(entry.occurrence.state) || (retryFailedEffect && entry.occurrence.state === "failed"))) return false;
+        if (
+          !entry ||
+          entry.occurrence.phase === "claimed" ||
+          !(
+            ["running", "completed", "unknown"].includes(entry.occurrence.state) ||
+            (retryFailedEffect && entry.occurrence.state === "failed")
+          )
+        )
+          return false;
         const eligible = this.eligible(db, entry, undefined, true);
-        return typeof eligible !== "string" && this.principalAllowed(entry.occurrence, eligible, this.lifetime.signal) === true;
+        return (
+          typeof eligible !== "string" &&
+          this.principalAllowed(entry.occurrence, eligible, this.lifetime.signal) === true
+        );
       }) ?? false
     );
   }
@@ -138,8 +185,15 @@ export class PlanScheduler {
         const entry = journalEntry(db, occurrenceId);
         const record = entry && getPlan(db, entry.occurrence.plan.planId);
         if (!entry || record?.plan.source.plugin !== "tasks") return false;
-        if (source.kind === "automation") return entry.occurrence.plan.planId === source.ruleId && entry.occurrence.plan.revision === source.ruleVersion;
-        return entry.frozen.target.id === taskId && entry.occurrence.timing.trigger === "scheduled" && entry.occurrence.timing.scheduledFor === source.scheduledFor;
+        if (source.kind === "automation")
+          return (
+            entry.occurrence.plan.planId === source.ruleId && entry.occurrence.plan.revision === source.ruleVersion
+          );
+        return (
+          entry.frozen.target.id === taskId &&
+          entry.occurrence.timing.trigger === "scheduled" &&
+          entry.occurrence.timing.scheduledFor === source.scheduledFor
+        );
       }) ?? false
     );
   };
@@ -147,7 +201,16 @@ export class PlanScheduler {
   /** Called by the host on explicit deactivation. Normal shutdown only stops the heartbeat. */
   suspendSource(pluginId: string): void {
     const { instance } = this.plans.executionScope();
-    if (this.plans.database.readOnly || this.lifetime.signal.aborted || !this.plans.database.read((db) => db.prepare("SELECT 1 FROM plans WHERE vault_instance = ? AND source_plugin = ? LIMIT 1").get(instance, pluginId))) return;
+    if (
+      this.plans.database.readOnly ||
+      this.lifetime.signal.aborted ||
+      !this.plans.database.read((db) =>
+        db
+          .prepare("SELECT 1 FROM plans WHERE vault_instance = ? AND source_plugin = ? LIMIT 1")
+          .get(instance, pluginId),
+      )
+    )
+      return;
     const actionIds = JSON.stringify(this.options.actionIds());
     this.plans.database.write((db) => {
       db.prepare(`
@@ -167,7 +230,15 @@ export class PlanScheduler {
     if (this.lifetime.signal.aborted || this.plans.database.readOnly || this.options.gate.view().paused) return;
     this.plans.database.write((db) => {
       const record = getPlan(db, ref.planId);
-      if (!record || record.plan.revision !== ref.revision || record.plan.intent !== "enabled" || record.plan.retiredAt || !this.options.actionIds().includes(record.plan.actionId) || occupiedPlan(db, ref.planId)) return;
+      if (
+        !record ||
+        record.plan.revision !== ref.revision ||
+        record.plan.intent !== "enabled" ||
+        record.plan.retiredAt ||
+        !this.options.actionIds().includes(record.plan.actionId) ||
+        occupiedPlan(db, ref.planId)
+      )
+        return;
       const { action, configuration } = this.plans.executionPlan(db, record);
       if (!configuration || !action || configuration.trigger.kind !== "interval") return;
       const now = this.plans.now().getTime();
@@ -175,7 +246,20 @@ export class PlanScheduler {
       const slot = currentIntervalSlot(configuration.trigger, now);
       if (!this.automaticAllowed(slot.scheduledFor)) return;
       const operationRef = action.operationRef?.({ target: record.plan.target, params: configuration.params });
-      insertOccurrence(db, record.plan, configuration, action.commandRevision, this.plans.schedulerPrincipal(), timingOf(slot), zone, now, undefined, false, true, operationRef);
+      insertOccurrence(
+        db,
+        record.plan,
+        configuration,
+        action.commandRevision,
+        this.plans.schedulerPrincipal(),
+        timingOf(slot),
+        zone,
+        now,
+        undefined,
+        false,
+        true,
+        operationRef,
+      );
     });
   }
 
@@ -213,7 +297,16 @@ export class PlanScheduler {
             AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
         ) ORDER BY next_at_ms, plan_id LIMIT :limit
       `)
-          .all({ now, instance: scope.instance, machine: scope.machine, selected, activeActions, connections, zone, limit: batchSize }),
+          .all({
+            now,
+            instance: scope.instance,
+            machine: scope.machine,
+            selected,
+            activeActions,
+            connections,
+            zone,
+            limit: batchSize,
+          }),
       );
       for (const row of due ?? []) {
         try {
@@ -250,7 +343,13 @@ export class PlanScheduler {
     return this.options.gate.allows(new Date(slotDueAt(slot)).toISOString());
   }
 
-  private claimScheduled(db: DatabaseSync, record: PlanRecord, now: number, zone: string, changedAt: string | null): void {
+  private claimScheduled(
+    db: DatabaseSync,
+    record: PlanRecord,
+    now: number,
+    zone: string,
+    changedAt: string | null,
+  ): void {
     const { plan } = record;
     if (plan.retiredAt || plan.intent !== "enabled" || !this.options.actionIds().includes(plan.actionId)) return;
     const { action, availability, configuration } = this.plans.executionPlan(db, record);
@@ -276,8 +375,24 @@ export class PlanScheduler {
     const operationRef = action.operationRef?.(input);
     const { slots, missed } = selectSlots(trigger, cursor, zone, now, policy, this.heartbeatMs, allowedAfter);
     if (missed && this.automaticAllowed(cursor.scheduledFor)) {
-      const reason = slotDueAt(cursor.scheduledFor) < now - windowMs(policy, this.heartbeatMs) ? "outside-schedule-window" : "catch-up-coalesced";
-      insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(cursor), zone, now, { state: "missed", reason }, false, false, operationRef);
+      const reason =
+        slotDueAt(cursor.scheduledFor) < now - windowMs(policy, this.heartbeatMs)
+          ? "outside-schedule-window"
+          : "catch-up-coalesced";
+      insertOccurrence(
+        db,
+        plan,
+        configuration,
+        action.commandRevision,
+        principal,
+        timingOf(cursor),
+        zone,
+        now,
+        { state: "missed", reason },
+        false,
+        false,
+        operationRef,
+      );
     }
     const occupied = occupiedPlan(db, plan.planId);
     const latest = slots[slots.length - 1];
@@ -285,30 +400,87 @@ export class PlanScheduler {
       if (!this.automaticAllowed(slot.scheduledFor)) continue;
       if (occupied && action.definition.overlap === "coalesce" && slot === latest) {
         skipCoalesced(db, plan.planId);
-        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, undefined, true, false, operationRef);
+        insertOccurrence(
+          db,
+          plan,
+          configuration,
+          action.commandRevision,
+          principal,
+          timingOf(slot),
+          zone,
+          now,
+          undefined,
+          true,
+          false,
+          operationRef,
+        );
       } else {
-        insertOccurrence(db, plan, configuration, action.commandRevision, principal, timingOf(slot), zone, now, occupied ? { state: "skipped", reason: "overlap" } : undefined, false, false, operationRef);
+        insertOccurrence(
+          db,
+          plan,
+          configuration,
+          action.commandRevision,
+          principal,
+          timingOf(slot),
+          zone,
+          now,
+          occupied ? { state: "skipped", reason: "overlap" } : undefined,
+          false,
+          false,
+          operationRef,
+        );
       }
     }
     advanceSchedule(db, plan, next(), scheduleZone);
   }
 
-  private eligible(db: DatabaseSync, entry: JournalEntry, action?: RegisteredAutomationAction, alreadyDispatched = false): { record: PlanRecord; action: RegisteredAutomationAction } | string {
+  private eligible(
+    db: DatabaseSync,
+    entry: JournalEntry,
+    action?: RegisteredAutomationAction,
+    alreadyDispatched = false,
+  ): { record: PlanRecord; action: RegisteredAutomationAction } | string {
     const { occurrence, frozen } = entry;
     const record = getPlan(db, occurrence.plan.planId);
-    if (!record || record.plan.revision !== occurrence.plan.revision || record.plan.retiredAt || !isDeepStrictEqual(record.plan.owner, frozen.owner)) return "plan-revision-changed";
+    if (
+      !record ||
+      record.plan.revision !== occurrence.plan.revision ||
+      record.plan.retiredAt ||
+      !isDeepStrictEqual(record.plan.owner, frozen.owner)
+    )
+      return "plan-revision-changed";
     if (!this.options.actionIds().includes(record.plan.actionId)) return "execution-owner-changed";
     const current = this.plans.executionPlan(db, record);
     if (current.availability.state === "blocked") return current.availability.reason;
-    if (!current.action || !current.configuration || current.action.definition.version !== occurrence.actionVersion || (action && action.signal !== current.action.signal)) return "action-version-changed";
+    if (
+      !current.action ||
+      !current.configuration ||
+      current.action.definition.version !== occurrence.actionVersion ||
+      (action && action.signal !== current.action.signal)
+    )
+      return "action-version-changed";
     if (current.action.commandRevision !== frozen.commandRevision) return "command-revision-changed";
     if (occurrence.timing.trigger === "scheduled") {
-      if (record.plan.intent !== "enabled" || !this.automaticAllowed(occurrence.timing.scheduledFor) || (record.suspended && !frozen.wake)) return "schedule-paused";
-      if (wallClock(current.configuration.trigger) && occurrence.effectiveZone !== this.plans.timeZone()) return "time-zone-changed";
+      if (
+        record.plan.intent !== "enabled" ||
+        !this.automaticAllowed(occurrence.timing.scheduledFor) ||
+        (record.suspended && !frozen.wake)
+      )
+        return "schedule-paused";
+      if (wallClock(current.configuration.trigger) && occurrence.effectiveZone !== this.plans.timeZone())
+        return "time-zone-changed";
       if (!alreadyDispatched) {
         const now = this.plans.now().getTime();
-        const activeWake = frozen.wake && current.configuration.trigger.kind === "interval" && currentIntervalSlot(current.configuration.trigger, now).slotKey === occurrence.timing.slotKey;
-        if (!activeWake && now - slotDueAt(occurrence.timing.scheduledFor) > windowMs(current.action.missedPolicy({ target: frozen.target, params: frozen.params }), this.heartbeatMs)) return "outside-schedule-window";
+        const activeWake =
+          frozen.wake &&
+          current.configuration.trigger.kind === "interval" &&
+          currentIntervalSlot(current.configuration.trigger, now).slotKey === occurrence.timing.slotKey;
+        if (
+          !activeWake &&
+          now - slotDueAt(occurrence.timing.scheduledFor) >
+            windowMs(current.action.missedPolicy({ target: frozen.target, params: frozen.params }), this.heartbeatMs)
+        )
+          return "outside-schedule-window";
       }
     } else if (record.plan.intent === "paused" && !current.action.definition.runWhenPaused) return "plan-paused";
     current.action.assertCurrent();
@@ -318,11 +490,20 @@ export class PlanScheduler {
   private defer(entry: JournalEntry, reason: string): void {
     if (this.lifetime.signal.aborted) return;
     this.plans.database.write((db) => {
-      updateOccurrence(db, entry.occurrence, { ...entry.occurrence, state: "unknown", reason }, this.plans.now().getTime() + this.reconciliationMs);
+      updateOccurrence(
+        db,
+        entry.occurrence,
+        { ...entry.occurrence, state: "unknown", reason },
+        this.plans.now().getTime() + this.reconciliationMs,
+      );
     });
   }
 
-  private decline(entry: JournalEntry, reason: string, state: "cancelled" | "missed" | "skipped" | "failed" = "cancelled"): void {
+  private decline(
+    entry: JournalEntry,
+    reason: string,
+    state: "cancelled" | "missed" | "skipped" | "failed" = "cancelled",
+  ): void {
     if (entry.occurrence.phase !== "claimed") return this.defer(entry, reason);
     if (this.lifetime.signal.aborted) return;
     this.plans.database.write((db) => {
@@ -336,13 +517,26 @@ export class PlanScheduler {
     await this.deliver(entry);
   }
 
-  private principalAllowed(occurrence: Occurrence, eligible: { record: PlanRecord; action: RegisteredAutomationAction }, signal: AbortSignal): boolean {
+  private principalAllowed(
+    occurrence: Occurrence,
+    eligible: { record: PlanRecord; action: RegisteredAutomationAction },
+    signal: AbortSignal,
+  ): boolean {
     const { action, record } = eligible;
     const manual = occurrence.timing.trigger === "manual";
     const principal = manual ? occurrence.createdBy : record.plan.createdBy;
-    if (manual && action.origin === "builtin" && record.plan.managementKind === "builtin" && principal[1] === `plugin:${action.pluginId}`) return true;
+    if (
+      manual &&
+      action.origin === "builtin" &&
+      record.plan.managementKind === "builtin" &&
+      principal[1] === `plugin:${action.pluginId}`
+    )
+      return true;
     if (!manual && !["cli", "http", "mcp"].includes(principal[1])) return true;
-    return this.options.principalCurrent?.(principal, record.plan, signal, manual ? "runNow" : "createUser") ?? principal[1] === "desktop";
+    return (
+      this.options.principalCurrent?.(principal, record.plan, signal, manual ? "runNow" : "createUser") ??
+      principal[1] === "desktop"
+    );
   }
 
   private async deliver(entry: JournalEntry, expectedAction?: RegisteredAutomationAction): Promise<void> {
@@ -362,16 +556,27 @@ export class PlanScheduler {
       if (!this.principalAllowed(occurrence, eligible, signal)) {
         return this.decline(entry, "principal-unavailable");
       }
-      if (!(await untilAbort(signal, () => this.plans.verifyExecutionObjects(action, input, principal)))) return this.decline(entry, "target-unavailable", "skipped");
-      const preflight = AutomationPreflightResultSchema.parse(await untilAbort(signal, () => action.handlers.preflight(input, context)));
+      if (!(await untilAbort(signal, () => this.plans.verifyExecutionObjects(action, input, principal))))
+        return this.decline(entry, "target-unavailable", "skipped");
+      const preflight = AutomationPreflightResultSchema.parse(
+        await untilAbort(signal, () => action.handlers.preflight(input, context)),
+      );
       if (preflight.kind === "skipped") return this.decline(entry, preflight.reason, "skipped");
       if (expectedAction && action.origin === "external") {
         const commandRevision = frozen.commandRevision;
         if (!commandRevision) return this.defer(entry, "command-revision-unavailable");
         const decision = await untilAbort(signal, () =>
-          this.options.authorizeExternalRetry?.({ pluginId: action.pluginId, actionId: action.definition.actionId, commandRevision, occurrence: structuredClone(occurrence), input: structuredClone(input), signal }),
+          this.options.authorizeExternalRetry?.({
+            pluginId: action.pluginId,
+            actionId: action.definition.actionId,
+            commandRevision,
+            occurrence: structuredClone(occurrence),
+            input: structuredClone(input),
+            signal,
+          }),
         );
-        if (decision !== "first-claim" && decision !== "resume-paused") return this.defer(entry, "parent-receipt-not-retryable");
+        if (decision !== "first-claim" && decision !== "resume-paused")
+          return this.defer(entry, "parent-receipt-not-retryable");
       }
     } catch {
       if (ruleSignal.aborted) return;
@@ -390,7 +595,9 @@ export class PlanScheduler {
         state: "running",
         reason: null,
       };
-      return updateOccurrence(db, occurrence, dispatched, this.plans.now().getTime() + this.reconciliationMs) ? dispatched : undefined;
+      return updateOccurrence(db, occurrence, dispatched, this.plans.now().getTime() + this.reconciliationMs)
+        ? dispatched
+        : undefined;
     });
     if (typeof admitted === "string") return this.decline(entry, admitted);
     if (!admitted) return;
@@ -402,9 +609,15 @@ export class PlanScheduler {
       const assertAdmissible = () => {
         execution.throwIfAborted();
         const current = this.plans.database.read((db) => this.eligible(db, sent, action, true));
-        if (!current || typeof current === "string" || this.principalAllowed(admitted, current, execution) !== true) throw new HuhuError("VERSION_CONFLICT", "计划执行资格已变化", { details: { reason: "schedule-revoked" } });
+        if (!current || typeof current === "string" || this.principalAllowed(admitted, current, execution) !== true)
+          throw new HuhuError("VERSION_CONFLICT", "计划执行资格已变化", { details: { reason: "schedule-revoked" } });
       };
-      const command = action.handlers.execute(input, { occurrence: admitted, principal: occurrence.createdBy, signal: execution, assertAdmissible });
+      const command = action.handlers.execute(input, {
+        occurrence: admitted,
+        principal: occurrence.createdBy,
+        signal: execution,
+        assertAdmissible,
+      });
       const receipt = actionReceiptSchema.parse(await untilAbort(execution, () => command));
       if (!this.lifetime.signal.aborted) this.acknowledge(sent, receipt);
     } catch {
@@ -413,7 +626,9 @@ export class PlanScheduler {
   }
 
   private acknowledge(entry: JournalEntry, receipt: ReturnType<typeof actionReceiptSchema.parse>): void {
-    const saved = this.plans.database.write((db) => acknowledgeOccurrence(db, entry.occurrence, receipt, this.plans.now().getTime() + this.reconciliationMs));
+    const saved = this.plans.database.write((db) =>
+      acknowledgeOccurrence(db, entry.occurrence, receipt, this.plans.now().getTime() + this.reconciliationMs),
+    );
     if (!saved) this.defer(entry, "receipt-conflict");
   }
 
@@ -423,13 +638,20 @@ export class PlanScheduler {
     const action = record && this.plans.recoveryAction(record.plan, occurrence, frozen.owner);
     const inspect = action?.handlers.inspect;
     if (!action || !inspect) return this.defer(entry, action ? "inspection-unavailable" : "action-unavailable");
-    if (action.commandRevision !== frozen.commandRevision || (action.origin === "external" && !frozen.commandRevision)) return this.defer(entry, "command-revision-changed");
+    if (action.commandRevision !== frozen.commandRevision || (action.origin === "external" && !frozen.commandRevision))
+      return this.defer(entry, "command-revision-changed");
     const signal = AbortSignal.any([action.signal, this.lifetime.signal, AbortSignal.timeout(this.timeoutMs)]);
     try {
-      const result = AutomationInspectResultSchema.parse(await untilAbort(signal, () => inspect(occurrence.operationRef, { principal: occurrence.createdBy, signal })));
+      const result = AutomationInspectResultSchema.parse(
+        await untilAbort(signal, () => inspect(occurrence.operationRef, { principal: occurrence.createdBy, signal })),
+      );
       if (this.lifetime.signal.aborted) return;
       if (result.kind === "accepted") return this.acknowledge(entry, result.effect);
-      if (result.kind === "confirmed-not-accepted" && occurrence.phase === "dispatched" && action.definition.redeliver === "idempotent") {
+      if (
+        result.kind === "confirmed-not-accepted" &&
+        occurrence.phase === "dispatched" &&
+        action.definition.redeliver === "idempotent"
+      ) {
         await this.deliver(entry, action);
         return;
       }

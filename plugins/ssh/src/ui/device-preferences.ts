@@ -127,7 +127,19 @@ function read(): DevicePreferences {
       const stored = next === null ? {} : JSON.parse(next);
       const preferences = schema.partial().parse(stored);
       const legacy = z.string().trim().min(1).max(80).safeParse(stored.terminalHighlight);
-      const migrated = legacy.success && preferences.terminalHighlightRules === undefined ? { terminalHighlightRules: [{ id: "00000000-0000-4000-8000-000000000001", pattern: legacy.data, mode: "literal" as const, enabled: true }] } : {};
+      const migrated =
+        legacy.success && preferences.terminalHighlightRules === undefined
+          ? {
+              terminalHighlightRules: [
+                {
+                  id: "00000000-0000-4000-8000-000000000001",
+                  pattern: legacy.data,
+                  mode: "literal" as const,
+                  enabled: true,
+                },
+              ],
+            }
+          : {};
       snapshot = next === null ? deviceDefaults : schema.parse({ ...deviceDefaults, ...preferences, ...migrated });
     }
   } catch {

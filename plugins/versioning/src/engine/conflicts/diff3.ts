@@ -1,5 +1,7 @@
 /** 按行的三方分段：把"基线/本地/远端"拆成公共段与冲突块，逐块可选。纯函数，字节保真（保留 CRLF、末尾无换行）。 */
-export type Segment = { kind: "common"; text: string } | { kind: "conflict"; base: string; ours: string; theirs: string };
+export type Segment =
+  | { kind: "common"; text: string }
+  | { kind: "conflict"; base: string; ours: string; theirs: string };
 
 export type Choice = "ours" | "theirs" | "both" | { custom: string };
 
@@ -36,7 +38,10 @@ function diffHunks(a: string[], b: string[]): Hunk[] | null {
   const L = new Uint16Array((n + 1) * w); // L[i*w+j] = LCS(a[s+i..ea), b[s+j..eb))
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      L[i * w + j] = a[s + i] === b[s + j] ? (L[(i + 1) * w + j + 1] as number) + 1 : Math.max(L[(i + 1) * w + j] as number, L[i * w + j + 1] as number);
+      L[i * w + j] =
+        a[s + i] === b[s + j]
+          ? (L[(i + 1) * w + j + 1] as number) + 1
+          : Math.max(L[(i + 1) * w + j] as number, L[i * w + j + 1] as number);
     }
   }
   const out: Hunk[] = [];
@@ -77,7 +82,9 @@ export function splitThreeWay(base: string, ours: string, theirs: string): Segme
   const ho = diffHunks(A, O);
   const ht = diffHunks(A, T);
   if (!ho || !ht) return null;
-  const all = [...ho.map((h) => ({ ...h, side: 0 as const })), ...ht.map((h) => ({ ...h, side: 1 as const }))].sort((x, y) => x.a0 - y.a0 || x.a1 - y.a1);
+  const all = [...ho.map((h) => ({ ...h, side: 0 as const })), ...ht.map((h) => ({ ...h, side: 1 as const }))].sort(
+    (x, y) => x.a0 - y.a0 || x.a1 - y.a1,
+  );
   const segs: Segment[] = [];
   const common = (text: string) => {
     if (!text) return;

@@ -1,7 +1,11 @@
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
@@ -31,15 +35,28 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.connect", { hostId, background: true });
-    const state = async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find((item) => item.hostId === hostId);
+    const state = async () =>
+      (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find((item) => item.hostId === hostId);
     await expect.poll(async () => (await state())?.state).toBe("waiting");
     const pending = await state();
     if (pending?.state !== "waiting") throw new Error("缺少测试主机的首次指纹");
-    await desktopCall(page, "ssh.hostKey.decide", { attemptId: pending.attemptId, hop: 0, promptId: pending.prompt.promptId, accept: true });
+    await desktopCall(page, "ssh.hostKey.decide", {
+      attemptId: pending.attemptId,
+      hop: 0,
+      promptId: pending.prompt.promptId,
+      accept: true,
+    });
     await expect.poll(async () => (await state())?.state).toBe("connected");
 
-    const host = await desktopCall<PublicHostStatus>(page, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
-    const key = await desktopCall<AccessKeyCreateResult>(page, "access.keys.create", { name: "SSH 文件夹具", purpose: "web" });
+    const host = await desktopCall<PublicHostStatus>(page, "host.configure", {
+      enabled: true,
+      bind: "127.0.0.1",
+      port: 0,
+    });
+    const key = await desktopCall<AccessKeyCreateResult>(page, "access.keys.create", {
+      name: "SSH 文件夹具",
+      purpose: "web",
+    });
     const link = webKeyLink(host, key.token);
     if (!link) throw new Error("测试 Host 不可用");
     browser = await chromium.launch({ executablePath: browserBinary });

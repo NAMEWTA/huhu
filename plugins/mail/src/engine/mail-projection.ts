@@ -21,18 +21,32 @@ export function mailSourceStamp(files: Files, source: string): string | undefine
   }
 }
 
-export function readMailProjection<T>(files: Files, source: string, kind: Kind, schema: z.ZodType<T>): { stamp: string; value: T } | undefined {
+export function readMailProjection<T>(
+  files: Files,
+  source: string,
+  kind: Kind,
+  schema: z.ZodType<T>,
+): { stamp: string; value: T } | undefined {
   try {
     const file = files.read(projectionPath(source, kind));
     if (!file) return undefined;
-    const parsed = z.strictObject({ format: z.literal(1), stamp: z.string(), value: schema }).parse(JSON.parse(file.bytes.toString("utf8")));
+    const parsed = z
+      .strictObject({ format: z.literal(1), stamp: z.string(), value: schema })
+      .parse(JSON.parse(file.bytes.toString("utf8")));
     return { stamp: parsed.stamp, value: parsed.value };
   } catch {
     return undefined;
   }
 }
 
-export async function saveMailProjection<T>(files: Files, source: string, kind: Kind, stamp: string, value: T, signal?: AbortSignal): Promise<void> {
+export async function saveMailProjection<T>(
+  files: Files,
+  source: string,
+  kind: Kind,
+  stamp: string,
+  value: T,
+  signal?: AbortSignal,
+): Promise<void> {
   try {
     await files.write(projectionPath(source, kind), Buffer.from(JSON.stringify({ format: 1, stamp, value }) + "\n"), {
       beforeCommit: () => {

@@ -25,8 +25,16 @@ const FORMATS: Readonly<Record<string, Format>> = {
 };
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
-export type NormalizedSource = { contentHash: string; normalizedTextHash: string | null; coverage: Coverage; text?: string };
-export type SourceParser = { version: string; parse(bytes: Uint8Array): Promise<{ text: string; covered: KnowledgeAnchor[]; missing: Coverage["missing"] }> };
+export type NormalizedSource = {
+  contentHash: string;
+  normalizedTextHash: string | null;
+  coverage: Coverage;
+  text?: string;
+};
+export type SourceParser = {
+  version: string;
+  parse(bytes: Uint8Array): Promise<{ text: string; covered: KnowledgeAnchor[]; missing: Coverage["missing"] }>;
+};
 
 export function hashKnowledgeBytes(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -48,7 +56,12 @@ function sameFile(a: BigIntStats, b: BigIntStats): boolean {
   return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 }
 
-export async function normalizeVaultSource(root: string, rel: string, format: Format, parser?: SourceParser): Promise<NormalizedSource> {
+export async function normalizeVaultSource(
+  root: string,
+  rel: string,
+  format: Format,
+  parser?: SourceParser,
+): Promise<NormalizedSource> {
   const absolute = resolveReadableAsset(root, rel);
   const file = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
@@ -61,7 +74,12 @@ export async function normalizeVaultSource(root: string, rel: string, format: Fo
     const buffer = Buffer.allocUnsafe(256 * 1024);
     let remaining = before.size;
     while (remaining > 0n) {
-      const { bytesRead } = await file.read(buffer, 0, Number(remaining > BigInt(buffer.length) ? BigInt(buffer.length) : remaining), null);
+      const { bytesRead } = await file.read(
+        buffer,
+        0,
+        Number(remaining > BigInt(buffer.length) ? BigInt(buffer.length) : remaining),
+        null,
+      );
       if (!bytesRead) break;
       const part = buffer.subarray(0, bytesRead);
       hash.update(part);
@@ -69,14 +87,22 @@ export async function normalizeVaultSource(root: string, rel: string, format: Fo
       remaining -= BigInt(bytesRead);
     }
     const currentPath = resolveReadableAsset(root, rel);
-    if (remaining !== 0n || currentPath !== absolute || !sameFile(before, await file.stat({ bigint: true })) || !sameFile(before, await lstat(currentPath, { bigint: true }))) {
+    if (
+      remaining !== 0n ||
+      currentPath !== absolute ||
+      !sameFile(before, await file.stat({ bigint: true })) ||
+      !sameFile(before, await lstat(currentPath, { bigint: true }))
+    ) {
       throw new HuhuError("VERSION_CONFLICT", "读取时来源发生变化", { details: { reason: "SOURCE_CHANGED" } });
     }
     const contentHash = hash.digest("hex");
     const base = { contentHash, normalizedTextHash: null };
     if (!capture) {
       if (format === "other") return { ...base, coverage: coverage("unsupported", null, "unsupported-format") };
-      return { ...base, coverage: coverage("raw-only", null, before.size > TEXT_LIMIT ? "text-limit" : "parser-unavailable") };
+      return {
+        ...base,
+        coverage: coverage("raw-only", null, before.size > TEXT_LIMIT ? "text-limit" : "parser-unavailable"),
+      };
     }
     const bytes = Buffer.concat(chunks);
     if (plain) {
@@ -112,5 +138,7 @@ export async function normalizeVaultSource(root: string, rel: string, format: Fo
 export function knowledgeSourceTags(text: string): string[] {
   const tags = parseFrontmatter(text).data["tags"];
   if (typeof tags === "string") return tags.trim() ? [tags.trim()] : [];
-  return Array.isArray(tags) ? [...new Set(tags.flatMap((tag: unknown) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))] : [];
+  return Array.isArray(tags)
+    ? [...new Set(tags.flatMap((tag: unknown) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))]
+    : [];
 }

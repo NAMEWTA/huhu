@@ -8,7 +8,9 @@ import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../..
 const fixture = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../src/engine-client/react.js", () => ({ useEngine: () => ({ call: fixture.call }) }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const { SystemDeleteDialog } = await import("../src/resources/SystemDeleteDialog.js");
@@ -39,10 +41,19 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const buttons = () => [...container.querySelectorAll<HTMLButtonElement>(".hu-modal-footer button")].map((button) => button.textContent);
+const buttons = () =>
+  [...container.querySelectorAll<HTMLButtonElement>(".hu-modal-footer button")].map((button) => button.textContent);
 
 test("移到回收站：取消在左，危险操作在右，没有永久删除警告", async () => {
-  await act(() => root.render(<SystemDeleteDialog capability="notes.delete" entries={[{ path: "a.md", input: { id: "a" } }]} onClose={() => undefined} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog
+        capability="notes.delete"
+        entries={[{ path: "a.md", input: { id: "a" } }]}
+        onClose={() => undefined}
+      />,
+    ),
+  );
   expect(buttons()).toEqual(["取消", "移到系统回收站"]);
   expect(container.querySelector(".hu-modal-footer .hu-btn-ghost")?.textContent).toBe("取消");
   expect(container.textContent).not.toContain("此操作无法撤销");
@@ -50,7 +61,15 @@ test("移到回收站：取消在左，危险操作在右，没有永久删除�
 
 test("系统拒收后进入永久删除：仍是取消在左、永久删除在右，并显示红字警告", async () => {
   fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "a.md", token: "t", revision: "r" });
-  await act(() => root.render(<SystemDeleteDialog capability="notes.delete" entries={[{ path: "a.md", input: { id: "a" } }]} onClose={() => undefined} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog
+        capability="notes.delete"
+        entries={[{ path: "a.md", input: { id: "a" } }]}
+        onClose={() => undefined}
+      />,
+    ),
+  );
   await act(async () => container.querySelector<HTMLButtonElement>(".hu-btn-danger")!.click());
   expect(buttons()).toEqual(["取消", "永久删除"]);
   const warning = container.querySelector(".hu-field-error");
@@ -67,7 +86,16 @@ const targets = () => container.querySelector('[aria-label="删除对象"]')!;
 
 test("初始焦点固定在取消，加粗显示原始标题", async () => {
   const description = "此前转换生成的笔记、任务或档案会保留。";
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} description={description} onClose={() => undefined} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog
+        capability="tasks.delete"
+        entries={entries}
+        description={description}
+        onClose={() => undefined}
+      />,
+    ),
+  );
   expect(document.activeElement).toBe(cancelButton());
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
   expect(targets().textContent).toBe("想法甲");
@@ -77,7 +105,15 @@ test("初始焦点固定在取消，加粗显示原始标题", async () => {
 
 test("文件没有单独标题时显示完整路径以区分同名文件", async () => {
   const paths = ["甲/同名.md", "乙/同名.md"];
-  await act(() => root.render(<SystemDeleteDialog capability="notes.delete" entries={paths.map((path) => ({ path, input: { path } }))} onClose={() => undefined} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog
+        capability="notes.delete"
+        entries={paths.map((path) => ({ path, input: { path } }))}
+        onClose={() => undefined}
+      />,
+    ),
+  );
   expect([...targets().querySelectorAll("strong")].map((element) => element.textContent)).toEqual(paths);
   expect(targets().querySelector("li")).toBeNull();
 });
@@ -114,7 +150,11 @@ test("忙碌时 Esc、取消、关闭和重复点击都不会重入，回执后�
   fixture.call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   const onClose = vi.fn();
   const onRemoved = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />,
+    ),
+  );
   await act(async () => danger().click());
   expect(danger().disabled).toBe(true);
   expect(cancelButton().disabled).toBe(true);
@@ -132,7 +172,11 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
   fixture.call.mockRejectedValueOnce(new Error("对象版本已变化，请刷新后重试"));
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />,
+    ),
+  );
   await act(async () => danger().click());
   expect(container.querySelector(".hu-field-error")?.textContent).toBe("对象版本已变化，请刷新后重试");
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
@@ -147,10 +191,19 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
 });
 
 test("拒收后二次确认：先不再写入，焦点回到取消；用户确认永久删除才带令牌再次写入", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({
+    status: "confirm-permanent",
+    path: ".huhu/tasks/items/a.md",
+    token: "t1",
+    revision: "r1",
+  });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />,
+    ),
+  );
   danger().focus();
   await act(async () => danger().click());
   expect(fixture.call).toHaveBeenCalledTimes(1);
@@ -164,16 +217,29 @@ test("拒收后二次确认：先不再写入，焦点回到取消；用户确�
 
   fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/tasks/items/a.md" });
   await act(async () => danger().click());
-  expect(fixture.call).toHaveBeenLastCalledWith("tasks.delete", { id: "a", expectedVersion: "1", confirmation: { token: "t1", revision: "r1" } }, { write: true });
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "tasks.delete",
+    { id: "a", expectedVersion: "1", confirmation: { token: "t1", revision: "r1" } },
+    { write: true },
+  );
   expect(onRemoved).toHaveBeenCalledTimes(1);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test("拒收后选择取消：记录保留，不回报 removed", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({
+    status: "confirm-permanent",
+    path: ".huhu/tasks/items/a.md",
+    token: "t1",
+    revision: "r1",
+  });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() =>
+    root.render(
+      <SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />,
+    ),
+  );
   await act(async () => danger().click());
   act(() => cancelButton().click());
   expect(onClose).toHaveBeenCalledTimes(1);
@@ -197,8 +263,15 @@ test("Esc 取消之后的退出动画里，Enter/点击危险按钮不再发起�
 
 test("拒收后的二次确认同样：取消动画中点「永久删除」不带令牌写入", async () => {
   const animations: FakeAnimation[] = installFakeAnimate();
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
-  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={() => undefined} />));
+  fixture.call.mockResolvedValueOnce({
+    status: "confirm-permanent",
+    path: ".huhu/tasks/items/a.md",
+    token: "t1",
+    revision: "r1",
+  });
+  await act(() =>
+    root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={() => undefined} />),
+  );
   await act(async () => danger().click());
   expect(danger().textContent).toBe("永久删除");
   act(() => void dialogEl().dispatchEvent(new Event("cancel", { cancelable: true })));

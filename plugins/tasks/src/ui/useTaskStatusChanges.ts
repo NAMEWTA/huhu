@@ -1,7 +1,22 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { CompletionFeedbackIcon, dismissWorkbenchFeedback, showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  CompletionFeedbackIcon,
+  dismissWorkbenchFeedback,
+  showWorkbenchFeedback,
+  useCrossfadePaneActive,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
@@ -23,7 +38,9 @@ interface Change {
 function createStatusStore() {
   const changes = new Map<string, Change>();
   const listeners = new Set<() => void>();
-  let snapshot: { changes: ReadonlyMap<string, Change>; departureFailure?: string | undefined } = { changes: new Map() };
+  let snapshot: { changes: ReadonlyMap<string, Change>; departureFailure?: string | undefined } = {
+    changes: new Map(),
+  };
   const store = {
     changes,
     pendingRead: Promise.resolve(),
@@ -35,7 +52,10 @@ function createStatusStore() {
     },
     getSnapshot: () => snapshot,
     publish() {
-      snapshot = { changes: new Map([...changes].map(([id, change]) => [id, { ...change }])), departureFailure: store.departureFailure };
+      snapshot = {
+        changes: new Map([...changes].map(([id, change]) => [id, { ...change }])),
+        departureFailure: store.departureFailure,
+      };
       for (const listener of listeners) listener();
     },
   };
@@ -137,7 +157,16 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       const { task, next } = change;
       change.write = Promise.resolve().then(async () => {
         try {
-          await engine.call("tasks.setStatus", { id: task.id, status: next, expectedVersion: task.version, ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }) }, { write: true });
+          await engine.call(
+            "tasks.setStatus",
+            {
+              id: task.id,
+              status: next,
+              expectedVersion: task.version,
+              ...(change.confirmEarlyCompletion && { confirmEarlyCompletion: true }),
+            },
+            { write: true },
+          );
         } catch (error) {
           change.failed = true;
           rejectedVersions.set(task.id, task.version);

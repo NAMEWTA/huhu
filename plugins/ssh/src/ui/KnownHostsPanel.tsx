@@ -9,7 +9,8 @@ import { HostAuthoritiesPanel } from "./HostAuthoritiesPanel.js";
 import { useRemovedRows } from "./useRemovedRows.js";
 
 const KEY_LIST = "ssh.knownHosts.list";
-const rowKey = (key: KnownHostKey) => JSON.stringify([key.host, key.port, key.keyType, key.fingerprint, key.routeScope]);
+const rowKey = (key: KnownHostKey) =>
+  JSON.stringify([key.host, key.port, key.keyType, key.fingerprint, key.routeScope]);
 
 export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review: HostKeyPrompt | null }) {
   const engine = useEngine();
@@ -22,7 +23,10 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   useEngineEvents((event) => {
-    if (event.type === "ssh.connectionChanged" || (event.type === "entity.changed" && (event.payload as { kind: string }).kind === "ssh-known-hosts")) {
+    if (
+      event.type === "ssh.connectionChanged" ||
+      (event.type === "entity.changed" && (event.payload as { kind: string }).kind === "ssh-known-hosts")
+    ) {
       void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, KEY_LIST), exact: true });
     }
   });
@@ -47,7 +51,8 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
     }
   }
 
-  const matchesReview = (key: KnownHostKey) => key.host === review?.server.host && key.port === review.server.port && review.recorded.includes(key.fingerprint);
+  const matchesReview = (key: KnownHostKey) =>
+    key.host === review?.server.host && key.port === review.server.port && review.recorded.includes(key.fingerprint);
   const rows = [...(keys.data ?? [])].sort((a, b) => Number(matchesReview(b)) - Number(matchesReview(a)));
   const removingRows = useRemovedRows(rows, rowKey);
   function choose(key: KnownHostKey) {
@@ -60,7 +65,8 @@ export function KnownHostsPanel({ desktop, review }: { desktop: boolean; review:
       {review ? (
         <div className="hu-callout">
           <p>
-            待核对：{review.server.name} · {hostEndpoint(review.server)}（第 {review.hop + 1} 跳）。服务器提供的指纹为 <code>{review.fingerprint}</code>。
+            待核对：{review.server.name} · {hostEndpoint(review.server)}（第 {review.hop + 1} 跳）。服务器提供的指纹为{" "}
+            <code>{review.fingerprint}</code>。
           </p>
         </div>
       ) : null}

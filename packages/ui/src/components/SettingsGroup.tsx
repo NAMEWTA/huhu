@@ -7,10 +7,22 @@ type SettingsGroupProps = Omit<ComponentPropsWithoutRef<"section">, "title"> & {
   actions?: ReactNode;
 };
 
-export function SettingsGroup({ as: Group = "section", title, description, actions, children, className, ...props }: SettingsGroupProps) {
+export function SettingsGroup({
+  as: Group = "section",
+  title,
+  description,
+  actions,
+  children,
+  className,
+  ...props
+}: SettingsGroupProps) {
   const headingId = useId();
   return (
-    <Group {...props} className={className ? `hu-settings-section-group ${className}` : "hu-settings-section-group"} aria-labelledby={props["aria-label"] ? undefined : headingId}>
+    <Group
+      {...props}
+      className={className ? `hu-settings-section-group ${className}` : "hu-settings-section-group"}
+      aria-labelledby={props["aria-label"] ? undefined : headingId}
+    >
       <header className="hu-settings-group-heading">
         <div>
           <h2 id={headingId}>{title}</h2>

@@ -7,7 +7,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
-import { NativeHistorySource, type KnowledgeCapabilityOutput, type NativeHistoryRow } from "../../../packages/contracts/src/index.js";
+import {
+  NativeHistorySource,
+  type KnowledgeCapabilityOutput,
+  type NativeHistoryRow,
+} from "../../../packages/contracts/src/index.js";
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { readBoundedZip } from "../../../packages/vault/src/package/bounded-zip.js";
@@ -32,9 +36,20 @@ async function compileWiki(page: Page, provider: Awaited<ReturnType<typeof wikiM
     },
     "m11-wiki-source",
   );
-  await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+  await call(page, "knowledge.model.configure", {
+    endpoint: provider.endpoint,
+    model: "wiki-fixture",
+    enabled: true,
+    expectedRevision: null,
+  });
   await call(page, "wiki.compile", { scope, sourceIds: [source.sourceId] }, "m11-fixture-compile");
-  await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", { scope })).latestAttempt?.state, { timeout: 25_000 }).toBe("success");
+  await expect
+    .poll(
+      async () =>
+        (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", { scope })).latestAttempt?.state,
+      { timeout: 25_000 },
+    )
+    .toBe("success");
   return source;
 }
 
@@ -49,17 +64,31 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
   try {
     desktop = await openApp(
       { HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "m11-fixture" },
-      withPluginChoices({ homecli: true, mcp: true }, (vault) => writeFileSync(path.join(vault, "铜湾.md"), statement + "\n")),
+      withPluginChoices({ homecli: true, mcp: true }, (vault) =>
+        writeFileSync(path.join(vault, "铜湾.md"), statement + "\n"),
+      ),
     );
     const { page, vault } = desktop;
     await engineReady(page);
     const configuredSources = [];
     const native = [];
     for (const name of ["box", "lab"]) {
-      await call(page, "homecli.machines.add", { id: "hc-terminal-" + randomUUID(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+      await call(page, "homecli.machines.add", {
+        id: "hc-terminal-" + randomUUID(),
+        target: { kind: "via", name, command: "/fixture" },
+        interactive: false,
+      });
       const machineId = "host-" + name;
-      const space = await call<{ id: string; revision: number }>(page, "homecli.workspaces.save", { name, machineId, directory: "/srv/app" });
-      const history = await call<{ entries: (NativeHistoryRow & { pinned: boolean })[] }>(page, "homecli.history.list", { machineId, spaceId: space.id, spaceRevision: space.revision, provider: "codex" });
+      const space = await call<{ id: string; revision: number }>(page, "homecli.workspaces.save", {
+        name,
+        machineId,
+        directory: "/srv/app",
+      });
+      const history = await call<{ entries: (NativeHistoryRow & { pinned: boolean })[] }>(
+        page,
+        "homecli.history.list",
+        { machineId, spaceId: space.id, spaceRevision: space.revision, provider: "codex" },
+      );
       const { title: _title, cwd: _cwd, updatedAt: _at, pinned: _pinned, ...identity } = history.entries[0]!;
       const target = NativeHistorySource.parse(identity);
       native.push(target);
@@ -76,8 +105,17 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
         "m11-native-" + name,
       );
       configuredSources.push(configured);
-      const row = (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { scope })).sources.find((source) => source.sourceId === configured.sourceId)!;
-      expect(await call(page, "knowledge.sources.ingest", { sourceId: row.sourceId, expectedRevision: row.sourceRevision }, "m11-ingest-" + name)).toMatchObject({ accepted: 2 });
+      const row = (
+        await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { scope })
+      ).sources.find((source) => source.sourceId === configured.sourceId)!;
+      expect(
+        await call(
+          page,
+          "knowledge.sources.ingest",
+          { sourceId: row.sourceId, expectedRevision: row.sourceRevision },
+          "m11-ingest-" + name,
+        ),
+      ).toMatchObject({ accepted: 2 });
     }
     expect(native[0]!.nativeSessionId).toBe(native[1]!.nativeSessionId);
     expect(configuredSources[0]!.sourceId).not.toBe(configuredSources[1]!.sourceId);
@@ -87,13 +125,31 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect(boxBefore.messages[0]?.text).toBe("host-box 原句");
     expect(labBefore.messages[0]?.text).toBe("host-lab 原句");
 
-    const key = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "M11 synthetic consumer" });
+    const key = await call<{ id: string; token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "M11 synthetic consumer",
+    });
     const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: ["cli", "mcp:" + key.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })) });
+    await call(page, "knowledge.policy.update", {
+      expectedRevision: policy.revision,
+      grants: ["cli", "mcp:" + key.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] })),
+    });
     const resources = { "knowledge.scopes": [scope.scopeId] };
-    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
-    for (const capability of ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.sessions.search", "knowledge.sessions.read"]) {
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
+    for (const capability of [
+      "knowledge.describe",
+      "knowledge.search",
+      "knowledge.read",
+      "knowledge.sessions.search",
+      "knowledge.sessions.read",
+    ]) {
       await call(page, "gateway.update", { capability, exposed: true });
     }
     await call(page, "gateway.mcp.update", { enabled: true });
@@ -101,32 +157,63 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     const cli = async (name: string, input: object) => {
       const args = [cliPath, "call", name, "--vault", vault, "--input-json", JSON.stringify(input), "--json"];
       const { stdout } = await promisify(execFile)(process.execPath, args).catch((failure: unknown) => {
-        if (typeof (failure as { stdout?: unknown }).stdout === "string") return { stdout: (failure as { stdout: string }).stdout };
+        if (typeof (failure as { stdout?: unknown }).stdout === "string")
+          return { stdout: (failure as { stdout: string }).stdout };
         throw failure;
       });
       return JSON.parse(stdout);
     };
     const resolve = createRequire(cliPath).resolve;
     const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
-    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+    const { StreamableHTTPClientTransport } = await import(
+      pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href
+    );
     const client = new Client({ name: "m11-knowledge-combined", version: "1" });
     sdk = client;
     const endpoint = await page.evaluate(async () => (await window.huhuHost!.engine()).baseUrl);
-    await client.connect(new StreamableHTTPClientTransport(new URL(endpoint + "/mcp"), { requestInit: { headers: { authorization: "Bearer " + key.token } } }));
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(endpoint + "/mcp"), {
+        requestInit: { headers: { authorization: "Bearer " + key.token } },
+      }),
+    );
     const mcp = (name: string, args: object) => client.callTool({ name: name.replaceAll(".", "_"), arguments: args });
     expect(await client.listTools()).toMatchObject({
-      tools: expect.arrayContaining([expect.objectContaining({ name: "knowledge_search", description: expect.stringContaining("auto") }), expect.objectContaining({ name: "knowledge_sessions_read" })]),
+      tools: expect.arrayContaining([
+        expect.objectContaining({ name: "knowledge_search", description: expect.stringContaining("auto") }),
+        expect.objectContaining({ name: "knowledge_sessions_read" }),
+      ]),
     });
-    expect(await mcp("knowledge.describe", { scope })).toMatchObject({ structuredContent: { data: { contractVersion: 2 } } });
+    expect(await mcp("knowledge.describe", { scope })).toMatchObject({
+      structuredContent: { data: { contractVersion: 2 } },
+    });
 
-    await call(page, "knowledge.sources.configure", { sourceId: box.sourceId, expectedRevision: box.configurationRevision, retain: true, permissions: {} }, "m11-revoke-box");
-    const withdrawn = (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { scope })).sources.find((source) => source.sourceId === box.sourceId)!;
-    await expect(call(page, "knowledge.sources.ingest", { sourceId: box.sourceId, expectedRevision: withdrawn.sourceRevision }, "m11-ingest-withdrawn")).rejects.toThrow("NOT_FOUND");
+    await call(
+      page,
+      "knowledge.sources.configure",
+      { sourceId: box.sourceId, expectedRevision: box.configurationRevision, retain: true, permissions: {} },
+      "m11-revoke-box",
+    );
+    const withdrawn = (
+      await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { scope })
+    ).sources.find((source) => source.sourceId === box.sourceId)!;
+    await expect(
+      call(
+        page,
+        "knowledge.sources.ingest",
+        { sourceId: box.sourceId, expectedRevision: withdrawn.sourceRevision },
+        "m11-ingest-withdrawn",
+      ),
+    ).rejects.toThrow("NOT_FOUND");
     const hiddenRef = boxBefore.messages[0]!.ref;
     const visibleRef = labBefore.messages[0]!.ref;
     expect(await cli("knowledge.read", { ref: hiddenRef })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    expect(await mcp("knowledge.read", { ref: hiddenRef })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("NOT_FOUND") }] });
-    expect(await mcp("knowledge.read", { ref: visibleRef })).toMatchObject({ structuredContent: { data: { content: "host-lab 原句" } } });
+    expect(await mcp("knowledge.read", { ref: hiddenRef })).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("NOT_FOUND") }],
+    });
+    expect(await mcp("knowledge.read", { ref: visibleRef })).toMatchObject({
+      structuredContent: { data: { content: "host-lab 原句" } },
+    });
     expect(JSON.stringify(await mcp("knowledge.sessions.search", { query: "原句", scope }))).not.toContain("host-box");
 
     await compileWiki(page, model, "铜湾.md", scope);
@@ -135,13 +222,18 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect((search.structuredContent.data as Search).route).toMatchObject({ reason: "wiki_match", used: ["wiki"] });
     const wiki = (search.structuredContent.data as Search).hits.find(({ corpus }) => corpus === "wiki");
     expect(wiki?.ref).toBeDefined();
-    expect((await cli("knowledge.search", input)).data.hits).toEqual(expect.arrayContaining([expect.objectContaining({ ref: wiki!.ref })]));
+    expect((await cli("knowledge.search", input)).data.hits).toEqual(
+      expect.arrayContaining([expect.objectContaining({ ref: wiki!.ref })]),
+    );
     const hit = (await mcp("knowledge.read", { ref: wiki!.ref })).structuredContent.data as Read;
     expect(hit.ref).toBe(wiki!.ref);
     const ref = hit.sourceRefs[0]!;
     const proof = (await mcp("knowledge.read", { ref })).structuredContent.data as Read;
     expect(proof).toMatchObject({ ref, content: expect.stringContaining(statement) });
-    expect(await cli("knowledge.read", { ref })).toMatchObject({ ok: true, data: { ref, revision: proof.revision, content: proof.content } });
+    expect(await cli("knowledge.read", { ref })).toMatchObject({
+      ok: true,
+      data: { ref, revision: proof.revision, content: proof.content },
+    });
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByTestId("command-palette");
     await palette.getByRole("combobox").fill("铜湾");
@@ -188,11 +280,19 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     await compileWiki(page, model, original, {});
     const found = await call<Search>(page, "knowledge.search", { view: "raw", query: "铜湾" });
     const originalRef = found.hits.find((hit) => hit.path === original)!.ref;
-    const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: marker, type: "decision", scope: {}, core: true, sourceRefs: [originalRef] });
+    const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+      statement: marker,
+      type: "decision",
+      scope: {},
+      core: true,
+      sourceRefs: [originalRef],
+    });
     const memory = await call<Read>(page, "knowledge.read", { ref: saved.ref });
     const wiki = (await call<Search>(page, "knowledge.search", { query: "铜湾", view: "wiki" })).hits[0]!;
     expect(JSON.stringify(wiki)).toContain("铜湾");
-    expect(await call<Read>(page, "knowledge.read", { ref: wiki.ref })).toMatchObject({ content: expect.stringContaining(marker) });
+    expect(await call<Read>(page, "knowledge.read", { ref: wiki.ref })).toMatchObject({
+      content: expect.stringContaining(marker),
+    });
 
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeSettled(page);
@@ -227,15 +327,25 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     await call(page, "notes.delete", { path: memory.path });
     const trash = path.join(data, "Trash", "files", path.basename(memory.path!));
     expect(readFileSync(trash, "utf8")).toContain(marker);
-    const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", { mode: "apply", ref: memory.ref, expectedRevision: memory.revision });
+    const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
+      mode: "apply",
+      ref: memory.ref,
+      expectedRevision: memory.revision,
+    });
     expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     renameSync(trash, path.join(vault, memory.path!));
     expect(existsSync(path.join(vault, memory.path!))).toBe(true);
     await expect(call(page, "notes.read", { path: memory.path })).rejects.toThrow("NOT_FOUND");
     await expect(call(page, "knowledge.read", { ref: memory.ref })).rejects.toThrow("NOT_FOUND");
     await expect(call(page, "knowledge.read", { ref: wiki.ref })).rejects.toThrow("NOT_FOUND");
-    await expect.poll(async () => JSON.stringify(await call<Search>(page, "knowledge.search", { view: "auto", query: "m11-forget-74ad" }))).not.toContain(marker);
-    expect((await call<KnowledgeCapabilityOutput<"knowledge.context.get">>(page, "knowledge.context.get", {})).items).toEqual([]);
+    await expect
+      .poll(async () =>
+        JSON.stringify(await call<Search>(page, "knowledge.search", { view: "auto", query: "m11-forget-74ad" })),
+      )
+      .not.toContain(marker);
+    expect(
+      (await call<KnowledgeCapabilityOutput<"knowledge.context.get">>(page, "knowledge.context.get", {})).items,
+    ).toEqual([]);
 
     const zip = path.join(data, "share.zip");
     await call(page, "vault.exportPackage", { dest: zip, purpose: "share" });

@@ -13,7 +13,11 @@ type Source = {
   signal: AbortSignal;
 };
 
-export function deepestCheckout(os: TargetPlatform, candidates: readonly Checkout[], directory: string): Checkout | undefined {
+export function deepestCheckout(
+  os: TargetPlatform,
+  candidates: readonly Checkout[],
+  directory: string,
+): Checkout | undefined {
   let match: Checkout | undefined;
   let longest = -1;
   let tied = false;
@@ -67,7 +71,12 @@ export class ExternalSessionOwnership {
             const trees = await gitWorktrees(git, root, paths, undefined, signal);
             for (const tree of trees) {
               if (tree.availability !== "available") continue;
-              checkouts.push({ spaceId: space.id, root: tree.root, ...(tree.branch && { branch: tree.branch }), repository: project.commonDir });
+              checkouts.push({
+                spaceId: space.id,
+                root: tree.root,
+                ...(tree.branch && { branch: tree.branch }),
+                repository: project.commonDir,
+              });
             }
           }
         } catch {
@@ -95,7 +104,14 @@ export class ExternalSessionOwnership {
         const match = deepestCheckout(os, index.checkouts, verified.directory);
         if (!match) continue;
         const { project } = verified;
-        if (match.repository === null ? project !== null : !project || paths.relative(match.repository, project.commonDir) || paths.relative(match.root, project.root)) continue;
+        if (
+          match.repository === null
+            ? project !== null
+            : !project ||
+              paths.relative(match.repository, project.commonDir) ||
+              paths.relative(match.root, project.root)
+        )
+          continue;
         owners.set(directory, match);
       } catch {
         signal.throwIfAborted();

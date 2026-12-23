@@ -1,7 +1,17 @@
 import type { TaskDto } from "@huhu/contracts";
 import { Banner, Button, Segmented } from "@huhu/ui";
 import { List, Network } from "lucide-react";
-import { Component, lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { plainRail, railLayout, type RailRow } from "../shared/task-rail.js";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { t } from "./i18n.js";
@@ -36,16 +46,35 @@ export function useRail(tasks: readonly TaskDto[], index: DependencyIndex<TaskDt
 type Rail = NonNullable<ReturnType<typeof useRail>>;
 
 /** 标签折行后按实际行高绘制，轨道仍经过各行的完成圆圈。 */
-export function RailList({ tasks, rail, ctx, index, lanes }: { tasks: readonly TaskDto[]; rail: Rail | null; ctx: RowContext; index: DependencyIndex<TaskDto>; lanes: number }) {
+export function RailList({
+  tasks,
+  rail,
+  ctx,
+  index,
+  lanes,
+}: {
+  tasks: readonly TaskDto[];
+  rail: Rail | null;
+  ctx: RowContext;
+  index: DependencyIndex<TaskDto>;
+  lanes: number;
+}) {
   const list = useRef<HTMLDivElement>(null);
   const [heights, setHeights] = useState<number[]>([]);
   const hasTracks = Boolean(rail?.paths.length) && !ctx.selection;
   useLayoutEffect(() => {
     if (!hasTracks || !list.current) return;
-    const rows = [...list.current.children].filter((element): element is HTMLElement => element instanceof HTMLElement && element.classList.contains("tasks-row-wrap"));
+    const rows = [...list.current.children].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element.classList.contains("tasks-row-wrap"),
+    );
     function measure() {
       const measured = rows.map((row) => row.offsetHeight || 64);
-      setHeights((previous) => (previous.length === measured.length && previous.every((height, i) => height === measured[i]) ? previous : measured));
+      setHeights((previous) =>
+        previous.length === measured.length && previous.every((height, i) => height === measured[i])
+          ? previous
+          : measured,
+      );
     }
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -66,7 +95,13 @@ export function RailList({ tasks, rail, ctx, index, lanes }: { tasks: readonly T
   if (ctx.selection) return tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />);
   const layout = measuredRail ?? { ...plainRail, x: () => plainRail.x, paths: [], height: 0 };
   return (
-    <div ref={list} className="tasks-rail-list" data-testid="task-rail-list" data-rail={rail ? "lines" : "plain"} style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}>
+    <div
+      ref={list}
+      className="tasks-rail-list"
+      data-testid="task-rail-list"
+      data-rail={rail ? "lines" : "plain"}
+      style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}
+    >
       {layout.paths.length > 0 ? (
         <svg className="tasks-rail" width={layout.gutter} height={layout.height} aria-hidden="true">
           {layout.paths.map((path) => (
@@ -112,9 +147,15 @@ class GraphBoundary extends Component<{ children: ReactNode; onRetry(): void }, 
     if (!error) return this.props.children;
     const resourceFailed = error instanceof GraphResourceError;
     return (
-      <div className="tasks-graph-loading" data-testid="task-graph-failed" data-failure={resourceFailed ? "resource" : "component"}>
+      <div
+        className="tasks-graph-loading"
+        data-testid="task-graph-failed"
+        data-failure={resourceFailed ? "resource" : "component"}
+      >
         <Banner tone="danger">{resourceFailed ? t.graph.loadFailed : t.graph.renderFailed}</Banner>
-        <Button onClick={resourceFailed ? () => window.location.reload() : this.props.onRetry}>{resourceFailed ? t.graph.reloadWorkbench : t.retry}</Button>
+        <Button onClick={resourceFailed ? () => window.location.reload() : this.props.onRetry}>
+          {resourceFailed ? t.graph.reloadWorkbench : t.retry}
+        </Button>
       </div>
     );
   }

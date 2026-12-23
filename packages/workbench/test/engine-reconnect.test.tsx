@@ -5,7 +5,9 @@ import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { EngineProvider, useCapability } from "../src/engine-client/react.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -22,7 +24,11 @@ test("首次订阅补上首读后的变更，重连无需重放也能用原身�
       this.onclose?.();
     }
   }
-  const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "t" }, vaultId: "vault-a" };
+  const endpoint = {
+    baseUrl: "http://127.0.0.1:1",
+    host: { kind: "desktop" as const, token: "t" },
+    vaultId: "vault-a",
+  };
   const task = "task-a";
   const receipt = { taskId: task, dispatchId: "dispatch-a" };
   const requests = vi.fn(async (_url: string, options: RequestInit) => {
@@ -78,10 +84,18 @@ test("首次订阅补上首读后的变更，重连无需重放也能用原身�
       sockets[1]!.onopen?.();
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(JSON.parse(element.textContent!)).toEqual([[{ id: task, folderId: "folder-b" }], { graphVersion: "v2" }, { ...receipt, state: "running", input: receipt }]);
+    expect(JSON.parse(element.textContent!)).toEqual([
+      [{ id: task, folderId: "folder-b" }],
+      { graphVersion: "v2" },
+      { ...receipt, state: "running", input: receipt },
+    ]);
     expect(element.firstChild).toBe(mounted);
     const bodies = requests.mock.calls.map(([, options]) => JSON.parse(String(options.body)));
-    expect(bodies.filter(({ capability }) => capability === "tasks.dispatch.read").map(({ input }) => input)).toEqual([receipt, receipt, receipt]);
+    expect(bodies.filter(({ capability }) => capability === "tasks.dispatch.read").map(({ input }) => input)).toEqual([
+      receipt,
+      receipt,
+      receipt,
+    ]);
     expect(bodies.every((body) => !("idempotencyKey" in body) && !("intentKey" in body))).toBe(true);
   } finally {
     act(() => root.unmount());

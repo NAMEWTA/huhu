@@ -5,7 +5,13 @@ import { StringDecoder } from "node:string_decoder";
 import { errors } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { maxRecordingCheckpoints, RecordingContent, RecordingSummary, RecordingTimeline, type PlaybackCheckpoint } from "../shared/recordings.js";
+import {
+  maxRecordingCheckpoints,
+  RecordingContent,
+  RecordingSummary,
+  RecordingTimeline,
+  type PlaybackCheckpoint,
+} from "../shared/recordings.js";
 import { defaultRecordingPreferences, type RecordingPreferences } from "../shared/preferences.js";
 import type { SshManager } from "./manager.js";
 
@@ -65,7 +71,8 @@ function isUsableTimeline(timeline: RecordingTimeline, text: string) {
   let atMs = 0;
   let end = 0;
   for (const point of timeline.checkpoints) {
-    if (point.atMs <= atMs || point.atMs > timeline.durationMs || point.end <= end || point.end > text.length) return false;
+    if (point.atMs <= atMs || point.atMs > timeline.durationMs || point.end <= end || point.end > text.length)
+      return false;
     // A checkpoint must not split a UTF-16 surrogate pair.
     const next = text.charCodeAt(point.end);
     if (next >= 0xdc00 && next <= 0xdfff) return false;
@@ -92,7 +99,16 @@ export class TerminalRecordings {
     if (!this.preferences().enabled) throw errors.permissionDenied("当前库已停用新的 SSH 录制");
     if (this.active.size >= maxActive) throw errors.invalidInput("最多同时录制 8 个 Shell");
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-    const summary: RecordingSummary = { id: randomUUID(), shellId, hostId: shell.hostId, label: shell.name, startedAt: new Date().toISOString(), endedAt: null, truncated: false, reason: null };
+    const summary: RecordingSummary = {
+      id: randomUUID(),
+      shellId,
+      hostId: shell.hostId,
+      label: shell.name,
+      startedAt: new Date().toISOString(),
+      endedAt: null,
+      truncated: false,
+      reason: null,
+    };
     const active: Active = {
       summary,
       startedMs: performance.now(),
@@ -135,7 +151,9 @@ export class TerminalRecordings {
       const content = this.readSaved(id, false);
       return content ? [content.summary] : [];
     });
-    return [...ongoing, ...disk].filter((item) => !shellId || item.shellId === shellId).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return [...ongoing, ...disk]
+      .filter((item) => !shellId || item.shellId === shellId)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
 
   read(id: string): RecordingContent {
@@ -158,7 +176,10 @@ export class TerminalRecordings {
 
   private finish(active: Active, reason: NonNullable<RecordingSummary["reason"]>): RecordingSummary {
     if (this.active.get(active.summary.shellId) !== active) return { ...active.summary };
-    active.durationMs ??= Math.max(active.checkpoints.at(-1)?.atMs ?? 0, Math.ceil(performance.now() - active.startedMs));
+    active.durationMs ??= Math.max(
+      active.checkpoints.at(-1)?.atMs ?? 0,
+      Math.ceil(performance.now() - active.startedMs),
+    );
     active.detach();
     active.summary.endedAt ??= new Date().toISOString();
     active.summary.reason ??= reason;
@@ -292,12 +313,38 @@ export const sshRecordingDescriptors = {
     input: RecordingSummary.pick({ id: true }),
     output: RecordingContent,
   }),
-  recordingsStart: defineCapabilityDescriptor({ ...desktop, name: "ssh.recordings.start", title: "开始 SSH 录制", description: "从此刻开始记录一个 Shell 的输出。", scope: "write", input: shellId, output: RecordingSummary }),
-  recordingsStop: defineCapabilityDescriptor({ ...desktop, name: "ssh.recordings.stop", title: "结束 SSH 录制", description: "停止捕获并保存当前 Shell 的录制。", scope: "write", input: shellId, output: RecordingSummary }),
+  recordingsStart: defineCapabilityDescriptor({
+    ...desktop,
+    name: "ssh.recordings.start",
+    title: "开始 SSH 录制",
+    description: "从此刻开始记录一个 Shell 的输出。",
+    scope: "write",
+    input: shellId,
+    output: RecordingSummary,
+  }),
+  recordingsStop: defineCapabilityDescriptor({
+    ...desktop,
+    name: "ssh.recordings.stop",
+    title: "结束 SSH 录制",
+    description: "停止捕获并保存当前 Shell 的录制。",
+    scope: "write",
+    input: shellId,
+    output: RecordingSummary,
+  }),
 };
 
-export function registerSshRecordings(api: HuhuApi, manager: SshManager, directory: string, preferences: () => RecordingPreferences): TerminalRecordings {
-  const records = new TerminalRecordings(manager, directory, (id) => api.events.publish("entity.changed", { kind: "ssh-recording", id, op: "updated" }), preferences);
+export function registerSshRecordings(
+  api: HuhuApi,
+  manager: SshManager,
+  directory: string,
+  preferences: () => RecordingPreferences,
+): TerminalRecordings {
+  const records = new TerminalRecordings(
+    manager,
+    directory,
+    (id) => api.events.publish("entity.changed", { kind: "ssh-recording", id, op: "updated" }),
+    preferences,
+  );
   const requireDesktop = (caller: string) => {
     if (caller !== "desktop") throw errors.permissionDenied("SSH 终端录制");
   };

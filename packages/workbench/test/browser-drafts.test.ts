@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { browserDraftEntries, browserDraftStorage, clearBrowserDrafts, hasPreviousBrowserDrafts, switchBrowserDraftScope } from "../src/state/browser-drafts.js";
+import {
+  browserDraftEntries,
+  browserDraftStorage,
+  clearBrowserDrafts,
+  hasPreviousBrowserDrafts,
+  switchBrowserDraftScope,
+} from "../src/state/browser-drafts.js";
 import { installBrowserDraftGuard, registerDirtyDoc } from "../src/state/flushers.js";
 
 afterEach(() => {
@@ -10,7 +16,11 @@ afterEach(() => {
 });
 
 function browser(sessionId: string, scope: string, vaultId = "vault") {
-  return { baseUrl: location.origin, vaultId, host: { kind: "browser" as const, generation: "generation", sessionId, draftScopeId: scope } };
+  return {
+    baseUrl: location.origin,
+    vaultId,
+    host: { kind: "browser" as const, generation: "generation", sessionId, draftScopeId: scope },
+  };
 }
 
 test("同一 Vault 和 Web Key 的草稿在重登后恢复，冻结中的旧编辑器不能写或删除", () => {

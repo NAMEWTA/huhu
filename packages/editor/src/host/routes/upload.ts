@@ -16,13 +16,20 @@ export type UploadProvider = (input: UploadRequest) => Promise<{ path: string; d
 const dirOf = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
 /** 上游约定：`path` 是 Vault 相对的内容路径（客户端据此算最短引用），`src` 是相对笔记所在目录的写法。 */
-export function uploadResponse(path: string, notePath: string | undefined, deduped: boolean | undefined): { src: string; path: string; deduped?: boolean } {
+export function uploadResponse(
+  path: string,
+  notePath: string | undefined,
+  deduped: boolean | undefined,
+): { src: string; path: string; deduped?: boolean } {
   const base = notePath ? dirOf(notePath) : "";
   const src = base && path.startsWith(`${base}/`) ? path.slice(base.length + 1) : path;
   return { src, path, ...(deduped ? { deduped: true } : {}) };
 }
 
-export async function handleUploadForm(upload: UploadProvider | undefined, form: FormData): Promise<{ src: string; path: string; deduped?: boolean }> {
+export async function handleUploadForm(
+  upload: UploadProvider | undefined,
+  form: FormData,
+): Promise<{ src: string; path: string; deduped?: boolean }> {
   if (!upload) throw new Error("宿主未提供上传能力");
   const file = form.get("file");
   if (!(file instanceof File)) throw new Error("缺少 file");

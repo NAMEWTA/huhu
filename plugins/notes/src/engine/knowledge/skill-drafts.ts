@@ -87,9 +87,23 @@ export function writeSkillDraft(
 export function repeatedWorkflow(proof: readonly MaintenanceEvidence[]) {
   const first = proof[0];
   const taskId = first?.workflow?.taskId;
-  if (!first || !taskId || !proof.every(({ workflow, source }) => workflow?.taskId === taskId && workflow.succeeded && sameScope(source.scope, first.source.scope))) return;
+  if (
+    !first ||
+    !taskId ||
+    !proof.every(
+      ({ workflow, source }) =>
+        workflow?.taskId === taskId && workflow.succeeded && sameScope(source.scope, first.source.scope),
+    )
+  )
+    return;
   const pair = proof.some((left) =>
-    proof.some((right) => left.workflow!.attempt !== right.workflow!.attempt && left.rootEvidenceIds.length > 0 && right.rootEvidenceIds.length > 0 && left.rootEvidenceIds.every((root) => !right.rootEvidenceIds.includes(root))),
+    proof.some(
+      (right) =>
+        left.workflow!.attempt !== right.workflow!.attempt &&
+        left.rootEvidenceIds.length > 0 &&
+        right.rootEvidenceIds.length > 0 &&
+        left.rootEvidenceIds.every((root) => !right.rootEvidenceIds.includes(root)),
+    ),
   );
   if (!pair) return;
   const roots = [...new Set(proof.flatMap(({ rootEvidenceIds }) => rootEvidenceIds))].sort();

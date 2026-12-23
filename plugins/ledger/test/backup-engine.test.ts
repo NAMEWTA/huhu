@@ -32,7 +32,12 @@ async function open(directory = root(), notes = false) {
   return engine;
 }
 const allModules = [...backupModules];
-const limits = { archiveBytes: 5 * 1024 * 1024, entryBytes: 16 * 1024 * 1024, totalBytes: 32 * 1024 * 1024, entries: 1024 };
+const limits = {
+  archiveBytes: 5 * 1024 * 1024,
+  entryBytes: 16 * 1024 * 1024,
+  totalBytes: 32 * 1024 * 1024,
+  entries: 1024,
+};
 
 async function populate(notes = false) {
   const engine = await open(undefined, notes);
@@ -49,23 +54,54 @@ async function populate(notes = false) {
   } = await accounts();
   const version = async () => ({ ...ref, expectedRevision: (await accounts()).book.revision });
   const stamp = ledgerBusinessDayRange(businessDate, "Asia/Taipei").from;
-  const { id: tagId } = await engine.call<{ id: string }>("ledger.dictionaries.save", { ...(await version()), kind: "tag", name: "旅行" });
+  const { id: tagId } = await engine.call<{ id: string }>("ledger.dictionaries.save", {
+    ...(await version()),
+    kind: "tag",
+    name: "旅行",
+  });
   const create = async (type: "expense" | "income", title: string, amountMinor: string) =>
     engine.call<LedgerRecord>("ledger.records.create", {
       ...(await version()),
       title,
       intentKey: randomUUID(),
-      record: { type, accountId: account!.id, currency: "CNY", amountMinor, occurredAt: stamp, categoryId: null, tagIds: [tagId], attachmentIds: [], payee: null, memo: null },
+      record: {
+        type,
+        accountId: account!.id,
+        currency: "CNY",
+        amountMinor,
+        occurredAt: stamp,
+        categoryId: null,
+        tagIds: [tagId],
+        attachmentIds: [],
+        payee: null,
+        memo: null,
+      },
     });
   const booked = await create("expense", "旅行车票", "12500");
   const offset = [await create("expense", "预付款", "5000"), await create("income", "预付款退回", "5000")];
-  const offsetInput = { ...(await version()), members: offset.map(({ id, revision }) => ({ recordId: id, recordRevision: revision })) };
+  const offsetInput = {
+    ...(await version()),
+    members: offset.map(({ id, revision }) => ({ recordId: id, recordRevision: revision })),
+  };
   const preview = await engine.call<OffsetPreview>("ledger.reconciliation.previewOffset", offsetInput);
   await engine.call("ledger.reconciliation.confirmOffset", { ...offsetInput, previewId: preview.previewId });
   const base64 = Buffer.from("small attachment").toString("base64");
-  const file = await engine.call<Attachment>("ledger.attachments.upload", { ...(await version()), recordId: booked.id, recordRevision: booked.revision, fileName: "ticket.txt", mediaType: "text/plain", base64 });
-  await engine.call("ledger.budgets.saveBatch", { ...(await version()), budgets: [{ definition: { name: "旅费", type: "free", tagIds: [tagId], currency: "CNY", limitMinor: "60000" } }] });
-  await engine.call("ledger.mappings.save", { ...(await version()), rules: [{ source: "csv", kind: "account", original: "银行卡", targetId: account!.id }] });
+  const file = await engine.call<Attachment>("ledger.attachments.upload", {
+    ...(await version()),
+    recordId: booked.id,
+    recordRevision: booked.revision,
+    fileName: "ticket.txt",
+    mediaType: "text/plain",
+    base64,
+  });
+  await engine.call("ledger.budgets.saveBatch", {
+    ...(await version()),
+    budgets: [{ definition: { name: "旅费", type: "free", tagIds: [tagId], currency: "CNY", limitMinor: "60000" } }],
+  });
+  await engine.call("ledger.mappings.save", {
+    ...(await version()),
+    rules: [{ source: "csv", kind: "account", original: "银行卡", targetId: account!.id }],
+  });
   const loan = await engine.call<Loan>("ledger.loans.create", {
     ...(await version()),
     definition: {
@@ -80,8 +116,23 @@ async function populate(notes = false) {
     },
   });
   const loanHistory = await engine.call<LoanHistory>("ledger.loans.previewHistory", { ...ref, loanId: loan.id });
-  const [payment] = await engine.call<LoanPayment[]>("ledger.loans.confirmHistory", { ...loanHistory.preview, selected: [1] });
-  return { engine, book, file, ref, accounts, loan, base64, businessDate, account: account!, version, payment: payment! };
+  const [payment] = await engine.call<LoanPayment[]>("ledger.loans.confirmHistory", {
+    ...loanHistory.preview,
+    selected: [1],
+  });
+  return {
+    engine,
+    book,
+    file,
+    ref,
+    accounts,
+    loan,
+    base64,
+    businessDate,
+    account: account!,
+    version,
+    payment: payment!,
+  };
 }
 
 test("L9 portable backup remaps financial relationships and preserves outcomes on another Vault", async () => {
@@ -90,7 +141,10 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
     ok: false,
     error: { code: "INVALID_INPUT", details: { issues: { missing: ["accounts"] } } },
   });
-  const archive = await source.engine.call<ExportedBackup>("ledger.backups.export", { ...source.ref, modules: allModules });
+  const archive = await source.engine.call<ExportedBackup>("ledger.backups.export", {
+    ...source.ref,
+    modules: allModules,
+  });
   const files = readBoundedZip(Buffer.from(archive.base64, "base64"), limits);
   expect(files.has("attachments/" + source.file.id)).toBe(true);
 
@@ -98,24 +152,40 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
   let target = await open(directory);
   const tampered = new Map(files);
   tampered.set("book.json", Buffer.from("{}"));
-  expect(await target.invoke("ledger.backups.preview", { base64: Buffer.from(writeBoundedZip(tampered, limits)).toString("base64") })).toMatchObject({ ok: false });
-  expect(await target.invoke("ledger.backups.preview", { base64: Buffer.from("not a ZIP").toString("base64") })).toMatchObject({ ok: false });
+  expect(
+    await target.invoke("ledger.backups.preview", {
+      base64: Buffer.from(writeBoundedZip(tampered, limits)).toString("base64"),
+    }),
+  ).toMatchObject({ ok: false });
+  expect(
+    await target.invoke("ledger.backups.preview", { base64: Buffer.from("not a ZIP").toString("base64") }),
+  ).toMatchObject({ ok: false });
   const preview = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
   expect(preview).toMatchObject({ source: "huhu", counts: { accounts: 1, records: 4, attachments: 1 }, issues: [] });
   expect((await target.call<BookList>("ledger.books.list")).books).toHaveLength(0);
   const confirm = { previewId: preview.previewId, modules: allModules, name: "新账本" };
   const run = OperationLog.prototype.run;
-  const failPublication = vi.spyOn(OperationLog.prototype, "run").mockImplementation(function (this: OperationLog, id, kind, steps, hooks) {
+  const failPublication = vi.spyOn(OperationLog.prototype, "run").mockImplementation(function (
+    this: OperationLog,
+    id,
+    kind,
+    steps,
+    hooks,
+  ) {
     return run.call(this, id, kind, steps, {
       ...hooks,
       afterPublish(index) {
         hooks?.afterPublish?.(index);
-        if (kind === "ledger-restore" && index === steps.length - 2) throw new Error("fixture: interrupt before index publication");
+        if (kind === "ledger-restore" && index === steps.length - 2)
+          throw new Error("fixture: interrupt before index publication");
       },
     });
   });
   try {
-    expect(await target.invoke("ledger.backups.confirm", confirm)).toMatchObject({ ok: false, error: { code: "WRITE_PARTIAL" } });
+    expect(await target.invoke("ledger.backups.confirm", confirm)).toMatchObject({
+      ok: false,
+      error: { code: "WRITE_PARTIAL" },
+    });
   } finally {
     failPublication.mockRestore();
   }
@@ -131,8 +201,12 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
   expect(records.rows.filter(({ offset }) => offset)).toHaveLength(2);
   const ticket = records.rows.find(({ title }) => title === "旅行车票")!;
   expect(ticket.attachments[0]?.id).not.toBe(source.file.id);
-  expect(await target.call("ledger.attachments.read", { ...targetRef, attachmentId: ticket.attachments[0]!.id })).toMatchObject({ status: "available", base64: source.base64 });
-  expect(await target.call<BudgetOverview>("ledger.budgets.list", { ...targetRef, year: source.businessDate.slice(0, 4) })).toMatchObject({
+  expect(
+    await target.call("ledger.attachments.read", { ...targetRef, attachmentId: ticket.attachments[0]!.id }),
+  ).toMatchObject({ status: "available", base64: source.base64 });
+  expect(
+    await target.call<BudgetOverview>("ledger.budgets.list", { ...targetRef, year: source.businessDate.slice(0, 4) }),
+  ).toMatchObject({
     budgets: [{ actualMinor: "12500", count: 1 }],
   });
   expect(await target.call("ledger.mappings.list", targetRef)).toMatchObject({ rules: [{ targetId: raw?.id }] });
@@ -141,7 +215,11 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
   } = await target.call<{ rows: Loan[] }>("ledger.loans.list", targetRef);
   expect(loan?.id).not.toBe(source.loan.id);
   const history = await target.call<LoanHistory>("ledger.loans.previewHistory", { ...targetRef, loanId: loan!.id });
-  expect(history.installments[0]).toMatchObject({ status: "generated", recordId: expect.any(String), paymentMinor: "1000" });
+  expect(history.installments[0]).toMatchObject({
+    status: "generated",
+    recordId: expect.any(String),
+    paymentMinor: "1000",
+  });
 
   await target.close();
   target = await open(directory);
@@ -180,16 +258,26 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
   const source = await populate(true);
   const { call } = source.engine;
   const note = await call<{ path: string; id: string }>("notes.create", { name: "凭据说明", body: "# 凭据说明" });
-  const sourceBudget = (await call<BudgetOverview>("ledger.budgets.list", { ...source.ref, year: source.businessDate.slice(0, 4) })).budgets[0]!;
+  const sourceBudget = (
+    await call<BudgetOverview>("ledger.budgets.list", { ...source.ref, year: source.businessDate.slice(0, 4) })
+  ).budgets[0]!;
   async function link(owner: Reference["owner"]) {
-    return call<Reference>("ledger.references.link", { ...(await source.version()), owner, resource: { kind: "note", path: note.path } });
+    return call<Reference>("ledger.references.link", {
+      ...(await source.version()),
+      owner,
+      resource: { kind: "note", path: note.path },
+    });
   }
   const bookLink = await link({ kind: "book" });
   const budgetLink = await link({ kind: "budget", id: sourceBudget.id });
   const recordLink = await link({ kind: "record", id: source.payment.recordId });
   const { rows } = await call<RecordsPage>("ledger.records.list", source.ref);
   const generated = rows.find(({ record }) => record.id === source.payment.recordId)!.record;
-  const kept = await call<LedgerRecord>("ledger.records.clone", { ...(await source.version()), recordId: generated.id, recordRevision: generated.revision });
+  const kept = await call<LedgerRecord>("ledger.records.clone", {
+    ...(await source.version()),
+    recordId: generated.id,
+    recordRevision: generated.revision,
+  });
   const merge = {
     ...(await source.version()),
     keepRecordId: kept.id,
@@ -198,9 +286,11 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
   const preview = await call<MergePreview>("ledger.reconciliation.previewMerge", merge);
   expect(preview.references).toMatchObject({ notes: 1, occurrences: 1, conflictingOccurrences: [] });
   await call("ledger.reconciliation.confirmMerge", { ...merge, previewId: preview.previewId });
-  expect(await call("ledger.references.list", { ...source.ref, owner: { kind: "record", id: kept.id } })).toMatchObject({
-    rows: [{ id: recordLink.id, status: "available", resource: { documentId: note.id } }],
-  });
+  expect(await call("ledger.references.list", { ...source.ref, owner: { kind: "record", id: kept.id } })).toMatchObject(
+    {
+      rows: [{ id: recordLink.id, status: "available", resource: { documentId: note.id } }],
+    },
+  );
   const history = await call<LoanHistory>("ledger.loans.previewHistory", { ...source.ref, loanId: source.loan.id });
   expect(history.installments[0]).toMatchObject({ status: "generated", recordId: kept.id });
 
@@ -208,7 +298,9 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
     source: "csv",
     fileName: "本月账单.csv",
     sourceTimeZone: "Asia/Taipei",
-    base64: Buffer.from(`日期,事项,金额,类型,账户,交易单号\n${source.businessDate} 12:00:00,文具,6.10,支出,银行,paper-1\n`).toString("base64"),
+    base64: Buffer.from(
+      `日期,事项,金额,类型,账户,交易单号\n${source.businessDate} 12:00:00,文具,6.10,支出,银行,paper-1\n`,
+    ).toString("base64"),
   };
   const imported = await call<ImportPreview>("ledger.imports.preview", { ...source.ref, ...input });
   expect(imported.counts.ready).toBe(1);
@@ -224,14 +316,25 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
   const archive = await call<ExportedBackup>("ledger.backups.export", { ...source.ref, modules: allModules });
   const restore = await call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
   expect(restore.warnings).toContainEqual(expect.stringContaining("保留财务笔记与档案关联"));
-  const restored = await call<Book>("ledger.backups.confirm", { previewId: restore.previewId, name: "带关联恢复账本", modules: allModules });
+  const restored = await call<Book>("ledger.backups.confirm", {
+    previewId: restore.previewId,
+    name: "带关联恢复账本",
+    modules: allModules,
+  });
   const restoredRef = { bookId: restored.id };
-  const restoredBudget = (await call<BudgetOverview>("ledger.budgets.list", { ...restoredRef, year: source.businessDate.slice(0, 4) })).budgets[0]!;
+  const restoredBudget = (
+    await call<BudgetOverview>("ledger.budgets.list", { ...restoredRef, year: source.businessDate.slice(0, 4) })
+  ).budgets[0]!;
   const {
     rows: [restoredLoan],
   } = await call<{ rows: Loan[] }>("ledger.loans.list", restoredRef);
-  const restoredHistory = await call<LoanHistory>("ledger.loans.previewHistory", { ...restoredRef, loanId: restoredLoan!.id });
-  expect(await call("ledger.overview.activity", restoredRef)).toMatchObject({ loans: { count: 1, installments: 1, generated: 1 } });
+  const restoredHistory = await call<LoanHistory>("ledger.loans.previewHistory", {
+    ...restoredRef,
+    loanId: restoredLoan!.id,
+  });
+  expect(await call("ledger.overview.activity", restoredRef)).toMatchObject({
+    loans: { count: 1, installments: 1, generated: 1 },
+  });
   const paymentRecordId = restoredHistory.installments[0]!.recordId;
   expect(paymentRecordId).toEqual(expect.any(String));
   expect(paymentRecordId).not.toBe(kept.id);
@@ -262,7 +365,9 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
   const targetRoot = path.join(directory, "restored-vault");
   importPackage(full, targetRoot, { regenerateId: true, validateStaging: validateLedgerPackage });
   const target = await open(targetRoot, true);
-  expect(await target.call("ledger.references.open", { ...source.ref, owner: { kind: "book" }, referenceId: bookLink.id })).toMatchObject({
+  expect(
+    await target.call("ledger.references.open", { ...source.ref, owner: { kind: "book" }, referenceId: bookLink.id }),
+  ).toMatchObject({
     status: "available",
     resource: { documentId: note.id, path: note.path },
   });

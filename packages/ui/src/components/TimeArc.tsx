@@ -22,7 +22,10 @@ function Digit({ digit, backward }: { digit: string; backward: boolean }) {
     previous.current = digit;
     if (!node?.animate || old === digit || reduced) return;
     node.dataset.previous = old;
-    const slide = node.animate([{ transform: `translateY(${backward ? "-100%" : "100%"})` }, { transform: "none" }], { duration: MOTION_TOKENS.enter, easing: "ease-out" });
+    const slide = node.animate([{ transform: `translateY(${backward ? "-100%" : "100%"})` }, { transform: "none" }], {
+      duration: MOTION_TOKENS.enter,
+      easing: "ease-out",
+    });
     return () => slide.cancel();
   }, [digit, backward, reduced]);
   return (
@@ -74,7 +77,14 @@ function Horizon({ position, start }: { position: number; start: number }) {
           <ellipse rx="102" ry="60" fill={`url(#${id}-light)`} opacity=".48" />
           <circle r="37" fill={`url(#${id}-light)`} />
           <ellipse rx="56" ry="6" fill={`url(#${id}-light)`} />
-          <circle r="15" fill="none" stroke="var(--arc-gold)" opacity=".32" strokeDasharray=".35 1.25" strokeWidth="10" />
+          <circle
+            r="15"
+            fill="none"
+            stroke="var(--arc-gold)"
+            opacity=".32"
+            strokeDasharray=".35 1.25"
+            strokeWidth="10"
+          />
           <circle r="10" fill="none" stroke="var(--glint-center)" opacity=".42" strokeWidth=".6" />
         </g>
         <circle r="6" stroke="var(--arc-gold)" fill="var(--glint-center)" />
@@ -106,7 +116,14 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
   if (minutes < start || minutes > end) setStart(startOfScale(minutes));
   const [last, setLast] = useState({ minutes, backward: false });
   if (minutes !== last.minutes) setLast({ minutes, backward: minutes < last.minutes });
-  const [Icon, period] = minutes < 360 || minutes >= 1140 ? ([Moon, "夜间"] as const) : minutes < 720 ? ([Sunrise, "上午"] as const) : minutes < 1020 ? ([Sun, "下午"] as const) : ([Sunset, "傍晚"] as const);
+  const [Icon, period] =
+    minutes < 360 || minutes >= 1140
+      ? ([Moon, "夜间"] as const)
+      : minutes < 720
+        ? ([Sunrise, "上午"] as const)
+        : minutes < 1020
+          ? ([Sun, "下午"] as const)
+          : ([Sunset, "傍晚"] as const);
   const select = (next: number) => {
     const result = clock(limit(next));
     if (result !== value) onChange(result);
@@ -148,15 +165,29 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
                   <span aria-hidden>{part.text}</span>
                 ) : (
                   <DateSegment className="hu-date-segment" segment={part} data-segment={part.type}>
-                    {({ isFocused, isPlaceholder, text }) => (isFocused || isPlaceholder ? text : [...text].map((digit, i) => <Digit key={i} digit={digit} backward={last.backward} />))}
+                    {({ isFocused, isPlaceholder, text }) =>
+                      isFocused || isPlaceholder
+                        ? text
+                        : [...text].map((digit, i) => <Digit key={i} digit={digit} backward={last.backward} />)
+                    }
                   </DateSegment>
                 )
               }
             </DateInput>
           </TimeField>
         </I18nProvider>
-        <IconButton icon={ChevronLeft} label="提前一小时" disabled={disabled || minutes < 60} onClick={() => select(minutes - 60)} />
-        <IconButton icon={ChevronRight} label="推后一小时" disabled={disabled || minutes > lastMinute - 60} onClick={() => select(minutes + 60)} />
+        <IconButton
+          icon={ChevronLeft}
+          label="提前一小时"
+          disabled={disabled || minutes < 60}
+          onClick={() => select(minutes - 60)}
+        />
+        <IconButton
+          icon={ChevronRight}
+          label="推后一小时"
+          disabled={disabled || minutes > lastMinute - 60}
+          onClick={() => select(minutes + 60)}
+        />
       </div>
       <div className="hu-arc-dial">
         <Horizon position={(minutes - start) / (end - start)} start={start} />
@@ -177,7 +208,16 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
             select(snap ? Math.round(next / 5) * 5 : next);
           }}
           onKeyDown={(event) => {
-            const keys: Record<string, number> = { ArrowLeft: minutes - 1, ArrowDown: minutes - 1, ArrowRight: minutes + 1, ArrowUp: minutes + 1, PageUp: minutes + 60, PageDown: minutes - 60, Home: 0, End: lastMinute };
+            const keys: Record<string, number> = {
+              ArrowLeft: minutes - 1,
+              ArrowDown: minutes - 1,
+              ArrowRight: minutes + 1,
+              ArrowUp: minutes + 1,
+              PageUp: minutes + 60,
+              PageDown: minutes - 60,
+              Home: 0,
+              End: lastMinute,
+            };
             const next = keys[event.key];
             if (next === undefined) return;
             event.preventDefault();
@@ -187,7 +227,13 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
       </div>
       <div className="hu-arc-shortcuts">
         {shortcuts.map(({ icon: Shortcut, title, caption, target }) => (
-          <button type="button" key={title} aria-label={`${title} ${target < 0 || target > lastMinute ? "超出当天" : clock(target)}`} disabled={disabled || target < 0 || target > lastMinute} onClick={() => select(target)}>
+          <button
+            type="button"
+            key={title}
+            aria-label={`${title} ${target < 0 || target > lastMinute ? "超出当天" : clock(target)}`}
+            disabled={disabled || target < 0 || target > lastMinute}
+            onClick={() => select(target)}
+          >
             <Shortcut aria-hidden size={14} />
             <span>
               {caption}

@@ -33,7 +33,8 @@ async function fixture(trackRecovery = false, reconcileOnRemoval = false) {
   const sessions = new FileSessions(manager);
   const recovery = new TransferRecovery(path.join(root, "recovery.json"), "fixture-vault");
   const changed = vi.fn<(id: string) => void>();
-  const makeQueue = (track: boolean) => new Transfers(sessions, manager, changed, undefined, false, track ? recovery : undefined);
+  const makeQueue = (track: boolean) =>
+    new Transfers(sessions, manager, changed, undefined, false, track ? recovery : undefined);
   const queue = makeQueue(trackRecovery);
   async function endpoint(options: FakeSshOptions = {}) {
     const server = await startFakeSsh(options);
@@ -49,10 +50,16 @@ async function fixture(trackRecovery = false, reconcileOnRemoval = false) {
     });
     await manager.connect(host.id);
     const session = sessions.open({ hostId: host.id, attached: true });
-    return { server, host, session, file: (filePath: string) => ({ kind: "remote" as const, path: filePath, fileSessionId: session.fileSessionId }) };
+    return {
+      server,
+      host,
+      session,
+      file: (filePath: string) => ({ kind: "remote" as const, path: filePath, fileSessionId: session.fileSessionId }),
+    };
   }
   const find = (id: string) => queue.list().jobs.find(({ transferId }) => transferId === id);
-  const state = (id: string, wanted: TransferJob["state"]) => vi.waitFor(() => expect(find(id)?.state).toBe(wanted), { timeout: 7000, interval: 12 });
+  const state = (id: string, wanted: TransferJob["state"]) =>
+    vi.waitFor(() => expect(find(id)?.state).toBe(wanted), { timeout: 7000, interval: 12 });
   return {
     manager,
     queue,
@@ -109,7 +116,9 @@ test("a new Engine sees one terminal outcome for an interrupted transfer and can
     expect(f.find(transferId)?.state).toBe("running");
     for (let restart = 0; restart < 2; restart++) {
       const reopened = f.reopenQueue();
-      expect(reopened.list().jobs).toEqual([expect.objectContaining({ transferId, state: "failed", message: expect.stringContaining("引擎异常退出") })]);
+      expect(reopened.list().jobs).toEqual([
+        expect.objectContaining({ transferId, state: "failed", message: expect.stringContaining("引擎异常退出") }),
+      ]);
       expect(() => reopened.retry(transferId)).toThrow("重新发起并核对目标");
       expect(() => reopened.openOrigin(transferId)).toThrow("原文件会话已关闭");
       expect(output.server.fs.files.has(target)).toBe(false);
@@ -165,8 +174,13 @@ test("remote directory downloads complete ordinary children and report unsupport
     );
     await vi.waitFor(() => expect(f.queue.findBatch(batch.batchId)?.state).toBe("partial"));
     const jobs = f.queue.list().jobs.filter(({ batchId }) => batchId === batch.batchId);
-    expect(jobs.find(({ target }) => target.path === path.join(local.path, "docs", "sub", "notes.txt"))?.state).toBe("completed");
-    expect(jobs.find(({ message }) => message?.includes("docs/notes-link"))).toMatchObject({ state: "failed", message: expect.stringContaining("未遍历链接") });
+    expect(jobs.find(({ target }) => target.path === path.join(local.path, "docs", "sub", "notes.txt"))?.state).toBe(
+      "completed",
+    );
+    expect(jobs.find(({ message }) => message?.includes("docs/notes-link"))).toMatchObject({
+      state: "failed",
+      message: expect.stringContaining("未遍历链接"),
+    });
     expect(await readFile(path.join(local.path, "docs", "sub", "notes.txt"))).toEqual(fresh);
     await expect(lstat(path.join(local.path, "docs", "notes-link"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
@@ -195,8 +209,12 @@ test.each(["changed target", "replaced connection"] as const)(
         expect(f.manager.fileOrigin(output.host.id)?.connectionId).not.toBe(output.session.connectionId);
       }
       await f.state(transferId, "failed");
-      expect(f.find(transferId)?.errorCode).toBe(scenario === "changed target" ? "VERSION_CONFLICT" : "SSH_DISCONNECTED");
-      expect(() => f.queue.retry(transferId)).toThrow(scenario === "changed target" ? "重新发起并核对目标" : "从新文件会话重新发起");
+      expect(f.find(transferId)?.errorCode).toBe(
+        scenario === "changed target" ? "VERSION_CONFLICT" : "SSH_DISCONNECTED",
+      );
+      expect(() => f.queue.retry(transferId)).toThrow(
+        scenario === "changed target" ? "重新发起并核对目标" : "从新文件会话重新发起",
+      );
       expect(output.server.fs.files.get(target)).toEqual(scenario === "changed target" ? changed : original);
       expect(temporary(output.server.fs.files)).toEqual([]);
     } finally {
@@ -217,7 +235,10 @@ test.each(["connection removal", "list refresh"] as const)(
       input.server.fs.files.set(source, fresh);
       output.server.fs.files.set(target, original);
       const { liveLimit } = f.queue.list(false);
-      const ids = Array.from({ length: liveLimit }, () => f.queue.start({ source: input.file(source), target: output.file(target) }).transferId);
+      const ids = Array.from(
+        { length: liveLimit },
+        () => f.queue.start({ source: input.file(source), target: output.file(target) }).transferId,
+      );
       const active = Reflect.get(f.queue, "active") as ReadonlySet<unknown>;
       await vi.waitFor(
         () => {
@@ -244,9 +265,19 @@ test.each(["connection removal", "list refresh"] as const)(
       expect(f.queue.list()).toEqual(afterFirstList);
       expect(counts()).toEqual(transitionCounts);
 
-      const expected = ids
-        .toReversed()
-        .map((transferId) => expect.objectContaining(transferId === cancelled ? { transferId, state: "cancelled" } : { transferId, state: "failed", errorCode: "SSH_DISCONNECTED", bytesPerSecond: 0, message: "文件会话的原连接已断开" }));
+      const expected = ids.toReversed().map((transferId) =>
+        expect.objectContaining(
+          transferId === cancelled
+            ? { transferId, state: "cancelled" }
+            : {
+                transferId,
+                state: "failed",
+                errorCode: "SSH_DISCONNECTED",
+                bytesPerSecond: 0,
+                message: "文件会话的原连接已断开",
+              },
+        ),
+      );
       expect(afterFirstList.jobs).toEqual(expected);
       const reopened = f.reopenQueue().list(false).jobs;
       expect(reopened).toHaveLength(ids.length);
@@ -277,13 +308,20 @@ test("disconnect settles queued conflicts while the active source stream is stil
     output.server.fs.files.set(target, original);
     runningId = f.queue.start({ source: input.file(source), target: output.file(activeTarget) }).transferId;
     await gate.entered.promise;
-    const queued = Array.from({ length: 2 }, () => f.queue.start({ source: input.file(source), target: output.file(target) }).transferId);
-    const queuedJobs = queued.toReversed().map((transferId) => expect.objectContaining({ transferId, state: "queued" }));
+    const queued = Array.from(
+      { length: 2 },
+      () => f.queue.start({ source: input.file(source), target: output.file(target) }).transferId,
+    );
+    const queuedJobs = queued
+      .toReversed()
+      .map((transferId) => expect.objectContaining({ transferId, state: "queued" }));
     const runningJob = expect.objectContaining({ transferId: runningId, state: "running" });
     expect(f.queue.list(false).jobs).toEqual([...queuedJobs, runningJob]);
 
     f.manager.disconnect(input.host.id);
-    const failedJobs = queued.toReversed().map((transferId) => expect.objectContaining({ transferId, state: "failed", errorCode: "SSH_DISCONNECTED" }));
+    const failedJobs = queued
+      .toReversed()
+      .map((transferId) => expect.objectContaining({ transferId, state: "failed", errorCode: "SSH_DISCONNECTED" }));
     expect(f.queue.list(false).jobs).toEqual([...failedJobs, runningJob]);
     expect(f.queue.list().jobs).toEqual([...failedJobs, runningJob]);
     await f.state(runningId, "failed");
@@ -402,7 +440,8 @@ test.each(["readable", "blocked", "changed backup"] as const)(
           return installs === 1;
         },
         waitReadFile(file) {
-          if (installs > 0 && unreadable && file === target) return Promise.reject(new Error("fixture blocks readback"));
+          if (installs > 0 && unreadable && file === target)
+            return Promise.reject(new Error("fixture blocks readback"));
         },
       });
       input.server.fs.files.set(source, fresh);
@@ -414,12 +453,18 @@ test.each(["readable", "blocked", "changed backup"] as const)(
       if (scenario === "blocked") {
         await f.state(transferId, "uncertain");
         const backupPath = temporary(output.server.fs.files).find((file) => file.endsWith(".old"));
-        expect(f.find(transferId)?.recovery).toMatchObject({ stagingPath: `/home/test/.huhu-transfer-${transferId}.part`, backupPath });
+        expect(f.find(transferId)?.recovery).toMatchObject({
+          stagingPath: `/home/test/.huhu-transfer-${transferId}.part`,
+          backupPath,
+        });
         expect(backupPath && output.server.fs.files.get(backupPath)).toEqual(original);
         expect(() => f.queue.retry(transferId)).toThrow();
         expect(f.queue.clear().removed).toBe(0);
         for (let i = 0; i < 2; i++) {
-          expect(await f.queue.recheck(transferId, signal)).toMatchObject({ state: "uncertain", recovery: { backupPath } });
+          expect(await f.queue.recheck(transferId, signal)).toMatchObject({
+            state: "uncertain",
+            recovery: { backupPath },
+          });
           expect(installs).toBe(1);
         }
         unreadable = false;

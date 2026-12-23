@@ -24,7 +24,19 @@ type Terminal = {
   status?: { state: string; app?: string };
   status_ms?: number;
 };
-type Machine = { id: string; name: string; host: string; target: string; why?: string; version: string; state: string; session: string | null; via: boolean; temporary: boolean; keeps_running_after_logout: boolean | null };
+type Machine = {
+  id: string;
+  name: string;
+  host: string;
+  target: string;
+  why?: string;
+  version: string;
+  state: string;
+  session: string | null;
+  via: boolean;
+  temporary: boolean;
+  keeps_running_after_logout: boolean | null;
+};
 const data = Buffer.from([0, 255, 42, 0x0a]);
 const methods = [
   "machine.list",
@@ -61,7 +73,13 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
   const attached: string[] = [];
-  const hello = { core: { id: "fixture-engine-core", name: "fixture-host" }, version: "0.1.22", generation: 1, methods, features: ["framed", "attach", "events"] };
+  const hello = {
+    core: { id: "fixture-engine-core", name: "fixture-host" },
+    version: "0.1.22",
+    generation: 1,
+    methods,
+    features: ["framed", "attach", "events"],
+  };
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => {
@@ -73,7 +91,8 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
     let channelOpen = false;
     let plain = Buffer.alloc(0);
     const frames = new FrameDecoder();
-    const notify = (channel: number, kind: number, payload: Buffer) => socket.write(encodeFrame({ channel, kind, payload }));
+    const notify = (channel: number, kind: number, payload: Buffer) =>
+      socket.write(encodeFrame({ channel, kind, payload }));
 
     function handle({ id, method, params }: Rpc) {
       calls.push({ id, method, params });
@@ -83,12 +102,15 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         else socket.write(Buffer.concat([payload, Buffer.from("\n")]));
       };
       const fail = (kind: string, message: string) => {
-        const payload = Buffer.from(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message, data: { kind } } }));
+        const payload = Buffer.from(
+          JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message, data: { kind } } }),
+        );
         if (framed) notify(0, FrameKind.DATA, payload);
         else socket.write(Buffer.concat([payload, Buffer.from("\n")]));
       };
       const override = respond?.({ id, method, params });
-      if (override) return "result" in override ? reply(override.result) : fail(override.error.kind, override.error.message);
+      if (override)
+        return "result" in override ? reply(override.result) : fail(override.error.kind, override.error.message);
       switch (method) {
         case "hello":
           reply({ ...hello, framed: params.framed === true });
@@ -98,8 +120,10 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           reply({ machines: [...machines.values()] });
           break;
         case "machine.add": {
-          if (params.target === "login-needed") return fail("needs_login", "SSH authentication to login-needed requires a password or verification code");
-          if (params.target === "first-key") return fail("unreachable", "cannot reach first-key: Host key verification failed.");
+          if (params.target === "login-needed")
+            return fail("needs_login", "SSH authentication to login-needed requires a password or verification code");
+          if (params.target === "first-key")
+            return fail("unreachable", "cannot reach first-key: Host key verification failed.");
           if (params.target === "offline") return fail("unreachable", "cannot reach offline: Connection timed out");
           const name = String(params.name ?? params.target);
           const machine = {
@@ -172,12 +196,17 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
         case "terminal.run": {
           const machine = [...machines.values()].find(({ id }) => id === params.on);
           if (params.on && !machine) return fail("machine_unknown", "unknown machine");
-          const address = machine ? `${machine.name}/t${3 + [...terminals.keys()].filter((key) => key.startsWith(`${machine.name}/`)).length}` : `t${terminals.size + 1}`;
+          const address = machine
+            ? `${machine.name}/t${3 + [...terminals.keys()].filter((key) => key.startsWith(`${machine.name}/`)).length}`
+            : `t${terminals.size + 1}`;
           const record = {
             address,
             pid: 4303,
             ...(typeof params.cwd === "string" && { cwd: params.cwd }),
-            ...(Array.isArray(params.argv) && { argv: params.argv[0] === "fixture-review" ? ["/bin/sh", "-c", "fixture agent"] : (params.argv as string[]) }),
+            ...(Array.isArray(params.argv) && {
+              argv:
+                params.argv[0] === "fixture-review" ? ["/bin/sh", "-c", "fixture agent"] : (params.argv as string[]),
+            }),
             created_ms: 1_796_024_000_000,
             state: "live",
             labels: params.labels as Record<string, unknown>,
@@ -217,8 +246,17 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           break;
         }
         case "terminal.list":
-          if (faults.terminalUnavailable && params.labels) return fail("unavailable", "terminal inventory is not verifiable yet");
-          reply({ terminals: [...terminals.values()].filter((terminal) => !params.labels || Object.entries(params.labels).every(([key, value]) => (terminal.labels as Record<string, unknown>)[key] === value)) });
+          if (faults.terminalUnavailable && params.labels)
+            return fail("unavailable", "terminal inventory is not verifiable yet");
+          reply({
+            terminals: [...terminals.values()].filter(
+              (terminal) =>
+                !params.labels ||
+                Object.entries(params.labels).every(
+                  ([key, value]) => (terminal.labels as Record<string, unknown>)[key] === value,
+                ),
+            ),
+          });
           break;
         case "templates.list":
           reply({ templates: fixtureHcTemplates });
@@ -248,7 +286,8 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
     socket.on("data", (chunk) => {
       if (framed) {
         for (const frame of frames.push(chunk)) {
-          if (frame.channel === 0 && frame.kind === FrameKind.DATA) handle(JSON.parse(frame.payload.toString("utf8")) as Rpc);
+          if (frame.channel === 0 && frame.kind === FrameKind.DATA)
+            handle(JSON.parse(frame.payload.toString("utf8")) as Rpc);
           if (channelOpen && frame.channel === 1 && frame.kind === FrameKind.DATA) {
             input.push(frame.payload);
             notify(1, FrameKind.DATA, frame.payload);
@@ -280,7 +319,8 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
       const notice = Buffer.from(`\x18\r\n[line to ${name} lost; reconnecting...]\r\n`);
       for (const [socket, address] of relayed) {
         if (!address.startsWith(`${name}/`)) continue;
-        for (const chunk of [notice.subarray(0, 5), notice.subarray(5)]) socket.write(encodeFrame({ channel: 1, kind: FrameKind.DATA, payload: chunk }));
+        for (const chunk of [notice.subarray(0, 5), notice.subarray(5)])
+          socket.write(encodeFrame({ channel: 1, kind: FrameKind.DATA, payload: chunk }));
       }
     },
     disconnect: () => {

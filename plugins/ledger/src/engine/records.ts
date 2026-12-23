@@ -1,16 +1,34 @@
 import { createHash, randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
-import { checkLedgerReference, errors, LedgerRecord, ledgerBusinessDate, ledgerBusinessDayRange } from "@huhu/contracts";
+import {
+  checkLedgerReference,
+  errors,
+  LedgerRecord,
+  ledgerBusinessDate,
+  ledgerBusinessDayRange,
+} from "@huhu/contracts";
 import { canonicalJson } from "@huhu/kernel";
 import type { z } from "zod";
-import type { CreateRecord, InputBatch, RecordFilters, RecordsPage, RecordsQuery, RecordView } from "../shared/entries.js";
+import type {
+  CreateRecord,
+  InputBatch,
+  RecordFilters,
+  RecordsPage,
+  RecordsQuery,
+  RecordView,
+} from "../shared/entries.js";
 import { loanPeriodId } from "../shared/loans.js";
 import { validateLedgerAccount } from "./accounts.js";
 import { attachmentPath, type BookState, type LedgerStore } from "./store.js";
 
 type Input = z.infer<typeof CreateRecord>["record"];
 type Currency = RecordsPage["totals"][number]["currency"];
-type MoneyLeg = { accountId: string; currency: Currency; amount: bigint; column: "incomeMinor" | "expenseMinor" | "transferInMinor" | "transferOutMinor" };
+type MoneyLeg = {
+  accountId: string;
+  currency: Currency;
+  amount: bigint;
+  column: "incomeMinor" | "expenseMinor" | "transferInMinor" | "transferOutMinor";
+};
 export const recordTitle = (state: BookState, row: LedgerRecord) => state.recordTitles[row.id] ?? row.payee ?? "流水";
 
 export function findRecord(state: BookState, id: string, revision?: string): LedgerRecord {
@@ -24,29 +42,55 @@ function validateDimensions(state: BookState, input: Pick<Input, "categoryId" | 
   const seen = new Set(input.tagIds);
   if (seen.size !== input.tagIds.length || seen.size > 50) throw errors.invalidInput("流水标签重复或过多");
   const refs = [
-    ...(input.categoryId ? [{ kind: "category" as const, id: input.categoryId, keep: input.categoryId === previous?.categoryId }] : []),
+    ...(input.categoryId
+      ? [{ kind: "category" as const, id: input.categoryId, keep: input.categoryId === previous?.categoryId }]
+      : []),
     ...input.tagIds.map((id) => ({ kind: "tag" as const, id, keep: previous?.tagIds.includes(id) })),
   ];
   for (const { kind, id, keep } of refs) {
     const item = state.dictionary.find((entry) => entry.kind === kind && entry.id === id);
-    if (checkLedgerReference(state.book.id, kind, item ?? null, keep ? "existing" : "new").state === "unavailable" && !keep) {
+    if (
+      checkLedgerReference(state.book.id, kind, item ?? null, keep ? "existing" : "new").state === "unavailable" &&
+      !keep
+    ) {
       throw errors.invalidInput("请选择当前账本中可用的分类和标签");
     }
   }
 }
 
 export function saveRecord(state: BookState, input: Input, title: string, previous?: LedgerRecord) {
-  if ((input.memo?.length ?? 0) > 500 || (input.payee?.length ?? 0) > 500) throw errors.invalidInput("备注和交易对方最多 500 字");
+  if ((input.memo?.length ?? 0) > 500 || (input.payee?.length ?? 0) > 500)
+    throw errors.invalidInput("备注和交易对方最多 500 字");
   validateDimensions(state, input, previous);
   if (input.type === "transfer") {
     if (input.fromAccountId === input.toAccountId) throw errors.invalidInput("转入和转出账户须不同");
-    validateLedgerAccount(state, input.fromAccountId, input.fromCurrency, previous?.type === "transfer" ? previous.fromAccountId : undefined);
-    validateLedgerAccount(state, input.toAccountId, input.toCurrency, previous?.type === "transfer" ? previous.toAccountId : undefined);
+    validateLedgerAccount(
+      state,
+      input.fromAccountId,
+      input.fromCurrency,
+      previous?.type === "transfer" ? previous.fromAccountId : undefined,
+    );
+    validateLedgerAccount(
+      state,
+      input.toAccountId,
+      input.toCurrency,
+      previous?.type === "transfer" ? previous.toAccountId : undefined,
+    );
   } else {
-    validateLedgerAccount(state, input.accountId, input.currency, previous?.type === input.type ? previous.accountId : undefined);
+    validateLedgerAccount(
+      state,
+      input.accountId,
+      input.currency,
+      previous?.type === input.type ? previous.accountId : undefined,
+    );
   }
   const attachments = new Set(input.attachmentIds);
-  if (attachments.size > 20 || attachments.size !== input.attachmentIds.length || input.attachmentIds.some((id) => !state.attachments.some((item) => item.id === id))) throw errors.invalidInput("请选择当前账本中受管的凭证");
+  if (
+    attachments.size > 20 ||
+    attachments.size !== input.attachmentIds.length ||
+    input.attachmentIds.some((id) => !state.attachments.some((item) => item.id === id))
+  )
+    throw errors.invalidInput("请选择当前账本中受管的凭证");
   const row = LedgerRecord.parse({
     ...input,
     occurredAt: new Date(input.occurredAt).toISOString(),
@@ -87,19 +131,44 @@ export function recordView(store: LedgerStore, state: BookState, record: LedgerR
       const file = statSync(store.files.abs(attachmentPath(state.book.id, entry.id)), { throwIfNoEntry: false });
       return { ...entry, missing: !file?.isFile() || file.size !== entry.size };
     });
-  return { record, title: recordTitle(state, record), businessDate: ledgerBusinessDate(record.occurredAt, state.zone), offset, legacyOffset: state.legacyOffsetRecordIds.includes(record.id), attachments };
+  return {
+    record,
+    title: recordTitle(state, record),
+    businessDate: ledgerBusinessDate(record.occurredAt, state.zone),
+    offset,
+    legacyOffset: state.legacyOffsetRecordIds.includes(record.id),
+    attachments,
+  };
 }
 
 export function legs(row: LedgerRecord): MoneyLeg[] {
   return row.type === "transfer"
     ? [
-        { accountId: row.fromAccountId, currency: row.fromCurrency, amount: BigInt(row.fromAmountMinor), column: "transferOutMinor" },
-        { accountId: row.toAccountId, currency: row.toCurrency, amount: BigInt(row.toAmountMinor), column: "transferInMinor" },
+        {
+          accountId: row.fromAccountId,
+          currency: row.fromCurrency,
+          amount: BigInt(row.fromAmountMinor),
+          column: "transferOutMinor",
+        },
+        {
+          accountId: row.toAccountId,
+          currency: row.toCurrency,
+          amount: BigInt(row.toAmountMinor),
+          column: "transferInMinor",
+        },
       ]
-    : [{ accountId: row.accountId, currency: row.currency, amount: BigInt(row.amountMinor), column: row.type === "income" ? "incomeMinor" : "expenseMinor" }];
+    : [
+        {
+          accountId: row.accountId,
+          currency: row.currency,
+          amount: BigInt(row.amountMinor),
+          column: row.type === "income" ? "incomeMinor" : "expenseMinor",
+        },
+      ];
 }
 
-const contains = (value: string | null | undefined, query: string) => value?.toLowerCase().includes(query.toLowerCase()) ?? false;
+const contains = (value: string | null | undefined, query: string) =>
+  value?.toLowerCase().includes(query.toLowerCase()) ?? false;
 
 function compareMoney(filters: RecordFilters, accountIds: ReadonlySet<string> | undefined, samples: MoneyLeg[]) {
   if (!filters.currency && filters.minMinor === undefined && filters.maxMinor === undefined) return true;
@@ -107,7 +176,10 @@ function compareMoney(filters: RecordFilters, accountIds: ReadonlySet<string> | 
   const max = filters.maxMinor === undefined ? undefined : BigInt(filters.maxMinor);
   return samples.some(
     ({ accountId, currency, amount, column }) =>
-      (!filters.currency || filters.currency === currency) && (min === undefined || amount >= min) && (max === undefined || amount <= max) && (filters.toAccountId ? column === "transferInMinor" : !accountIds || accountIds.has(accountId)),
+      (!filters.currency || filters.currency === currency) &&
+      (min === undefined || amount >= min) &&
+      (max === undefined || amount <= max) &&
+      (filters.toAccountId ? column === "transferInMinor" : !accountIds || accountIds.has(accountId)),
   );
 }
 
@@ -134,15 +206,31 @@ export function filteredRecords(state: BookState, filters: RecordFilters) {
         (filters.memo && !contains(row.memo, filters.memo))
       )
         return false;
-      if (accountIds && (row.type === "transfer" ? !accountIds.has(row.fromAccountId) && !accountIds.has(row.toAccountId) : !accountIds.has(row.accountId))) return false;
+      if (
+        accountIds &&
+        (row.type === "transfer"
+          ? !accountIds.has(row.fromAccountId) && !accountIds.has(row.toAccountId)
+          : !accountIds.has(row.accountId))
+      )
+        return false;
       if (filters.toAccountId && (row.type !== "transfer" || row.toAccountId !== filters.toAccountId)) return false;
-      if (filters.query && ![recordTitle(state, row), row.memo, row.payee, categories.get(row.categoryId ?? "")].some((value) => contains(value, filters.query!))) return false;
+      if (
+        filters.query &&
+        ![recordTitle(state, row), row.memo, row.payee, categories.get(row.categoryId ?? "")].some((value) =>
+          contains(value, filters.query!),
+        )
+      )
+        return false;
       return compareMoney(filters, accountIds, legs(row));
     })
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id));
 }
 
-export function recordsPage(store: LedgerStore, state: BookState, { filters, page, pageSize }: z.infer<typeof RecordsQuery>): RecordsPage {
+export function recordsPage(
+  store: LedgerStore,
+  state: BookState,
+  { filters, page, pageSize }: z.infer<typeof RecordsQuery>,
+): RecordsPage {
   const { book } = state;
   const offsetRows = offsets(state);
   const legacy = new Set(state.legacyOffsetRecordIds);
@@ -152,7 +240,12 @@ export function recordsPage(store: LedgerStore, state: BookState, { filters, pag
     if (offsetRows.has(row.id) || legacy.has(row.id)) continue;
     for (const { currency, amount, column } of legs(row)) {
       if (filters.currency && currency !== filters.currency) continue;
-      const sum = sums.get(currency) ?? { incomeMinor: 0n, expenseMinor: 0n, transferOutMinor: 0n, transferInMinor: 0n };
+      const sum = sums.get(currency) ?? {
+        incomeMinor: 0n,
+        expenseMinor: 0n,
+        transferOutMinor: 0n,
+        transferInMinor: 0n,
+      };
       sum[column] += amount;
       sums.set(currency, sum);
     }
@@ -168,7 +261,14 @@ export function recordsPage(store: LedgerStore, state: BookState, { filters, pag
       transferInMinor: value.transferInMinor.toString(),
     }));
   const start = (page - 1) * pageSize;
-  return { book, total: matching.length, page, pageSize, totals, rows: matching.slice(start, start + pageSize).map((row) => recordView(store, state, row, offsetRows.has(row.id))) };
+  return {
+    book,
+    total: matching.length,
+    page,
+    pageSize,
+    totals,
+    rows: matching.slice(start, start + pageSize).map((row) => recordView(store, state, row, offsetRows.has(row.id))),
+  };
 }
 
 export function viewRecord(store: LedgerStore, state: BookState, id: string) {
@@ -182,23 +282,40 @@ export function duplicateRecord(state: BookState, original: LedgerRecord) {
 
 export function previewBatch(state: BookState, input: z.infer<typeof InputBatch>) {
   const selection = input.selection.map(({ recordId, recordRevision }) => findRecord(state, recordId, recordRevision));
-  const generated = new Set([...state.recurringPeriods.filter(({ state }) => state === "generated").map(({ periodId }) => periodId), ...state.loanPayments.map(({ loanId, number }) => loanPeriodId(loanId, number))]);
+  const generated = new Set([
+    ...state.recurringPeriods.filter(({ state }) => state === "generated").map(({ periodId }) => periodId),
+    ...state.loanPayments.map(({ loanId, number }) => loanPeriodId(loanId, number)),
+  ]);
   for (const row of selection) {
     if (input.action.kind === "delete") {
       requireNoOffset(state, row);
       if (
         state.resourceReferences.some(({ owner }) => owner.kind === "record" && owner.id === row.id) ||
-        state.recordReferences.some(({ recordId, kind, targetId }) => recordId === row.id && (kind !== "occurrence" || !generated.has(targetId)))
+        state.recordReferences.some(
+          ({ recordId, kind, targetId }) => recordId === row.id && (kind !== "occurrence" || !generated.has(targetId)),
+        )
       ) {
         throw errors.invalidInput("删除前请先解除流水的笔记或期次关联");
       }
     } else {
       const { patch } = input.action;
-      validateDimensions(state, { categoryId: patch.categoryId === undefined ? row.categoryId : patch.categoryId, tagIds: patch.tagIds ?? row.tagIds }, row);
+      validateDimensions(
+        state,
+        {
+          categoryId: patch.categoryId === undefined ? row.categoryId : patch.categoryId,
+          tagIds: patch.tagIds ?? row.tagIds,
+        },
+        row,
+      );
     }
   }
   const previewId = createHash("sha256").update(canonicalJson(input)).digest("hex");
-  return { previewId, revision: input.expectedRevision, count: selection.length, attachmentCount: new Set(selection.flatMap((row) => row.attachmentIds)).size };
+  return {
+    previewId,
+    revision: input.expectedRevision,
+    count: selection.length,
+    attachmentCount: new Set(selection.flatMap((row) => row.attachmentIds)).size,
+  };
 }
 
 export function applyBatch(state: BookState, input: z.infer<typeof InputBatch>) {

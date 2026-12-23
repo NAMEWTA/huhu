@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   zone: "Asia/Taipei" as string | null,
-  terminalRows: [{ id: "run-1", state: "completed", title: "终端自动化", startedAt: "2026-12-01T04:05:00Z" as string | null }],
+  terminalRows: [
+    { id: "run-1", state: "completed", title: "终端自动化", startedAt: "2026-12-01T04:05:00Z" as string | null },
+  ],
   terminalError: null as Error | null,
   tasksError: null as Error | null,
   pending: false,
@@ -20,7 +22,15 @@ vi.mock("@huhu/workbench", async (importOriginal) => ({
       ? { data: { plans: mocks.terminalRows.map(({ id, title }) => ({ planId: id, title })) } }
       : name === "automations.plans.history"
         ? {
-            data: { occurrences: mocks.terminalRows.map(({ id, state, startedAt }) => ({ occurrenceId: id, plan: { planId: id }, state, actualAt: startedAt, timing: { trigger: "manual" } })) },
+            data: {
+              occurrences: mocks.terminalRows.map(({ id, state, startedAt }) => ({
+                occurrenceId: id,
+                plan: { planId: id },
+                state,
+                actualAt: startedAt,
+                timing: { trigger: "manual" },
+              })),
+            },
             error: mocks.terminalError,
             isPending: mocks.pending,
             refetch: mocks.retry,
@@ -34,7 +44,9 @@ vi.mock("@huhu/workbench", async (importOriginal) => ({
 
 const { RunsPanel } = await import("../src/ui/RunsPanel.js");
 const { CapabilityError } = await import("@huhu/workbench");
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 

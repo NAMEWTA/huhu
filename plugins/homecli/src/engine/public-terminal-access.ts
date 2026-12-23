@@ -20,7 +20,13 @@ export function createPublicTerminalAccess({
   function live(caller: CapabilityContext["caller"], subject: string) {
     if (signal.aborted || !caller.startsWith("web:")) return;
     const session = principal?.(caller, subject);
-    if (session?.caller === caller && session.subject === subject && session.vaultId === vaultId && !session.signal.aborted) return session;
+    if (
+      session?.caller === caller &&
+      session.subject === subject &&
+      session.vaultId === vaultId &&
+      !session.signal.aborted
+    )
+      return session;
   }
 
   function ownerOf(id: string, viewer: Parameters<PublicTerminalAccess["ownerOf"]>[1]) {
@@ -29,7 +35,11 @@ export function createPublicTerminalAccess({
     const binding = owned.get(owner.signal)?.get(id);
     if (!binding) return;
     const session = sessions.find(id);
-    if (session?.state === "running" && session.terminalId === binding.terminalId && sessionGeneration(session) === binding.generation) {
+    if (
+      session?.state === "running" &&
+      session.terminalId === binding.terminalId &&
+      sessionGeneration(session) === binding.generation
+    ) {
       return { caller: owner.caller, subject: owner.subject };
     }
   }
@@ -40,7 +50,13 @@ export function createPublicTerminalAccess({
       if (!owner) return;
       return (session) => {
         const generation = sessionGeneration(session);
-        if (!generation || session.state !== "running" || !session.terminalId || live(owner.caller, owner.subject)?.signal !== owner.signal) return;
+        if (
+          !generation ||
+          session.state !== "running" ||
+          !session.terminalId ||
+          live(owner.caller, owner.subject)?.signal !== owner.signal
+        )
+          return;
         let bindings = owned.get(owner.signal);
         if (!bindings) {
           bindings = new Map();

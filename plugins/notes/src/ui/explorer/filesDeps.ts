@@ -24,7 +24,11 @@ export interface ListedDirState {
 }
 
 /** 每份快照只扫描一次文件，再按目录汇总到祖先。点文件可见，点目录及其后代不可见。 */
-export function indexedFolderCounts(entries: readonly { path: string; type: "file" | "dir" }[], hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null = null) {
+export function indexedFolderCounts(
+  entries: readonly { path: string; type: "file" | "dir" }[],
+  hidden: readonly string[],
+  visibleFilePaths: ReadonlySet<string> | null = null,
+) {
   const direct = new Map<string, number>();
   for (const { path, type } of entries) {
     if (type === "file" && visibleFilePaths && !visibleFilePaths.has(path)) continue;
@@ -41,7 +45,12 @@ export function indexedFolderCounts(entries: readonly { path: string; type: "fil
 }
 
 /** 按需合并已读目录与未展开子树。只读内存，子目录不完整时祖先也显示下限。 */
-export function folderFileCounts(indexed: ReadonlyMap<string, number> | undefined, loaded: ReadonlyMap<string, ListedDirState>, hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null) {
+export function folderFileCounts(
+  indexed: ReadonlyMap<string, number> | undefined,
+  loaded: ReadonlyMap<string, ListedDirState>,
+  hidden: readonly string[],
+  visibleFilePaths: ReadonlySet<string> | null,
+) {
   type Count = { files: number; partial: boolean };
   const cache = new Map<string, Count>();
   const count = (dir: string): Count | undefined => {
@@ -121,8 +130,17 @@ export function createFilesDeps(o: FilesDepsOptions) {
       let cursor: string | undefined;
       let truncated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
-        const r = await o.engine.call<VaultListOutput>("vault.list", { dir, includeProtected: false, limit: LIST_PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
-        entries.push(...r.entries.filter((entry) => !entry.protected && (entry.kind !== "dir" || !entry.name.startsWith("."))).map(toFs));
+        const r = await o.engine.call<VaultListOutput>("vault.list", {
+          dir,
+          includeProtected: false,
+          limit: LIST_PAGE_LIMIT,
+          ...(cursor ? { cursor } : {}),
+        });
+        entries.push(
+          ...r.entries
+            .filter((entry) => !entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")))
+            .map(toFs),
+        );
         cursor = r.nextCursor;
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
@@ -151,12 +169,20 @@ export function createFilesDeps(o: FilesDepsOptions) {
         let cur = i.fromPath;
         try {
           if (dirOf(i.fromPath) !== dirOf(i.toPath)) {
-            const r = await o.engine.call<{ moved: Record<string, string> }>("notes.move", { path: cur, targetDir: dirOf(i.toPath) }, { write: true });
+            const r = await o.engine.call<{ moved: Record<string, string> }>(
+              "notes.move",
+              { path: cur, targetDir: dirOf(i.toPath) },
+              { write: true },
+            );
             moved = r.moved;
             cur = join(dirOf(i.toPath), baseOf(i.fromPath));
           }
           if (baseOf(cur) !== baseOf(i.toPath)) {
-            const r = await o.engine.call<{ moved: Record<string, string> }>("notes.rename", { path: cur, newName: baseOf(i.toPath) }, { write: true });
+            const r = await o.engine.call<{ moved: Record<string, string> }>(
+              "notes.rename",
+              { path: cur, newName: baseOf(i.toPath) },
+              { write: true },
+            );
             moved = composeMoves(moved, r.moved);
           }
           return { moved };
@@ -168,17 +194,27 @@ export function createFilesDeps(o: FilesDepsOptions) {
     },
     async duplicate(i: { kind: "file" | "folder" | "asset"; path: string }) {
       await ensureFlushed([i.path]);
-      const r = await o.engine.call<{ path: string; paths?: string[] }>("notes.duplicate", { path: i.path }, { write: true });
+      const r = await o.engine.call<{ path: string; paths?: string[] }>(
+        "notes.duplicate",
+        { path: i.path },
+        { write: true },
+      );
       return { path: r.path, paths: r.paths ?? [r.path] };
     },
     listTemplates: () => o.engine.call<string[]>("notes.templates.list"),
-    importTemplate: (sourcePath: string) => o.engine.call<{ path: string }>("notes.templates.import", { path: sourcePath }, { write: true }),
+    importTemplate: (sourcePath: string) =>
+      o.engine.call<{ path: string }>("notes.templates.import", { path: sourcePath }, { write: true }),
     async createPage(i: { path: string; template?: string }) {
       const name = baseOf(i.path);
-      if (/\.[A-Za-z0-9]+$/.test(name) && !/\.(md|mdx)$/i.test(name)) throw new Error("目前只能创建 Markdown 笔记（.md）");
+      if (/\.[A-Za-z0-9]+$/.test(name) && !/\.(md|mdx)$/i.test(name))
+        throw new Error("目前只能创建 Markdown 笔记（.md）");
       const folder = dirOf(i.path);
       const template = i.template ? noteTemplateInput(i.template) : {};
-      const r = await o.engine.call<{ path: string }>("notes.create", { name: name.replace(/\.(md|mdx)$/i, ""), ...(folder ? { folder } : {}), ...template }, { write: true });
+      const r = await o.engine.call<{ path: string }>(
+        "notes.create",
+        { name: name.replace(/\.(md|mdx)$/i, ""), ...(folder ? { folder } : {}), ...template },
+        { write: true },
+      );
       return { path: r.path };
     },
     async createFolder(i: { path: string }) {
@@ -186,7 +222,11 @@ export function createFilesDeps(o: FilesDepsOptions) {
       return { path: i.path };
     },
     async upload(i: { file: File; dir: string; name: string; notePath?: string }) {
-      const r = await attachFile(o.engine, { file: i.file, name: i.name, ...(i.notePath ? { notePath: i.notePath } : { dir: i.dir }) });
+      const r = await attachFile(o.engine, {
+        file: i.file,
+        name: i.name,
+        ...(i.notePath ? { notePath: i.notePath } : { dir: i.dir }),
+      });
       return { path: r.path, ...(r.deduped ? { deduped: true } : {}) };
     },
     workspace: () => ({ root: o.getRoot(), separator: "/" as const }),

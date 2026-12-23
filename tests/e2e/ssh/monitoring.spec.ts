@@ -20,7 +20,12 @@ async function call<T>(page: Page, capability: string, input: unknown) {
       const response = await fetch(`${baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
       });
       return response.json();
     },
@@ -31,8 +36,15 @@ async function call<T>(page: Page, capability: string, input: unknown) {
 }
 
 test("A11 native server tools keep the original shell and query the actual Docker socket", async () => {
-  const docker = spawnSync("/bin/sh", ["-c", CONTAINER_LIST], { timeout: 5000, encoding: "utf8", env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" } });
-  test.skip(process.platform !== "linux" || docker.status !== 0, "需要 Linux 本机 Docker CLI 和可用的默认 Docker socket");
+  const docker = spawnSync("/bin/sh", ["-c", CONTAINER_LIST], {
+    timeout: 5000,
+    encoding: "utf8",
+    env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" },
+  });
+  test.skip(
+    process.platform !== "linux" || docker.status !== 0,
+    "需要 Linux 本机 Docker CLI 和可用的默认 Docker socket",
+  );
   let queries = 0;
   const first = await startFakeSsh({
     onInteractiveExec(command, channel) {
@@ -154,7 +166,11 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
         }),
       );
     }
-    await call(page, "ssh.workspace.runs.start", { name: "工具窗口归属", layout: { kind: "tabs" }, panes: panes.map(({ hostId }) => ({ hostId })) });
+    await call(page, "ssh.workspace.runs.start", {
+      name: "工具窗口归属",
+      layout: { kind: "tabs" },
+      panes: panes.map(({ hostId }) => ({ hostId })),
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /工具窗口归属.*代次 1/ }).click();
@@ -200,7 +216,10 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
     await expect(toolsA.getByRole("listitem")).toContainText("process-a");
     await run.getByRole("tab", { name: "工具乙", exact: true }).click();
     await expect(run.getByRole("article", { name: "工具乙" })).toHaveAttribute("data-session-id", sessionB!);
-    await expect(run.getByRole("article", { name: "工具乙" }).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    await expect(run.getByRole("article", { name: "工具乙" }).getByTestId("terminal-view")).toHaveAttribute(
+      "data-state",
+      "open",
+    );
   } finally {
     await fixture.close();
     await Promise.all([a.close(), b.close()]);
@@ -254,7 +273,11 @@ test("Workbench monitors a saved panel in the background and controls the active
     await editor.getByRole("checkbox", { name: /回环 Linux 监控/ }).check();
     await editor.getByRole("button", { name: "保存面板" }).click();
     await expect(dashboard.getByText("历史 1 小时", { exact: false })).toBeVisible();
-    const sshPlans = () => call<z.infer<typeof PlanListPageSchema>>(page, "automations.plans.list", { sourcePlugin: "ssh", limit: 100 }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
+    const sshPlans = () =>
+      call<z.infer<typeof PlanListPageSchema>>(page, "automations.plans.list", {
+        sourcePlugin: "ssh",
+        limit: 100,
+      }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
     const dormant = await sshPlans();
     expect(dormant).toHaveLength(1);
     expect(dormant[0]).toMatchObject({ actionId: "ssh.monitor.sample", intent: "paused", lastOccurrence: null });
@@ -270,7 +293,12 @@ test("Workbench monitors a saved panel in the background and controls the active
     await expect.poll(() => reads).toBeGreaterThan(before);
 
     const [plan] = await sshPlans();
-    expect(plan).toMatchObject({ planId: dormant[0]!.planId, intent: "enabled", scheduleSummary: "每 2 秒", target: dormant[0]!.target });
+    expect(plan).toMatchObject({
+      planId: dormant[0]!.planId,
+      intent: "enabled",
+      scheduleSummary: "每 2 秒",
+      target: dormant[0]!.target,
+    });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const directory = page.getByTestId("plan-directory");
     if (!(await directory.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
@@ -278,7 +306,11 @@ test("Workbench monitors a saved panel in the background and controls the active
     await activePlan.getByTestId("rule-row").click();
     await expect(activePlan).toContainText("回环仪表盘");
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-    await call(page, "ssh.workspace.runs.start", { name: "分栏监控验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
+    await call(page, "ssh.workspace.runs.start", {
+      name: "分栏监控验收",
+      layout: { kind: "tabs" },
+      panes: [{ hostId }],
+    });
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /分栏监控验收.*代次 1/ }).click();
     const workspace = page.getByTestId("ssh-workspace-run");
@@ -292,11 +324,17 @@ test("Workbench monitors a saved panel in the background and controls the active
     };
     const sampled = await detail();
     await expect(sampled.getByText("CPU 0 · 50.0%", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(sampled.getByRole("listitem").filter({ hasText: /^eth0 · 接收 \d+ 字节\/秒 · 发送 \d+ 字节\/秒$/ })).toBeVisible();
+    await expect(
+      sampled.getByRole("listitem").filter({ hasText: /^eth0 · 接收 \d+ 字节\/秒 · 发送 \d+ 字节\/秒$/ }),
+    ).toBeVisible();
     await sampled.getByRole("button", { name: "关闭", exact: true }).click();
     const monitorActions = sidebar.getByRole("button", { name: "监控操作", exact: true });
     await monitorActions.click();
-    await (await controlledMenu(monitorActions)).getByRole("menuitemcheckbox", { name: "停靠在左侧", exact: true }).click();
+    await (
+      await controlledMenu(monitorActions)
+    )
+      .getByRole("menuitemcheckbox", { name: "停靠在左侧", exact: true })
+      .click();
     await expect(workspace.locator("[data-dock]")).toHaveAttribute("data-dock", "left");
     await sidebar.getByRole("tab", { name: "1 秒", exact: true }).click();
     await expect(sidebar.getByRole("tab", { name: "1 秒", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -406,11 +444,17 @@ test("A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面�
       ["监控甲", "25.0%"],
       ["监控乙", "65.0%"],
     ] as const) {
-      const desktopHost = desktopDashboard.getByTestId("ssh-monitor-host").filter({ has: page.getByRole("heading", { name, exact: true }) });
+      const desktopHost = desktopDashboard
+        .getByTestId("ssh-monitor-host")
+        .filter({ has: page.getByRole("heading", { name, exact: true }) });
       await desktopHost.getByRole("button", { name: "核对主机指纹" }).click();
       await page.getByRole("button", { name: "信任并连接" }).click();
-      const webHost = dashboard.getByTestId("ssh-monitor-host").filter({ has: web.getByRole("heading", { name, exact: true }) });
-      await expect(webHost.getByRole("definition").getByText(percent, { exact: true })).toBeVisible({ timeout: 12_000 });
+      const webHost = dashboard
+        .getByTestId("ssh-monitor-host")
+        .filter({ has: web.getByRole("heading", { name, exact: true }) });
+      await expect(webHost.getByRole("definition").getByText(percent, { exact: true })).toBeVisible({
+        timeout: 12_000,
+      });
       await webHost.getByText("样本历史", { exact: true }).click();
       await expect(webHost.getByRole("table")).toContainText(percent);
     }

@@ -28,7 +28,15 @@ interface CatalogCardProps extends Omit<DashboardCatalogProps, "open" | "definit
  * Pressing the card body (either face) flips it too; that is a pointer shortcut, and the trigger button
  * remains the keyboard path (Enter / Space), so the faces themselves need no extra focus stop.
  */
-function CatalogCard({ definition, available, instances, unavailableReason, sourceName, onAdd, onRestore }: CatalogCardProps) {
+function CatalogCard({
+  definition,
+  available,
+  instances,
+  unavailableReason,
+  sourceName,
+  onAdd,
+  onRestore,
+}: CatalogCardProps) {
   const [flipped, setFlipped] = useState(false);
   const { reduced } = useMotionPolicy();
   const titleId = useId();
@@ -43,7 +51,13 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   };
   const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
   return (
-    <article className="hu-dashboard-catalog-card" data-edge-light="" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
+    <article
+      className="hu-dashboard-catalog-card"
+      data-edge-light=""
+      aria-labelledby={titleId}
+      data-flipped={flipped || undefined}
+      data-reduced={reduced || undefined}
+    >
       <label className="hu-dashboard-flip" htmlFor={triggerId} onClick={preserveSelection}>
         <span className={`hu-dashboard-flip-inner ${controlMotion.transform}`}>
           {/* The label forwards pointer activation to the same button used by the keyboard. */}
@@ -62,7 +76,11 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
               </span>
             ) : null}
           </span>
-          <span className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back" aria-hidden={!flipped || undefined} inert={!flipped}>
+          <span
+            className="hu-card hu-dashboard-flip-face hu-dashboard-flip-back"
+            aria-hidden={!flipped || undefined}
+            inert={!flipped}
+          >
             <strong>{definition.title} · 参数</strong>
             <span>
               推荐尺寸 {definition.defaultSize.w} × {definition.defaultSize.h}
@@ -74,7 +92,13 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
       </label>
       <footer className="hu-dashboard-catalog-actions">
         <span className="hu-dashboard-flip-trigger" aria-label={`查看 ${definition.title} 的参数`} role="group">
-          <Button id={triggerId} icon={RotateCw} aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
+          <Button
+            id={triggerId}
+            icon={RotateCw}
+            aria-pressed={flipped}
+            aria-label={`查看 ${definition.title} 的参数`}
+            onClick={() => setFlipped((current) => !current)}
+          >
             参数
           </Button>
         </span>
@@ -88,7 +112,12 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
             );
           })}
         {(!available || canAdd || hidden.length === 0) && (
-          <Button aria-label={`${action} ${definition.title}`} variant="primary" disabled={!available || !canAdd} onClick={() => onAdd(definition)}>
+          <Button
+            aria-label={`${action} ${definition.title}`}
+            variant="primary"
+            disabled={!available || !canAdd}
+            onClick={() => onAdd(definition)}
+          >
             {action}
           </Button>
         )}
@@ -97,7 +126,17 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   );
 }
 
-export function DashboardCatalog({ open, definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
+export function DashboardCatalog({
+  open,
+  definitions,
+  instances,
+  allowed,
+  unavailableReason,
+  sourceName,
+  onAdd,
+  onRestore,
+  onClose,
+}: DashboardCatalogProps) {
   const grid = useRef<HTMLDivElement>(null);
   useEdgeLight(grid, open);
   const [search, setSearch] = useState("");
@@ -117,7 +156,14 @@ export function DashboardCatalog({ open, definitions, instances, allowed, unavai
   return (
     <Dialog open={open} wide compact title="添加卡片" onClose={onClose}>
       <div role="search" aria-label="卡片目录" className="hu-dashboard-catalog-filters">
-        <input className="hu-input" type="search" aria-label="搜索卡片" placeholder="搜索卡片" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input
+          className="hu-input"
+          type="search"
+          aria-label="搜索卡片"
+          placeholder="搜索卡片"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
         <Select aria-label="卡片来源" value={source} onChange={(event) => setSource(event.target.value)}>
           <option value="all">全部来源</option>
           <option value="system">工作台</option>
@@ -128,7 +174,18 @@ export function DashboardCatalog({ open, definitions, instances, allowed, unavai
       <div ref={grid} className="hu-dashboard-catalog">
         {candidates.map((definition) => {
           const type = homeWidgetType(definition.owner, definition.id);
-          return <CatalogCard key={type} definition={definition} available={allowed(type)} instances={instances} unavailableReason={unavailableReason} sourceName={sourceName} onAdd={onAdd} onRestore={onRestore} />;
+          return (
+            <CatalogCard
+              key={type}
+              definition={definition}
+              available={allowed(type)}
+              instances={instances}
+              unavailableReason={unavailableReason}
+              sourceName={sourceName}
+              onAdd={onAdd}
+              onRestore={onRestore}
+            />
+          );
         })}
       </div>
     </Dialog>

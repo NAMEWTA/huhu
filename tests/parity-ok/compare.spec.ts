@@ -14,7 +14,8 @@ const fixtures = {
   comments: "# Comment parity\n\nAnchor sentence to discuss.\n\nUnrelated paragraph.\n",
   "block-type": "# Block type parity\n\nConvert this block\n",
   footnote: "# Footnote parity\n\nFootnote content\n",
-  table: "# Table parity\n\n| Name | Value |\n| --- | --- |\n| First row | 1 |\n| Second row | 2 |\n| Third row | 3 |\n",
+  table:
+    "# Table parity\n\n| Name | Value |\n| --- | --- |\n| First row | 1 |\n| Second row | 2 |\n| Third row | 3 |\n",
   link: "# Link parity\n\n[Edit link](https://example.com/old)\n",
 };
 type Feature = keyof typeof fixtures;
@@ -116,7 +117,9 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
       const option = options.filter({ hasText: /^(Heading 2|二级标题)$/ }).first();
       if (key === "Mouse") await option.click();
       else {
-        const index = await option.evaluate((node) => [...node.closest('[role="listbox"]')!.querySelectorAll('[role="option"]')].indexOf(node));
+        const index = await option.evaluate((node) =>
+          [...node.closest('[role="listbox"]')!.querySelectorAll('[role="option"]')].indexOf(node),
+        );
         for (let i = 0; i < index; i++) await page.keyboard.press("ArrowDown");
         await page.keyboard.press(key);
       }
@@ -124,7 +127,10 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
       await page.keyboard.insertText("Chosen by " + key);
       await expect(editor.getByRole("heading", { level: 2, name: "Chosen by " + key })).toBeVisible();
       await diskContains(file, "## Chosen by " + key);
-      return { selected: "Heading 2", mark: await editor.getByRole("heading", { name: "Chosen by " + key }).evaluate((node) => node.outerHTML) };
+      return {
+        selected: "Heading 2",
+        mark: await editor.getByRole("heading", { name: "Chosen by " + key }).evaluate((node) => node.outerHTML),
+      };
     });
     await clean();
   }
@@ -134,7 +140,10 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
     await expect(menu).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    return { focused: await editor.evaluate((node) => document.activeElement === node), lastBlock: await editor.evaluate((node) => node.lastElementChild?.textContent) };
+    return {
+      focused: await editor.evaluate((node) => document.activeElement === node),
+      lastBlock: await editor.evaluate((node) => node.lastElementChild?.textContent),
+    };
   });
   await clean();
 
@@ -149,7 +158,17 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
     const menuRect = await menu.boundingBox();
     const caret = await editor.evaluate(() => window.getSelection()?.getRangeAt(0).getBoundingClientRect().toJSON());
     const viewportSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-    return { menuRect, caret, viewport: viewportSize, fits: !!menuRect && menuRect.y >= 0 && menuRect.x >= 0 && menuRect.y + menuRect.height <= viewportSize.height && menuRect.x + menuRect.width <= viewportSize.width };
+    return {
+      menuRect,
+      caret,
+      viewport: viewportSize,
+      fits:
+        !!menuRect &&
+        menuRect.y >= 0 &&
+        menuRect.x >= 0 &&
+        menuRect.y + menuRect.height <= viewportSize.height &&
+        menuRect.x + menuRect.width <= viewportSize.width,
+    };
   });
   await clean();
   const row = editor.getByText("Filler 14", { exact: true }).first();
@@ -181,7 +200,8 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
     const before = (await menu.boundingBox())!;
     const scroll = await liveRow.evaluate((node) => {
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-        if (parent.scrollHeight <= parent.clientHeight || !/auto|scroll/.test(getComputedStyle(parent).overflowY)) continue;
+        if (parent.scrollHeight <= parent.clientHeight || !/auto|scroll/.test(getComputedStyle(parent).overflowY))
+          continue;
         parent.dataset["parityScroll"] = "true";
         const old = parent.scrollTop;
         parent.scrollBy(0, 70);
@@ -209,7 +229,11 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
     await liveRow.evaluate((node, paneRight) => {
       const value = node.getBoundingClientRect();
       if (!(node instanceof HTMLElement)) throw new Error("Missing editable paragraph");
-      Object.assign(node.style, { position: "relative", left: `${paneRight - value.right - 24}px`, textAlign: "right" });
+      Object.assign(node.style, {
+        position: "relative",
+        left: `${paneRight - value.right - 24}px`,
+        textAlign: "right",
+      });
     }, paneRight);
     await liveRow.click();
     await page.keyboard.press("End");
@@ -228,7 +252,9 @@ async function slash({ editor, page, capture, file, side }: Surface): Promise<vo
 
   await capture("switch-cleans-overlay", async () => {
     await expect(menu).toBeVisible();
-    await (side === "huhu" ? treeItem(page, slashNeighbor) : page.getByRole("treeitem", { name: slashNeighbor, exact: true })).click();
+    await (
+      side === "huhu" ? treeItem(page, slashNeighbor) : page.getByRole("treeitem", { name: slashNeighbor, exact: true })
+    ).click();
     await expect(editor).toContainText("Slash switch target");
     await expect(menu).toBeHidden();
     await expect(page.locator(".ok-suggestion-preview:visible")).toHaveCount(0);
@@ -244,11 +270,17 @@ const slashNeighbor = "parity-slash-neighbor.md";
 
 async function tabs({ side, page, capture }: Surface): Promise<void> {
   const huhu = side === "huhu";
-  const left = huhu ? page.getByTestId("document-tab").filter({ hasText: "parity-tabs" }) : page.getByRole("button", { name: "parity-tabs.md", exact: true });
-  const right = huhu ? page.getByTestId("document-tab").filter({ hasText: "parity-tab-neighbor" }) : page.getByRole("button", { name: neighborName, exact: true });
+  const left = huhu
+    ? page.getByTestId("document-tab").filter({ hasText: "parity-tabs" })
+    : page.getByRole("button", { name: "parity-tabs.md", exact: true });
+  const right = huhu
+    ? page.getByTestId("document-tab").filter({ hasText: "parity-tab-neighbor" })
+    : page.getByRole("button", { name: neighborName, exact: true });
   const menu = page.getByRole("menu");
   await capture("context-menu", async () => {
-    await (huhu ? treeItem(page, neighborName) : page.getByRole("treeitem", { name: neighborName, exact: true })).click();
+    await (
+      huhu ? treeItem(page, neighborName) : page.getByRole("treeitem", { name: neighborName, exact: true })
+    ).click();
     await expect(right).toBeVisible();
     await left.click({ button: "right" });
     await expect(menu).toBeVisible();
@@ -295,7 +327,12 @@ async function footnote({ editor, page, capture, file }: Surface): Promise<void>
     await expect(definition).toContainText("Footnote content");
     await diskContains(file, /^\[\^[^\]]+\]: Footnote content/m);
     const id = await ref.getAttribute("data-footnote-id");
-    return { ref: id, definition: await definition.getAttribute("data-footnote-id"), matches: id === (await definition.getAttribute("data-footnote-id")), text: await definition.textContent() };
+    return {
+      ref: id,
+      definition: await definition.getAttribute("data-footnote-id"),
+      matches: id === (await definition.getAttribute("data-footnote-id")),
+      text: await definition.textContent(),
+    };
   });
 }
 
@@ -327,11 +364,17 @@ async function link({ editor, page, capture, file }: Surface): Promise<void> {
     await page.keyboard.press("Control+k");
     const palette = page.getByText("搜索与命令", { exact: true });
     const dialog = page.getByRole("dialog", { name: /^(Edit markdown link|编辑 markdown 链接)$/ });
-    await expect.poll(async () => (await dialog.isVisible()) || (await input.isVisible()) || (await palette.isVisible())).toBe(true);
+    await expect
+      .poll(async () => (await dialog.isVisible()) || (await input.isVisible()) || (await palette.isVisible()))
+      .toBe(true);
     const properties = await dialog.isVisible();
     const bubble = await input.isVisible();
     if (bubble) await expect(input).toBeFocused();
-    const initialUrl = properties ? await dialog.locator("input").first().inputValue() : bubble ? await input.inputValue() : null;
+    const initialUrl = properties
+      ? await dialog.locator("input").first().inputValue()
+      : bubble
+        ? await input.inputValue()
+        : null;
     return { properties, bubble, initialUrl, searchPalette: await palette.isVisible() };
   });
   await page.keyboard.press("Escape");
@@ -357,9 +400,15 @@ async function comments({ editor, page, side, capture }: Surface): Promise<void>
   const body = page.getByTestId("thread-comment-body");
   const thread = huhu ? page.getByTestId("comment-thread") : body;
   const highlight = editor.locator("[data-comment-thread]");
-  const marker = page.getByRole("button", { name: /^(Open comment|Close comment|打开批注|关闭批注|打开评论|关闭评论)$/ });
-  const resolvedToggle = huhu ? page.getByTestId("comment-doc-resolved-toggle") : page.getByRole("button", { name: /Show resolved comments|显示已解决的评论/ });
-  const deleteButton = huhu ? page.getByTestId("thread-delete") : page.getByRole("button", { name: /Delete this comment|删除这条评论/ });
+  const marker = page.getByRole("button", {
+    name: /^(Open comment|Close comment|打开批注|关闭批注|打开评论|关闭评论)$/,
+  });
+  const resolvedToggle = huhu
+    ? page.getByTestId("comment-doc-resolved-toggle")
+    : page.getByRole("button", { name: /Show resolved comments|显示已解决的评论/ });
+  const deleteButton = huhu
+    ? page.getByTestId("thread-delete")
+    : page.getByRole("button", { name: /Delete this comment|删除这条评论/ });
   await capture("create-and-highlight", async () => {
     await selectLine(editor, page, "Anchor sentence to discuss.");
     await page.getByTestId("comment-bubble-button").click();
@@ -375,7 +424,12 @@ async function comments({ editor, page, side, capture }: Surface): Promise<void>
     await marker.click();
     await expect(body).toContainText("Compare");
     await expect(marker).toHaveAccessibleName(/^(Close comment|关闭评论|关闭批注)$/);
-    return { available: true, name, activeName: await marker.getAttribute("aria-label"), thread: await body.textContent() };
+    return {
+      available: true,
+      name,
+      activeName: await marker.getAttribute("aria-label"),
+      thread: await body.textContent(),
+    };
   });
   await capture("open-thread-and-render-markdown", async () => {
     await highlight.click();
@@ -389,10 +443,16 @@ async function comments({ editor, page, side, capture }: Surface): Promise<void>
     await input.press("Enter");
     const posted = page.getByTestId("thread-reply");
     await expect(posted).toContainText("Follow-up");
-    return { available: true, text: await posted.textContent(), strong: await posted.locator("strong").allTextContents() };
+    return {
+      available: true,
+      text: await posted.textContent(),
+      strong: await posted.locator("strong").allTextContents(),
+    };
   });
   await capture("resolve", async () => {
-    const resolve = huhu ? page.getByTestId("thread-resolve") : page.getByRole("button", { name: /^(Resolve|解决|标记为已解决)$/ });
+    const resolve = huhu
+      ? page.getByTestId("thread-resolve")
+      : page.getByRole("button", { name: /^(Resolve|解决|标记为已解决)$/ });
     if (!(await resolve.count())) return { available: false };
     await resolve.press("Enter");
     await expect(thread).toHaveCount(0);
@@ -413,12 +473,16 @@ async function comments({ editor, page, side, capture }: Surface): Promise<void>
   });
   await capture("delete-confirmation", async () => {
     await deleteButton.press("Enter");
-    const confirm = huhu ? page.getByTestId("comment-delete-confirm") : page.getByRole("alertdialog").getByRole("button", { name: /Delete|Confirm|删除|确认/ });
+    const confirm = huhu
+      ? page.getByTestId("comment-delete-confirm")
+      : page.getByRole("alertdialog").getByRole("button", { name: /Delete|Confirm|删除|确认/ });
     await expect.poll(async () => (await confirm.isVisible()) || (await thread.count()) === 0).toBe(true);
     return { confirmation: await confirm.isVisible(), remainingBeforeConfirm: await thread.count() };
   });
   await capture("delete-thread", async () => {
-    const confirm = huhu ? page.getByTestId("comment-delete-confirm") : page.getByRole("alertdialog").getByRole("button", { name: /Delete|Confirm|删除|确认/ });
+    const confirm = huhu
+      ? page.getByTestId("comment-delete-confirm")
+      : page.getByRole("alertdialog").getByRole("button", { name: /Delete|Confirm|删除|确认/ });
     if (await confirm.isVisible()) await confirm.press("Enter");
     await expect(thread).toHaveCount(0);
     await expect(editor.locator("[data-comment-thread]")).toHaveCount(0);
@@ -426,9 +490,23 @@ async function comments({ editor, page, side, capture }: Surface): Promise<void>
   });
 }
 
-const actions: Record<Feature, (surface: Surface) => Promise<void>> = { tabs, slash, comments, "block-type": blockType, footnote, table, link };
+const actions: Record<Feature, (surface: Surface) => Promise<void>> = {
+  tabs,
+  slash,
+  comments,
+  "block-type": blockType,
+  footnote,
+  table,
+  link,
+};
 
-async function withEvidence(side: Side, feature: Feature, file: string, page: Page, run: (capture: Surface["capture"]) => Promise<void>) {
+async function withEvidence(
+  side: Side,
+  feature: Feature,
+  file: string,
+  page: Page,
+  run: (capture: Surface["capture"]) => Promise<void>,
+) {
   if (!output) throw new Error("Set PARITY_OK_OUTPUT to an evidence directory");
   const destination = path.resolve(output, feature);
   mkdirSync(destination, { recursive: true });
@@ -486,9 +564,13 @@ for (const feature of Object.keys(fixtures) as Feature[]) {
         const file = path.join(vault, filename);
         try {
           writeFileSync(file, fixtures[feature]);
-          if (feature === "slash") writeFileSync(path.join(path.dirname(file), slashNeighbor), "# Slash switch target\n");
+          if (feature === "slash")
+            writeFileSync(path.join(path.dirname(file), slashNeighbor), "# Slash switch target\n");
           if (feature === "tabs") writeFileSync(path.join(path.dirname(file), neighborName), "# Tab neighbor\n");
-          await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height), viewport);
+          await app.evaluate(
+            ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height),
+            viewport,
+          );
           await withEvidence(side, feature, file, page, async (capture) => {
             await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
             await page.getByRole("button", { name: "知识库", exact: true }).first().click();

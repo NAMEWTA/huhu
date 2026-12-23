@@ -1,5 +1,23 @@
-import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
+import {
+  decodeKnowledgeRef,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeReadItem,
+  type KnowledgeRef,
+} from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  DateTimeField,
+  Dialog,
+  EmptyState,
+  Field,
+  Select,
+} from "@huhu/ui";
 import { useWorkbenchTimeZone, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -39,7 +57,9 @@ function CleanupSteps({ steps }: { steps: Cleanup["cleanup"] }) {
             width: 124,
             cell: ({ state, reason }) => (
               <span title={reason}>
-                <Badge tone={state === "failed" ? "danger" : state === "cleared" ? "success" : "neutral"}>{states[state]}</Badge>
+                <Badge tone={state === "failed" ? "danger" : state === "cleared" ? "success" : "neutral"}>
+                  {states[state]}
+                </Badge>
               </span>
             ),
           },
@@ -51,7 +71,15 @@ function CleanupSteps({ steps }: { steps: Cleanup["cleanup"] }) {
 
 type SourceAction = (path: string, action: "purposes" | "delete") => void;
 
-export function ForgetMemory({ presentation, item, close, forgotten, sourceAction }: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void; sourceAction: SourceAction } & { presentation?: DialogPresentation }) {
+export function ForgetMemory({
+  presentation,
+  item,
+  close,
+  forgotten,
+  sourceAction,
+}: { item: KnowledgeReadItem; close(): void; forgotten(id: string): void; sourceAction: SourceAction } & {
+  presentation?: DialogPresentation;
+}) {
   const api = useEngine();
   const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<Preview>();
@@ -61,13 +89,19 @@ export function ForgetMemory({ presentation, item, close, forgotten, sourceActio
   const [mode, setMode] = useState<"forget" | "purposes" | "delete">("forget");
   const sourceRefs = item.sourceRefs.filter((ref) => decodeKnowledgeRef(ref).kind === "source");
   const [selected, setSelected] = useState<string>(sourceRefs[0] ?? "");
-  const source = useCapability<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref: selected }, { enabled: mode !== "forget" && !!selected });
+  const source = useCapability<KnowledgeCapabilityOutput<"knowledge.read">>(
+    "knowledge.read",
+    { ref: selected },
+    { enabled: mode !== "forget" && !!selected },
+  );
   const sourcePath = source.error ? undefined : source.data?.path;
   useEffect(() => {
     const abort = new AbortController();
-    void api.call<Preview>("memory.forget", { mode: "preview", ref: item.ref }, { write: true, signal: abort.signal }).then(setPreview, (failure) => {
-      if (!abort.signal.aborted) setError(message(failure));
-    });
+    void api
+      .call<Preview>("memory.forget", { mode: "preview", ref: item.ref }, { write: true, signal: abort.signal })
+      .then(setPreview, (failure) => {
+        if (!abort.signal.aborted) setError(message(failure));
+      });
     return () => abort.abort();
   }, [api, item.ref]);
 
@@ -76,7 +110,11 @@ export function ForgetMemory({ presentation, item, close, forgotten, sourceActio
     setBusy(true);
     setError(null);
     try {
-      const result = await api.call<KnowledgeCapabilityOutput<"memory.forget">>("memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision }, { write: true });
+      const result = await api.call<KnowledgeCapabilityOutput<"memory.forget">>(
+        "memory.forget",
+        { mode: "apply", ref: item.ref, expectedRevision: item.revision },
+        { write: true },
+      );
       if (result.mode === "apply") forgotten(result.cleanupId);
     } catch (failure) {
       setError(message(failure));
@@ -132,7 +170,13 @@ export function ForgetMemory({ presentation, item, close, forgotten, sourceActio
             ] as const
           ).map(([value, label, hint]) => (
             <label key={value} className="notes-kn-choice" data-selected={mode === value || undefined}>
-              <input type="radio" name={modeName} checked={mode === value} disabled={busy || (value !== "forget" && !sourceRefs.length)} onChange={() => setMode(value)} />
+              <input
+                type="radio"
+                name={modeName}
+                checked={mode === value}
+                disabled={busy || (value !== "forget" && !sourceRefs.length)}
+                onChange={() => setMode(value)}
+              />
               <span>
                 <strong>{label}</strong>
                 <span className="notes-kn-meta">{hint}</span>
@@ -169,7 +213,15 @@ export function ForgetMemory({ presentation, item, close, forgotten, sourceActio
                 </Select>
               </Field>
             )}
-            {source.error ? <Banner>{message(source.error)}</Banner> : source.isLoading ? <p role="status">核对来源文件…</p> : sourcePath ? <p>{sourcePath}</p> : <p>此引用没有可操作的原文件。</p>}
+            {source.error ? (
+              <Banner>{message(source.error)}</Banner>
+            ) : source.isLoading ? (
+              <p role="status">核对来源文件…</p>
+            ) : sourcePath ? (
+              <p>{sourcePath}</p>
+            ) : (
+              <p>此引用没有可操作的原文件。</p>
+            )}
           </>
         )}
       </div>
@@ -177,7 +229,13 @@ export function ForgetMemory({ presentation, item, close, forgotten, sourceActio
   );
 }
 
-export function ForgottenMemory({ selected, select }: { selected: string | undefined; select(id: string | undefined): void }) {
+export function ForgottenMemory({
+  selected,
+  select,
+}: {
+  selected: string | undefined;
+  select(id: string | undefined): void;
+}) {
   const api = useEngine();
   const cache = useQueryClient();
   const list = useCapability<Cleanup[]>("memory.cleanup.list");
@@ -185,7 +243,11 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
   const current = list.data?.find(({ cleanupId }) => cleanupId === selected) ?? list.data?.at(-1);
   const refresh = () => cache.invalidateQueries({ queryKey: [api.vaultId, "memory.cleanup.list"] });
   useEngineEvents((event) => {
-    if (event.type === "knowledge.policyChanged" || (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-cleanup")) void refresh();
+    if (
+      event.type === "knowledge.policyChanged" ||
+      (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-cleanup")
+    )
+      void refresh();
   });
   if (list.error) return <p role="alert">{message(list.error)}</p>;
   return (
@@ -211,7 +273,9 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
             <Button
               onClick={() => {
                 setFailure(undefined);
-                void api.call("memory.cleanup.retry", { cleanupId: current.cleanupId }, { write: true }).then(refresh, (reason) => setFailure(message(reason)));
+                void api
+                  .call("memory.cleanup.retry", { cleanupId: current.cleanupId }, { write: true })
+                  .then(refresh, (reason) => setFailure(message(reason)));
               }}
             >
               重试清理
@@ -235,13 +299,21 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
   const now = new Date().toISOString();
   const at = Date.parse(effective ?? known ?? now);
   const knownAt = Date.parse(known ?? now);
-  const bounds = rows.flatMap((row) => [row.validFrom, row.validTo].filter((value): value is string => !!value).map(Date.parse));
+  const bounds = rows.flatMap((row) =>
+    [row.validFrom, row.validTo].filter((value): value is string => !!value).map(Date.parse),
+  );
   const day = 24 * 60 * 60 * 1000;
   const first = Math.min(at, ...bounds) - day;
   const last = Math.max(at, ...bounds) + day;
   const offset = (value: number) => ((value - first) * 100) / (last - first);
   const answer = [...rows]
-    .filter((row) => (!row.validFrom || Date.parse(row.validFrom) <= at) && (!row.validTo || at < Date.parse(row.validTo)) && Date.parse(row.recordedAt) <= knownAt && (!row.supersededAt || knownAt < Date.parse(row.supersededAt)))
+    .filter(
+      (row) =>
+        (!row.validFrom || Date.parse(row.validFrom) <= at) &&
+        (!row.validTo || at < Date.parse(row.validTo)) &&
+        Date.parse(row.recordedAt) <= knownAt &&
+        (!row.supersededAt || knownAt < Date.parse(row.supersededAt)),
+    )
     .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt))[0];
   return (
     <div className="notes-kn-stack">
@@ -249,7 +321,11 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
         <TimeQueryField label="当时有效" value={effective} set={setEffective} />
         <TimeQueryField label="记录时间" value={known} set={setKnown} />
       </div>
-      {(effective || known) && <Banner tone="blue">{answer ? "匹配修订 " + decodeKnowledgeRef(answer.ref).revision : "此时点没有匹配的修订。"}</Banner>}
+      {(effective || known) && (
+        <Banner tone="blue">
+          {answer ? "匹配修订 " + decodeKnowledgeRef(answer.ref).revision : "此时点没有匹配的修订。"}
+        </Banner>
+      )}
       {rows.map((row) => {
         const start = offset(row.validFrom ? Date.parse(row.validFrom) : first);
         const end = offset(row.validTo ? Date.parse(row.validTo) : last);
@@ -262,7 +338,8 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
               <span style={{ marginInlineStart: start + "%", inlineSize: Math.max(1, end - start) + "%" }} />
             </div>
             <p className="notes-kn-meta">
-              有效 {row.validFrom ? formatVaultInstant(row.validFrom, zone) : "未指定"} 至 {row.validTo ? formatVaultInstant(row.validTo, zone) : "未设结束"}
+              有效 {row.validFrom ? formatVaultInstant(row.validFrom, zone) : "未指定"} 至{" "}
+              {row.validTo ? formatVaultInstant(row.validTo, zone) : "未设结束"}
             </p>
             {row.supersededAt && <p className="notes-kn-meta">被替代于 {formatVaultInstant(row.supersededAt, zone)}</p>}
           </section>
@@ -272,7 +349,15 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
   );
 }
 
-export function TimeQueryField({ label, value, set }: { label: string; value: string | null; set(value: string | null): void }) {
+export function TimeQueryField({
+  label,
+  value,
+  set,
+}: {
+  label: string;
+  value: string | null;
+  set(value: string | null): void;
+}) {
   const { zone } = useWorkbenchTimeZone();
   return (
     <DateTimeField
@@ -290,7 +375,11 @@ export function TimeQueryField({ label, value, set }: { label: string; value: st
 export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
   const api = useEngine();
   const cache = useQueryClient();
-  const status = useCapability<KnowledgeCapabilityOutput<"knowledge.restore.status">>("knowledge.restore.status", {}, { enabled: writable });
+  const status = useCapability<KnowledgeCapabilityOutput<"knowledge.restore.status">>(
+    "knowledge.restore.status",
+    {},
+    { enabled: writable },
+  );
   const cancel = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -300,7 +389,11 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     setError(null);
     setBusy(true);
     try {
-      await api.call("knowledge.restore.approve", { expectedDeletionEpoch: status.data!.deletionEpoch }, { write: true });
+      await api.call(
+        "knowledge.restore.approve",
+        { expectedDeletionEpoch: status.data!.deletionEpoch },
+        { write: true },
+      );
       await cache.invalidateQueries({ queryKey: [api.vaultId] });
       setConfirm(false);
     } catch (failure) {

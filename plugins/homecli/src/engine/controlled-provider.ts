@@ -10,14 +10,24 @@ import type { LaunchInput } from "./sessions.js";
 
 export type TaskMcpDispatch = { key: DispatchLookup; authorization: TaskMcpAuthorization };
 export type ControlledPlan = Record<string, unknown> & { resume?: { dispatchId: string } };
-export type ControlledIdentity = { vaultId: string; machineId: string; sessionId: string; coreId: string; attempt: string };
+export type ControlledIdentity = {
+  vaultId: string;
+  machineId: string;
+  sessionId: string;
+  coreId: string;
+  attempt: string;
+};
 export type BoundSession = { id: string; coreId: string; attempt: string; address: string; pid: number };
 export type PendingReport = { receipt: ExecutionReceipt; acknowledge(ack: ExecutionReceiptAck): void };
 export type ControlledInput = Pick<LaunchInput, "model" | "effort" | "fast" | "history" | "resumeDispatchId">;
 export type WriteApproval = { root: string; rootIdentity: string; files: { path: string; stamp: string }[] };
 export type ControlledCapabilities = { nativeChoiceBridge: boolean; binarySha256?: string };
 type Exchange<S> = { exchange(action: "inspect" | "submit"): Promise<S>; close(): void };
-type Evidence = { proof: ProviderAcceptance; finished: boolean; terminalStatus?: "completed" | "failed" | "interrupted" | undefined };
+type Evidence = {
+  proof: ProviderAcceptance;
+  finished: boolean;
+  terminalStatus?: "completed" | "failed" | "interrupted" | undefined;
+};
 
 /** 驱动只建立通道。Sessions 在核实代际、租约并持久化意图后才调用通道的 submit / exchange。 */
 export interface ControlledProviderDriver {
@@ -29,14 +39,28 @@ export interface ControlledProviderDriver {
   prepare(input: ControlledInput, approval?: WriteApproval): Promise<ControlledPlan>;
   start(plan: ControlledPlan, identity: ControlledIdentity, taskMcp?: TaskMcpDispatch): string[];
   startupFailure?(vaultId: string, machineId: string, session: BoundSession): string | null;
-  thread(vaultId: string, machineId: string, session: BoundSession): { threadId: string; canContinue: boolean; history?: { historyId: string; revision: string } | undefined } | null;
-  submit(execution: ExecutionBinding, session: BoundSession, signal: AbortSignal): Promise<{ submit(input: string, resultMode?: "allow_no_update"): void; close(): void } | null>;
+  thread(
+    vaultId: string,
+    machineId: string,
+    session: BoundSession,
+  ): { threadId: string; canContinue: boolean; history?: { historyId: string; revision: string } | undefined } | null;
+  submit(
+    execution: ExecutionBinding,
+    session: BoundSession,
+    signal: AbortSignal,
+  ): Promise<{ submit(input: string, resultMode?: "allow_no_update"): void; close(): void } | null>;
   answer(input: NativeAnswer, session: BoundSession, signal: AbortSignal): Promise<Exchange<NativeAnswerStatus> | null>;
   answerAccepted(input: NativeAnswer, session: BoundSession): boolean;
   stop(input: NativeStop, session: BoundSession, signal: AbortSignal): Promise<Exchange<NativeStopStatus> | null>;
   stopWritten(input: NativeStop, session: BoundSession, turnId: string): boolean;
   reconcile(execution: ExecutionBinding, session: BoundSession): Evidence | null;
-  readPendingReports(execution: ExecutionBinding, session: BoundSession, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): Iterable<PendingReport>;
+  readPendingReports(
+    execution: ExecutionBinding,
+    session: BoundSession,
+    inputSha256: string,
+    resultMode: "allow_no_update" | undefined,
+    stopIntent: () => string | null,
+  ): Iterable<PendingReport>;
   assertConfiguration?(execution: ExecutionBinding, session: BoundSession): void;
   assertResumeConfiguration?(execution: ExecutionBinding, session: BoundSession): void;
   resumeWriterBusy?(vaultId: string, machineId: string, session: BoundSession): boolean;
@@ -46,7 +70,8 @@ export function registerControlledProviders(drivers: Iterable<ControlledProvider
   const registry = new Map<AgentId, ControlledProviderDriver>();
   const ids = new Set<string>();
   for (const driver of drivers) {
-    if (registry.has(driver.provider) || !driver.adapterId.trim() || ids.has(driver.adapterId)) throw new Error("受控驱动身份无效或重复");
+    if (registry.has(driver.provider) || !driver.adapterId.trim() || ids.has(driver.adapterId))
+      throw new Error("受控驱动身份无效或重复");
     registry.set(driver.provider, driver);
     ids.add(driver.adapterId);
   }

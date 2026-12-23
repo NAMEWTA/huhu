@@ -17,9 +17,19 @@ test("S2c：任务评论 30 条的紧凑阅读实例成本", async () => {
   const { page, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title: "成本测量", type: "human", body: "正文 **粗体**", due: null, tags: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", {
+      title: "成本测量",
+      type: "human",
+      body: "正文 **粗体**",
+      due: null,
+      tags: [],
+    });
     const N = 30;
-    for (let i = 0; i < N; i++) await call(page, "tasks.comments.add", { taskId: id, body: `第 ${i + 1} 条评论，含 **粗体**、\`代码\` 与列表：\n\n- 甲\n- 乙` });
+    for (let i = 0; i < N; i++)
+      await call(page, "tasks.comments.add", {
+        taskId: id,
+        body: `第 ${i + 1} 条评论，含 **粗体**、\`代码\` 与列表：\n\n- 甲\n- 乙`,
+      });
 
     const cdp = await page.context().newCDPSession(page);
     const comments = page.getByTestId("task-comment");
@@ -41,7 +51,13 @@ test("S2c：任务评论 30 条的紧凑阅读实例成本", async () => {
     const after = await heapUsage(cdp);
     const instances = await instancesOnScreen.count();
     const perInstanceKB = Math.round((after - before) / N / 1024); // 30 个紧凑阅读实例
-    const result = { comments: N, proseMirrorInstances: instances, renderAllMs: renderMs, heapDeltaMB: Math.round((after - before) / 1024 / 1024), perInstanceKB };
+    const result = {
+      comments: N,
+      proseMirrorInstances: instances,
+      renderAllMs: renderMs,
+      heapDeltaMB: Math.round((after - before) / 1024 / 1024),
+      perInstanceKB,
+    };
     mkdirSync("test-results", { recursive: true });
     writeFileSync(path.join("test-results", "compact-cost.json"), JSON.stringify(result, null, 2));
     console.log("COMPACT-COST " + JSON.stringify(result));
@@ -51,7 +67,12 @@ test("S2c：任务评论 30 条的紧凑阅读实例成本", async () => {
   }
 });
 
-const editableScenarios: { name: string; plugins?: Record<string, boolean>; navigate(page: Page): Promise<Locator>; editor: string }[] = [
+const editableScenarios: {
+  name: string;
+  plugins?: Record<string, boolean>;
+  navigate(page: Page): Promise<Locator>;
+  editor: string;
+}[] = [
   {
     name: "任务描述",
     async navigate(page) {
@@ -74,7 +95,10 @@ for (const { name, navigate, editor, plugins } of editableScenarios) {
       const beforeBytes = await heapUsage(cdp);
       await opener.evaluate((button) => {
         Object.assign(window, { compactMountStarted: 0 });
-        button.addEventListener("click", () => Object.assign(window, { compactMountStarted: performance.now() }), { once: true, capture: true });
+        button.addEventListener("click", () => Object.assign(window, { compactMountStarted: performance.now() }), {
+          once: true,
+          capture: true,
+        });
       });
       await opener.click();
       const ready = await page.waitForFunction(
@@ -89,7 +113,15 @@ for (const { name, navigate, editor, plugins } of editableScenarios) {
       const initializationMs = (await ready.jsonValue()).milliseconds;
       await ready.dispose();
       const afterBytes = await heapUsage(cdp);
-      const result = { name, instances: await page.locator(editor).count(), initializationMs, beforeBytes, afterBytes, rendererHeapDeltaBytes: afterBytes - beforeBytes, machine: await journeyMachine(app) };
+      const result = {
+        name,
+        instances: await page.locator(editor).count(),
+        initializationMs,
+        beforeBytes,
+        afterBytes,
+        rendererHeapDeltaBytes: afterBytes - beforeBytes,
+        machine: await journeyMachine(app),
+      };
       const report = test.info().outputPath("compact-editable-cost.json");
       writeFileSync(report, JSON.stringify(result, null, 2));
       await test.info().attach("compact-editable-cost.json", { path: report, contentType: "application/json" });

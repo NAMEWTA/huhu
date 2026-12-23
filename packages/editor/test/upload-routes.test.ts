@@ -4,7 +4,10 @@ import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, type FilesRouteDeps } from "../src/host/routes/files";
 import { uploadResponse, uploadRoutes, type UploadRequest } from "../src/host/routes/upload";
 
-const form = (fields: Record<string, string>, file = new File([new Uint8Array([1, 2, 3])], "图.png", { type: "image/png" })) => {
+const form = (
+  fields: Record<string, string>,
+  file = new File([new Uint8Array([1, 2, 3])], "图.png", { type: "image/png" }),
+) => {
   const f = new FormData();
   f.append("file", file);
   for (const [k, v] of Object.entries(fields)) f.append(k, v);
@@ -13,10 +16,19 @@ const form = (fields: Record<string, string>, file = new File([new Uint8Array([1
 
 describe("uploadResponse：上游 UploadAssetSuccess 形状", () => {
   test("src 相对笔记所在目录，path 是 Vault 相对路径", () => {
-    expect(uploadResponse("docs/attachments/a.png", "docs/说明.md", false)).toEqual({ src: "attachments/a.png", path: "docs/attachments/a.png" });
-    expect(uploadResponse("attachments/a.png", "n.md", true)).toEqual({ src: "attachments/a.png", path: "attachments/a.png", deduped: true });
+    expect(uploadResponse("docs/attachments/a.png", "docs/说明.md", false)).toEqual({
+      src: "attachments/a.png",
+      path: "docs/attachments/a.png",
+    });
+    expect(uploadResponse("attachments/a.png", "n.md", true)).toEqual({
+      src: "attachments/a.png",
+      path: "attachments/a.png",
+      deduped: true,
+    });
     expect(uploadResponse("资料/a.pdf", undefined, false)).toEqual({ src: "资料/a.pdf", path: "资料/a.pdf" });
-    expect(UploadAssetSuccessSchema.safeParse(uploadResponse("docs/attachments/a.png", "docs/说明.md", true)).success).toBe(true);
+    expect(
+      UploadAssetSuccessSchema.safeParse(uploadResponse("docs/attachments/a.png", "docs/说明.md", true)).success,
+    ).toBe(true);
   });
 });
 
@@ -68,15 +80,26 @@ describe("POST /api/upload（hostFetch）", () => {
   });
   test("文件树拖入（上游 placement=parent-dir）：parentDocName 的目录部分就是目标目录", async () => {
     const seen: UploadRequest[] = [];
-    const deps = { upload: async (r: UploadRequest) => (seen.push(r), { path: r.dir ? `${r.dir}/${r.name}` : r.name }) } as unknown as FilesRouteDeps;
+    const deps = {
+      upload: async (r: UploadRequest) => (seen.push(r), { path: r.dir ? `${r.dir}/${r.name}` : r.name }),
+    } as unknown as FilesRouteDeps;
     const off = registerHostRoutes(filesRoutes(deps));
     try {
-      const res = await hostFetch("/api/upload", { method: "POST", body: form({ parentDocName: "资料/子/报告.pdf", placement: "parent-dir" }, new File([new Uint8Array([9])], "报告.pdf")) });
+      const res = await hostFetch("/api/upload", {
+        method: "POST",
+        body: form(
+          { parentDocName: "资料/子/报告.pdf", placement: "parent-dir" },
+          new File([new Uint8Array([9])], "报告.pdf"),
+        ),
+      });
       expect(await res.json()).toEqual({ src: "资料/子/报告.pdf", path: "资料/子/报告.pdf" });
       expect(seen[0]).toMatchObject({ dir: "资料/子", name: "报告.pdf" });
       expect(seen[0]?.notePath).toBeUndefined();
       // 拖到根目录：parentDocName 没有目录部分
-      const root = await hostFetch("/api/upload", { method: "POST", body: form({ parentDocName: "报告.pdf", placement: "parent-dir" }, new File([new Uint8Array([9])], "报告.pdf")) });
+      const root = await hostFetch("/api/upload", {
+        method: "POST",
+        body: form({ parentDocName: "报告.pdf", placement: "parent-dir" }, new File([new Uint8Array([9])], "报告.pdf")),
+      });
       expect(seen[1]).toMatchObject({ dir: "", name: "报告.pdf" });
       expect(((await root.json()) as { path: string }).path).toBe("报告.pdf");
     } finally {
@@ -85,10 +108,15 @@ describe("POST /api/upload（hostFetch）", () => {
   });
   test("文件树上传：dir 原样交给宿主，响应 src = path", async () => {
     const seen: UploadRequest[] = [];
-    const deps = { upload: async (r: UploadRequest) => (seen.push(r), { path: `${r.dir}/${r.name}`, deduped: true }) } as unknown as FilesRouteDeps;
+    const deps = {
+      upload: async (r: UploadRequest) => (seen.push(r), { path: `${r.dir}/${r.name}`, deduped: true }),
+    } as unknown as FilesRouteDeps;
     const off = registerHostRoutes(filesRoutes(deps));
     try {
-      const res = await hostFetch("/api/upload", { method: "POST", body: form({ dir: "资料" }, new File([new Uint8Array([9])], "报告.pdf")) });
+      const res = await hostFetch("/api/upload", {
+        method: "POST",
+        body: form({ dir: "资料" }, new File([new Uint8Array([9])], "报告.pdf")),
+      });
       expect(await res.json()).toEqual({ src: "资料/报告.pdf", path: "资料/报告.pdf", deduped: true });
       expect(seen[0]).toMatchObject({ dir: "资料", name: "报告.pdf" });
       expect(seen[0]?.notePath).toBeUndefined();

@@ -1,4 +1,11 @@
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationOptions,
+} from "@tanstack/react-query";
 import type { HuhuEvent } from "@huhu/contracts";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { EngineClient, EventStream, type EngineEndpoint } from "./client.js";
@@ -47,7 +54,10 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
     }),
     [listeners],
   );
-  const qc = useMemo(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } }), [endpoint.vaultId]);
+  const qc = useMemo(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } }),
+    [endpoint.vaultId],
+  );
   useEffect(() => {
     // 引擎重启后端点（令牌/端口）变化：新事件流没有旧序号，无法补发，必须让全部缓存失效
     void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === endpoint.vaultId });
@@ -67,8 +77,19 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
       },
       onResync: () => {
         if (endpoint.host.kind === "browser") {
-          qc.removeQueries({ predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability) });
-          const event = { id: "knowledge-resync", vaultId, at: new Date().toISOString(), type: "knowledge.policyChanged", payload: {} } as const;
+          qc.removeQueries({
+            predicate: ({ queryKey: [id, capability] }) =>
+              id === vaultId &&
+              typeof capability === "string" &&
+              /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability),
+          });
+          const event = {
+            id: "knowledge-resync",
+            vaultId,
+            at: new Date().toISOString(),
+            type: "knowledge.policyChanged",
+            payload: {},
+          } as const;
           for (const l of listeners) l(event);
         }
         if (refreshes) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
@@ -101,12 +122,19 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
 
 export function useCapability<T>(capability: string, input: unknown = {}, options: { enabled?: boolean } = {}) {
   const client = useEngine();
-  return useQuery({ queryKey: queryKey(client.vaultId, capability, input), queryFn: ({ signal }) => client.call<T>(capability, input, { signal }), ...options });
+  return useQuery({
+    queryKey: queryKey(client.vaultId, capability, input),
+    queryFn: ({ signal }) => client.call<T>(capability, input, { signal }),
+    ...options,
+  });
 }
 
 export function useDiscoveredCapabilities() {
   const engine = useEngine();
-  return useQuery({ queryKey: queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }), queryFn: ({ signal }) => engine.capabilities(signal) });
+  return useQuery({
+    queryKey: queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
+    queryFn: ({ signal }) => engine.capabilities(signal),
+  });
 }
 
 export function useHasCapability(name: string): boolean {
@@ -114,7 +142,10 @@ export function useHasCapability(name: string): boolean {
   return !isError && data?.some((entry) => entry.name === name) === true;
 }
 
-export function useCapabilityMutation<T, V>(capability: (v: V) => { name: string; input: unknown }, opts: Omit<UseMutationOptions<T, Error, V>, "mutationFn"> = {}) {
+export function useCapabilityMutation<T, V>(
+  capability: (v: V) => { name: string; input: unknown },
+  opts: Omit<UseMutationOptions<T, Error, V>, "mutationFn"> = {},
+) {
   const client = useEngine();
   return useMutation<T, Error, V>({
     ...opts,

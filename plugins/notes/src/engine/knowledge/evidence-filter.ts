@@ -11,7 +11,12 @@ export function inspectEvidence(text: string, role: "user" | "assistant" | "tool
   if (enforceLimit && Buffer.byteLength(text) > maxEvidenceBytes) return { text: "", reason: "oversized" as const };
   const normalized = text.normalize("NFKC");
   for (const candidate of new Set([text, normalized])) {
-    if (/[\p{Cf}\p{Cs}]|[^\P{Cc}\t\n\r]/u.test(candidate) || /<\s*\/?\s*(?:system(?:[-_]reminder)?|assistant|developer|tool|user)(?=[\s/>])|<\|(?:im_start|im_end|system|assistant|developer|tool|user)\|>/iu.test(candidate))
+    if (
+      /[\p{Cf}\p{Cs}]|[^\P{Cc}\t\n\r]/u.test(candidate) ||
+      /<\s*\/?\s*(?:system(?:[-_]reminder)?|assistant|developer|tool|user)(?=[\s/>])|<\|(?:im_start|im_end|system|assistant|developer|tool|user)\|>/iu.test(
+        candidate,
+      )
+    )
       return { text: "", reason: "quarantined-instruction" as const };
     if (recalled.test(candidate)) return { text: "", reason: "recall-echo" as const };
     if (hostile.test(candidate)) return { text: "", reason: "quarantined-instruction" as const };
@@ -23,7 +28,11 @@ export function inspectEvidence(text: string, role: "user" | "assistant" | "tool
   const safe = clean !== normalized && remaining !== clean ? clean : original;
   return {
     text: role === "tool" ? safe.slice(0, maxToolChars) : safe,
-    reason: redacted ? ("redacted" as const) : role === "tool" && safe.length > maxToolChars ? ("truncated" as const) : undefined,
+    reason: redacted
+      ? ("redacted" as const)
+      : role === "tool" && safe.length > maxToolChars
+        ? ("truncated" as const)
+        : undefined,
   };
 }
 

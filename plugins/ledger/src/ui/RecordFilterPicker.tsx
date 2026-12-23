@@ -21,18 +21,43 @@ export function RecordFilterPicker<T extends string>({ label, options, value, on
 
   return (
     <div className="ledger-filter-picker">
-      <Button ref={setTrigger} icon={ChevronDown} aria-label={title} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} disabled={!options.length} onClick={() => setOpen((wasOpen) => !wasOpen)}>
+      <Button
+        ref={setTrigger}
+        icon={ChevronDown}
+        aria-label={title}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        disabled={!options.length}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+      >
         {label}
         {value.length > 0 && <span className="ledger-filter-count">{value.length}</span>}
       </Button>
-      <AnchoredPopover id={panelId} anchor={trigger} open={open} onOpenChange={setOpen} returnFocus={trigger} variant="filter" role="dialog" aria-label={title}>
+      <AnchoredPopover
+        id={panelId}
+        anchor={trigger}
+        open={open}
+        onOpenChange={setOpen}
+        returnFocus={trigger}
+        variant="filter"
+        role="dialog"
+        aria-label={title}
+      >
         <fieldset className="ledger-filter-options">
           <legend>{label}</legend>
           {options.map((option) => {
             const id = `${idPrefix}-${option.id}`;
             return (
               <label className="ledger-filter-choice" key={option.id} htmlFor={id}>
-                <input id={id} type="checkbox" checked={selected.has(option.id)} onChange={(event) => onChange(event.currentTarget.checked ? [...value, option.id] : without(option.id))} />
+                <input
+                  id={id}
+                  type="checkbox"
+                  checked={selected.has(option.id)}
+                  onChange={(event) =>
+                    onChange(event.currentTarget.checked ? [...value, option.id] : without(option.id))
+                  }
+                />
                 {option.label}
               </label>
             );

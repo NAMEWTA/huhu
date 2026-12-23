@@ -25,6 +25,7 @@ import { installDesktopBridge } from "../host/desktop-bridge";
 import { DocumentProvider, type DocumentHostCallbacks } from "../host/document-context";
 import { createHostFetch, type HostRoutes } from "../host/host-fetch";
 import { DEFAULT_FEATURES, type OkHost } from "../host/ok-host";
+import { listenForDocumentHash } from "./host-lifetime";
 import { resetProviderPool } from "../host/provider-pool";
 
 export interface OkRootProps {
@@ -82,9 +83,23 @@ export function okRootClassName(dark: boolean, className?: string): string {
   return `ok-root${dark ? " dark" : ""}${className ? ` ${className}` : ""}`;
 }
 
-export function OkRoot({ children, locale, host, routes, config, poolKey, commentScope, documentHost, localReferences, acceptSidebarDrop, className, style }: OkRootProps) {
+export function OkRoot({
+  children,
+  locale,
+  host,
+  routes,
+  config,
+  poolKey,
+  commentScope,
+  documentHost,
+  localReferences,
+  acceptSidebarDrop,
+  className,
+  style,
+}: OkRootProps) {
   const dark = useHuhuDarkClass();
-  const [ready, setReady] = useState(false);
+  const target = locale ? (locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en") : getRequestedLocale();
+  const [ready, setReady] = useState(() => i18n.locale === target);
   const root = useRef<HTMLDivElement>(null);
   const features = useMemo(() => ({ ...DEFAULT_FEATURES, ...host?.features }), [host?.features]);
   const openExternal = host?.openExternal ?? desktopOpenExternal();
@@ -94,11 +109,17 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
     return off;
   }, [features, openExternal]);
   const requestLinkPreview = config?.linkPreviewsEnabled ? config.requestLinkPreview : undefined;
-  const request = useMemo(() => createHostFetch(routes ?? {}, requestLinkPreview ? linkPreviewRoutes(requestLinkPreview) : {}), [routes, requestLinkPreview]);
-  const queryClient = useMemo(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } }), [poolKey]);
+  const request = useMemo(
+    () => createHostFetch(routes ?? {}, requestLinkPreview ? linkPreviewRoutes(requestLinkPreview) : {}),
+    [routes, requestLinkPreview],
+  );
+  const queryClient = useMemo(
+    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } }),
+    [poolKey],
+  );
   // OK 的内部链接用 URL hash 表示导航（window.location.assign(#…)）；Huhu 没有 OK 的路由，这里把 hash 翻译成宿主回调后清掉它
   useEffect(() => {
-    if (!documentHost) return;
+    if (!documentHost || !root.current) return;
     const onHash = () => {
       const hash = window.location.hash;
       if (!hash || hash === "#") return;
@@ -107,11 +128,11 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
       if (doc === null && asset === null) return;
       clearHashWithoutNavigation();
       if (doc !== null) documentHost.openDocument?.(doc);
-      else if (asset !== null) documentHost.openTarget?.({ kind: "asset", target: asset, assetPath: asset, mediaKind: null });
+      else if (asset !== null)
+        documentHost.openTarget?.({ kind: "asset", target: asset, assetPath: asset, mediaKind: null });
     };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [documentHost]);
+    return listenForDocumentHash(root.current, onHash);
+  }, [documentHost, ready]);
   // 池跨 OkRoot 实例存活（每篇笔记一个 OkRoot）：只有 poolKey（Vault）变了才销毁
   useLayoutEffect(() => {
     // 没有 poolKey 的 OkRoot（如详情栏的批注页）不参与池的所有权：否则它挂载就会把另一处正在编辑的编辑器销毁
@@ -121,17 +142,18 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
   }, [poolKey]);
   useEffect(() => {
     let live = true;
-    const target = locale ? (locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en") : getRequestedLocale();
     void dynamicActivate(target).then(() => {
       if (!live) return;
-      for (const link of root.current?.querySelectorAll(".footnote-backref") ?? []) link.setAttribute("aria-label", t`Back to reference`);
-      for (const link of root.current?.querySelectorAll("[data-link]") ?? []) link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
+      for (const link of root.current?.querySelectorAll(".footnote-backref") ?? [])
+        link.setAttribute("aria-label", t`Back to reference`);
+      for (const link of root.current?.querySelectorAll("[data-link]") ?? [])
+        link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
       setReady(true);
     });
     return () => {
       live = false;
     };
-  }, [locale]);
+  }, [target]);
   if (!ready) return null;
   return (
     <div

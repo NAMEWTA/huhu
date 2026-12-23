@@ -14,7 +14,10 @@ describe("homecli target identity baseline", () => {
       expect(space.machineId).toBe(workspace.host.id);
       expect(space.root).toBe(workspace.terminal.cwd);
       expect(view.spaceId).toBe(space.id);
-      expect(sessionPlacement(view.layout, workspace.view.layout.tabs[0].pane.sessionId)).toEqual({ tab: "tab-app", leaf: "pane-main" });
+      expect(sessionPlacement(view.layout, workspace.view.layout.tabs[0].pane.sessionId)).toEqual({
+        tab: "tab-app",
+        leaf: "pane-main",
+      });
     }
     const boxView = WorkspaceViewSchema.parse(box.view);
     expect(sessionPlacement(boxView.layout, ubuntu26.task.sessionId)).toBeNull();

@@ -1,4 +1,14 @@
-import { Badge, Banner, Button, Dialog, IconButton, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  Badge,
+  Banner,
+  Button,
+  Dialog,
+  IconButton,
+  SettingsGroup,
+  SettingsRow,
+  useRetainedValue,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -29,12 +39,17 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
   }
 
   async function submit(input: Change) {
-    if (submitting.current || state.error || !state.data?.writable || state.data.revision !== input.expectedRevision) return;
+    if (submitting.current || state.error || !state.data?.writable || state.data.revision !== input.expectedRevision)
+      return;
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await engine.call<State>("automations.plans.setAutomationState", { paused: input.paused, expectedRevision: input.expectedRevision }, { write: true, idempotencyKey: input.key, intentKey: input.key });
+      const result = await engine.call<State>(
+        "automations.plans.setAutomationState",
+        { paused: input.paused, expectedRevision: input.expectedRevision },
+        { write: true, idempotencyKey: input.key, intentKey: input.key },
+      );
       if (result.paused !== input.paused) {
         setError("自动运行回执与请求不符，请重新核对。");
         return;
@@ -44,7 +59,10 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "暂时无法修改自动运行设置。");
     } finally {
-      await cache.invalidateQueries({ queryKey: [engine.vaultId], predicate: ({ queryKey }) => String(queryKey[1]).startsWith("automations.plans.") });
+      await cache.invalidateQueries({
+        queryKey: [engine.vaultId],
+        predicate: ({ queryKey }) => String(queryKey[1]).startsWith("automations.plans."),
+      });
       submitting.current = false;
       setBusy(false);
     }
@@ -57,7 +75,9 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
         <>
           {!compact || state.data.paused ? (
             <span role="status">
-              <Badge tone={state.data.paused ? "warning" : "success"}>{state.data.paused ? "自动运行已全局暂停" : "自动运行已开启"}</Badge>
+              <Badge tone={state.data.paused ? "warning" : "success"}>
+                {state.data.paused ? "自动运行已全局暂停" : "自动运行已开启"}
+              </Badge>
             </span>
           ) : null}
           {state.data.writable ? (
@@ -88,7 +108,9 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
               <Button
                 variant={shown.paused ? "danger" : "primary"}
                 loading={busy}
-                disabled={!change || !!state.error || !state.data?.writable || state.data.revision !== shown.expectedRevision}
+                disabled={
+                  !change || !!state.error || !state.data?.writable || state.data.revision !== shown.expectedRevision
+                }
                 onClick={() => {
                   if (change) void submit(change);
                 }}
@@ -98,8 +120,13 @@ export function AutomaticRunControl({ compact = false }: { compact?: boolean }) 
             </>
           }
         >
-          <p>{shown.paused ? "暂停后，所有计划停止自动触发。" : "恢复后，已启用的计划将按排期自动触发。"}各计划的启用设置会保留。手动运行与已经发出的动作可以继续。</p>
-          {state.data && state.data.revision !== shown.expectedRevision && !busy && change ? <Banner tone="warning">自动运行状态已变化，请关闭后重新确认。</Banner> : null}
+          <p>
+            {shown.paused ? "暂停后，所有计划停止自动触发。" : "恢复后，已启用的计划将按排期自动触发。"}
+            各计划的启用设置会保留。手动运行与已经发出的动作可以继续。
+          </p>
+          {state.data && state.data.revision !== shown.expectedRevision && !busy && change ? (
+            <Banner tone="warning">自动运行状态已变化，请关闭后重新确认。</Banner>
+          ) : null}
           {error ? <Banner tone="danger">{error}</Banner> : null}
         </Dialog>
       ) : null}

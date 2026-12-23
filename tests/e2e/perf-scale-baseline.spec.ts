@@ -6,7 +6,20 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { VaultListOutput } from "../../packages/contracts/src/resources.js";
 import { createScaleVault } from "../perf/scale-vault.js";
-import { expectedEdit, flushCopy, folder, hitPath, inventory, query, sha256, target, verifyListing, verifySave, verifySearch, type SearchReply } from "../perf/scale-baseline.js";
+import {
+  expectedEdit,
+  flushCopy,
+  folder,
+  hitPath,
+  inventory,
+  query,
+  sha256,
+  target,
+  verifyListing,
+  verifySave,
+  verifySearch,
+  type SearchReply,
+} from "../perf/scale-baseline.js";
 import { withFixtureCleanup } from "./helpers/candidate-desktop.js";
 import { electronEnvironment, rmTree, root, stopVaultCore, testEnv } from "./helpers/launch.js";
 import { observeScale } from "./helpers/scale-baseline-diagnostics.js";
@@ -32,10 +45,17 @@ async function generate() {
   const manifest = inventory(vault);
   const files = new Set(manifest.entries.filter((entry) => entry.sha256).map((entry) => entry.path));
   for (let i = 0; i < 10_000; i++) if (!files.has(`文件夹${i % 50}/笔记${i}.md`)) throw new Error(`Missing note ${i}`);
-  for (let i = 0; i < 1_000; i++) if (!files.has(`.huhu/notes/archives/项目/档案 ${i}/index.md`)) throw new Error(`Missing archive ${i}`);
+  for (let i = 0; i < 1_000; i++)
+    if (!files.has(`.huhu/notes/archives/项目/档案 ${i}/index.md`)) throw new Error(`Missing archive ${i}`);
   expect(files.has(".huhu/notes/archives/项目/index.md")).toBe(true);
-  expect([...files].filter((file) => file.startsWith(".huhu/tasks/items/") && file.endsWith(".md"))).toHaveLength(1_000);
-  writeFileSync(path.join(seed, "inventory.json"), JSON.stringify({ ...manifest, made, generationMs, inventoryMs: performance.now() - check }), { flag: "wx" });
+  expect([...files].filter((file) => file.startsWith(".huhu/tasks/items/") && file.endsWith(".md"))).toHaveLength(
+    1_000,
+  );
+  writeFileSync(
+    path.join(seed, "inventory.json"),
+    JSON.stringify({ ...manifest, made, generationMs, inventoryMs: performance.now() - check }),
+    { flag: "wx" },
+  );
 }
 
 function engineRss(vault: string) {
@@ -150,7 +170,9 @@ async function measure() {
     mark("targetVisible");
     await item.click({ timeout });
     mark("targetClick");
-    const editor = page.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"], .cm-content[contenteditable="true"]');
+    const editor = page
+      .getByTestId("markdown-editor")
+      .locator('.ProseMirror[contenteditable="true"], .cm-content[contenteditable="true"]');
     const heading = editor.getByText(/^(# )?笔记0$/);
     await expect(heading).toBeVisible({ timeout });
     await expect(editor).toContainText("发布发布相关的第 0 段内容", { timeout });
@@ -164,7 +186,12 @@ async function measure() {
         async () => {
           const startMs = elapsed();
           const result = await call<SearchReply>(page, "vault.search", { query });
-          sample.search.push({ startMs, endMs: elapsed(), indexing: result.indexing, paths: result.hits.map((hit) => hit.path) });
+          sample.search.push({
+            startMs,
+            endMs: elapsed(),
+            indexing: result.indexing,
+            paths: result.hits.map((hit) => hit.path),
+          });
           if (result.indexing === false) completed = result;
           return result.indexing;
         },
@@ -186,7 +213,11 @@ async function measure() {
     sample.engineRssMiB = engineRss(vault);
     expect(sample.engineRssMiB).toBeGreaterThan(0);
     expect(sample.engineRssMiB).toBeLessThanOrEqual(600);
-    const listing = await call<VaultListOutput>(page, "vault.list", { dir: folder, includeProtected: true, limit: 2000 });
+    const listing = await call<VaultListOutput>(page, "vault.list", {
+      dir: folder,
+      includeProtected: true,
+      limit: 2000,
+    });
     expect(listing.nextCursor).toBeUndefined();
     expect(listing.entries.every((entry) => entry.kind === "file")).toBe(true);
     verifyListing(
@@ -234,7 +265,9 @@ async function measure() {
   let taskPaths: string[];
   let original: string;
   await withFixtureCleanup(async () => {
-    const manifest = JSON.parse(readFileSync(path.join(seed, "inventory.json"), "utf8")) as ReturnType<typeof inventory>;
+    const manifest = JSON.parse(readFileSync(path.join(seed, "inventory.json"), "utf8")) as ReturnType<
+      typeof inventory
+    >;
     expect(manifest.digest).toBe(process.env.HUHU_SCALE_DIGEST);
     expect(sha256(JSON.stringify(manifest.entries))).toBe(manifest.digest);
     taskPaths = manifest.entries

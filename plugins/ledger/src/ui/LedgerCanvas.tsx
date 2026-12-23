@@ -6,11 +6,29 @@ import type { EChartsOption } from "echarts";
 import type { RefObject } from "react";
 import ReactECharts from "echarts-for-react/esm/core.js";
 
-echarts.use([BarChart, LineChart, PieChart, RadarChart, GridComponent, LegendComponent, RadarComponent, TooltipComponent, CanvasRenderer]);
+echarts.use([
+  BarChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+  GridComponent,
+  LegendComponent,
+  RadarComponent,
+  TooltipComponent,
+  CanvasRenderer,
+]);
 
 export type ChartSelection = { componentType: string; dataIndex: number; seriesIndex: number };
 
-export default function LedgerCanvas({ option, chartRef, onSelect }: { option: EChartsOption; chartRef: RefObject<ReactECharts | null>; onSelect?: ((point: ChartSelection) => void) | undefined }) {
+export default function LedgerCanvas({
+  option,
+  chartRef,
+  onSelect,
+}: {
+  option: EChartsOption;
+  chartRef: RefObject<ReactECharts | null>;
+  onSelect?: ((point: ChartSelection) => void) | undefined;
+}) {
   return (
     <ReactECharts
       echarts={echarts}

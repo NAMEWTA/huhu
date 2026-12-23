@@ -1,7 +1,20 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import type { ExecutionBinding } from "@huhu/contracts";
@@ -124,9 +137,21 @@ function setup(mode = "ok") {
   writeFileSync(fixture, script);
   writeFileSync(path.join(directory, "note.txt"), "test");
   const settings = emptyAgentSettings();
-  const options = { root, helper: path.resolve(import.meta.dirname, "../src/engine/claude-dispatch-helper.cjs"), binary: process.execPath, nodeBin: process.execPath, home: path.join(root, "config"), fixtureArgs: [fixture, mode, trace] };
+  const options = {
+    root,
+    helper: path.resolve(import.meta.dirname, "../src/engine/claude-dispatch-helper.cjs"),
+    binary: process.execPath,
+    nodeBin: process.execPath,
+    home: path.join(root, "config"),
+    fixtureArgs: [fixture, mode, trace],
+  };
   const driver: ControlledProviderDriver = new ClaudeDispatch(options, () => settings);
-  return { driver, settings, options, log: () => (existsSync(trace) ? readFileSync(trace, "utf8").trim().split("\n") : []) };
+  return {
+    driver,
+    settings,
+    options,
+    log: () => (existsSync(trace) ? readFileSync(trace, "utf8").trim().split("\n") : []),
+  };
 }
 
 async function start(mode = "ok") {
@@ -144,7 +169,14 @@ async function start(mode = "ok") {
   }
   const child = spawn(node!, args, { cwd, windowsHide: true, env, stdio: "ignore" });
   processHandle = child;
-  const session = { id: identity.sessionId, coreId: identity.coreId, attempt: identity.attempt, pid: child.pid!, address, generation: "generation" };
+  const session = {
+    id: identity.sessionId,
+    coreId: identity.coreId,
+    attempt: identity.attempt,
+    pid: child.pid!,
+    address,
+    generation: "generation",
+  };
   const thread = () => driver.thread(identity.vaultId, identity.machineId, session);
   const refusal = () => driver.startupFailure?.(identity.vaultId, identity.machineId, session);
   await vi.waitFor(() => expect(thread() || refusal()).toBeTruthy(), wait);
@@ -161,7 +193,15 @@ async function launch() {
     runId: "run-" + id,
     dispatchId: "dispatch-" + id,
     attempt: 1,
-    sessionBinding: { machineId: identity.machineId, sessionId: session.id, coreId: session.coreId, coreAddress: session.address, processGeneration: session.generation, provider: "claude", nativeSessionId: thread()!.threadId },
+    sessionBinding: {
+      machineId: identity.machineId,
+      sessionId: session.id,
+      coreId: session.coreId,
+      coreAddress: session.address,
+      processGeneration: session.generation,
+      provider: "claude",
+      nativeSessionId: thread()!.threadId,
+    },
   });
   async function submit(text: string, resultMode?: "allow_no_update") {
     const run = execution(text);
@@ -171,7 +211,9 @@ async function launch() {
     await vi.waitFor(() => expect(state.log()).toContain("input:" + text), wait);
     return run;
   }
-  const reports = (text: string, stopId: string | null = null, resultMode?: "allow_no_update") => [...driver.readPendingReports(execution(text), session, sha(text), resultMode, () => stopId)];
+  const reports = (text: string, stopId: string | null = null, resultMode?: "allow_no_update") => [
+    ...driver.readPendingReports(execution(text), session, sha(text), resultMode, () => stopId),
+  ];
   const exchange = async (input: NativeAnswer, action: "inspect" | "submit") => {
     const channel = await driver.answer(input, session, signals());
     if (!channel) throw Error("missing answer channel");
@@ -219,10 +261,18 @@ describe("Claude Code 双向受控派发", () => {
   it("单向安装在创建运行目录前拒绝，不继承历史、MCP 和写入审批", async () => {
     const { driver, options } = setup("one-way");
     expect(driver.modes).toEqual(["new", "existing"]);
-    await expect(driver.checkCapabilities({})).rejects.toMatchObject({ details: { reason: "claude_bidirectional_stream_required" } });
-    await expect(driver.prepare({ resumeDispatchId: "old" })).rejects.toMatchObject({ details: { reason: "claude_mode_unsupported" } });
-    await expect(driver.prepare({}, { root: directory, rootIdentity: "test", files: [] })).rejects.toMatchObject({ details: { reason: "workspace_write_profile_unsupported" } });
-    expect(() => driver.start({}, identity, { key: {}, authorization: {} } as Parameters<typeof driver.start>[2])).toThrow();
+    await expect(driver.checkCapabilities({})).rejects.toMatchObject({
+      details: { reason: "claude_bidirectional_stream_required" },
+    });
+    await expect(driver.prepare({ resumeDispatchId: "old" })).rejects.toMatchObject({
+      details: { reason: "claude_mode_unsupported" },
+    });
+    await expect(driver.prepare({}, { root: directory, rootIdentity: "test", files: [] })).rejects.toMatchObject({
+      details: { reason: "workspace_write_profile_unsupported" },
+    });
+    expect(() =>
+      driver.start({}, identity, { key: {}, authorization: {} } as Parameters<typeof driver.start>[2]),
+    ).toThrow();
     expect(readdirSync(path.join(options.root, "runs"))).toEqual([]);
   });
   it("拒绝全局配置与私有控制路径重叠", async () => {
@@ -257,13 +307,26 @@ describe("Claude Code 双向受控派发", () => {
     expect(log()).toEqual(["input:first", "input:empty"]);
     expect(driver.reconcile(next, session)?.proof.nativeTurnId).not.toBe(proof.nativeTurnId);
     expect(thread()?.threadId).toBe(first.sessionBinding.nativeSessionId);
-    for (const patch of [{ pid: session.pid + 1 }, { address: "t2g1" }, { attempt: "other" }, { coreId: "other" }, { generation: "other" }]) {
+    for (const patch of [
+      { pid: session.pid + 1 },
+      { address: "t2g1" },
+      { attempt: "other" },
+      { coreId: "other" },
+      { generation: "other" },
+    ]) {
       const stale = { ...session, ...patch };
       expect(driver.reconcile(first, stale)).toBeNull();
       expect(await driver.submit(next, stale, signals())).toBeNull();
     }
-    for (const patch of [{ provider: "codex" }, { nativeSessionId: "other" }, { machineId: "other" }, { processGeneration: "other" }]) {
-      expect(await driver.submit({ ...next, sessionBinding: { ...next.sessionBinding, ...patch } }, session, signals())).toBeNull();
+    for (const patch of [
+      { provider: "codex" },
+      { nativeSessionId: "other" },
+      { machineId: "other" },
+      { processGeneration: "other" },
+    ]) {
+      expect(
+        await driver.submit({ ...next, sessionBinding: { ...next.sessionBinding, ...patch } }, session, signals()),
+      ).toBeNull();
     }
     const file = path.join(runDir, runArtifact(first, "receipt", 2) + ".json");
     writeFileSync(file, JSON.stringify({ data: proof, mac: "0".repeat(64) }));
@@ -290,7 +353,8 @@ describe("Claude Code 双向受控派发", () => {
     const execution = await submit(text);
     await vi.waitFor(() => expect(reports(text)).toHaveLength(1), wait);
     const receipt = reports(text)[0]!.receipt;
-    if (receipt.kind !== "question" || receipt.payload.mode !== "native_deferred") throw Error("missing native question");
+    if (receipt.kind !== "question" || receipt.payload.mode !== "native_deferred")
+      throw Error("missing native question");
     const { requestId, requestVersion, nativeRequestId, options } = receipt.payload;
     expect(options).toContain(answer);
     const input = { execution, requestId, requestVersion, nativeRequestId, replyId: "reply", answer };
@@ -303,7 +367,11 @@ describe("Claude Code 双向受控派发", () => {
     await vi.waitFor(() => expect(driver.answerAccepted(input, session)).toBe(true), wait);
     expect(driver.answerAccepted({ ...input, replyId: "another" }, session)).toBe(false);
     expect(await exchange(input, "submit")).toBe("stale");
-    await vi.waitFor(() => expect(reports(text)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "done:" + expected } }), wait);
+    await vi.waitFor(
+      () =>
+        expect(reports(text)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "done:" + expected } }),
+      wait,
+    );
     expect(log()).toEqual(["input:" + text, "answer:" + expected]);
   });
   it("工具取消后重复请求无效，读授权绑定文件，配置撤回阻止继续", async () => {
@@ -340,7 +408,14 @@ describe("Claude Code 双向受控派发", () => {
       expect(driver.reconcile(execution, session)?.finished).toBe(false);
       expect(reports(text, input.stopId)).toEqual([]);
     } else {
-      await vi.waitFor(() => expect(reports(text, input.stopId)[0]?.receipt).toMatchObject({ kind: "failed", payload: { code: nativeTerminalCodes.stopped } }), wait);
+      await vi.waitFor(
+        () =>
+          expect(reports(text, input.stopId)[0]?.receipt).toMatchObject({
+            kind: "failed",
+            payload: { code: nativeTerminalCodes.stopped },
+          }),
+        wait,
+      );
       expect(reports(text, "other")[0]?.receipt).toMatchObject({ payload: { code: nativeTerminalCodes.interrupted } });
     }
   });

@@ -2,13 +2,28 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OccurrenceDetailSchema, PlanDetailSchema, PlanMutationResultSchema, type CapabilityResult, type KnowledgeCapabilityOutput, type PlanRef } from "@huhu/contracts";
+import {
+  OccurrenceDetailSchema,
+  PlanDetailSchema,
+  PlanMutationResultSchema,
+  type CapabilityResult,
+  type KnowledgeCapabilityOutput,
+  type PlanRef,
+} from "@huhu/contracts";
 import { AutomationCheckpoints } from "@huhu/kernel";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
-import { extractionGroups, archiveModel, archiveScope, archiveSources, archiveView, day, otherScope } from "./fixtures/archive-schedule.js";
+import {
+  extractionGroups,
+  archiveModel,
+  archiveScope,
+  archiveSources,
+  archiveView,
+  day,
+  otherScope,
+} from "./fixtures/archive-schedule.js";
 import { durableWait } from "./fixtures/durable-wait.js";
 
 const start = Date.parse("2026-12-01T00:00:00.000Z");
@@ -38,12 +53,20 @@ async function scenario(root: string, options: Options) {
   const desktopUserData = path.join(root, "desktop");
   mkdirSync(vaultPath);
   mkdirSync(desktopUserData);
-  const ids = await archiveSources(vaultPath, { count: options.count, other: !!options.other, padded: !!options.budget });
+  const ids = await archiveSources(vaultPath, {
+    count: options.count,
+    other: !!options.other,
+    padded: !!options.budget,
+  });
   const model = await archiveModel(!options.empty, !!options.budget);
   let engine: RunningEngine | undefined;
   const open = async () => {
     delete scheduler.current;
-    engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData) });
+    engine = await boot({
+      vaultPath,
+      desktopUserData,
+      moduleCredentialProtection: new TestProtection(desktopUserData),
+    });
     await expect.poll(() => !!scheduler.current, poll).toBe(true);
   };
   const close = async () => {
@@ -65,7 +88,9 @@ async function scenario(root: string, options: Options) {
     return answer.data;
   };
   const summary = async () => {
-    const result = await call<KnowledgeCapabilityOutput<"knowledge.jobs.plan">>("knowledge.jobs.plan", { stage: "consolidate" });
+    const result = await call<KnowledgeCapabilityOutput<"knowledge.jobs.plan">>("knowledge.jobs.plan", {
+      stage: "consolidate",
+    });
     expect(result.schedulerAvailable).toBe(true);
     if (!result.plan) throw new Error("missing consolidation plan");
     return result.plan;
@@ -76,7 +101,8 @@ async function scenario(root: string, options: Options) {
     expect(current).toMatchObject({ revision: detail.revision, nextAt: detail.nextAt });
     return detail;
   };
-  const mutate = async (action: string, input: object) => PlanMutationResultSchema.parse(await call("automations.plans." + action, { intentId: randomUUID(), ...input }));
+  const mutate = async (action: string, input: object) =>
+    PlanMutationResultSchema.parse(await call("automations.plans." + action, { intentId: randomUUID(), ...input }));
   const change = async (action: string, input: object) => {
     const result = await mutate(action, input);
     if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
@@ -93,8 +119,15 @@ async function scenario(root: string, options: Options) {
     vi.setSystemTime(start + elapsed);
     await scheduler.current!.tick();
   };
-  const jobs = async (planId?: string) => (await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>("knowledge.jobs.list", { stage: "consolidate", ...(planId && { planId }) })).jobs;
-  const detail = async (occurrenceId: string) => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
+  const jobs = async (planId?: string) =>
+    (
+      await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>("knowledge.jobs.list", {
+        stage: "consolidate",
+        ...(planId && { planId }),
+      })
+    ).jobs;
+  const detail = async (occurrenceId: string) =>
+    OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
   const read = (jobId: string) => call<Job>("knowledge.jobs.read", { jobId });
   const run = async (input: object, key: string = randomUUID()) => {
     const result = await call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>("knowledge.jobs.run", input, key);
@@ -115,13 +148,20 @@ async function scenario(root: string, options: Options) {
     expect(model.extractions).toHaveLength(before + groups.length);
     return model.extractions.slice(before).flat();
   };
-  const check = async (job: Job, plan: PlanRef, trigger: "scheduled" | "manual", state: "completed" | "no-change" | "failed") => {
+  const check = async (
+    job: Job,
+    plan: PlanRef,
+    trigger: "scheduled" | "manual",
+    state: "completed" | "no-change" | "failed",
+  ) => {
     const occurrenceId = job.jobId;
     expect(job).toMatchObject({ occurrenceId, planId: plan.planId, planRevision: plan.revision, trigger });
     expect(await call("knowledge.jobs.read", { jobId: occurrenceId, planId: plan.planId })).toEqual(job);
     const record = await detail(occurrenceId);
     expect(job.actualAt).toBe(record.occurrence.actualAt);
-    expect(job.scheduledFor).toBe(record.occurrence.timing.trigger === "scheduled" ? record.occurrence.timing.scheduledFor : null);
+    expect(job.scheduledFor).toBe(
+      record.occurrence.timing.trigger === "scheduled" ? record.occurrence.timing.scheduledFor : null,
+    );
     if (job.batchId) {
       expect(record.effects[0]?.batch).toEqual({
         id: job.batchId,
@@ -132,7 +172,9 @@ async function scenario(root: string, options: Options) {
     }
     expect(record).toMatchObject({
       occurrence: { occurrenceId, timing: { trigger }, plan: { planId: plan.planId, revision: plan.revision }, state },
-      effects: [{ state: state === "failed" ? "failed" : "completed", domainRef: { kind: "knowledge-run", id: occurrenceId } }],
+      effects: [
+        { state: state === "failed" ? "failed" : "completed", domainRef: { kind: "knowledge-run", id: occurrenceId } },
+      ],
     });
   };
   const scheduled = async (elapsed: number, enabled: PlanRef) => {
@@ -143,8 +185,16 @@ async function scenario(root: string, options: Options) {
     expect(executed).toHaveLength(1);
     const job = executed[0]!;
     expect(job.updatedAt).toBe(iso(elapsed));
-    expect((await detail(job.jobId)).occurrence.timing).toMatchObject({ trigger: "scheduled", scheduledFor: iso(elapsed) });
-    await check(job, enabled, "scheduled", job.state === "blocked" ? "failed" : job.state === "no-op" ? "no-change" : "completed");
+    expect((await detail(job.jobId)).occurrence.timing).toMatchObject({
+      trigger: "scheduled",
+      scheduledFor: iso(elapsed),
+    });
+    await check(
+      job,
+      enabled,
+      "scheduled",
+      job.state === "blocked" ? "failed" : job.state === "no-op" ? "no-change" : "completed",
+    );
     return job;
   };
   try {
@@ -212,7 +262,11 @@ test(
     await f.check(job, paused, "manual", "no-change");
     const complete = f.view();
     expect(complete.clock?.completed).toBe(iso(2 * day));
-    expect(job).toMatchObject({ batchId: expect.stringMatching(/^[a-f0-9]{64}$/), completedAt: iso(2 * day), lastSuccessfulAt: iso(2 * day) });
+    expect(job).toMatchObject({
+      batchId: expect.stringMatching(/^[a-f0-9]{64}$/),
+      completedAt: iso(2 * day),
+      lastSuccessfulAt: iso(2 * day),
+    });
     expect(complete.consumed).toHaveLength(5);
     expect(await f.run({ stage: "consolidate" }, key)).toBe(first);
     await f.tick(2 * day + hour);
@@ -273,7 +327,10 @@ test(
     const userPlan = PlanDetailSchema.parse(await f.call("automations.plans.read", { planId: user.planId }));
     const userResult = await f.read(userPlan.lastOccurrence!.occurrenceId);
     // Both scopes must wait. Atlas is cooling down and Boreal still has only one root.
-    expect(userResult).toMatchObject({ state: "no-op", maintenance: { reason: expect.stringMatching(/^waiting-(time|sessions)$/), usage: { calls: 0 } } });
+    expect(userResult).toMatchObject({
+      state: "no-op",
+      maintenance: { reason: expect.stringMatching(/^waiting-(time|sessions)$/), usage: { calls: 0 } },
+    });
     await f.check(userResult, user, "scheduled", "no-change");
     expect(userResult).toMatchObject({ lastSuccessfulAt: null, completedAt: null, batchId: null });
     expect(await f.jobs(user.planId)).toEqual([userResult]);
@@ -281,7 +338,9 @@ test(
     expect(builtin.length).toBeGreaterThan(1);
     expect(builtin.every((job) => job.planId === enabled.planId)).toBe(true);
     expect(builtin[0]).toMatchObject({ completedAt: null, lastSuccessfulAt: iso(day) });
-    await expect(f.call("knowledge.jobs.read", { jobId: userResult.jobId, planId: enabled.planId })).rejects.toThrow("NOT_FOUND");
+    await expect(f.call("knowledge.jobs.read", { jobId: userResult.jobId, planId: enabled.planId })).rejects.toThrow(
+      "NOT_FOUND",
+    );
     await f.restart();
     expect(f.view()).toEqual(published);
     expect(f.model.batches).toHaveLength(1);
@@ -342,7 +401,11 @@ test.each([false, true])(
       reviewOnly: true,
     });
     const candidate = hits.find((hit) => hit.trust.status === "candidate")!;
-    const active = await f.call<KnowledgeCapabilityOutput<"memory.review">>("memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" }, randomUUID());
+    const active = await f.call<KnowledgeCapabilityOutput<"memory.review">>(
+      "memory.review",
+      { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" },
+      randomUUID(),
+    );
     const readActive = () => f.call("knowledge.read", { ref: active.ref });
     expect(await readActive()).toMatchObject({ trust: { status: "active" } });
     const enabled = await f.enable();
@@ -354,7 +417,12 @@ test.each([false, true])(
       batchId: expect.any(String),
       completedAt: null,
       lastSuccessfulAt: null,
-      maintenance: { attempt: 0, reason: "daily-budget", retryAt: iso(2 * day), usage: { calls: 1, dailyLimit: 10_000 } },
+      maintenance: {
+        attempt: 0,
+        reason: "daily-budget",
+        retryAt: iso(2 * day),
+        usage: { calls: 1, dailyLimit: 10_000 },
+      },
     });
     const pending = f.view();
     expect(pending.staged).toHaveLength(1);
@@ -374,8 +442,15 @@ test.each([false, true])(
     expect(f.view()).toEqual(waiting);
     expect(f.model.batches).toHaveLength(1);
     const resumed = await f.scheduled(2 * day, enabled);
-    expect(resumed).toMatchObject({ batchId: blocked.batchId, completedAt: iso(2 * day), lastSuccessfulAt: iso(2 * day) });
-    expect(resumed).toMatchObject({ state: "committed", maintenance: { attempt: 1, usage: { calls: 1, chargedTokens: 40 } } });
+    expect(resumed).toMatchObject({
+      batchId: blocked.batchId,
+      completedAt: iso(2 * day),
+      lastSuccessfulAt: iso(2 * day),
+    });
+    expect(resumed).toMatchObject({
+      state: "committed",
+      maintenance: { attempt: 1, usage: { calls: 1, chargedTokens: 40 } },
+    });
     expect(f.model.batches.map((batch) => batch.length)).toEqual([6, 1]);
     expect(f.model.batches.flat().sort()).toEqual(frozenRefs);
     const published = f.view();
@@ -408,11 +483,19 @@ test.each(["committed", "no-op", "dead-letter"] as const)(
         reviewOnly: true,
       });
       const candidate = hits.find((hit) => hit.trust.status === "candidate")!;
-      await f.call("memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" }, randomUUID());
+      await f.call(
+        "memory.review",
+        { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" },
+        randomUUID(),
+      );
     }
     const original = AutomationCheckpoints.prototype.run;
     let interrupted: string | undefined;
-    const failure = vi.spyOn(AutomationCheckpoints.prototype, "run").mockImplementation(function (this: AutomationCheckpoints, context, perform) {
+    const failure = vi.spyOn(AutomationCheckpoints.prototype, "run").mockImplementation(function (
+      this: AutomationCheckpoints,
+      context,
+      perform,
+    ) {
       if (context.occurrence.plan.planId !== plan.planId || interrupted) return original.call(this, context, perform);
       return original.call(this, context, async () => {
         await perform();
@@ -456,7 +539,10 @@ test(
     expect(before.clock?.completed).toBe(iso(0));
     await f.tick(minute);
     const original = AutomationCheckpoints.prototype.run;
-    const fault = vi.spyOn(AutomationCheckpoints.prototype, "run").mockImplementationOnce(function (this: AutomationCheckpoints, context) {
+    const fault = vi.spyOn(AutomationCheckpoints.prototype, "run").mockImplementationOnce(function (
+      this: AutomationCheckpoints,
+      context,
+    ) {
       return original.call(this, context, async () => {
         throw new Error("interrupted before publication");
       });
@@ -467,7 +553,13 @@ test(
     await f.restart();
     await f.tick(2 * minute);
     expect(await f.detail(id)).toMatchObject({ occurrence: { state: "unknown", phase: "dispatched" }, effects: [] });
-    expect(await f.read(id)).toMatchObject({ state: "retry", reason: "SOURCE_PENDING_RECONCILIATION", completedAt: null, batchId: null, lastSuccessfulAt: iso(0) });
+    expect(await f.read(id)).toMatchObject({
+      state: "retry",
+      reason: "SOURCE_PENDING_RECONCILIATION",
+      completedAt: null,
+      batchId: null,
+      lastSuccessfulAt: iso(0),
+    });
     expect(f.view()).toEqual(before);
     expect(f.model.batches).toHaveLength(1);
   },
@@ -482,7 +574,12 @@ test(
     await f.extract(f.ids);
     const id = await f.run({ stage: "consolidate", sourceIds: f.ids.slice(0, 1), scope: archiveScope });
     const partial = await f.read(id);
-    expect(partial).toMatchObject({ batchId: expect.any(String), completedAt: null, lastSuccessfulAt: null, maintenance: { usage: { calls: 1 } } });
+    expect(partial).toMatchObject({
+      batchId: expect.any(String),
+      completedAt: null,
+      lastSuccessfulAt: null,
+      maintenance: { usage: { calls: 1 } },
+    });
     expect(f.view().consumed).toHaveLength(1);
     expect(f.view().clock).toBeNull();
     expect((await f.summary()).lastSuccessfulAt).toBeNull();

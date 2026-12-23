@@ -1,8 +1,19 @@
 import path from "node:path";
 import type { Context } from "@huhu/cordis";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
-import { bindCapability, OperationReceipts, type AuthorizedDownload, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
-import { ForwardRuleReceipt, MonitorPanelReceipt, sshCapabilityDescriptors, WorkspaceTemplateReceipt } from "./capabilities.js";
+import {
+  bindCapability,
+  OperationReceipts,
+  type AuthorizedDownload,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
+import {
+  ForwardRuleReceipt,
+  MonitorPanelReceipt,
+  sshCapabilityDescriptors,
+  WorkspaceTemplateReceipt,
+} from "./capabilities.js";
 import type { WorkspaceTemplate } from "../shared/workspace.js";
 import { SaveForward } from "../shared/forwarding.js";
 import { PublicHostMutation } from "./auth-profile.js";
@@ -16,7 +27,7 @@ import { registerHostAuthorities } from "./host-authorities.js";
 import { hostPackageFiles } from "./vault-hosts.js";
 import { HostConfigurations, type SshCredentialHost } from "./host-configurations.js";
 import { HostIntents } from "./host-intents.js";
-import { hostImportCapabilities } from "./import/capability.js";
+import { registerHostImport } from "./import/capability.js";
 import { registerSshKeys } from "./key-library-capabilities.js";
 import { keyLibraryPackageFile } from "./key-library.js";
 import { OutboundProxies, effectiveOutboundProxy, outboundProxyPackageFiles } from "./outbound-proxies.js";
@@ -40,7 +51,18 @@ import { MonitorPlans } from "./monitor-plans.js";
 import { Monitors } from "./monitors.js";
 import { openContainerShell, readContainerLogs, readMonitorTool, terminateMonitorProcess } from "./monitor-tools.js";
 import { SshPreferences } from "./preferences.js";
-import { assertSshManagement, authorizedResourceRoute, boundSshRoutes, externalSshOwner, PublicHostView, readBoundRoute, readPortableHosts, readResourceRoute, selectedSshHosts, visibleSshRoutes } from "./public-resources.js";
+import {
+  assertSshManagement,
+  authorizedResourceRoute,
+  boundSshRoutes,
+  externalSshOwner,
+  PublicHostView,
+  readBoundRoute,
+  readPortableHosts,
+  readResourceRoute,
+  selectedSshHosts,
+  visibleSshRoutes,
+} from "./public-resources.js";
 import { connectionIdentity } from "./workspace-target.js";
 import { HostRouteEditResult, type EditHostRoutes } from "./route-edits.js";
 import { ConnectOwned, DecidePublicProbe, PublicSshProbes } from "./public-probes.js";
@@ -100,15 +122,20 @@ export function apply(
   const requireWebSession = ({ caller, subject, delegatedBy }: CapabilityContext) => {
     if (!caller.startsWith("web:") || !subject || delegatedBy) throw errors.permissionDenied("SSH 工作台 Web 会话");
     const session = webPrincipal?.(caller, subject);
-    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted) throw errors.permissionDenied("SSH 工作台 Web 会话");
+    if (!session || session.caller !== caller || session.subject !== subject || session.signal.aborted)
+      throw errors.permissionDenied("SSH 工作台 Web 会话");
     return session;
   };
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
-  const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
+  const stateInVault =
+    !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
   const hosts = new HostConfigurations(credentialHost, api.vault.files);
   const directory = new HostDirectory(hosts, api.vault.files);
-  const visibleHosts = (context: CapabilityContext) => readPortableHosts(api.vault.files, selectedSshHosts(context)).sort((left, right) => left.name.localeCompare(right.name));
+  const visibleHosts = (context: CapabilityContext) =>
+    readPortableHosts(api.vault.files, selectedSshHosts(context)).sort((left, right) =>
+      left.name.localeCompare(right.name),
+    );
   const templates = new WorkspaceTemplates(api.vault.files, hosts);
   const forwardRules = new ForwardRules(api.vault.files, hosts);
   const monitorPanels = new MonitorPanels(api.vault.files, hosts);
@@ -126,7 +153,12 @@ export function apply(
   const verifyPreview = (edit: EditHostRoutes) => {
     const current = preview(edit);
     if (edit.previewRevision === undefined) {
-      if (current.hosts.some(({ id }) => !edit.targets.some(({ hostId }) => hostId === id)) || current.templates.length || current.rules.length) throw errors.invalidInput("请先预览受影响的 SSH 路由和资源");
+      if (
+        current.hosts.some(({ id }) => !edit.targets.some(({ hostId }) => hostId === id)) ||
+        current.templates.length ||
+        current.rules.length
+      )
+        throw errors.invalidInput("请先预览受影响的 SSH 路由和资源");
     } else if (edit.previewRevision !== current.revision) throw errors.versionConflict(current.revision);
   };
   const preferences = new SshPreferences(api.vault.files);
@@ -141,7 +173,9 @@ export function apply(
     knownHostsFile: path.join(root, "known_hosts"),
     ...(stateInVault && { knownHostsFiles: api.vault.files }),
     auditDir: path.join(root, "audit"),
-    ...(execJobs && { externalAudit: { directory: path.join(execJobs.runtimeDir, "ssh-audit"), vaultInstance: execJobs.vaultInstance } }),
+    ...(execJobs && {
+      externalAudit: { directory: path.join(execJobs.runtimeDir, "ssh-audit"), vaultInstance: execJobs.vaultInstance },
+    }),
     withManagedAuth: (host, connect) => hosts.withAuthentication(host, connect),
     publish: (t, p) => api.events.publish(t, p),
     now: () => new Date(),
@@ -158,13 +192,27 @@ export function apply(
     }),
     outbound: {
       resolve: (host) => effectiveOutboundProxy(api.vault.files, host),
-      dial: (proxy, target, signal, assertCurrent) => outboundProxies.dial(proxy, target, signal, dialOutboundProxy, assertCurrent),
+      dial: (proxy, target, signal, assertCurrent) =>
+        outboundProxies.dial(proxy, target, signal, dialOutboundProxy, assertCurrent),
     },
   });
-  const runs = new WorkspaceRuns(api.vault.files, hosts, templates, manager, (id) => api.events.publish("entity.changed", { kind: "ssh-workspace-run", id, op: "updated" }));
-  const operations = execJobs && { ...execJobs, receipts: new OperationReceipts(path.join(execJobs.runtimeDir, "ssh-exec-intents.ndjson")) };
-  const hostIntents = execJobs && new HostIntents(new OperationReceipts(path.join(execJobs.runtimeDir, "ssh-host-intents.ndjson")), execJobs.vaultInstance);
-  const boundHost = (context: CapabilityContext, binding: { hostId: string; routeRevision: string; expectedRevision: string }) => {
+  const runs = new WorkspaceRuns(api.vault.files, hosts, templates, manager, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-workspace-run", id, op: "updated" }),
+  );
+  const operations = execJobs && {
+    ...execJobs,
+    receipts: new OperationReceipts(path.join(execJobs.runtimeDir, "ssh-exec-intents.ndjson")),
+  };
+  const hostIntents =
+    execJobs &&
+    new HostIntents(
+      new OperationReceipts(path.join(execJobs.runtimeDir, "ssh-host-intents.ndjson")),
+      execJobs.vaultInstance,
+    );
+  const boundHost = (
+    context: CapabilityContext,
+    binding: { hostId: string; routeRevision: string; expectedRevision: string },
+  ) => {
     const chain = readBoundRoute(api.vault.files, context, binding);
     const target = chain.at(-1)!;
     if (target.revision !== binding.expectedRevision) throw errors.versionConflict(target.revision);
@@ -177,22 +225,44 @@ export function apply(
       require: (hostIds: readonly string[]) => {
         const routes = read();
         const required = new Set(hostIds);
-        if (routes.size !== required.size || [...required].some((id) => !routes.has(id))) throw errors.notFound("当前授权内的 SSH 配置绑定");
+        if (routes.size !== required.size || [...required].some((id) => !routes.has(id)))
+          throw errors.notFound("当前授权内的 SSH 配置绑定");
         return routes;
       },
     };
   };
-  const publicProbes = new PublicSshProbes(api.vault.files, manager, operations, (id) => api.events.publish("entity.changed", { kind: "ssh-external-connection", id, op: "updated" }));
+  const publicProbes = new PublicSshProbes(api.vault.files, manager, operations, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-external-connection", id, op: "updated" }),
+  );
   const publicJobs = operations
-    ? new PublicExecJobs(api.vault.files, publicProbes, operations.receipts, operations.vaultInstance, manager, operations.retainActivity, (id) => api.events.publish("entity.changed", { kind: "ssh-exec-job", id, op: "updated" }))
+    ? new PublicExecJobs(
+        api.vault.files,
+        publicProbes,
+        operations.receipts,
+        operations.vaultInstance,
+        manager,
+        operations.retainActivity,
+        (id) => api.events.publish("entity.changed", { kind: "ssh-exec-job", id, op: "updated" }),
+      )
     : undefined;
-  const publicShells = new PublicShells(publicProbes, hostIntents, credentialHost, (id) => api.events.publish("entity.changed", { kind: "ssh-external-shell", id, op: "updated" }));
-  const publicWorkspaces = new PublicWorkspaces(api.vault.files, publicProbes, publicShells, templates, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-workspace-run", id, op: "updated" }));
+  const publicShells = new PublicShells(publicProbes, hostIntents, credentialHost, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-external-shell", id, op: "updated" }),
+  );
+  const publicWorkspaces = new PublicWorkspaces(
+    api.vault.files,
+    publicProbes,
+    publicShells,
+    templates,
+    hostIntents,
+    (id) => api.events.publish("entity.changed", { kind: "ssh-workspace-run", id, op: "updated" }),
+  );
   const publicFiles = new PublicFileSessions(manager, publicProbes, publicShells, hostIntents, credentialHost, (id) => {
     publicTransfers.releaseFileSession(id);
     api.events.publish("entity.changed", { kind: "ssh-external-file-session", id, op: "updated" });
   });
-  const publicTransfers = new PublicTransfers(publicFiles, manager, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }));
+  const publicTransfers = new PublicTransfers(publicFiles, manager, hostIntents, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }),
+  );
   const files = new FileSessions(manager);
   const clientUploads = registerClientUploads(api, manager, files, publicFiles);
   const workbenchDownloads = new WorkbenchDownloads(manager, files);
@@ -206,17 +276,22 @@ export function apply(
     (id) => api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }),
     () => preferences.runtime().transfer.parallel,
     false,
-    execJobs && new TransferRecovery(path.join(execJobs.runtimeDir, "ssh-transfer-recovery.json"), execJobs.vaultInstance),
+    execJobs &&
+      new TransferRecovery(path.join(execJobs.runtimeDir, "ssh-transfer-recovery.json"), execJobs.vaultInstance),
   );
   const forwarding = new ForwardRuns(forwardRules, manager, (id) => {
     api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" });
   });
   new ForwardPlans(api, forwardRules, forwarding);
-  const publicForwarding = new PublicForwarding(api.vault.files, forwardRules, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" }));
+  const publicForwarding = new PublicForwarding(api.vault.files, forwardRules, publicProbes, hostIntents, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-forward-run", id, op: "updated" }),
+  );
   const monitorPlans = new MonitorPlans(api, monitorPanels);
   const monitors = new Monitors(monitorPanels, manager, monitorPlans);
   monitorPlans.register(monitors);
-  const publicMonitors = new PublicMonitors(monitorPanels, manager, publicProbes, hostIntents, (id) => api.events.publish("entity.changed", { kind: "ssh-external-monitor", id, op: "updated" }));
+  const publicMonitors = new PublicMonitors(monitorPanels, manager, publicProbes, hostIntents, (id) =>
+    api.events.publish("entity.changed", { kind: "ssh-external-monitor", id, op: "updated" }),
+  );
   registerSshKeys(api, hosts);
   registerOutboundProxies(api, outboundProxies, hosts, deviceProxies);
   registerDeviceProxies(api, deviceProxies);
@@ -228,7 +303,14 @@ export function apply(
   registerSshConfigSync(api, hosts);
   const proxyShare = registerSshProxyShare(api, manager);
   registerSshWorkspacePanes(api, runs, publicWorkspaces);
-  const recordings = execJobs && registerSshRecordings(api, manager, path.join(execJobs.runtimeDir, "ssh-recordings"), () => preferences.runtime().recording);
+  const recordings =
+    execJobs &&
+    registerSshRecordings(
+      api,
+      manager,
+      path.join(execJobs.runtimeDir, "ssh-recordings"),
+      () => preferences.runtime().recording,
+    );
   api.events.subscribe((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
     if (event.payload.kind === "tool-access") {
@@ -238,7 +320,8 @@ export function apply(
       publicProbes.revokeUnauthorized();
       clientUploads.reconcileLostConnections();
     }
-    if (event.payload.kind === "ssh-host" || event.payload.kind === "ssh-outbound-proxy") publicProbes.revalidateRoutes();
+    if (event.payload.kind === "ssh-host" || event.payload.kind === "ssh-outbound-proxy")
+      publicProbes.revalidateRoutes();
     if (event.payload.kind === "ssh-forward") publicForwarding.revalidateRules();
     if (event.payload.kind === "ssh-monitor-panel") publicMonitors.revalidatePanels();
     if (event.payload.kind === "automation-plan") monitors.refreshPlans();
@@ -272,18 +355,50 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.settingsUpdate, async ({ caller, signal }, input) => {
       const saved = await preferences.update(input, signal);
       // Applying an external default must not dispatch work already queued by the workbench.
-      if (input.change.section === "transfer" && (caller === "desktop" || caller.startsWith("plugin:"))) transfers.preferencesChanged();
+      if (input.change.section === "transfer" && (caller === "desktop" || caller.startsWith("plugin:")))
+        transfers.preferencesChanged();
       return saved;
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.hostsDirectory, (context, i) => directory.list(i, isWorkbenchCaller(context.caller) ? undefined : visibleHosts(context))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesHostGet, (context, i) => authorizedResourceRoute(api.vault.files, context, i.hostId).view));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesConnectionStart, (context, input) => publicProbes.start(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesConnectionGet, (context, input) => publicProbes.read(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesConnectionList, (context) => publicProbes.list(context)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.resourcesTrustDecide, (context, input) => publicProbes.decide(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.keyboardRespond, (context, input) => publicProbes.respondKeyboard(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.passwordRespond, (context, input) => publicProbes.respondPassword(context, input)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.hostsDirectory, (context, i) =>
+      directory.list(i, isWorkbenchCaller(context.caller) ? undefined : visibleHosts(context)),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(
+      sshCapabilityDescriptors.resourcesHostGet,
+      (context, i) => authorizedResourceRoute(api.vault.files, context, i.hostId).view,
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.resourcesConnectionStart, (context, input) =>
+      publicProbes.start(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.resourcesConnectionGet, (context, input) =>
+      publicProbes.read(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.resourcesConnectionList, (context) => publicProbes.list(context)),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.resourcesTrustDecide, (context, input) =>
+      publicProbes.decide(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.keyboardRespond, (context, input) =>
+      publicProbes.respondKeyboard(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.passwordRespond, (context, input) =>
+      publicProbes.respondPassword(context, input),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.jobsList, (context, { hostId }) => {
       if (!publicJobs) return [];
@@ -291,11 +406,25 @@ export function apply(
     }),
   );
   if (publicJobs) {
-    api.defineCapability(bindCapability(sshCapabilityDescriptors.jobsPrepare, (context, input) => publicJobs.prepare(context, input)));
-    api.defineCapability(bindCapability(sshCapabilityDescriptors.jobsStart, (context, input) => publicJobs.start(context, input)));
-    api.defineCapability(bindCapability(sshCapabilityDescriptors.jobsGet, (context, input) => publicJobs.get(context, input.jobId)));
-    api.defineCapability(bindCapability(sshCapabilityDescriptors.jobsOutputRead, (context, input) => publicJobs.read(context, input)));
-    api.defineCapability(bindCapability(sshCapabilityDescriptors.jobsCancel, (context, input) => (isWorkbenchCaller(context.caller) ? publicJobs.cancelWorkbench(input.jobId) : publicJobs.cancel(context, input.jobId))));
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.jobsPrepare, (context, input) => publicJobs.prepare(context, input)),
+    );
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.jobsStart, (context, input) => publicJobs.start(context, input)),
+    );
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.jobsGet, (context, input) => publicJobs.get(context, input.jobId)),
+    );
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.jobsOutputRead, (context, input) => publicJobs.read(context, input)),
+    );
+    api.defineCapability(
+      bindCapability(sshCapabilityDescriptors.jobsCancel, (context, input) =>
+        isWorkbenchCaller(context.caller)
+          ? publicJobs.cancelWorkbench(input.jobId)
+          : publicJobs.cancel(context, input.jobId),
+      ),
+    );
   }
   const desktopMonitor = ({ caller }: CapabilityContext) => {
     if (isWorkbenchCaller(caller) && caller !== "desktop") throw errors.permissionDenied("SSH 监控工作台");
@@ -315,21 +444,44 @@ export function apply(
       return readMonitorTool(manager, input, context.signal);
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorProcessTerminate, (context, input) => terminateMonitorProcess(manager, input, context.signal)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorContainerLogs, (context, input) => readContainerLogs(manager, input, context.signal)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorContainerShell, (context, input) => openContainerShell(manager, input, context.signal)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorProcessTerminate, (context, input) =>
+      terminateMonitorProcess(manager, input, context.signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorContainerLogs, (context, input) =>
+      readContainerLogs(manager, input, context.signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorContainerShell, (context, input) =>
+      openContainerShell(manager, input, context.signal),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.monitorPanelSudo, (context, input) => {
       context.signal.throwIfAborted();
       return monitors.changeDashboardSudo(input);
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorSessionGet, (context, { id }) => (desktopMonitor(context) ? monitors.get(id) : publicMonitors.get(context, id))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorSessionList, (context) => publicMonitors.list(desktopMonitor(context) ? undefined : context)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorSessionGet, (context, { id }) =>
+      desktopMonitor(context) ? monitors.get(id) : publicMonitors.get(context, id),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorSessionList, (context) =>
+      publicMonitors.list(desktopMonitor(context) ? undefined : context),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.monitorSessionChange, (context, input) => {
       const { id, action, intentKey } = input;
-      const request = input.action === "interval" ? { id, action: input.action, interval: input.interval } : { id, action: input.action };
+      const request =
+        input.action === "interval"
+          ? { id, action: input.action, interval: input.interval }
+          : { id, action: input.action };
       if (desktopMonitor(context)) {
         if (action === "close" && publicMonitors.closeWorkbench(id)) return null;
         return monitors.session(request);
@@ -348,7 +500,11 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.monitorPanelsSave, (context, { bindings, intentKey, ...input }) => {
       const save = async (scope?: MonitorPanelScope) => {
         const saved = await monitors.save(input, context.signal, scope);
-        api.events.publish("entity.changed", { kind: "ssh-monitor-panel", id: saved.id, op: input.previous ? "updated" : "created" });
+        api.events.publish("entity.changed", {
+          kind: "ssh-monitor-panel",
+          id: saved.id,
+          op: input.previous ? "updated" : "created",
+        });
         return saved;
       };
       if (isWorkbenchCaller(context.caller)) return save();
@@ -412,9 +568,13 @@ export function apply(
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.monitorPanelsChange, (context, input) => {
       const { id, expectedRevision, intentKey, connections, runId, action } = input;
-      const request = input.action === "retry" ? { id, expectedRevision, action: input.action, hostId: input.hostId } : { id, expectedRevision, action: input.action };
+      const request =
+        input.action === "retry"
+          ? { id, expectedRevision, action: input.action, hostId: input.hostId }
+          : { id, expectedRevision, action: input.action };
       if (desktopMonitor(context)) {
-        if (!runId) return monitors.change({ ...request, expectedPlanRevision: input.expectedPlanRevision }, context.signal);
+        if (!runId)
+          return monitors.change({ ...request, expectedPlanRevision: input.expectedPlanRevision }, context.signal);
         if (action !== "stop") throw errors.invalidInput("工作台只能停止指定的外部监控运行");
         publicMonitors.closeWorkbenchPanel(runId);
         return null;
@@ -423,7 +583,11 @@ export function apply(
       return publicMonitors.panelChange(context, request, intentKey, connections);
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.monitorPanelsExternalList, (context) => publicMonitors.panelsList(desktopMonitor(context) ? undefined : context)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.monitorPanelsExternalList, (context) =>
+      publicMonitors.panelsList(desktopMonitor(context) ? undefined : context),
+    ),
+  );
   const visibleForwardRules = (context: CapabilityContext) => {
     const routes = visibleSshRoutes(api.vault.files, context);
     return forwardRules.list().flatMap((rule) => {
@@ -431,11 +595,16 @@ export function apply(
       return route?.targetIdentity === rule.boundTarget ? [{ rule, route }] : [];
     });
   };
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.forwardRulesList, (context) => (isWorkbenchCaller(context.caller) ? forwardRules.list() : visibleForwardRules(context).map(({ rule }) => rule))));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.forwardRulesList, (context) =>
+      isWorkbenchCaller(context.caller) ? forwardRules.list() : visibleForwardRules(context).map(({ rule }) => rule),
+    ),
+  );
   const forwardRuleScope = (context: CapabilityContext, bindings: Parameters<typeof boundSshRoutes>[2]) => {
     const routes = configurationRoutes(context, bindings);
     const scope: ForwardRuleScope = ({ id, hostId, boundTarget }) => {
-      if (routes.require([hostId]).get(hostId)?.targetIdentity !== boundTarget) throw errors.notFound("当前授权内的 SSH 转发规则");
+      if (routes.require([hostId]).get(hostId)?.targetIdentity !== boundTarget)
+        throw errors.notFound("当前授权内的 SSH 转发规则");
       publicForwarding.assertInactive(id);
     };
     return { scope, authorize: routes.authorize };
@@ -447,7 +616,11 @@ export function apply(
       const input = parsed.data;
       const save = async (scope?: ForwardRuleScope, assertCurrent?: () => void) => {
         const result = await forwarding.save(input, context.signal, scope, assertCurrent);
-        api.events.publish("entity.changed", { kind: "ssh-forward", id: result.id, op: input.previous ? "updated" : "created" });
+        api.events.publish("entity.changed", {
+          kind: "ssh-forward",
+          id: result.id,
+          op: input.previous ? "updated" : "created",
+        });
         return result;
       };
       if (isWorkbenchCaller(context.caller)) return save();
@@ -457,7 +630,8 @@ export function apply(
         const current = input.previous && forwardRules.require(input.previous);
         if (!current || changesForwardEndpoint(current, input)) assertSshManagement(context);
         const bound = routes.require(current ? [current.hostId, input.hostId] : [input.hostId]);
-        if (current && bound.get(current.hostId)?.targetIdentity !== current.boundTarget && !input.rebind) throw errors.notFound("当前授权内的原 SSH 转发规则");
+        if (current && bound.get(current.hostId)?.targetIdentity !== current.boundTarget && !input.rebind)
+          throw errors.notFound("当前授权内的原 SSH 转发规则");
         if (current) publicForwarding.assertInactive(current.id);
         return [...bound.values()].flatMap(({ route }) => route.map(({ hostId }) => hostId));
       };
@@ -497,7 +671,13 @@ export function apply(
       });
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.forwardRunsList, (context) => (isWorkbenchCaller(context.caller) ? [...forwarding.list(), ...publicForwarding.workbenchList()] : publicForwarding.list(context))));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.forwardRunsList, (context) =>
+      isWorkbenchCaller(context.caller)
+        ? [...forwarding.list(), ...publicForwarding.workbenchList()]
+        : publicForwarding.list(context),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.forwardRunsStart, (context, input) => {
       if (isWorkbenchCaller(context.caller)) return forwarding.start(input, context.signal);
@@ -514,7 +694,8 @@ export function apply(
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.forwardRunsStop, (context, input) => {
-      if (isWorkbenchCaller(context.caller)) return "runId" in input ? publicForwarding.stopWorkbench(input.runId) : forwarding.stop(input, context.signal);
+      if (isWorkbenchCaller(context.caller))
+        return "runId" in input ? publicForwarding.stopWorkbench(input.runId) : forwarding.stop(input, context.signal);
       if (!("intentKey" in input)) throw errors.invalidInput("停止外部 SSH 转发需要原运行、规则修订和意图");
       return publicForwarding.stop(context, input);
     }),
@@ -529,7 +710,12 @@ export function apply(
         .map((template) => ({ ...template, panes: template.panes.map(({ hostId, target }) => ({ hostId, target })) }));
     }),
   );
-  const templateWriteScope = (context: CapabilityContext, bindings: Parameters<typeof boundSshRoutes>[2], hostIds: readonly string[], editing: boolean) => {
+  const templateWriteScope = (
+    context: CapabilityContext,
+    bindings: Parameters<typeof boundSshRoutes>[2],
+    hostIds: readonly string[],
+    editing: boolean,
+  ) => {
     const configuration = configurationRoutes(context, bindings);
     return {
       authorize: configuration.authorize,
@@ -537,7 +723,8 @@ export function apply(
         if (editing && !previous) throw errors.notFound("SSH 工作区模板");
         const original = previous?.panes ?? [];
         const routes = configuration.require([...hostIds, ...original.map(({ hostId }) => hostId)]);
-        if (original.some(({ hostId, target }) => routes.get(hostId)?.targetIdentity !== target)) throw errors.notFound("当前授权内的 SSH 工作区模板绑定");
+        if (original.some(({ hostId, target }) => routes.get(hostId)?.targetIdentity !== target))
+          throw errors.notFound("当前授权内的 SSH 工作区模板绑定");
         return new Map([...routes].map(([id, route]) => [id, route.targetIdentity]));
       },
     };
@@ -546,7 +733,8 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.workspaceTemplatesSave, (context, { bindings, intentKey, ...input }) => {
       if (isWorkbenchCaller(context.caller)) return templates.save(input, context.signal);
       if (!hostIntents || !bindings || !intentKey) throw errors.invalidInput("外部保存模板需要主机路由版本和意图键");
-      if (input.panes.some(({ loginCommand }) => loginCommand !== undefined) || input.rebindHostIds?.length) throw errors.permissionDenied("SSH 模板登录命令与端点重绑");
+      if (input.panes.some(({ loginCommand }) => loginCommand !== undefined) || input.rebindHostIds?.length)
+        throw errors.permissionDenied("SSH 模板登录命令与端点重绑");
       const hostIds = input.panes.map(({ hostId }) => hostId);
       const { authorize, scope } = templateWriteScope(context, bindings, hostIds, input.previous !== undefined);
       authorize();
@@ -579,7 +767,11 @@ export function apply(
       });
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.workspaceRunsList, (context) => (isWorkbenchCaller(context.caller) ? [...runs.list(), ...publicWorkspaces.list()] : publicWorkspaces.list(context))));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.workspaceRunsList, (context) =>
+      isWorkbenchCaller(context.caller) ? [...runs.list(), ...publicWorkspaces.list()] : publicWorkspaces.list(context),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.workspaceRunsStart, (context, input) => {
       if ("connections" in input) return publicWorkspaces.start(context, input);
@@ -591,7 +783,11 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.workspaceRunsReconnect, (context, input) => {
       if ("connections" in input) return publicWorkspaces.reconnect(context, input);
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部工作区重连需要运行代次、本主体连接和意图");
-      return runs.reconnect(input.id, context.signal, context.caller === "desktop" ? undefined : requireWebSession(context));
+      return runs.reconnect(
+        input.id,
+        context.signal,
+        context.caller === "desktop" ? undefined : requireWebSession(context),
+      );
     }),
   );
   api.defineCapability(
@@ -612,9 +808,9 @@ export function apply(
       return runs.saveTemplate(input.id, input.name, context.signal);
     }),
   );
-  const [importPreview, importConfirm] = hostImportCapabilities(hosts, directory, api.vault.files, hostIntents, credentialHost, (kind, id) => api.events.publish("entity.changed", { kind, id, op: "updated" }));
-  api.defineCapability(importPreview);
-  api.defineCapability(importConfirm);
+  registerHostImport(api, hosts, directory, hostIntents, credentialHost, (kind, id) =>
+    api.events.publish("entity.changed", { kind, id, op: "updated" }),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsOrganize, async (context, request) => {
       const update = async (scope?: Parameters<HostDirectory["organize"]>[1]) => {
@@ -628,15 +824,24 @@ export function apply(
       if (!("hostIds" in operation)) throw errors.permissionDenied("SSH 全库目录操作");
       const targets = new Set(operation.hostIds);
       const boundIds = new Set(bindings.map(({ hostId }) => hostId));
-      if (boundIds.size !== bindings.length || boundIds.size !== targets.size || [...targets].some((id) => !boundIds.has(id))) throw errors.invalidInput("需要为每个主机提供原路由版本");
+      if (
+        boundIds.size !== bindings.length ||
+        boundIds.size !== targets.size ||
+        [...targets].some((id) => !boundIds.has(id))
+      )
+        throw errors.invalidInput("需要为每个主机提供原路由版本");
       return hostIntents.run(context, sshCapabilityDescriptors.hostsOrganize.name, {
         hosts: operation.hostIds,
         intentKey,
         input: { expectedVersion: request.expectedVersion, operation, bindings },
         output: PublicDirectoryMutation,
-        authorize: () => bindings.flatMap((binding) => readBoundRoute(api.vault.files, context, binding).map(({ id }) => id)),
+        authorize: () =>
+          bindings.flatMap((binding) => readBoundRoute(api.vault.files, context, binding).map(({ id }) => id)),
         run: async (assertCurrent) => {
-          const { version } = await update({ visible: () => new Set(visibleHosts(context).map(({ id }) => id)), assertCurrent });
+          const { version } = await update({
+            visible: () => new Set(visibleHosts(context).map(({ id }) => id)),
+            assertCurrent,
+          });
           return { version };
         },
       });
@@ -644,7 +849,10 @@ export function apply(
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsList, async (context) => {
-      if (!isWorkbenchCaller(context.caller)) return visibleHosts(context).map(({ id, name, host, port, user, tags, revision }) => PublicHostView.parse({ id, name, host, port, user, tags, revision }));
+      if (!isWorkbenchCaller(context.caller))
+        return visibleHosts(context).map(({ id, name, host, port, user, tags, revision }) =>
+          PublicHostView.parse({ id, name, host, port, user, tags, revision }),
+        );
       return (await hosts.list()).map((host) => {
         if (!("configId" in host)) return host;
         const { configId: _internal, ...view } = host;
@@ -673,7 +881,8 @@ export function apply(
       const authorize = () => {
         const routes = boundSshRoutes(api.vault.files, context, bindings);
         const required = new Set(ids);
-        if ((change.action === "associate" || change.action === "setJump") && change.jumpHostId) required.add(change.jumpHostId);
+        if ((change.action === "associate" || change.action === "setJump") && change.jumpHostId)
+          required.add(change.jumpHostId);
         for (const { hostId, expectedRevision } of targets) {
           const current = routes.get(hostId);
           if (!current) throw errors.invalidInput("每个目标都需要原路由绑定");
@@ -684,7 +893,8 @@ export function apply(
             if (jumpHostIds[0]) required.add(jumpHostIds[0]);
           }
         }
-        if (routes.size !== required.size || [...required].some((id) => !routes.has(id))) throw errors.invalidInput("提供每个目标及将启用的直接跳板的路由绑定");
+        if (routes.size !== required.size || [...required].some((id) => !routes.has(id)))
+          throw errors.invalidInput("提供每个目标及将启用的直接跳板的路由绑定");
         return [...routes.values()].flatMap(({ route }) => route.map(({ hostId }) => hostId));
       };
       return hostIntents.run(context, sshCapabilityDescriptors.routesEdit.name, {
@@ -719,26 +929,42 @@ export function apply(
       let signal = context.signal;
       if (request.vaultPassphrase !== undefined) {
         if (!isWorkbenchCaller(context.caller) || context.delegatedBy) throw errors.permissionDenied("SSH 凭据管理");
-        if (context.caller.startsWith("web:")) signal = AbortSignal.any([context.signal, requireWebSession(context).signal]);
+        if (context.caller.startsWith("web:"))
+          signal = AbortSignal.any([context.signal, requireWebSession(context).signal]);
       }
       const { intentKey, routeRevision, jumpRouteRevision, routePreviewRevision, ...input } = request;
       const save = async (assertCurrent?: () => void, verify?: () => void) => {
         const saved = await hosts.configure(input, signal, assertCurrent, verify);
-        api.events.publish("entity.changed", { kind: "ssh-host", id: saved.hostId, op: input.hostId ? "updated" : "created" });
+        api.events.publish("entity.changed", {
+          kind: "ssh-host",
+          id: saved.hostId,
+          op: input.hostId ? "updated" : "created",
+        });
         return saved;
       };
-      if (input.viaShell !== undefined && context.caller !== "desktop") throw errors.permissionDenied("SSH ViaShell 设置");
+      if (input.viaShell !== undefined && context.caller !== "desktop")
+        throw errors.permissionDenied("SSH ViaShell 设置");
       if (context.caller.startsWith("web:")) {
         if (input.outboundProxy !== undefined) throw errors.permissionDenied("SSH 出站代理选择");
-        if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace")) throw errors.permissionDenied("SSH 本机身份文件");
+        if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace"))
+          throw errors.permissionDenied("SSH 本机身份文件");
       }
       if (isWorkbenchCaller(context.caller)) {
         const hostId = input.hostId;
         const current = hostId && readPortableHosts(api.vault.files, new Set([hostId]))[0];
-        if (current && input.expectedRevision && (current.jumpHostIds[0] !== input.jumpHostIds[0] || (input.routeDisabled !== undefined && Boolean(current.routeDisabled) !== input.routeDisabled))) {
+        if (
+          current &&
+          input.expectedRevision &&
+          (current.jumpHostIds[0] !== input.jumpHostIds[0] ||
+            (input.routeDisabled !== undefined && Boolean(current.routeDisabled) !== input.routeDisabled))
+        ) {
           const edit: EditHostRoutes = {
             targets: [{ hostId: current.id, expectedRevision: input.expectedRevision }],
-            change: { action: "setJump", jumpHostId: input.jumpHostIds[0] ?? null, ...(input.routeDisabled !== undefined && { enabled: !input.routeDisabled }) },
+            change: {
+              action: "setJump",
+              jumpHostId: input.jumpHostIds[0] ?? null,
+              ...(input.routeDisabled !== undefined && { enabled: !input.routeDisabled }),
+            },
             ...(routePreviewRevision && { previewRevision: routePreviewRevision }),
           };
           return save(undefined, () => verifyPreview(edit));
@@ -747,9 +973,11 @@ export function apply(
       }
       const { hostId, expectedRevision } = input;
       if (!hostIntents || !intentKey) throw errors.invalidInput("外部配置 SSH 主机需要意图键");
-      if (hostId ? !routeRevision || !expectedRevision : expectedRevision !== null || routeRevision !== undefined) throw errors.invalidInput("外部编辑需要原主机及其路由版本，新建的预期版本为 null");
+      if (hostId ? !routeRevision || !expectedRevision : expectedRevision !== null || routeRevision !== undefined)
+        throw errors.invalidInput("外部编辑需要原主机及其路由版本，新建的预期版本为 null");
       externalSshOwner(context);
-      if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace")) throw errors.permissionDenied("SSH 本机身份文件");
+      if (input.credentials.some(({ purpose, action }) => purpose === "identityFile" && action === "replace"))
+        throw errors.permissionDenied("SSH 本机身份文件");
       const current = hostId ? authorizedResourceRoute(api.vault.files, context, hostId).chain.at(-1) : undefined;
       const jumpHostId = input.jumpHostIds[0];
       const changesManagedFields = (target: NonNullable<typeof current>) =>
@@ -762,11 +990,24 @@ export function apply(
       const requiresManagement = !current || changesManagedFields(current);
       if (requiresManagement) assertSshManagement(context);
       const authorize = () => {
-        const original = hostId !== undefined && routeRevision !== undefined && expectedRevision !== null ? boundHost(context, { hostId, routeRevision, expectedRevision }) : undefined;
+        const original =
+          hostId !== undefined && routeRevision !== undefined && expectedRevision !== null
+            ? boundHost(context, { hostId, routeRevision, expectedRevision })
+            : undefined;
         if (!original || changesManagedFields(original.target)) assertSshManagement(context);
-        if (!jumpHostId || (jumpHostId === original?.target.jumpHostIds[0] && (input.routeDisabled !== false || !original.target.routeDisabled))) return original?.ids ?? [];
+        if (
+          !jumpHostId ||
+          (jumpHostId === original?.target.jumpHostIds[0] &&
+            (input.routeDisabled !== false || !original.target.routeDisabled))
+        )
+          return original?.ids ?? [];
         if (!jumpRouteRevision) throw errors.invalidInput("新启用的 SSH 跳板需要路由版本");
-        return [...(original?.ids ?? []), ...readBoundRoute(api.vault.files, context, { hostId: jumpHostId, routeRevision: jumpRouteRevision }).map(({ id }) => id)];
+        return [
+          ...(original?.ids ?? []),
+          ...readBoundRoute(api.vault.files, context, { hostId: jumpHostId, routeRevision: jumpRouteRevision }).map(
+            ({ id }) => id,
+          ),
+        ];
       };
       const credentials = await hosts.sealCredentialPatches(input.credentials);
       return hostIntents.run(context, sshCapabilityDescriptors.hostsConfigure.name, {
@@ -812,7 +1053,11 @@ export function apply(
           if (!(error instanceof HuhuError) || error.code !== "INVALID_INPUT") throw error;
           throw errors.invalidInput("SSH 主机仍被引用");
         }
-        if (monitorPanels.list().some(({ hostIds }) => hostIds.includes(hostId)) || manager.hasWorkbenchConnection(hostId)) throw errors.invalidInput("SSH 主机仍被引用或使用");
+        if (
+          monitorPanels.list().some(({ hostIds }) => hostIds.includes(hostId)) ||
+          manager.hasWorkbenchConnection(hostId)
+        )
+          throw errors.invalidInput("SSH 主机仍被引用或使用");
       };
       const remove = async (assertCurrent?: () => void) => {
         await hosts.remove(input, context.signal, checkUnused, assertCurrent);
@@ -849,19 +1094,32 @@ export function apply(
     }),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.connectionStatuses, (context) => (isWorkbenchCaller(context.caller) ? [...manager.connectionStatuses(), ...publicProbes.workbenchConnections()] : publicProbes.currentStatuses(context))),
+    bindCapability(sshCapabilityDescriptors.connectionStatuses, (context) =>
+      isWorkbenchCaller(context.caller)
+        ? [...manager.connectionStatuses(), ...publicProbes.workbenchConnections()]
+        : publicProbes.currentStatuses(context),
+    ),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.disconnect, (context, { hostId, attemptId, routeRevision, expected }) => {
       if (expected) {
-        if (!isWorkbenchCaller(context.caller) || attemptId) throw errors.invalidInput("仅工作台普通连接可按终端范围断开");
+        if (!isWorkbenchCaller(context.caller) || attemptId)
+          throw errors.invalidInput("仅工作台普通连接可按终端范围断开");
         // No await between checking the approved scope and closing it, even with another client opening shells.
-        const status = manager.connectionStatuses().find((item) => item.hostId === hostId && !item.purpose && !("workspace" in item && item.workspace));
+        const status = manager
+          .connectionStatuses()
+          .find((item) => item.hostId === hostId && !item.purpose && !("workspace" in item && item.workspace));
         const template = new Set(runs.list().flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)));
-        const running = manager.listShells(hostId).filter((shell) => shell.state === "running" && !template.has(shell.id));
+        const running = manager
+          .listShells(hostId)
+          .filter((shell) => shell.state === "running" && !template.has(shell.id));
         const generation = status?.connectionId ?? status?.attemptId ?? null;
         const approved = new Set(expected.ids);
-        if (generation !== expected.connection || running.length !== approved.size || running.some(({ id }) => !approved.has(id))) {
+        if (
+          generation !== expected.connection ||
+          running.length !== approved.size ||
+          running.some(({ id }) => !approved.has(id))
+        ) {
           throw errors.invalidInput("连接或运行中的终端已变化，请重新核对。");
         }
         for (const shell of running) manager.closeShell(shell.id);
@@ -883,7 +1141,8 @@ export function apply(
         return publicProbes.decide(context, input.data);
       }
       if (request.accept && remember !== false) api.vault.files.assertWritable();
-      if (context.caller !== "desktop" && manager.isQuickAttempt(request.attemptId)) throw errors.permissionDenied("临时 SSH 连接");
+      if (context.caller !== "desktop" && manager.isQuickAttempt(request.attemptId))
+        throw errors.permissionDenied("临时 SSH 连接");
       return { applied: manager.decide(request.attemptId, request.hop, request.accept, request.promptId, remember) };
     }),
   );
@@ -903,36 +1162,47 @@ export function apply(
           ]),
         ),
       );
-      return manager.knownHosts().filter(({ host, port, routeScope }) => addresses.has(JSON.stringify([host, port, routeScope])));
+      return manager
+        .knownHosts()
+        .filter(({ host, port, routeScope }) => addresses.has(JSON.stringify([host, port, routeScope])));
     }),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.knownHostsForget, (context, { hostId, routeRevision, intentKey, ...key }) => {
-      const forget = async (assertCurrent?: () => void) => {
-        api.vault.files.assertWritable();
-        await manager.forgetHostKey(key, assertCurrent);
-        api.events.publish("entity.changed", { kind: "ssh-known-hosts", id: key.fingerprint, op: "deleted" });
-        return { ok: true as const };
-      };
-      if (isWorkbenchCaller(context.caller)) {
-        if (context.caller !== "desktop") throw errors.permissionDenied("SSH 主机信任管理");
-        return forget();
-      }
-      if (!hostIntents || !hostId || !routeRevision || !intentKey) throw errors.invalidInput("外部移除指纹需要原主机、路由修订和意图键");
-      return hostIntents.run(context, sshCapabilityDescriptors.knownHostsForget.name, {
-        hosts: [hostId],
-        intentKey,
-        input: { hostId, routeRevision, ...key },
-        output: sshCapabilityDescriptors.knownHostsForget.output,
-        authorize: () => {
-          const chain = readBoundRoute(api.vault.files, context, { hostId, routeRevision });
-          const target = chain.at(-1)!;
-          if (key.host !== target.host || key.port !== target.port || key.routeScope !== knownHostRouteScope(chain, chain.length - 1)) throw errors.notFound("当前获准主机的原指纹");
-          return chain.map(({ id }) => id);
-        },
-        run: forget,
-      });
-    }),
+    bindCapability(
+      sshCapabilityDescriptors.knownHostsForget,
+      (context, { hostId, routeRevision, intentKey, ...key }) => {
+        const forget = async (assertCurrent?: () => void) => {
+          api.vault.files.assertWritable();
+          await manager.forgetHostKey(key, assertCurrent);
+          api.events.publish("entity.changed", { kind: "ssh-known-hosts", id: key.fingerprint, op: "deleted" });
+          return { ok: true as const };
+        };
+        if (isWorkbenchCaller(context.caller)) {
+          if (context.caller !== "desktop") throw errors.permissionDenied("SSH 主机信任管理");
+          return forget();
+        }
+        if (!hostIntents || !hostId || !routeRevision || !intentKey)
+          throw errors.invalidInput("外部移除指纹需要原主机、路由修订和意图键");
+        return hostIntents.run(context, sshCapabilityDescriptors.knownHostsForget.name, {
+          hosts: [hostId],
+          intentKey,
+          input: { hostId, routeRevision, ...key },
+          output: sshCapabilityDescriptors.knownHostsForget.output,
+          authorize: () => {
+            const chain = readBoundRoute(api.vault.files, context, { hostId, routeRevision });
+            const target = chain.at(-1)!;
+            if (
+              key.host !== target.host ||
+              key.port !== target.port ||
+              key.routeScope !== knownHostRouteScope(chain, chain.length - 1)
+            )
+              throw errors.notFound("当前获准主机的原指纹");
+            return chain.map(({ id }) => id);
+          },
+          run: forget,
+        });
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.execRun, (context, input) => {
@@ -942,7 +1212,11 @@ export function apply(
       }
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SSH 执行需要已准备的自有作业和会话");
       const { hostId, command, timeoutSec, execId } = input;
-      return manager.exec(hostId, command, { ...(timeoutSec && { timeoutSec }), ...(execId && { execId }), signal: context.signal });
+      return manager.exec(hostId, command, {
+        ...(timeoutSec && { timeoutSec }),
+        ...(execId && { execId }),
+        signal: context.signal,
+      });
     }),
   );
   api.defineCapability(
@@ -951,7 +1225,8 @@ export function apply(
         if (execId === undefined) throw errors.invalidInput("缺少 SSH 命令 ID");
         return { requested: manager.cancel(execId) };
       }
-      if (execId !== undefined || !jobId || !hostId || !routeRevision) throw errors.invalidInput("取消外部 SSH 作业需要作业、主机和路由版本");
+      if (execId !== undefined || !jobId || !hostId || !routeRevision)
+        throw errors.invalidInput("取消外部 SSH 作业需要作业、主机和路由版本");
       if (!publicJobs) throw errors.notFound("SSH 作业");
       return publicJobs.cancel(context, jobId, { hostId, routeRevision });
     }),
@@ -973,7 +1248,11 @@ export function apply(
     }),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.archiveSupport, (context, { fileSessionId }) => (isWorkbenchCaller(context.caller) ? archives.support(fileSessionId, context.signal) : publicArchives.support(context, fileSessionId))),
+    bindCapability(sshCapabilityDescriptors.archiveSupport, (context, { fileSessionId }) =>
+      isWorkbenchCaller(context.caller)
+        ? archives.support(fileSessionId, context.signal)
+        : publicArchives.support(context, fileSessionId),
+    ),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.archiveRun, (context, input) => {
@@ -986,29 +1265,83 @@ export function apply(
     if (isWorkbenchCaller(caller) && caller !== "desktop") throw errors.permissionDenied("SSH 传输工作台");
     return caller === "desktop";
   };
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferStart, (context, input) => (desktopTransfers(context) ? transfers.start(input) : publicTransfers.start(context, input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferStartBatch, (context, input) => (desktopTransfers(context) ? transfers.startBatch(input, context.signal) : publicTransfers.startBatch(context, input))));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferStart, (context, input) =>
+      desktopTransfers(context) ? transfers.start(input) : publicTransfers.start(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferStartBatch, (context, input) =>
+      desktopTransfers(context)
+        ? transfers.startBatch(input, context.signal)
+        : publicTransfers.startBatch(context, input),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.transferList, (context) => {
       if (!desktopTransfers(context)) return publicTransfers.list(context);
       const local = transfers.list();
       const external = publicTransfers.workbenchList();
-      return { ...local, jobs: [...local.jobs, ...external.flatMap((queue) => queue.jobs)], batches: [...local.batches, ...external.flatMap((queue) => queue.batches)] };
+      return {
+        ...local,
+        jobs: [...local.jobs, ...external.flatMap((queue) => queue.jobs)],
+        batches: [...local.batches, ...external.flatMap((queue) => queue.batches)],
+      };
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferDecide, (context, input) => (desktopTransfers(context) ? transfers.decide(input.transferId, input.choice) : publicTransfers.control(context, "decide", input))));
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.transferCancel, (context, input) =>
-      desktopTransfers(context) ? (publicTransfers.workbenchCancel(input.transferId) ?? transfers.cancel(input.transferId)) : publicTransfers.control(context, "cancel", input),
+    bindCapability(sshCapabilityDescriptors.transferDecide, (context, input) =>
+      desktopTransfers(context)
+        ? transfers.decide(input.transferId, input.choice)
+        : publicTransfers.control(context, "decide", input),
     ),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferPause, (context, input) => (desktopTransfers(context) ? transfers.pause(input.transferId) : publicTransfers.control(context, "pause", input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferResume, (context, input) => (desktopTransfers(context) ? transfers.resume(input.transferId) : publicTransfers.control(context, "resume", input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferRetry, (context, input) => (desktopTransfers(context) ? transfers.retry(input.transferId) : publicTransfers.control(context, "retry", input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferRecheck, (context, input) => (desktopTransfers(context) ? transfers.recheck(input.transferId, context.signal) : publicTransfers.control(context, "recheck", input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferOrigin, (context, input) => (desktopTransfers(context) ? transfers.openOrigin(input.transferId) : publicTransfers.origin(context, input))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.transferClear, (context, input) => (desktopTransfers(context) ? transfers.clear() : publicTransfers.clear(context, input.intentKey))));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.fileSessionsList, (context) => (isWorkbenchCaller(context.caller) ? [...files.list(), ...publicFiles.files.list()] : publicFiles.list(context))));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferCancel, (context, input) =>
+      desktopTransfers(context)
+        ? (publicTransfers.workbenchCancel(input.transferId) ?? transfers.cancel(input.transferId))
+        : publicTransfers.control(context, "cancel", input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferPause, (context, input) =>
+      desktopTransfers(context) ? transfers.pause(input.transferId) : publicTransfers.control(context, "pause", input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferResume, (context, input) =>
+      desktopTransfers(context)
+        ? transfers.resume(input.transferId)
+        : publicTransfers.control(context, "resume", input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferRetry, (context, input) =>
+      desktopTransfers(context) ? transfers.retry(input.transferId) : publicTransfers.control(context, "retry", input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferRecheck, (context, input) =>
+      desktopTransfers(context)
+        ? transfers.recheck(input.transferId, context.signal)
+        : publicTransfers.control(context, "recheck", input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferOrigin, (context, input) =>
+      desktopTransfers(context) ? transfers.openOrigin(input.transferId) : publicTransfers.origin(context, input),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.transferClear, (context, input) =>
+      desktopTransfers(context) ? transfers.clear() : publicTransfers.clear(context, input.intentKey),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.fileSessionsList, (context) =>
+      isWorkbenchCaller(context.caller) ? [...files.list(), ...publicFiles.files.list()] : publicFiles.list(context),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsClose, (context, input) => {
       if (!isWorkbenchCaller(context.caller)) {
@@ -1019,12 +1352,21 @@ export function apply(
       return { ok: true as const };
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.fileSessionsLocalList, (_c, i) => files.localList(i.fileSessionId, i.parts, i.root)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.fileSessionsLocalList, (_c, i) =>
+      files.localList(i.fileSessionId, i.parts, i.root),
+    ),
+  );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsSearch, (context, { fileSessionId, path, query, searchId }) => {
       if (isWorkbenchCaller(context.caller)) return files.search(fileSessionId, path, query, context.signal);
       if (!searchId) throw errors.invalidInput("外部 SSH 搜索需要本主体的搜索 ID");
-      return publicFiles.withSftp(context, fileSessionId, (channel, signal) => sftp.searchNames(channel, path, query, signal), { kind: "search", id: searchId });
+      return publicFiles.withSftp(
+        context,
+        fileSessionId,
+        (channel, signal) => sftp.searchNames(channel, path, query, signal),
+        { kind: "search", id: searchId },
+      );
     }),
   );
   api.defineCapability(
@@ -1037,24 +1379,37 @@ export function apply(
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsDocumentOpen, (context, i) => {
       if (isWorkbenchCaller(context.caller)) return files.readDocument(i.fileSessionId, i.path, context.signal);
-      return publicFiles.use(context, i.fileSessionId, (owned) => owned.readDocument(i.fileSessionId, i.path, context.signal));
+      return publicFiles.use(context, i.fileSessionId, (owned) =>
+        owned.readDocument(i.fileSessionId, i.path, context.signal),
+      );
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsDocumentSave, async (context, input) => {
       const { fileSessionId, path, text, expectedVersion } = input;
-      if (isWorkbenchCaller(context.caller)) return files.writeDocument(fileSessionId, path, text, expectedVersion, context.signal);
+      if (isWorkbenchCaller(context.caller))
+        return files.writeDocument(fileSessionId, path, text, expectedVersion, context.signal);
       const capability = sshCapabilityDescriptors.fileSessionsDocumentSave;
       const digest = await publicFiles.seal(context, fileSessionId, capability.name, text);
-      return publicFiles.mutate(context, capability.name, input, { path, digest, expectedVersion }, capability.output, (check) =>
-        publicFiles.use(context, fileSessionId, (owned) => owned.writeDocument(fileSessionId, path, text, expectedVersion, context.signal, check)),
+      return publicFiles.mutate(
+        context,
+        capability.name,
+        input,
+        { path, digest, expectedVersion },
+        capability.output,
+        (check) =>
+          publicFiles.use(context, fileSessionId, (owned) =>
+            owned.writeDocument(fileSessionId, path, text, expectedVersion, context.signal, check),
+          ),
       );
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsProperties, (context, i) => {
       if (isWorkbenchCaller(context.caller)) return files.properties(i.fileSessionId, i.path, context.signal);
-      return publicFiles.use(context, i.fileSessionId, (owned) => owned.properties(i.fileSessionId, i.path, context.signal));
+      return publicFiles.use(context, i.fileSessionId, (owned) =>
+        owned.properties(i.fileSessionId, i.path, context.signal),
+      );
     }),
   );
   api.defineCapability(
@@ -1065,32 +1420,51 @@ export function apply(
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsDirectory, (context, { fileSessionId }) =>
-      isWorkbenchCaller(context.caller) ? files.directoryState(fileSessionId) : publicFiles.use(context, fileSessionId, (owned) => owned.directoryState(fileSessionId)),
+      isWorkbenchCaller(context.caller)
+        ? files.directoryState(fileSessionId)
+        : publicFiles.use(context, fileSessionId, (owned) => owned.directoryState(fileSessionId)),
     ),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.fileSessionsPrepareDirectory, (context, { fileSessionId, path, revision, shellId }) => {
-      const prepare = (sessions: FileSessions) => sessions.prepareDirectory(fileSessionId, path, revision, context.signal, shellId);
-      return isWorkbenchCaller(context.caller) ? prepare(files) : publicFiles.use(context, fileSessionId, prepare);
-    }),
+    bindCapability(
+      sshCapabilityDescriptors.fileSessionsPrepareDirectory,
+      (context, { fileSessionId, path, revision, shellId }) => {
+        const prepare = (sessions: FileSessions) =>
+          sessions.prepareDirectory(fileSessionId, path, revision, context.signal, shellId);
+        return isWorkbenchCaller(context.caller) ? prepare(files) : publicFiles.use(context, fileSessionId, prepare);
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsCommitDirectory, async (context, input) => {
       const { fileSessionId, follow } = input;
       context.signal.throwIfAborted();
-      const commit = async (sessions: FileSessions) => ({ applied: await sessions.commitDirectory(fileSessionId, follow) });
+      const commit = async (sessions: FileSessions) => ({
+        applied: await sessions.commitDirectory(fileSessionId, follow),
+      });
       if (isWorkbenchCaller(context.caller)) return commit(files);
       const { name, output } = sshCapabilityDescriptors.fileSessionsCommitDirectory;
-      return publicFiles.mutate(context, name, input, { follow }, output, () => publicFiles.use(context, fileSessionId, commit));
+      return publicFiles.mutate(context, name, input, { follow }, output, () =>
+        publicFiles.use(context, fileSessionId, commit),
+      );
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsChangeProperties, (context, input) => {
       const { fileSessionId, path, expectedRevision, change } = input;
-      if (isWorkbenchCaller(context.caller)) return files.changeProperties(fileSessionId, path, expectedRevision, change, context.signal);
+      if (isWorkbenchCaller(context.caller))
+        return files.changeProperties(fileSessionId, path, expectedRevision, change, context.signal);
       const capability = sshCapabilityDescriptors.fileSessionsChangeProperties;
-      return publicFiles.mutate(context, capability.name, input, { path, expectedRevision, change }, capability.output, (check) =>
-        publicFiles.use(context, fileSessionId, (owned) => owned.changeProperties(fileSessionId, path, expectedRevision, change, context.signal, check)),
+      return publicFiles.mutate(
+        context,
+        capability.name,
+        input,
+        { path, expectedRevision, change },
+        capability.output,
+        (check) =>
+          publicFiles.use(context, fileSessionId, (owned) =>
+            owned.changeProperties(fileSessionId, path, expectedRevision, change, context.signal, check),
+          ),
       );
     }),
   );
@@ -1099,16 +1473,29 @@ export function apply(
       const { fileSessionId, path, entry } = input;
       if (isWorkbenchCaller(context.caller)) return files.createEntry(fileSessionId, path, entry, context.signal);
       const capability = sshCapabilityDescriptors.fileSessionsCreateEntry;
-      return publicFiles.mutate(context, capability.name, input, { path, entry }, capability.output, (check) => publicFiles.use(context, fileSessionId, (owned) => owned.createEntry(fileSessionId, path, entry, context.signal, check)));
+      return publicFiles.mutate(context, capability.name, input, { path, entry }, capability.output, (check) =>
+        publicFiles.use(context, fileSessionId, (owned) =>
+          owned.createEntry(fileSessionId, path, entry, context.signal, check),
+        ),
+      );
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsMoveEntry, (context, input) => {
       const { fileSessionId, path, expectedRevision, destination } = input;
-      if (isWorkbenchCaller(context.caller)) return files.moveEntry(fileSessionId, path, expectedRevision, destination, context.signal);
+      if (isWorkbenchCaller(context.caller))
+        return files.moveEntry(fileSessionId, path, expectedRevision, destination, context.signal);
       const capability = sshCapabilityDescriptors.fileSessionsMoveEntry;
-      return publicFiles.mutate(context, capability.name, input, { path, expectedRevision, destination }, capability.output, (check) =>
-        publicFiles.use(context, fileSessionId, (owned) => owned.moveEntry(fileSessionId, path, expectedRevision, destination, context.signal, check)),
+      return publicFiles.mutate(
+        context,
+        capability.name,
+        input,
+        { path, expectedRevision, destination },
+        capability.output,
+        (check) =>
+          publicFiles.use(context, fileSessionId, (owned) =>
+            owned.moveEntry(fileSessionId, path, expectedRevision, destination, context.signal, check),
+          ),
       );
     }),
   );
@@ -1121,12 +1508,15 @@ export function apply(
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpRead, (context, input) => {
       if (isWorkbenchCaller(context.caller)) return manager.sftpRead(files.source(input), input.path);
-      return publicFiles.withSftp(context, input.fileSessionId, (channel, signal) => sftp.readText(channel, input.path, signal));
+      return publicFiles.withSftp(context, input.fileSessionId, (channel, signal) =>
+        sftp.readText(channel, input.path, signal),
+      );
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpWrite, (context, input) => {
-      if (isWorkbenchCaller(context.caller)) return manager.sftpWrite(files.source(input), input.path, input.text, input.overwrite);
+      if (isWorkbenchCaller(context.caller))
+        return manager.sftpWrite(files.source(input), input.path, input.text, input.overwrite);
       return publicFiles.write(context, "ssh.sftp.write", input, input.path, Buffer.from(input.text, "utf8"));
     }),
   );
@@ -1135,9 +1525,21 @@ export function apply(
       if ("localPath" in input) {
         if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 上传不能访问 Engine 本机路径");
         if (context.caller !== "desktop") throw errors.permissionDenied("Engine 本机文件路径，需要桌面宿主");
-        return manager.sftpUpload(files.source(input), input.localPath, input.remotePath, input.overwrite, context.signal);
+        return manager.sftpUpload(
+          files.source(input),
+          input.localPath,
+          input.remotePath,
+          input.overwrite,
+          context.signal,
+        );
       }
-      return publicFiles.write(context, "ssh.sftp.upload", input, input.remotePath, Buffer.from(input.dataBase64, "base64"));
+      return publicFiles.write(
+        context,
+        "ssh.sftp.upload",
+        input,
+        input.remotePath,
+        Buffer.from(input.dataBase64, "base64"),
+      );
     }),
   );
   api.defineCapability(
@@ -1145,7 +1547,13 @@ export function apply(
       if ("localPath" in input) {
         if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 下载不能访问 Engine 本机路径");
         if (context.caller !== "desktop") throw errors.permissionDenied("Engine 本机文件路径，需要桌面宿主");
-        return manager.sftpDownload(files.source(input), input.remotePath, input.localPath, input.overwrite, context.signal);
+        return manager.sftpDownload(
+          files.source(input),
+          input.remotePath,
+          input.localPath,
+          input.overwrite,
+          context.signal,
+        );
       }
       if (isWorkbenchCaller(context.caller)) {
         return workbenchDownloads.read(context.caller, input, context.signal);
@@ -1161,14 +1569,18 @@ export function apply(
         const download = await workbenchDownloads.prepareBrowserDownload(session, input, signal);
         signal.throwIfAborted();
         context.assertCapabilityCurrent?.();
-        if (webPrincipal(session.caller, session.subject) !== session) throw errors.permissionDenied("SSH 浏览器下载会话");
+        if (webPrincipal(session.caller, session.subject) !== session)
+          throw errors.permissionDenied("SSH 浏览器下载会话");
         return { handle: browserDownload.issue(download) };
       }),
     );
   }
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.sftpCancel, (context, input) => {
-      if ("transferId" in input) return isWorkbenchCaller(context.caller) ? workbenchDownloads.cancel(context.caller, input) : publicFiles.cancelTransfer(context, input);
+      if ("transferId" in input)
+        return isWorkbenchCaller(context.caller)
+          ? workbenchDownloads.cancel(context.caller, input)
+          : publicFiles.cancelTransfer(context, input);
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部 SFTP 取消需要原传输 ID");
       return { cancelled: manager.sftpCancel(files.source(input)) };
     }),
@@ -1177,10 +1589,19 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.sftpMkdir, async (context, input) => {
       if (!isWorkbenchCaller(context.caller)) {
         const { fileSessionId } = input;
-        return publicFiles.mutate(context, "ssh.sftp.mkdir", input, { path: input.path }, sshCapabilityDescriptors.sftpMkdir.output, async (assertCurrent) => {
-          await publicFiles.withSftp(context, fileSessionId, (channel) => sftp.mkdir(channel, input.path, assertCurrent));
-          return { ok: true as const };
-        });
+        return publicFiles.mutate(
+          context,
+          "ssh.sftp.mkdir",
+          input,
+          { path: input.path },
+          sshCapabilityDescriptors.sftpMkdir.output,
+          async (assertCurrent) => {
+            await publicFiles.withSftp(context, fileSessionId, (channel) =>
+              sftp.mkdir(channel, input.path, assertCurrent),
+            );
+            return { ok: true as const };
+          },
+        );
       }
       await manager.sftpMkdir(files.source(input), input.path);
       return { ok: true as const };
@@ -1191,15 +1612,23 @@ export function apply(
       if (!isWorkbenchCaller(context.caller)) {
         const { fileSessionId } = input;
         const { from, to, overwrite, expectedRevision, expectedDestinationRevision } = input;
-        if (!expectedRevision || (overwrite && !expectedDestinationRevision)) throw errors.invalidInput("外部重命名需要原文件修订，覆盖时还需提供目标修订");
-        return publicFiles.mutate(context, "ssh.sftp.rename", input, { from, to, overwrite, expectedRevision, expectedDestinationRevision }, sshCapabilityDescriptors.sftpRename.output, async (assertCurrent) => {
-          await publicFiles.withSftp(context, fileSessionId, async (channel) => {
-            await assertEntryRevision(channel, from, expectedRevision);
-            if (expectedDestinationRevision) await assertEntryRevision(channel, to, expectedDestinationRevision);
-            await sftp.rename(channel, from, to, overwrite, assertCurrent);
-          });
-          return { ok: true as const };
-        });
+        if (!expectedRevision || (overwrite && !expectedDestinationRevision))
+          throw errors.invalidInput("外部重命名需要原文件修订，覆盖时还需提供目标修订");
+        return publicFiles.mutate(
+          context,
+          "ssh.sftp.rename",
+          input,
+          { from, to, overwrite, expectedRevision, expectedDestinationRevision },
+          sshCapabilityDescriptors.sftpRename.output,
+          async (assertCurrent) => {
+            await publicFiles.withSftp(context, fileSessionId, async (channel) => {
+              await assertEntryRevision(channel, from, expectedRevision);
+              if (expectedDestinationRevision) await assertEntryRevision(channel, to, expectedDestinationRevision);
+              await sftp.rename(channel, from, to, overwrite, assertCurrent);
+            });
+            return { ok: true as const };
+          },
+        );
       }
       await manager.sftpRename(files.source(input), input.from, input.to, input.overwrite);
       return { ok: true as const };
@@ -1211,13 +1640,20 @@ export function apply(
         const { fileSessionId } = input;
         const { path, expectedRevision } = input;
         if (!expectedRevision) throw errors.invalidInput("外部删除需要原文件修订");
-        return publicFiles.mutate(context, "ssh.sftp.delete", input, { path, expectedRevision }, sshCapabilityDescriptors.sftpDelete.output, async (assertCurrent) => {
-          await publicFiles.withSftp(context, fileSessionId, async (channel) => {
-            await assertEntryRevision(channel, path, expectedRevision);
-            await sftp.remove(channel, path, assertCurrent);
-          });
-          return { ok: true as const };
-        });
+        return publicFiles.mutate(
+          context,
+          "ssh.sftp.delete",
+          input,
+          { path, expectedRevision },
+          sshCapabilityDescriptors.sftpDelete.output,
+          async (assertCurrent) => {
+            await publicFiles.withSftp(context, fileSessionId, async (channel) => {
+              await assertEntryRevision(channel, path, expectedRevision);
+              await sftp.remove(channel, path, assertCurrent);
+            });
+            return { ok: true as const };
+          },
+        );
       }
       await manager.sftpDelete(files.source(input), input.path);
       return { ok: true as const };
@@ -1234,7 +1670,11 @@ export function apply(
     }),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.shellsList, (context, { hostId }) => (isWorkbenchCaller(context.caller) ? [...manager.listShells(hostId), ...publicShells.workbenchList(hostId)] : publicShells.list(context, hostId))),
+    bindCapability(sshCapabilityDescriptors.shellsList, (context, { hostId }) =>
+      isWorkbenchCaller(context.caller)
+        ? [...manager.listShells(hostId), ...publicShells.workbenchList(hostId)]
+        : publicShells.list(context, hostId),
+    ),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.shellsClose, (context, input) => {
@@ -1246,9 +1686,15 @@ export function apply(
       return publicShells.close(context, input);
     }),
   );
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsRead, (context, input) => publicShells.read(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsWrite, (context, input) => publicShells.write(context, input)));
-  api.defineCapability(bindCapability(sshCapabilityDescriptors.shellsResize, (context, input) => publicShells.resize(context, input)));
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.shellsRead, (context, input) => publicShells.read(context, input)),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.shellsWrite, (context, input) => publicShells.write(context, input)),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.shellsResize, (context, input) => publicShells.resize(context, input)),
+  );
   registerSshTerminalBridge(api, manager, webPrincipal);
   return { manager };
 }

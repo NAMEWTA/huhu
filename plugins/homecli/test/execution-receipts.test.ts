@@ -17,22 +17,37 @@ test("Agent readback accepts the original W6.0 receipt once and only a matching 
     const store = new ExecutionReceipts(dir, scope);
     expect(store.receive({ ...result.receipt, payload: {} }, execution)).toBeUndefined();
     expect(store.receive(result.receipt, { ...execution, runId: "different-run" })).toBeUndefined();
-    expect(store.receive({ ...nativeQuestion.receipt, execution: { ...execution, sessionBinding: { ...execution.sessionBinding, nativeSessionId: null } } }, execution)).toBeUndefined();
+    expect(
+      store.receive(
+        {
+          ...nativeQuestion.receipt,
+          execution: { ...execution, sessionBinding: { ...execution.sessionBinding, nativeSessionId: null } },
+        },
+        execution,
+      ),
+    ).toBeUndefined();
     expect([...store.pending()]).toEqual([]);
     expect(store.receive(result.receipt, execution)).toEqual(result.agentAck);
-    expect(store.receive({ ...result.receipt, payload: { message: "Altered after receipt" } }, execution)).toBeUndefined();
+    expect(
+      store.receive({ ...result.receipt, payload: { message: "Altered after receipt" } }, execution),
+    ).toBeUndefined();
     const reopened = new ExecutionReceipts(dir, scope);
     expect(reopened.receive(result.receipt, execution)).toEqual(result.agentAck);
     const foreign = new ExecutionReceipts(dir, { ...scope, vaultId: "other-vault" });
     expect([...foreign.pending()]).toEqual([]);
-    for (const ack of [nativeQuestion.tasksAck, result.agentAck, { ...result.tasksAck, receipt: { ...result.identity, payloadSha256: "0".repeat(64) } }]) {
+    for (const ack of [
+      nativeQuestion.tasksAck,
+      result.agentAck,
+      { ...result.tasksAck, receipt: { ...result.identity, payloadSha256: "0".repeat(64) } },
+    ]) {
       reopened.consumed(result.receipt, ack);
       expect([...reopened.pending()]).toEqual([{ receipt: result.receipt, identity: result.identity }]);
     }
     reopened.consumed(result.receipt, result.tasksAck);
     expect([...new ExecutionReceipts(dir, scope).pending()]).toEqual([]);
   } finally {
-    if (path.dirname(dir) === tmpdir() && path.basename(dir).startsWith("huhu-w63-store-")) rmSync(dir, { recursive: true, force: true });
+    if (path.dirname(dir) === tmpdir() && path.basename(dir).startsWith("huhu-w63-store-"))
+      rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -51,12 +66,46 @@ test("Codex 恢复历史后只以原轮次记录中的同一原生回答确认�
     const binding = { ...execution.sessionBinding, nativeSessionId: threadId };
     const original = { ...execution, sessionBinding: binding };
     const session = { id: binding.sessionId, coreId: binding.coreId, attempt, address: binding.coreAddress, pid: 42 };
-    const identity = { vaultId: execution.vaultId, machineId: binding.machineId, sessionId: session.id, coreId: session.coreId, attempt };
+    const identity = {
+      vaultId: execution.vaultId,
+      machineId: binding.machineId,
+      sessionId: session.id,
+      coreId: session.coreId,
+      attempt,
+    };
     const history = { historyId: "a".repeat(64), revision: "b".repeat(64), source: "c".repeat(64) };
     const codex = new CodexDispatch({ root: dir }, emptyAgentSettings);
-    const [, , launch] = codex.start({ node: "node", helper: "helper", command: "codex", args: [], home: dir, fast: false, binaryStamp: "", helperStamp: "", configStamp: null, nativeChoiceBridge: true }, identity);
+    const [, , launch] = codex.start(
+      {
+        node: "node",
+        helper: "helper",
+        command: "codex",
+        args: [],
+        home: dir,
+        fast: false,
+        binaryStamp: "",
+        helperStamp: "",
+        configStamp: null,
+        nativeChoiceBridge: true,
+      },
+      identity,
+    );
     const secret = "1".repeat(64);
-    writeFileSync(launch!, JSON.stringify({ ...identity, secret, resume: { ...history, threadId, file, cwd: dir, physical: `${dev}:${ino}:${birthtimeNs}`, dispatchId: execution.dispatchId } }));
+    writeFileSync(
+      launch!,
+      JSON.stringify({
+        ...identity,
+        secret,
+        resume: {
+          ...history,
+          threadId,
+          file,
+          cwd: dir,
+          physical: `${dev}:${ino}:${birthtimeNs}`,
+          dispatchId: execution.dispatchId,
+        },
+      }),
+    );
     const signed = (name: string, data: unknown) => {
       const mac = createHmac("sha256", Buffer.from(secret, "hex"))
         .update(JSON.stringify([name, data]))
@@ -64,23 +113,52 @@ test("Codex 恢复历史后只以原轮次记录中的同一原生回答确认�
       writeFileSync(path.join(path.dirname(launch!), `${name}.json`), JSON.stringify({ data, mac }));
     };
     signed("thread", { attempt, threadId, address: session.address, pid: session.pid, protocol: 2, history });
-    const scope = [original.vaultId, original.taskId, original.runId, original.attempt, original.dispatchId, binding.machineId, binding.sessionId, binding.coreId, binding.coreAddress, binding.processGeneration, binding.provider, threadId];
+    const scope = [
+      original.vaultId,
+      original.taskId,
+      original.runId,
+      original.attempt,
+      original.dispatchId,
+      binding.machineId,
+      binding.sessionId,
+      binding.coreId,
+      binding.coreAddress,
+      binding.processGeneration,
+      binding.provider,
+      threadId,
+    ];
     signed(`run-${launchHash(scope)}-completed`, { threadId, turnId, status: "completed" });
-    const reply = { execution: original, requestId: "original-question", requestVersion: 1, nativeRequestId: "original-request", replyId: "reply-original", answer: "Circle" };
+    const reply = {
+      execution: original,
+      requestId: "original-question",
+      requestVersion: 1,
+      nativeRequestId: "original-request",
+      replyId: "reply-original",
+      answer: "Circle",
+    };
     const fingerprint = answerFingerprint(reply);
     const writeTurn = (id: string, answer: string, tool = "request_user_input") => {
       const output = JSON.stringify({ answers: { [questionId]: { answers: [answer] } } });
       const records = [
         { type: "event_msg", payload: { type: "task_started", turn_id: id } },
         { type: "response_item", payload: { type: "function_call", call_id: callId, name: tool } },
-        { type: "response_item", payload: { type: "function_call_output", call_id: callId, output: [{ type: "input_text", text: output }] } },
+        {
+          type: "response_item",
+          payload: { type: "function_call_output", call_id: callId, output: [{ type: "input_text", text: output }] },
+        },
         { type: "event_msg", payload: { type: "task_complete", turn_id: id } },
       ];
       writeFileSync(file, prior + records.map((record) => JSON.stringify(record) + "\n").join(""));
     };
     writeTurn(turnId, reply.answer);
     expect(codex.answerAccepted(reply, session)).toBe(false);
-    signed(`answer-resolved-${fingerprint}`, { fingerprint, turnId, itemId: callId, questionId, offset: Buffer.byteLength(prior) });
+    signed(`answer-resolved-${fingerprint}`, {
+      fingerprint,
+      turnId,
+      itemId: callId,
+      questionId,
+      offset: Buffer.byteLength(prior),
+    });
     writeTurn("different-turn", reply.answer);
     expect(codex.answerAccepted(reply, session)).toBe(false);
     writeTurn(turnId, "Square");

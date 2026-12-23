@@ -13,24 +13,16 @@ interface ImportMetaEnv {
   readonly VITE_OK_PERF_INSTRUMENT?: string;
 }
 
-declare module 'lucide-react/dist/esm/icons/bot' {
-  export const __iconNode: [string, Record<string, string>][];
+declare module 'lucide-react/icons/bot' {
+  export const __iconData: import('lucide-react').LucideIconData;
 }
 
-declare module 'lucide-react/dist/esm/icons/link-2' {
-  export const __iconNode: [string, Record<string, string>][];
+declare module 'lucide-react/icons/link-2' {
+  export const __iconData: import('lucide-react').LucideIconData;
 }
 
-declare module 'lucide-react/dist/esm/icons/lock' {
-  export const __iconNode: [string, Record<string, string>][];
-}
-
-declare module 'lucide-react/dist/esm/icons/package' {
-  export const __iconNode: [string, Record<string, string>][];
-}
-
-declare module 'lucide-react/dist/esm/icons/pin' {
-  export const __iconNode: [string, Record<string, string>][];
+declare module 'lucide-react/icons/lock' {
+  export const __iconData: import('lucide-react').LucideIconData;
 }
 
 declare namespace globalThis {

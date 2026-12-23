@@ -29,13 +29,23 @@ vi.mock("@huhu/plugin-homecli/engine", async (original) => {
       return agent.apply(ctx, api, {
         ...opts,
         history: { home: fixture.directory, env: {} },
-        ...(opts?.codexDispatch && { codexDispatch: { ...opts.codexDispatch, fixtureArgs: [path.join(import.meta.dirname, "fixtures", "codex-receipts-provider.cjs"), fixture.directory] } }),
+        ...(opts?.codexDispatch && {
+          codexDispatch: {
+            ...opts.codexDispatch,
+            fixtureArgs: [path.join(import.meta.dirname, "fixtures", "codex-receipts-provider.cjs"), fixture.directory],
+          },
+        }),
       });
     }) satisfies typeof agent.apply,
   };
 });
 
-const request = (capability: string, input: unknown, idempotencyKey = randomUUID()) => ({ capability, input, requestId: randomUUID(), idempotencyKey });
+const request = (capability: string, input: unknown, idempotencyKey = randomUUID()) => ({
+  capability,
+  input,
+  requestId: randomUUID(),
+  idempotencyKey,
+});
 async function call<T = unknown>(engine: RunningEngine, capability: string, input: unknown): Promise<T> {
   const response = await fetch(`http://127.0.0.1:${engine.port}/api/v1/call`, {
     method: "POST",
@@ -48,7 +58,17 @@ async function call<T = unknown>(engine: RunningEngine, capability: string, inpu
 }
 
 type Event = { event: string; threadId?: string; turnId?: string; params?: { threadId: string; turnId: string } };
-type Phase = "held-interrupt" | "workbench-stop" | "natural-before" | "allowed-without-result" | "failed-before" | "failed-with-error" | "external-interrupt" | "raced-natural" | "reused-pending" | "reused-unsent";
+type Phase =
+  | "held-interrupt"
+  | "workbench-stop"
+  | "natural-before"
+  | "allowed-without-result"
+  | "failed-before"
+  | "failed-with-error"
+  | "external-interrupt"
+  | "raced-natural"
+  | "reused-pending"
+  | "reused-unsent";
 
 test.skipIf(!bin)(
   "Engine sends one native interrupt and reconciles only the original turn across races and Core replacement",
@@ -69,12 +89,23 @@ test.skipIf(!bin)(
     vi.stubEnv("HUHU_NODE_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", process.execPath);
     vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", makeDir("provider-home"));
-    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", path.resolve(import.meta.dirname, "../src/engine/codex-dispatch-helper.cjs"));
+    vi.stubEnv(
+      "HUHU_CODEX_DISPATCH_HELPER",
+      path.resolve(import.meta.dirname, "../src/engine/codex-dispatch-helper.cjs"),
+    );
     vi.stubEnv("HUHU_E2E_TASK_RECEIPT_ACK_GATE", ackGate);
     const detect = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
     const dispatch = AgentDispatch.prototype.dispatch;
-    const resultContract = vi.spyOn(AgentDispatch.prototype, "dispatch").mockImplementation(function (this: AgentDispatch, input, signal) {
-      return dispatch.call(this, input.dispatchId === "fixture-allowed-without-result" ? { ...input, resultMode: "allow_no_update" } : input, signal);
+    const resultContract = vi.spyOn(AgentDispatch.prototype, "dispatch").mockImplementation(function (
+      this: AgentDispatch,
+      input,
+      signal,
+    ) {
+      return dispatch.call(
+        this,
+        input.dispatchId === "fixture-allowed-without-result" ? { ...input, resultMode: "allow_no_update" } : input,
+        signal,
+      );
     });
     let engine!: RunningEngine;
     let stopCore: (() => void) | undefined;
@@ -83,7 +114,11 @@ test.skipIf(!bin)(
     const connectSpy = vi.spyOn(CodexDispatch.prototype, "stop");
     const rpc = HerdrClient.prototype.call;
     const ptyWrites: string[] = [];
-    const coreSpy = vi.spyOn(HerdrClient.prototype, "call").mockImplementation(async function <T>(this: HerdrClient, method: string, params?: unknown) {
+    const coreSpy = vi.spyOn(HerdrClient.prototype, "call").mockImplementation(async function <T>(
+      this: HerdrClient,
+      method: string,
+      params?: unknown,
+    ) {
       if (["terminal.interrupt", "terminal.kill", "terminal.send"].includes(method)) ptyWrites.push(method);
       return (await rpc.call(this, method, params)) as T;
     });
@@ -99,10 +134,20 @@ test.skipIf(!bin)(
         : [];
     };
     const interrupts = (phase: Phase) => events(phase).filter(({ event }) => event === "interrupt");
-    const dispatchFile = (input: NativeStop, kind: "dispatches" | "dispatch-stop-intents") => path.join(engine.vault.stateDir, "homecli", kind, launchHash(input.execution.dispatchId) + ".json");
-    const dispatchRecord = (input: NativeStop) => JSON.parse(readFileSync(dispatchFile(input, "dispatches"), "utf8")) as { ownerActive: boolean };
-    const stop = (input: NativeStop, inspect = false, caller: "plugin:tasks" | "desktop" = "plugin:tasks", transportKey = randomUUID()) =>
-      engine.dispatcher.call(caller, request(inspect ? "homecli.runs.stop.inspect" : "homecli.runs.stop", input, transportKey));
+    const dispatchFile = (input: NativeStop, kind: "dispatches" | "dispatch-stop-intents") =>
+      path.join(engine.vault.stateDir, "homecli", kind, launchHash(input.execution.dispatchId) + ".json");
+    const dispatchRecord = (input: NativeStop) =>
+      JSON.parse(readFileSync(dispatchFile(input, "dispatches"), "utf8")) as { ownerActive: boolean };
+    const stop = (
+      input: NativeStop,
+      inspect = false,
+      caller: "plugin:tasks" | "desktop" = "plugin:tasks",
+      transportKey = randomUUID(),
+    ) =>
+      engine.dispatcher.call(
+        caller,
+        request(inspect ? "homecli.runs.stop.inspect" : "homecli.runs.stop", input, transportKey),
+      );
     const status = (value: NativeStopStatus) => ({ ok: true, data: { status: value } });
     try {
       signalFixture("native-stop-fixture");
@@ -111,9 +156,18 @@ test.skipIf(!bin)(
       const mid = machineId();
       const runtimeDir = path.join(engine.vault.stateDir, "runtime", mid, "herdr");
       const core = new HerdrCore({ bin: bin!, vaultId: engine.vault.id, machineId: mid, runtimeDir });
-      const env: NodeJS.ProcessEnv = { ...process.env, HC_SESSION: "huhu", HC_SOCKET: core.endpoint, XDG_STATE_HOME: path.join(runtimeDir, "state"), XDG_CONFIG_HOME: path.join(runtimeDir, "config") };
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        HC_SESSION: "huhu",
+        HC_SOCKET: core.endpoint,
+        XDG_STATE_HOME: path.join(runtimeDir, "state"),
+        XDG_CONFIG_HOME: path.join(runtimeDir, "config"),
+      };
       for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SCOPE"]) delete env[key];
-      const shell = process.platform === "win32" ? [process.env["COMSPEC"] ?? "C:\\Windows\\System32\\cmd.exe", "/d"] : ["/bin/sh", "-i"];
+      const shell =
+        process.platform === "win32"
+          ? [process.env["COMSPEC"] ?? "C:\\Windows\\System32\\cmd.exe", "/d"]
+          : ["/bin/sh", "-i"];
       const configDir = path.join(runtimeDir, "config", "herdr-core");
       mkdirSync(configDir, { recursive: true });
       writeFileSync(path.join(configDir, "config.toml"), "shell = " + JSON.stringify(shell) + "\n");
@@ -127,11 +181,24 @@ test.skipIf(!bin)(
       await call(engine, "plugins.setEnabled", { id: "automations", enabled: false });
       const [space] = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
       async function run(phase: Phase): Promise<NativeStop> {
-        const task = await call<TaskDto>(engine, "tasks.create", { title: phase, body: JSON.stringify({ scenario: phase }), type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
+        const task = await call<TaskDto>(engine, "tasks.create", {
+          title: phase,
+          body: JSON.stringify({ scenario: phase }),
+          type: "agent",
+          execution: { spaceId: space!.id, provider: "codex" },
+        });
         const dispatchId = "fixture-" + phase;
-        const { runId, attempt } = await call<{ runId: string; attempt: number }>(engine, "tasks.dispatch", { taskId: task.id, dispatchId, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash });
+        const { runId, attempt } = await call<{ runId: string; attempt: number }>(engine, "tasks.dispatch", {
+          taskId: task.id,
+          dispatchId,
+          expectedVersion: task.version,
+          inputRevision: task.inputRevision,
+          inputHash: task.inputHash,
+        });
         const lookup = { taskId: task.id, dispatchId, runId, attempt, vaultId: engine.vault.id, machineId: mid };
-        let binding: { execution?: ExecutionBinding; status?: string; providerAcceptance?: { nativeTurnId?: string } } | undefined;
+        let binding:
+          | { execution?: ExecutionBinding; status?: string; providerAcceptance?: { nativeTurnId?: string } }
+          | undefined;
         await expect
           .poll(
             async () => {
@@ -142,7 +209,13 @@ test.skipIf(!bin)(
             { timeout: 12_000 },
           )
           .toBe("accepted");
-        expect(events(phase)).toEqual([{ event: "turn-start", threadId: binding?.execution?.sessionBinding.nativeSessionId, turnId: binding?.providerAcceptance?.nativeTurnId }]);
+        expect(events(phase)).toEqual([
+          {
+            event: "turn-start",
+            threadId: binding?.execution?.sessionBinding.nativeSessionId,
+            turnId: binding?.providerAcceptance?.nativeTurnId,
+          },
+        ]);
         return { execution: binding!.execution!, stopId: "stop-" + phase };
       }
 
@@ -151,8 +224,18 @@ test.skipIf(!bin)(
       expect(await stop(held, true, "desktop")).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
       expect(await stop(held, true)).toEqual(status("not_sent"));
       expect(existsSync(dispatchFile(held, "dispatch-stop-intents"))).toBe(false);
-      expect(await stop({ ...held, execution: { ...held.execution, attempt: held.execution.attempt + 1 } })).toEqual(status("stale"));
-      expect(await stop({ ...held, execution: { ...held.execution, sessionBinding: { ...held.execution.sessionBinding, processGeneration: "expired" } } })).toEqual(status("stale"));
+      expect(await stop({ ...held, execution: { ...held.execution, attempt: held.execution.attempt + 1 } })).toEqual(
+        status("stale"),
+      );
+      expect(
+        await stop({
+          ...held,
+          execution: {
+            ...held.execution,
+            sessionBinding: { ...held.execution.sessionBinding, processGeneration: "expired" },
+          },
+        }),
+      ).toEqual(status("stale"));
 
       connectSpy.mockImplementationOnce(async function (this: CodexDispatch, ...args) {
         const channel = await open.apply(this, args);
@@ -170,17 +253,33 @@ test.skipIf(!bin)(
       }
       expect(existsSync(dispatchFile(held, "dispatch-stop-intents"))).toBe(false);
       expect(interrupts("held-interrupt")).toEqual([]);
-      console.info(JSON.stringify({ phase: "ownership-changed-after-authentication", nativeInterrupts: 0, stopIntent: false }));
+      console.info(
+        JSON.stringify({ phase: "ownership-changed-after-authentication", nativeInterrupts: 0, stopIntent: false }),
+      );
 
       const transportKey = randomUUID();
-      expect(await Promise.all([stop(held, false, "plugin:tasks", transportKey), stop(held, false, "plugin:tasks", transportKey)])).toEqual([status("unknown"), status("unknown")]);
+      expect(
+        await Promise.all([
+          stop(held, false, "plugin:tasks", transportKey),
+          stop(held, false, "plugin:tasks", transportKey),
+        ]),
+      ).toEqual([status("unknown"), status("unknown")]);
       await expect.poll(() => events("held-interrupt").map(({ event }) => event)).toContain("foreign-terminals-sent");
       const { threadId, turnId } = events("held-interrupt")[0]!;
       expect(interrupts("held-interrupt")).toEqual([{ event: "interrupt", params: { threadId, turnId } }]);
       expect(await stop(held, true)).toEqual(status("unknown"));
       expect(await stop({ ...held, stopId: "competing-stop" })).toEqual(status("stale"));
       expect(dispatchRecord(held).ownerActive).toBe(true);
-      console.info(JSON.stringify({ phase: "rpc-returned-without-original-terminal", threadId, turnId, nativeInterrupts: 1, ownerActive: true, status: "unknown" }));
+      console.info(
+        JSON.stringify({
+          phase: "rpc-returned-without-original-terminal",
+          threadId,
+          turnId,
+          nativeInterrupts: 1,
+          ownerActive: true,
+          status: "unknown",
+        }),
+      );
       await engine.shutdown();
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection });
       expect(await stop(held, false, "plugin:tasks", transportKey)).toEqual(status("unknown"));
@@ -190,10 +289,23 @@ test.skipIf(!bin)(
       expect(dispatchRecord(held).ownerActive).toBe(false);
       expect(await stop(held, false, "plugin:tasks", transportKey)).toEqual(status("stopped"));
       expect(interrupts("held-interrupt")).toHaveLength(1);
-      console.info(JSON.stringify({ phase: "original-interruption-after-engine-reopen", nativeInterrupts: 1, ownerActive: false, status: "stopped" }));
+      console.info(
+        JSON.stringify({
+          phase: "original-interruption-after-engine-reopen",
+          nativeInterrupts: 1,
+          ownerActive: false,
+          status: "stopped",
+        }),
+      );
 
       const projections: { phase: string; id: string }[] = [];
-      for (const phase of ["natural-before", "allowed-without-result", "failed-before", "failed-with-error", "external-interrupt"] as const) {
+      for (const phase of [
+        "natural-before",
+        "allowed-without-result",
+        "failed-before",
+        "failed-with-error",
+        "external-interrupt",
+      ] as const) {
         const input = await run(phase);
         signalFixture(phase + ".finish");
         const expected = phase === "external-interrupt" ? "stale" : "completed";
@@ -212,24 +324,45 @@ test.skipIf(!bin)(
       expect(await stop(raced)).toEqual(status("completed"));
       expect(dispatchRecord(raced).ownerActive).toBe(false);
       expect(interrupts("raced-natural")).toHaveLength(1);
-      console.info(JSON.stringify({ phase: "natural-terminal-before-and-after-stop", prefinishedInterrupts: 0, racedInterrupts: 1, status: "completed" }));
+      console.info(
+        JSON.stringify({
+          phase: "natural-terminal-before-and-after-stop",
+          prefinishedInterrupts: 0,
+          racedInterrupts: 1,
+          status: "completed",
+        }),
+      );
 
       const workbench = await run("workbench-stop");
       const { taskId, dispatchId, runId } = workbench.execution;
       const selection = { taskId, dispatchId, runId, stopId: workbench.stopId };
-      await expect.poll(() => call(engine, "tasks.dispatch.read", { taskId, dispatchId }), { timeout: 12_000 }).toMatchObject({ runId, state: "running" });
+      await expect
+        .poll(() => call(engine, "tasks.dispatch.read", { taskId, dispatchId }), { timeout: 12_000 })
+        .toMatchObject({ runId, state: "running" });
       expect(await call(engine, "tasks.dispatch.stop", selection)).toMatchObject({ ...selection, status: "pending" });
-      await expect.poll(() => call(engine, "tasks.dispatch.stop.read", selection), { timeout: 15_000 }).toMatchObject({ status: "unknown" });
+      await expect
+        .poll(() => call(engine, "tasks.dispatch.stop.read", selection), { timeout: 15_000 })
+        .toMatchObject({ status: "unknown" });
       expect(interrupts("workbench-stop")).toHaveLength(1);
       await engine.shutdown();
       signalFixture("workbench-stop.finish");
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection });
-      await expect.poll(() => call(engine, "tasks.dispatch.stop.read", selection), { timeout: 15_000 }).toMatchObject({ ...selection, status: "stopped" });
+      await expect
+        .poll(() => call(engine, "tasks.dispatch.stop.read", selection), { timeout: 15_000 })
+        .toMatchObject({ ...selection, status: "stopped" });
       expect(await call(engine, "tasks.dispatch.stop", selection)).toMatchObject({ ...selection, status: "stopped" });
       expect(await call(engine, "tasks.runs", { id: taskId })).toMatchObject([{ id: runId, state: "cancelled" }]);
       expect(await call(engine, "tasks.read", { id: taskId })).toMatchObject({ status: "open" });
       expect(interrupts("workbench-stop")).toHaveLength(1);
-      console.info(JSON.stringify({ phase: "workbench-original-stop", nativeInterrupts: 1, originalRun: runId, taskStatus: "open", stopStatus: "stopped" }));
+      console.info(
+        JSON.stringify({
+          phase: "workbench-original-stop",
+          nativeInterrupts: 1,
+          originalRun: runId,
+          taskStatus: "open",
+          stopStatus: "stopped",
+        }),
+      );
 
       await expect.poll(() => existsSync(path.join(ackGate, "held.json")), { timeout: 10_000 }).toBe(true);
       writeFileSync(path.join(ackGate, "release"), "");
@@ -238,22 +371,63 @@ test.skipIf(!bin)(
           async () =>
             Promise.all(
               projections.map(async ({ phase, id }) => {
-                const [runs, task] = await Promise.all([call(engine, "tasks.runs", { id }), call<TaskDto>(engine, "tasks.read", { id })]);
-                return { phase, runs, comments: task.comments.filter(({ event }) => event === "failed" || event === "result").map(({ body }) => body), taskStatus: task.status };
+                const [runs, task] = await Promise.all([
+                  call(engine, "tasks.runs", { id }),
+                  call<TaskDto>(engine, "tasks.read", { id }),
+                ]);
+                return {
+                  phase,
+                  runs,
+                  comments: task.comments
+                    .filter(({ event }) => event === "failed" || event === "result")
+                    .map(({ body }) => body),
+                  taskStatus: task.status,
+                };
               }),
             ),
           { timeout: 10_000 },
         )
         .toMatchObject([
           { phase: "natural-before", runs: [{ state: "unknown", finishedAt: expect.any(String) }], taskStatus: "open" },
-          { phase: "allowed-without-result", runs: [{ state: "succeeded", finishedAt: expect.any(String), result: { kind: "no_update", delivery: "delivered" } }], comments: [], taskStatus: "open" },
-          { phase: "failed-before", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["原生执行失败，未提供原因"], taskStatus: "open" },
-          { phase: "failed-with-error", runs: [{ state: "failed", finishedAt: expect.any(String) }], comments: ["Synthetic structured provider reason"], taskStatus: "open" },
-          { phase: "external-interrupt", runs: [{ state: "interrupted", finishedAt: expect.any(String) }], taskStatus: "open" },
+          {
+            phase: "allowed-without-result",
+            runs: [
+              {
+                state: "succeeded",
+                finishedAt: expect.any(String),
+                result: { kind: "no_update", delivery: "delivered" },
+              },
+            ],
+            comments: [],
+            taskStatus: "open",
+          },
+          {
+            phase: "failed-before",
+            runs: [{ state: "failed", finishedAt: expect.any(String) }],
+            comments: ["原生执行失败，未提供原因"],
+            taskStatus: "open",
+          },
+          {
+            phase: "failed-with-error",
+            runs: [{ state: "failed", finishedAt: expect.any(String) }],
+            comments: ["Synthetic structured provider reason"],
+            taskStatus: "open",
+          },
+          {
+            phase: "external-interrupt",
+            runs: [{ state: "interrupted", finishedAt: expect.any(String) }],
+            taskStatus: "open",
+          },
         ]);
-      const originalAck = JSON.parse(readFileSync(path.join(ackGate, "held.json"), "utf8")) as { receipt: { receiptId: string } };
+      const originalAck = JSON.parse(readFileSync(path.join(ackGate, "held.json"), "utf8")) as {
+        receipt: { receiptId: string };
+      };
       const receipts = path.join(fixture.root, "agent-receipts");
-      await expect.poll(() => existsSync(path.join(receipts, launchHash(originalAck.receipt.receiptId) + ".json.tasks-ack")), { timeout: 10_000 }).toBe(true);
+      await expect
+        .poll(() => existsSync(path.join(receipts, launchHash(originalAck.receipt.receiptId) + ".json.tasks-ack")), {
+          timeout: 10_000,
+        })
+        .toBe(true);
 
       const pending = await run("reused-pending");
       const unsent = await run("reused-unsent");
@@ -276,7 +450,12 @@ test.skipIf(!bin)(
           .poll(
             () => {
               const replacement = get(prior.address);
-              return replacement?.state === "live" && replacement.pid !== null && replacement.pid !== prior.pid && replacement.argv[0]?.toLowerCase() === shell[0]!.toLowerCase();
+              return (
+                replacement?.state === "live" &&
+                replacement.pid !== null &&
+                replacement.pid !== prior.pid &&
+                replacement.argv[0]?.toLowerCase() === shell[0]!.toLowerCase()
+              );
             },
             { timeout: 12_000 },
           )
@@ -292,7 +471,16 @@ test.skipIf(!bin)(
       expect(interrupts("reused-unsent")).toHaveLength(0);
       for (const prior of originalTerminals) expect(get(prior.address)).toMatchObject({ state: "live", argv: shell });
       expect(ptyWrites).toEqual([]);
-      console.info(JSON.stringify({ phase: "same-address-replacement-shells", coreVersion, addresses: originalTerminals.map(({ address }) => address), newShellInterrupts: 0, priorStop: "unknown", freshStop: "stale" }));
+      console.info(
+        JSON.stringify({
+          phase: "same-address-replacement-shells",
+          coreVersion,
+          addresses: originalTerminals.map(({ address }) => address),
+          newShellInterrupts: 0,
+          priorStop: "unknown",
+          freshStop: "stale",
+        }),
+      );
     } finally {
       gate.resume();
       try {
@@ -306,7 +494,11 @@ test.skipIf(!bin)(
           detect.mockRestore();
           resultContract.mockRestore();
           vi.unstubAllEnvs();
-          if (path.dirname(sandbox) === realpathSync(tmpdir()) && path.basename(sandbox).startsWith("huhu-native-stop-")) rmSync(sandbox, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+          if (
+            path.dirname(sandbox) === realpathSync(tmpdir()) &&
+            path.basename(sandbox).startsWith("huhu-native-stop-")
+          )
+            rmSync(sandbox, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         }
       }
     }

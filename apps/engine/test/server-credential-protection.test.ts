@@ -1,5 +1,18 @@
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, fstatSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  fstatSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { LocalProtectionError, ModuleCredentials, type LocalCredentialProtection } from "@huhu/kernel";
 import { Vault } from "@huhu/vault";
@@ -42,7 +55,10 @@ async function matches(provider: LocalCredentialProtection, keyId: string, expec
   }
 }
 
-async function readOutcome(provider: LocalCredentialProtection, keyId: string): Promise<"present" | "absent" | "unexpected-error" | LocalProtectionError["reason"]> {
+async function readOutcome(
+  provider: LocalCredentialProtection,
+  keyId: string,
+): Promise<"present" | "absent" | "unexpected-error" | LocalProtectionError["reason"]> {
   try {
     const key = await provider.read(keyId);
     if (!key) return "absent";
@@ -93,7 +109,9 @@ describe.skipIf(process.getuid === undefined)("server credential protection", ()
       expect(statSync(protectedDirectory).mode & 0o777).toBe(0o700);
       expect(statSync(file).mode & 0o777).toBe(0o600);
       const bytes = readFileSync(file);
-      expect(bytes.includes(key) || bytes.includes(key.toString("base64url")) || bytes.includes(rootBefore)).toBe(false);
+      expect(bytes.includes(key) || bytes.includes(key.toString("base64url")) || bytes.includes(rootBefore)).toBe(
+        false,
+      );
       const reopened = provider();
       expect(await matches(reopened, keyId, expected)).toBe(true);
       expect(await matches(reopened, keyId, expected)).toBe(true);
@@ -296,18 +314,34 @@ describe.skipIf(process.getuid === undefined)("server credential protection", ()
     const makeOwner = (vault: Vault, pluginId: string) => {
       const host = createModuleCredentialHost(vault, state, provider());
       if (!host) throw new Error("Test module credential host was unavailable");
-      return new ModuleCredentials({ ...host, vault, pluginId, definition: z.strictObject({ host: z.string() }), targets: ({ host }) => ({ password: host }) });
+      return new ModuleCredentials({
+        ...host,
+        vault,
+        pluginId,
+        definition: z.strictObject({ host: z.string() }),
+        targets: ({ host }) => ({ password: host }),
+      });
     };
 
     let vault = await Vault.open(vaultPath, { create: true });
     try {
       const first = makeOwner(vault, "test.first-module");
-      const saved = await first.save({ entityId: "endpoint", expectedRevision: null, definition: target, actions: [{ purpose: "password", action: "replace", value }] });
+      const saved = await first.save({
+        entityId: "endpoint",
+        expectedRevision: null,
+        definition: target,
+        actions: [{ purpose: "password", action: "replace", value }],
+      });
       const originalEntries = readdirSync(protectedDirectory);
       expect(saved.authState.password).toBe("configured");
       expect(originalEntries).toHaveLength(1);
       const other = makeOwner(vault, "test.other-module");
-      await other.save({ entityId: "endpoint", expectedRevision: null, definition: target, actions: [{ purpose: "password", action: "replace", value: otherValue }] });
+      await other.save({
+        entityId: "endpoint",
+        expectedRevision: null,
+        definition: target,
+        actions: [{ purpose: "password", action: "replace", value: otherValue }],
+      });
       const otherEntry = readdirSync(protectedDirectory).find((name) => !originalEntries.includes(name));
       if (!otherEntry) throw new Error("Second module should have its own protected key");
       const otherFile = path.join(protectedDirectory, otherEntry);
@@ -316,12 +350,25 @@ describe.skipIf(process.getuid === undefined)("server credential protection", ()
       await vault.close();
       vault = await Vault.open(vaultPath);
       const reopened = makeOwner(vault, "test.first-module");
-      expect(await reopened.use("endpoint", ["password"], async (_, keys) => keys.get("password") === value)).toBe(true);
-      const cleared = await reopened.save({ entityId: "endpoint", expectedRevision: saved.revision, definition: target, actions: [{ purpose: "password", action: "clear" }] });
+      expect(await reopened.use("endpoint", ["password"], async (_, keys) => keys.get("password") === value)).toBe(
+        true,
+      );
+      const cleared = await reopened.save({
+        entityId: "endpoint",
+        expectedRevision: saved.revision,
+        definition: target,
+        actions: [{ purpose: "password", action: "clear" }],
+      });
       expect(cleared.authState.password).toBe("unconfigured");
       expect(readdirSync(protectedDirectory)).toEqual([otherEntry]);
       expect(readFileSync(otherFile).equals(otherBytes) && readFileSync(rootFile).equals(rootBefore)).toBe(true);
-      expect(await makeOwner(vault, "test.other-module").use("endpoint", ["password"], async (_, keys) => keys.get("password") === otherValue)).toBe(true);
+      expect(
+        await makeOwner(vault, "test.other-module").use(
+          "endpoint",
+          ["password"],
+          async (_, keys) => keys.get("password") === otherValue,
+        ),
+      ).toBe(true);
     } finally {
       rootBefore.fill(0);
       await vault.close();

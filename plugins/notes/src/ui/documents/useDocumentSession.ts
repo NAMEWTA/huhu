@@ -1,4 +1,11 @@
-import { browserSessionLifetime, queryKey, registerDirtyDoc, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
+import {
+  browserSessionLifetime,
+  queryKey,
+  registerDirtyDoc,
+  registerFlusher,
+  useEngine,
+  useQueryClient,
+} from "@huhu/workbench";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { archiveNoteRoute } from "../archives/route.js";
@@ -8,14 +15,20 @@ import { DocumentSessionRegistry, type SessionLease } from "./DocumentSessionReg
 /** 进程内唯一的会话登记表：会话生命周期长于组件（同一文件的多个标签 / park 的编辑器共用）。 */
 export const documentSessions = new DocumentSessionRegistry();
 
-function bindDocument(engine: ReturnType<typeof useEngine>, qc: ReturnType<typeof useQueryClient>, path: string): SessionConnection {
+function bindDocument(
+  engine: ReturnType<typeof useEngine>,
+  qc: ReturnType<typeof useQueryClient>,
+  path: string,
+): SessionConnection {
   const archive = archiveNoteRoute(path);
   return {
     engine,
-    autosave: () => qc.getQueryData<{ editor: { autosave: boolean } }>(queryKey(engine.vaultId, "settings.get"))?.editor.autosave,
+    autosave: () =>
+      qc.getQueryData<{ editor: { autosave: boolean } }>(queryKey(engine.vaultId, "settings.get"))?.editor.autosave,
     onSaved: () => {
       void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "notes.backlinks", { path }) });
-      if (archive?.kind === "archive") void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "archives.read", { path: archive.path }) });
+      if (archive?.kind === "archive")
+        void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "archives.read", { path: archive.path }) });
     },
   };
 }
@@ -30,11 +43,17 @@ export function DocumentSessionConnection() {
   const qc = useQueryClient();
   useLayoutEffect(() => {
     const { vaultId, connectionGeneration } = engine;
-    const disconnect = documentSessions.bindVault(vaultId, connectionGeneration, (path) => bindDocument(engine, qc, path), browserSessionLifetime(engine.endpoint)?.signal);
+    const disconnect = documentSessions.bindVault(
+      vaultId,
+      connectionGeneration,
+      (path) => bindDocument(engine, qc, path),
+      browserSessionLifetime(engine.endpoint)?.signal,
+    );
     return () => {
       disconnect();
       void import("@huhu/editor/rich").then(({ releaseDocumentProviders }) => {
-        if (!documentSessions.isBound(vaultId, connectionGeneration)) releaseDocumentProviders(documentProviderScope(engine));
+        if (!documentSessions.isBound(vaultId, connectionGeneration))
+          releaseDocumentProviders(documentProviderScope(engine));
       });
     };
   }, [engine, qc]);
@@ -59,7 +78,10 @@ const noopSubscribe = () => () => undefined;
  * 取得 `path` 的会话引用（组件卸载 / path 变化时归还；最后一个引用归还时会话落盘或留草稿）。
  * 返回 `session`（未就绪时为 null）与其快照。
  */
-export function useDocumentSession(path: string, autosave: boolean): { session: DocumentSession | null; snap: SessionSnapshot } {
+export function useDocumentSession(
+  path: string,
+  autosave: boolean,
+): { session: DocumentSession | null; snap: SessionSnapshot } {
   const engine = useEngine();
   const qc = useQueryClient();
   const [binding, setBinding] = useState<{ engine: typeof engine; session: DocumentSession } | null>(null);
@@ -119,6 +141,9 @@ export function useDocumentSession(path: string, autosave: boolean): { session: 
     };
   }, [engine, path, qc]);
 
-  const snap = useSyncExternalStore(session ? session.subscribe : noopSubscribe, session ? session.getSnapshot : () => EMPTY);
+  const snap = useSyncExternalStore(
+    session ? session.subscribe : noopSubscribe,
+    session ? session.getSnapshot : () => EMPTY,
+  );
   return { session, snap };
 }

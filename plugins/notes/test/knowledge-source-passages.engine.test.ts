@@ -15,13 +15,15 @@ test("remembered passages survive reopening and relocation, and source lookup fo
   writeFileSync(path.join(directory.path, filename), body);
   writeFileSync(path.join(directory.path, "相同原句.md"), body);
   let engine = await boot({ vaultPath: directory.path, create: true });
-  const request = (capability: string, input: unknown) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const request = (capability: string, input: unknown) =>
+    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   const call = async <C extends KnowledgeCapabilityName>(capability: C, input: unknown) => {
     const result = (await request(capability, input)) as CapabilityResult<KnowledgeCapabilityOutput<C>>;
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.data;
   };
-  const lookup = async (sourcePath: string) => (await call("knowledge.search", { view: "memory", query: "*", sourcePath })).hits;
+  const lookup = async (sourcePath: string) =>
+    (await call("knowledge.search", { view: "memory", query: "*", sourcePath })).hits;
   const save = async (rel: string, text: string) => {
     const read = await request("notes.read", { path: rel });
     expect(read.ok).toBe(true);
@@ -31,7 +33,10 @@ test("remembered passages survive reopening and relocation, and source lookup fo
 
   try {
     for (const params of [{ view: "auto" }, { view: "memory", reviewOnly: true }]) {
-      expect(await request("knowledge.search", { ...params, sourcePath: filename, query: "发布" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await request("knowledge.search", { ...params, sourcePath: filename, query: "发布" })).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
     }
     const sources = await call("knowledge.search", { view: "raw", query: filename });
     const original = sources.hits.find(({ path }) => path === filename)!;
@@ -43,7 +48,12 @@ test("remembered passages survive reopening and relocation, and source lookup fo
       sourceRefs: [original.ref],
       sourceSelection: { ref: original.ref, quote, prefix: "准备发布：", suffix: "，然后记录结果。" },
     };
-    expect(await request("memory.remember", { ...input, sourceSelection: { ...input.sourceSelection, quote: "没有出现的原文" } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(
+      await request("memory.remember", {
+        ...input,
+        sourceSelection: { ...input.sourceSelection, quote: "没有出现的原文" },
+      }),
+    ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const memory = await call("memory.remember", input);
     await call("memory.remember", { statement: "独立记忆", scope: {}, type: "fact" });
     expect(await lookup(filename)).toMatchObject([

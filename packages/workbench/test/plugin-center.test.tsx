@@ -8,11 +8,17 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { EngineProvider } from "../src/engine-client/react.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-const endpoint = { baseUrl: "http://localhost:4000", vaultId: "fixture", host: { kind: "desktop", token: "test" } } as const;
+const endpoint = {
+  baseUrl: "http://localhost:4000",
+  vaultId: "fixture",
+  host: { kind: "desktop", token: "test" },
+} as const;
 const plugin = (id: string, patch: Partial<PluginStatus> = {}): PluginStatus => ({
   id,
   title: id,
@@ -33,9 +39,13 @@ const plugin = (id: string, patch: Partial<PluginStatus> = {}): PluginStatus => 
   ...patch,
 });
 const ok = (data: unknown) => ({ ok: true, data });
-const failed = (code: string, details?: Record<string, unknown>) => ({ ok: false, error: { code, message: code, retryable: false, ...(details && { details }) } });
+const failed = (code: string, details?: Record<string, unknown>) => ({
+  ok: false,
+  error: { code, message: code, retryable: false, ...(details && { details }) },
+});
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
-const changeCall = (capability: string) => capability === "plugins.setEnabled" || capability === "plugins.resetToDefault" || capability === "plugins.install";
+const changeCall = (capability: string) =>
+  capability === "plugins.setEnabled" || capability === "plugins.resetToDefault" || capability === "plugins.install";
 
 let target: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -58,7 +68,9 @@ beforeEach(() => {
   readList = async () => rows;
   reply = () => failed("NOT_FOUND");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && narrow }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && narrow }),
+  );
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -115,7 +127,10 @@ async function mount(section = "installed") {
 }
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => target.querySelector<T>(`[data-testid="${id}"]`)!;
-const button = (label: string, within: ParentNode = target) => [...within.querySelectorAll("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label)!;
+const button = (label: string, within: ParentNode = target) =>
+  [...within.querySelectorAll("button")].find(
+    (node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label,
+  )!;
 const currentDialog = () => target.querySelector<HTMLDialogElement>("dialog[open]")!;
 const selection = () => target.querySelector<HTMLButtonElement>('[data-testid="plugin-detail"] button[role="switch"]')!;
 const writes = () => requests.filter(({ capability }) => changeCall(capability));
@@ -132,7 +147,14 @@ test("首屏等待权威列表，意图与启动失败或按需状态分开，�
   narrow = true;
   preferences = "unrecognized";
   rows = [
-    plugin("任务", { defaultEnabled: true, selectionSource: "user", desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: "合成失败" }),
+    plugin("任务", {
+      defaultEnabled: true,
+      selectionSource: "user",
+      desiredEnabled: true,
+      runtimeState: "failed",
+      reasonCode: "activation-failed",
+      error: "合成失败",
+    }),
     plugin("索引", { activation: "on-demand", desiredEnabled: true, reasonCode: "awaiting-activation" }),
   ];
   let release!: (value: unknown) => void;
@@ -206,7 +228,12 @@ test("依赖确认使用服务端精确集合，取消和新确认前没有提�
   await click(byId("plugin-dependency-confirm"));
   expect(byId("plugin-also-enable").textContent).toBe("邮件基础");
   await click(byId("plugin-dependency-confirm"));
-  expect(writes().at(-1)?.input).toMatchObject({ id: "汇总", expectedVersion: "1.0.0", alsoEnabled: ["邮件", "基础"], alsoDisabled: [] });
+  expect(writes().at(-1)?.input).toMatchObject({
+    id: "汇总",
+    expectedVersion: "1.0.0",
+    alsoEnabled: ["邮件", "基础"],
+    alsoDisabled: [],
+  });
   expect(selection().getAttribute("aria-checked")).toBe("true");
   await click(button("邮件"));
   await click(selection());
@@ -223,7 +250,10 @@ test("依赖确认使用服务端精确集合，取消和新确认前没有提�
   expect(document.activeElement).toBe(byId("plugin-restore"));
   await click(byId("plugin-restore"));
   await click(byId("plugin-restore-confirm"));
-  expect(writes().at(-1)).toEqual({ capability: "plugins.resetToDefault", input: { id: "汇总", expectedVersion: "1.0.0" } });
+  expect(writes().at(-1)).toEqual({
+    capability: "plugins.resetToDefault",
+    input: { id: "汇总", expectedVersion: "1.0.0" },
+  });
   expect(selection().getAttribute("aria-checked")).toBe("false");
 });
 
@@ -252,13 +282,24 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
   expect(selection().getAttribute("aria-checked")).toBe("false");
   await vi.waitFor(async () => {
     await act(flush);
-    expect([...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent)).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
+    expect(
+      [...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent),
+    ).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
   });
   expect(writes()).toHaveLength(0);
 });
 
 test("依赖未运行时保留开启选择，可以从同一个开关直接关闭", async () => {
-  rows = [plugin("汇总", { desiredEnabled: true, defaultEnabled: true, reasonCode: "dependency-disabled", dependsOn: ["邮件"], missingOrDisabledDeps: ["邮件"] }), plugin("邮件")];
+  rows = [
+    plugin("汇总", {
+      desiredEnabled: true,
+      defaultEnabled: true,
+      reasonCode: "dependency-disabled",
+      dependsOn: ["邮件"],
+      missingOrDisabledDeps: ["邮件"],
+    }),
+    plugin("邮件"),
+  ];
   reply = () => {
     rows[0] = { ...rows[0]!, desiredEnabled: false, selectionSource: "user", reasonCode: "plugin-disabled" };
     return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
@@ -267,19 +308,31 @@ test("依赖未运行时保留开启选择，可以从同一个开关直接关�
   expect(selection().getAttribute("aria-checked")).toBe("true");
   expect(byId("plugin-runtime-reason").textContent).toContain("所需插件 邮件");
   await click(selection());
-  expect(writes()).toEqual([{ capability: "plugins.setEnabled", input: { id: "汇总", expectedVersion: "1.0.0", enabled: false } }]);
+  expect(writes()).toEqual([
+    { capability: "plugins.setEnabled", input: { id: "汇总", expectedVersion: "1.0.0", enabled: false } },
+  ]);
   expect(selection().getAttribute("aria-checked")).toBe("false");
   expect(byId("plugin-runtime-reason").dataset.reason).toBe("plugin-disabled");
 });
 
 test("重新信任取消后保持原状，过期回执重新读取摘要、权限与偏好", async () => {
-  rows = [plugin("扩展", { origin: "external", desiredEnabled: true, reasonCode: "hash-mismatch", contentDigest: "old-digest", permissions: ["notes.read"] })];
+  rows = [
+    plugin("扩展", {
+      origin: "external",
+      desiredEnabled: true,
+      reasonCode: "hash-mismatch",
+      contentDigest: "old-digest",
+      permissions: ["notes.read"],
+    }),
+  ];
   reply = (_capability, input) => {
     if (input["trustContent"] === "old-digest") {
       rows = [{ ...rows[0]!, contentDigest: "new-digest", permissions: ["notes.read", "tasks.read"] }];
       return failed("VERSION_CONFLICT");
     }
-    rows = [plugin("扩展", { origin: "external", selectionSource: "user", desiredEnabled: true, runtimeState: "active" })];
+    rows = [
+      plugin("扩展", { origin: "external", selectionSource: "user", desiredEnabled: true, runtimeState: "active" }),
+    ];
     return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
   };
   await mount();
@@ -304,7 +357,15 @@ test("重新信任取消后保持原状，过期回执重新读取摘要、权�
 test("写入结果不明确时重读权威状态，保留开启意图与失败重试入口", async () => {
   rows = [plugin("任务", { defaultEnabled: true })];
   reply = () => {
-    rows = [plugin("任务", { defaultEnabled: true, selectionSource: "user", desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed" })];
+    rows = [
+      plugin("任务", {
+        defaultEnabled: true,
+        selectionSource: "user",
+        desiredEnabled: true,
+        runtimeState: "failed",
+        reasonCode: "activation-failed",
+      }),
+    ];
     preferences = "ready";
     return failed("INTERNAL", { outcome: "unknown" });
   };
@@ -322,8 +383,16 @@ test("发现页用服务端摘要提交安装，内容变化后重新预览并�
   let digest = "preview-one";
   const manifest = plugin("会议归档", { origin: "external", permissions: ["notes.read"] });
   reply = (capability, input) => {
-    if (capability === "plugins.examples") return ok([{ id: manifest.id, manifest, installed: rows.length > 0, publisher: "Huhu", tags: [], source: "/example" }]);
-    if (capability === "plugins.inspect") return ok({ manifest, contentDigest: digest, permissions: [{ name: "notes.read", capabilities: ["notes.list"] }] });
+    if (capability === "plugins.examples")
+      return ok([
+        { id: manifest.id, manifest, installed: rows.length > 0, publisher: "Huhu", tags: [], source: "/example" },
+      ]);
+    if (capability === "plugins.inspect")
+      return ok({
+        manifest,
+        contentDigest: digest,
+        permissions: [{ name: "notes.read", capabilities: ["notes.list"] }],
+      });
     if (capability === "plugins.install") {
       if (input["expectedDigest"] === "preview-one") {
         digest = "preview-two";
@@ -340,7 +409,12 @@ test("发现页用服务端摘要提交安装，内容变化后重新预览并�
   expect(byId("plugin-install-default").textContent).toContain("默认关闭");
   await click(byId("plugin-install-enable"));
   await click(byId("plugin-install-confirm"));
-  expect(writes()[0]?.input).toEqual({ source: "/example", grants: ["notes.read"], enable: true, expectedDigest: "preview-one" });
+  expect(writes()[0]?.input).toEqual({
+    source: "/example",
+    grants: ["notes.read"],
+    enable: true,
+    expectedDigest: "preview-one",
+  });
   expect(byId("plugin-install-preview-updated").textContent).toContain("重新核对");
   expect(byId("plugin-install-digest").textContent).toBe("preview-two");
   expect(byId<HTMLInputElement>("plugin-install-enable").checked).toBe(false);
@@ -352,7 +426,15 @@ test("发现页用服务端摘要提交安装，内容变化后重新预览并�
 
 test("只读 Vault 保留详情与启动原因，停用与恢复默认不可操作", async () => {
   readOnly = true;
-  rows = [plugin("扩展", { origin: "external", defaultEnabled: true, selectionSource: "user", desiredEnabled: true, reasonCode: "read-only" })];
+  rows = [
+    plugin("扩展", {
+      origin: "external",
+      defaultEnabled: true,
+      selectionSource: "user",
+      desiredEnabled: true,
+      reasonCode: "read-only",
+    }),
+  ];
   await mount();
   await click(button("外部 1"));
   expect(byId("plugin-readonly").textContent).toContain("只读");
@@ -371,7 +453,12 @@ test("列表单独启停其他插件，详情不跳转，重复写入受锁保�
     await new Promise<void>((resolve) => {
       release = resolve;
     });
-    rows[1] = plugin("邮件", { desiredEnabled: true, runtimeState: "active", reasonCode: undefined, selectionSource: "user" });
+    rows[1] = plugin("邮件", {
+      desiredEnabled: true,
+      runtimeState: "active",
+      reasonCode: undefined,
+      selectionSource: "user",
+    });
     return ok({ ...rows[1], alsoEnabled: [], alsoDisabled: [] });
   };
   await mount();
@@ -380,7 +467,9 @@ test("列表单独启停其他插件，详情不跳转，重复写入受锁保�
   await click(toggle);
   expect(toggle.disabled).toBe(true);
   await click(toggle);
-  expect(writes()).toEqual([{ capability: "plugins.setEnabled", input: { id: "邮件", enabled: true, expectedVersion: "1.0.0" } }]);
+  expect(writes()).toEqual([
+    { capability: "plugins.setEnabled", input: { id: "邮件", enabled: true, expectedVersion: "1.0.0" } },
+  ]);
   await act(async () => {
     release();
     await flush();
@@ -399,7 +488,9 @@ test("键盘调整插件顺序后选择不变，既不启停插件也不写入�
     grip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     await flush();
   });
-  expect([...target.querySelectorAll('[data-testid="plugin-row"]')].map((node) => node.getAttribute("data-plugin"))).toEqual(["任务", "邮件", "知识库"]);
+  expect(
+    [...target.querySelectorAll('[data-testid="plugin-row"]')].map((node) => node.getAttribute("data-plugin")),
+  ).toEqual(["任务", "邮件", "知识库"]);
   expect(button("任务").getAttribute("aria-current")).toBe("true");
   expect(writes()).toHaveLength(0);
   expect(window.localStorage.getItem("huhu.plugin-order.fixture")).toBe(JSON.stringify(["任务", "邮件", "知识库"]));

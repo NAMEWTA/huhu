@@ -2,7 +2,14 @@ import type { KnowledgeRunContext } from "../knowledge/run-context.js";
 import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path/posix";
-import { HuhuError, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource } from "@huhu/contracts";
+import {
+  HuhuError,
+  KnowledgeRef,
+  errors,
+  type KnowledgeCapabilityInput,
+  type KnowledgeScope,
+  type KnowledgeSource,
+} from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { versionOf, type OpStep } from "@huhu/vault";
 import type { WikiActivity } from "../../shared/wiki.js";
@@ -14,17 +21,39 @@ import { KnowledgeModelError, type KnowledgeModel, type KnowledgeModelBudget } f
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../knowledge/normalize-source.js";
 import { deniesAdmission, knowledgeIsolated } from "../knowledge/tombstones.js";
 import { evidencePrefix } from "../knowledge/publication.js";
-import { PAGE_TYPES, WIKI_STAGE_VERSION, asEvidence, evidenceRef, extractWikiSource, mergeFacts, organizeWiki, WikiStageError, type WikiExtraction } from "./pipeline.js";
+import {
+  PAGE_TYPES,
+  WIKI_STAGE_VERSION,
+  asEvidence,
+  evidenceRef,
+  extractWikiSource,
+  mergeFacts,
+  organizeWiki,
+  WikiStageError,
+  type WikiExtraction,
+} from "./pipeline.js";
 import { mentionedTopics, reviewTopics, topicBatches } from "./incremental.js";
-import { PREFIX, WikiStore, pageId, wikiBuildSummary, wikiShadow, type WikiBuildSummary, type WikiPublication } from "./store.js";
+import {
+  PREFIX,
+  WikiStore,
+  pageId,
+  wikiBuildSummary,
+  wikiShadow,
+  type WikiBuildSummary,
+  type WikiPublication,
+} from "./store.js";
 
-export type WikiInput = Pick<KnowledgeCapabilityInput<"wiki.compile">, "scope" | "sourceIds" | "collectionId" | "mode" | "budget">;
+export type WikiInput = Pick<
+  KnowledgeCapabilityInput<"wiki.compile">,
+  "scope" | "sourceIds" | "collectionId" | "mode" | "budget"
+>;
 type Model = Pick<ReturnType<typeof registerKnowledgeModel>, "configured" | "stamp" | "run">;
 type Write = Extract<OpStep, { action: "write" }>;
 const buildId = () => "build-" + randomUUID().replaceAll("-", "");
 const missing = { state: "unknown" as const, reason: "no_manifest" as const, gaps: [] };
 const now = () => new Date().toISOString();
-const authoritativelyLive = (source: KnowledgeSource) => source.admittedHash === source.contentHash && source.permissions.wiki === true && source.permissions.model === true;
+const authoritativelyLive = (source: KnowledgeSource) =>
+  source.admittedHash === source.contentHash && source.permissions.wiki === true && source.permissions.model === true;
 const sourcesPerBatch = 12;
 const editsBlocked = "资料不存在或不可访问";
 
@@ -44,7 +73,10 @@ function bounded(budget: WikiInput["budget"]): KnowledgeModelBudget {
 
 export class WikiCompiler {
   readonly store: WikiStore;
-  private readonly active = new Map<string, { occurrenceId: string; stage: NonNullable<WikiActivity>["stage"]; model?: KnowledgeModel }>();
+  private readonly active = new Map<
+    string,
+    { occurrenceId: string; stage: NonNullable<WikiActivity>["stage"]; model?: KnowledgeModel }
+  >();
   private readonly recent = new Map<string, NonNullable<WikiActivity>>();
 
   constructor(
@@ -66,7 +98,12 @@ export class WikiCompiler {
     const active = this.active.get(id);
     if (!active) return this.recent.get(id) ?? null;
     const usage = active.model?.usage();
-    return { occurrenceId: active.occurrenceId, stage: active.stage, modelCalls: usage?.calls ?? 0, chargedTokens: usage?.chargedTokens ?? 0 };
+    return {
+      occurrenceId: active.occurrenceId,
+      stage: active.stage,
+      modelCalls: usage?.calls ?? 0,
+      chargedTokens: usage?.chargedTokens ?? 0,
+    };
   }
 
   nextBatch(): WikiInput | undefined {
@@ -142,14 +179,24 @@ export class WikiCompiler {
     const work = { extracted: 0, reused: 0, backlog: 0, pendingTopics: 0, reviewedTopics: 0 };
     const gaps: Array<{ ref?: KnowledgeRef; reason: string }> = [];
     const checkedAt = now();
-    let freshness: WikiBuildSummary["freshness"] = { state: "pending", checkedAt, manifestRevision: null, processedThrough: null, reason: "pending_build" };
+    let freshness: WikiBuildSummary["freshness"] = {
+      state: "pending",
+      checkedAt,
+      manifestRevision: null,
+      processedThrough: null,
+      reason: "pending_build",
+    };
     const update = (state: WikiBuildSummary["state"], reason?: WikiBuildSummary["reason"]): WikiBuildSummary => ({
       buildId: id,
       occurrenceId: ctx.occurrenceId,
       state,
       freshness,
       coverage:
-        manifest.failed || manifest.skipped || state === "partial" ? { state: "partial", reason: "pending_sources", gaps: [...gaps] } : state === "success" || state === "no-op" ? { state: "complete" } : { ...missing, gaps: [...gaps] },
+        manifest.failed || manifest.skipped || state === "partial"
+          ? { state: "partial", reason: "pending_sources", gaps: [...gaps] }
+          : state === "success" || state === "no-op"
+            ? { state: "complete" }
+            : { ...missing, gaps: [...gaps] },
       manifest: { ...manifest },
       work: { ...work },
       ...(reason && { reason }),
@@ -177,8 +224,11 @@ export class WikiCompiler {
       const staged = readKnowledgeRecord(view, shadowPath, wikiShadow);
       const selected = input.sourceIds ?? staged?.data.sourceIds ?? previous?.sourceIds;
       const corpus = this.store.corpus(view, scope, selected);
-      const membershipRulesRevision = (previous?.collection.membershipRulesRevision ?? 0) + Number(!previous || previous.rules !== corpus.rules);
-      const corpusEpoch = (previous?.collection.corpusEpoch ?? 0) + Number(!previous || previous.signature !== corpus.signature || previous.rules !== corpus.rules);
+      const membershipRulesRevision =
+        (previous?.collection.membershipRulesRevision ?? 0) + Number(!previous || previous.rules !== corpus.rules);
+      const corpusEpoch =
+        (previous?.collection.corpusEpoch ?? 0) +
+        Number(!previous || previous.signature !== corpus.signature || previous.rules !== corpus.rules);
       const collection = { collectionId, membershipRulesRevision, corpusEpoch };
       const config = this.model.stamp();
       const processor = hashKnowledgeBytes(JSON.stringify([config, WIKI_STAGE_VERSION]));
@@ -191,11 +241,15 @@ export class WikiCompiler {
           .filter((page) => page.collection.collectionId === collectionId)
           .map((page) => [page.id, page]),
       );
-      const versionsBefore = new Map([...pagesBefore.values()].map((page) => [page.path, this.api.vault.files.currentVersion(page.path)]));
+      const versionsBefore = new Map(
+        [...pagesBefore.values()].map((page) => [page.path, this.api.vault.files.currentVersion(page.path)]),
+      );
       const shadow = staged?.data.signature === signature ? staged.data : undefined;
       const rebuilding = input.mode === "rebuild" || staged?.data.mode === "rebuild";
       const extractionGeneration = rebuilding ? (shadow?.id ?? id) : (previous?.extractionGeneration ?? null);
-      const inputs = Object.fromEntries(corpus.members.map(({ sourceId, sourceRevision }) => [sourceId, sourceRevision]));
+      const inputs = Object.fromEntries(
+        corpus.members.map(({ sourceId, sourceRevision }) => [sourceId, sourceRevision]),
+      );
       manifest.expected = selected ? new Set(selected).size : corpus.members.length + corpus.unsupported.length;
       freshness = { ...freshness, ...collection };
       await this.store.recordAttempt(collectionId, update("running"));
@@ -220,7 +274,13 @@ export class WikiCompiler {
         !rebuilding &&
         [...pagesBefore.values()].every((page) => this.currentHash(page.path) === page.renderedHash)
       ) {
-        freshness = { ...collection, state: "current", checkedAt, manifestRevision: previous.build.freshness.manifestRevision, processedThrough: view.commitSeq };
+        freshness = {
+          ...collection,
+          state: "current",
+          checkedAt,
+          manifestRevision: previous.build.freshness.manifestRevision,
+          processedThrough: view.commitSeq,
+        };
         manifest.processed = corpus.members.length;
         work.reused = corpus.members.length;
         await this.store.recordAttempt(collectionId, update("no-op"));
@@ -232,7 +292,10 @@ export class WikiCompiler {
       const sourcesByAge = this.catalog
         .sources(view)
         .filter((source) => source.locator.kind === "vault" && JSON.stringify(source.scope) === JSON.stringify(scope))
-        .sort((left, right) => left.observedAt.localeCompare(right.observedAt) || left.sourceId.localeCompare(right.sourceId));
+        .sort(
+          (left, right) =>
+            left.observedAt.localeCompare(right.observedAt) || left.sourceId.localeCompare(right.sourceId),
+        );
       for (const source of sourcesByAge) {
         const root = vaultEvidenceRoot(source.contentHash);
         if (roots.has(root)) continue;
@@ -246,7 +309,12 @@ export class WikiCompiler {
       const validateCorpus = () => {
         this.control(ctx);
         const current = this.store.corpus(view, scope, selected);
-        if (this.catalog.reconcileFailed || this.model.stamp() !== config || current.signature !== corpus.signature || current.rules !== corpus.rules) {
+        if (
+          this.catalog.reconcileFailed ||
+          this.model.stamp() !== config ||
+          current.signature !== corpus.signature ||
+          current.rules !== corpus.rules
+        ) {
           throw errors.versionConflict(String(corpusEpoch));
         }
       };
@@ -258,10 +326,23 @@ export class WikiCompiler {
             corpus.members.slice(offset, offset + 2).map(async (source) => {
               const { sourceId, sourceRevision } = source;
               const ref = KnowledgeRef.parse(`huhu://knowledge/source/${sourceId}?revision=${sourceRevision}`);
-              const cacheKey = hashKnowledgeBytes(JSON.stringify([sourceId, sourceRevision, source.scope, source.parserVersion, deletionEpoch, config, WIKI_STAGE_VERSION, extractionGeneration]));
+              const cacheKey = hashKnowledgeBytes(
+                JSON.stringify([
+                  sourceId,
+                  sourceRevision,
+                  source.scope,
+                  source.parserVersion,
+                  deletionEpoch,
+                  config,
+                  WIKI_STAGE_VERSION,
+                  extractionGeneration,
+                ]),
+              );
               try {
-                if (corpus.pending.has(sourceId) || !authoritativelyLive(source)) return { gap: { ref, reason: "来源修订待重新接纳" }, skipped: true as const };
-                if (roots.get(vaultEvidenceRoot(source.contentHash)) !== sourceId) return { retained: { facts: [], questions: [], topics: [] } };
+                if (corpus.pending.has(sourceId) || !authoritativelyLive(source))
+                  return { gap: { ref, reason: "来源修订待重新接纳" }, skipped: true as const };
+                if (roots.get(vaultEvidenceRoot(source.contentHash)) !== sourceId)
+                  return { retained: { facts: [], questions: [], topics: [] } };
                 const retained = this.store.cache(view, cacheKey);
                 if (retained) return { retained, source };
                 if (assigned >= sourcesPerBatch) return { deferred: true as const };
@@ -275,14 +356,27 @@ export class WikiCompiler {
                   source,
                   cacheKey,
                   parsed: {
-                    facts: parsed.facts.filter((fact) => !deniesAdmission(view, fact.statement, fact.evidence.map(evidenceRef))),
+                    facts: parsed.facts.filter(
+                      (fact) => !deniesAdmission(view, fact.statement, fact.evidence.map(evidenceRef)),
+                    ),
                     questions: parsed.questions.filter((question) => !deniesAdmission(view, question.question, [])),
                     topics: mentionedTopics(body, pagesBefore.values()),
                   },
                 };
               } catch (error) {
                 this.control(ctx);
-                return { gap: { ref, reason: error instanceof WikiStageError ? error.reason : error instanceof KnowledgeModelError ? error.reason : "revision-unavailable" }, skipped: false as const };
+                return {
+                  gap: {
+                    ref,
+                    reason:
+                      error instanceof WikiStageError
+                        ? error.reason
+                        : error instanceof KnowledgeModelError
+                          ? error.reason
+                          : "revision-unavailable",
+                  },
+                  skipped: false as const,
+                };
               }
             }),
           );
@@ -308,16 +402,30 @@ export class WikiCompiler {
           }
           if (offset % 12 === 0) await this.store.recordAttempt(collectionId, update("running"));
         }
-        if (work.backlog || (!manifest.processed && manifest.expected) || ((previous || rebuilding) && (manifest.failed || manifest.skipped > corpus.unsupported.length))) return;
+        if (
+          work.backlog ||
+          (!manifest.processed && manifest.expected) ||
+          ((previous || rebuilding) && (manifest.failed || manifest.skipped > corpus.unsupported.length))
+        )
+          return;
 
         const facts = mergeFacts(extracts);
-        const questions = [...new Map(extracts.flatMap((item) => item.questions.map((row) => [row.id, row] as const))).values()];
+        const questions = [
+          ...new Map(extracts.flatMap((item) => item.questions.map((row) => [row.id, row] as const))).values(),
+        ];
         const previousPages =
           previous?.pageIds.flatMap((pageId) => {
             const page = pagesBefore.get(pageId);
             return page ? [page] : [];
           }) ?? [];
-        const review = reviewTopics(facts, questions, previousPages, mentioned, !previous || previous.signature !== corpus.signature, rebuilding || (!!previous && previous.processor !== processor));
+        const review = reviewTopics(
+          facts,
+          questions,
+          previousPages,
+          mentioned,
+          !previous || previous.signature !== corpus.signature,
+          rebuilding || (!!previous && previous.processor !== processor),
+        );
         work.reviewedTopics = review.changed.size;
         const oldOrder = previousPages.flatMap(({ facts }) => facts.map(({ key }) => key));
         const ordered = [...new Set([...oldOrder, ...facts.map(({ key }) => key), ...questions.map(({ key }) => key)])];
@@ -343,12 +451,18 @@ export class WikiCompiler {
               .join("\n"),
           );
         const texts = new Map<string, Buffer>();
-        const reviewed = { facts: [...review.stableFacts], questions: [...review.stableQuestions], topics: [] as string[] };
+        const reviewed = {
+          facts: [...review.stableFacts],
+          questions: [...review.stableQuestions],
+          topics: [] as string[],
+        };
         const tasks = topicBatches(review.facts, review.questions);
         let finalizedNow = 0;
         const limit = Math.max(1, Math.floor((21 - assigned) / 3));
         for (const batch of tasks) {
-          const cacheKey = hashKnowledgeBytes(JSON.stringify(["wiki-review", signature, extractionGeneration, policyEpoch, deletionEpoch, batch]));
+          const cacheKey = hashKnowledgeBytes(
+            JSON.stringify(["wiki-review", signature, extractionGeneration, policyEpoch, deletionEpoch, batch]),
+          );
           let computed = this.store.cache(view, cacheKey);
           if (!computed && finalizedNow >= limit) {
             retryAutomatically = true;
@@ -357,7 +471,9 @@ export class WikiCompiler {
           }
           if (!computed) {
             finalizedNow++;
-            for (const sourceId of new Set(batch.facts.flatMap(({ evidence }) => evidence.map(({ sourceId }) => sourceId)))) {
+            for (const sourceId of new Set(
+              batch.facts.flatMap(({ evidence }) => evidence.map(({ sourceId }) => sourceId)),
+            )) {
               if (texts.has(sourceId)) continue;
               this.control(ctx);
               const source = inBuild.get(sourceId)!;
@@ -371,7 +487,8 @@ export class WikiCompiler {
                 summaries,
                 (edge) => {
                   const quote = texts.get(edge.sourceId)?.subarray(edge.start, edge.end);
-                  if (!quote || hashKnowledgeBytes(quote) !== edge.quoteHash) throw new WikiStageError("invalid-evidence");
+                  if (!quote || hashKnowledgeBytes(quote) !== edge.quoteHash)
+                    throw new WikiStageError("invalid-evidence");
                   return quote.toString("utf8");
                 },
                 ctx.signal,
@@ -426,7 +543,10 @@ export class WikiCompiler {
         if (work.backlog) gaps.push({ reason: `还有 ${work.backlog} 份来源等待下一批` });
         if (work.pendingTopics) gaps.push({ reason: `还有 ${work.pendingTopics} 批主题检查待完成` });
         if (wakeNext) ctx.wake(1000);
-        await this.store.recordAttempt(collectionId, update(manifest.processed ? "partial" : "failed", "COVERAGE_INCOMPLETE"));
+        await this.store.recordAttempt(
+          collectionId,
+          update(manifest.processed ? "partial" : "failed", "COVERAGE_INCOMPLETE"),
+        );
         return wakeNext ? "skipped" : "failed";
       }
 
@@ -444,15 +564,31 @@ export class WikiCompiler {
         ...(!complete && { reason: "source_unreachable" as const }),
       };
       const summary = update(complete ? "success" : "partial", complete ? undefined : "COVERAGE_INCOMPLETE");
-      const drafts = this.store.drafts(view, collectionId, rootPath, result.facts, result.questions, result.order, scope, pagesBefore);
+      const drafts = this.store.drafts(
+        view,
+        collectionId,
+        rootPath,
+        result.facts,
+        result.questions,
+        result.order,
+        scope,
+        pagesBefore,
+      );
       const generatedAt = now();
       const pages = drafts.map((draft) => {
         const prior = pagesBefore.get(pageId(collectionId, draft.key));
         const allBefore = prior?.category === "index" ? [...pagesBefore.values()] : prior ? [prior] : [];
-        const bindings = new Map(allBefore.flatMap((page) => page.facts.flatMap((fact) => fact.evidence).map((edge) => [edge.sourceId, { id: edge.sourceId, scope: edge.scope }] as const)));
+        const bindings = new Map(
+          allBefore.flatMap((page) =>
+            page.facts
+              .flatMap((fact) => fact.evidence)
+              .map((edge) => [edge.sourceId, { id: edge.sourceId, scope: edge.scope }] as const),
+          ),
+        );
         for (const page of allBefore)
           for (const sourceId of page.sourceIds) {
-            if (!bindings.has(sourceId)) bindings.set(sourceId, { id: sourceId, scope: this.catalog.source(sourceId, view)?.scope ?? page.scope });
+            if (!bindings.has(sourceId))
+              bindings.set(sourceId, { id: sourceId, scope: this.catalog.source(sourceId, view)?.scope ?? page.scope });
           }
         return this.store.prepare(
           draft,
@@ -480,7 +616,8 @@ export class WikiCompiler {
       for (const prepared of pages) {
         const page = prepared.page;
         const previousPage = pagesBefore.get(page.id);
-        if (versionsBefore.has(prepared.path) && versionsBefore.get(prepared.path) !== prepared.version) throw errors.versionConflict(prepared.version ?? "");
+        if (versionsBefore.has(prepared.path) && versionsBefore.get(prepared.path) !== prepared.version)
+          throw errors.versionConflict(prepared.version ?? "");
         const copied = prepared.steps[0];
         if (!versionsBefore.has(prepared.path)) versionsBefore.set(prepared.path, prepared.version);
         if (copied) nextVersions.set(prepared.path, versionOf(copied.bytes));
@@ -491,7 +628,9 @@ export class WikiCompiler {
           if (!source) throw errors.notFound(editsBlocked);
           return { id: sourceId, scope: source.scope };
         });
-        const dependencies = new Map([...bindings, ...(page.authoredScope ?? [])].map((binding) => [binding.id, binding]));
+        const dependencies = new Map(
+          [...bindings, ...(page.authoredScope ?? [])].map((binding) => [binding.id, binding]),
+        );
         const authority = knowledgeAccessResourceStep(
           {
             id: page.id,
@@ -501,12 +640,19 @@ export class WikiCompiler {
             contentHash: page.renderedHash,
             purposes: page.override ? [] : ["recall", "evidence", "export"],
             state: "admitted",
-            wiki: { deletionEpoch: page.authoredEpoch ?? deletionEpoch, sources: [...dependencies.values()], editable: page.category !== "schema" && page.category !== "usage" },
+            wiki: {
+              deletionEpoch: page.authoredEpoch ?? deletionEpoch,
+              sources: [...dependencies.values()],
+              editable: page.category !== "schema" && page.category !== "usage",
+            },
           },
           view,
         );
         if (!view.read(authority.path)?.bytes.equals(Buffer.from(authority.bytes))) writes.push(authority);
-        const unchanged = previousPage && JSON.stringify(previousPage.facts) === JSON.stringify(page.facts) && JSON.stringify(previousPage.questions) === JSON.stringify(page.questions);
+        const unchanged =
+          previousPage &&
+          JSON.stringify(previousPage.facts) === JSON.stringify(page.facts) &&
+          JSON.stringify(previousPage.questions) === JSON.stringify(page.questions);
         audit.push({ pageId: page.id, reason: unchanged ? "完整语料核对后结论与证据未变" : "依据冻结语料重新整理" });
         for (const fact of page.facts) {
           for (const edge of fact.evidence) {
@@ -520,7 +666,9 @@ export class WikiCompiler {
               writes.push(knowledgeRecordStep(root, { sourceId: edge.sourceId }, null));
             }
             const access = PREFIX.evidence + edge.evidenceId + ".json";
-            writes.push(knowledgeRecordStep(access, { scope: edge.scope, deletionEpoch }, view.read(access)?.version ?? null));
+            writes.push(
+              knowledgeRecordStep(access, { scope: edge.scope, deletionEpoch }, view.read(access)?.version ?? null),
+            );
           }
         }
       }
@@ -605,7 +753,12 @@ export class WikiCompiler {
             : "构建未能发布";
       gaps.push({ reason });
       freshness = { ...freshness, state: "unknown", reason: "pending_build" };
-      await this.store.recordAttempt(collectionId, update(cancelled ? "cancelled" : "failed", cancelled ? undefined : "COVERAGE_INCOMPLETE")).catch(() => undefined);
+      await this.store
+        .recordAttempt(
+          collectionId,
+          update(cancelled ? "cancelled" : "failed", cancelled ? undefined : "COVERAGE_INCOMPLETE"),
+        )
+        .catch(() => undefined);
       return cancelled ? "skipped" : "failed";
     }
   }

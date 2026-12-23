@@ -3,12 +3,25 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CapabilityResultSchema } from "@huhu/contracts";
-import { CapabilityRegistry, EventBus, ModuleCredentials, NotificationStore, registerNotificationAndSettings, type CapabilityDefinition, type Context, type HuhuApi } from "@huhu/kernel";
+import {
+  CapabilityRegistry,
+  EventBus,
+  ModuleCredentials,
+  NotificationStore,
+  registerNotificationAndSettings,
+  type CapabilityDefinition,
+  type Context,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { exportPackage, Vault } from "@huhu/vault";
 import { assert, expect, test as engineTest } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../src/engine/account-definition.js";
 import { openMailAccounts, type MailAccount } from "../src/engine/accounts.js";
 import { mailMessageSourceDescriptor, mailRefreshDescriptor } from "../src/engine/message-cache.js";
 import { apply } from "../src/engine/registration.js";
@@ -23,7 +36,8 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
   const synthA = {
     uidValidity: 12,
     subject: "Alpha",
-    source: "Subject: Alpha\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nfirst account =E9=82=AE=E4=BB=B6\r\n",
+    source:
+      "Subject: Alpha\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nfirst account =E9=82=AE=E4=BB=B6\r\n",
     seen: false,
     ignoreRead: true,
   };
@@ -51,7 +65,11 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     assert(output.message);
     return { ...output, message: output.message };
   }
-  async function checkSource(running: RunningEngine, { accountId, folder, localMessageId }: { accountId: string; folder: string; localMessageId: string }, expected: string) {
+  async function checkSource(
+    running: RunningEngine,
+    { accountId, folder, localMessageId }: { accountId: string; folder: string; localMessageId: string },
+    expected: string,
+  ) {
     const reply = await call(running, mailMessageSourceDescriptor.name, { accountId, folder, localMessageId });
     assert(reply.ok);
     const value = mailMessageSourceDescriptor.output.parse(reply.data);
@@ -81,7 +99,8 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     }
     const [a, b] = saved.map(({ accountId }) => ({ accountId, folder: "INBOX" }));
     assert(a && b);
-    const accountSummaries = (running: RunningEngine) => call(running, "mail.accounts.list", { includeMailboxSummary: true });
+    const accountSummaries = (running: RunningEngine) =>
+      call(running, "mail.accounts.list", { includeMailboxSummary: true });
     const first = await refresh(engine, a);
     const other = await refresh(engine, b);
     expect(first.message).toMatchObject({ ...a, uidValidity: "12", uid: 42, subject: "Alpha", transport: "imap" });
@@ -89,27 +108,53 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect(first.message.localMessageId).not.toBe(other.message.localMessageId);
     await checkSource(engine, first.message, synthA.source);
     await checkSource(engine, other.message, synthB.source);
-    const key = (message: typeof first.message) => ({ accountId: message.accountId, folder: message.folder, localMessageId: message.localMessageId });
-    const mark = (running: RunningEngine, message: typeof first.message) => call(running, "mail.messages.markRead", key(message));
-    expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({ ok: true, data: { state: "ready", body: { text: "first account 邮件\r\n", untrustedHtml: null, attachments: [] } } });
+    const key = (message: typeof first.message) => ({
+      accountId: message.accountId,
+      folder: message.folder,
+      localMessageId: message.localMessageId,
+    });
+    const mark = (running: RunningEngine, message: typeof first.message) =>
+      call(running, "mail.messages.markRead", key(message));
+    expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({
+      ok: true,
+      data: { state: "ready", body: { text: "first account 邮件\r\n", untrustedHtml: null, attachments: [] } },
+    });
     const cacheFile = mailboxCacheFile(a.accountId, a.folder);
     const cached = engine.vault.files.read(cacheFile);
     assert(cached);
     const text = cached.bytes.toString("utf8");
     expect(text).toBe(JSON.stringify(JSON.parse(text)) + "\n");
-    expect(JSON.parse(text)).toMatchObject({ message: { summary: first.message, source: Buffer.from(synthA.source).toString("base64") } });
+    expect(JSON.parse(text)).toMatchObject({
+      message: { summary: first.message, source: Buffer.from(synthA.source).toString("base64") },
+    });
     const reread = await refresh(engine, a);
     expect(reread.message).toEqual(first.message);
     expect(engine.vault.files.read(cacheFile)).toEqual(cached);
     const remoteImageCapability = "mail.messages.loadRemoteImages";
-    const approved = { ...key(first.message), sourceDigest: createHash("sha256").update(synthA.source).digest("hex"), view: "mailbox" };
+    const approved = {
+      ...key(first.message),
+      sourceDigest: createHash("sha256").update(synthA.source).digest("hex"),
+      view: "mailbox",
+    };
     expect(await call(engine, remoteImageCapability, approved)).toEqual({ ok: true, data: { images: [], failed: 0 } });
-    expect(await call(engine, remoteImageCapability, { ...approved, url: "https://synthetic.example.invalid/image" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await call(engine, remoteImageCapability, { ...approved, sourceDigest: "0".repeat(64) })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await call(engine, remoteImageCapability, { ...approved, accountId: b.accountId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(
+      await call(engine, remoteImageCapability, { ...approved, url: "https://synthetic.example.invalid/image" }),
+    ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call(engine, remoteImageCapability, { ...approved, sourceDigest: "0".repeat(64) })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(await call(engine, remoteImageCapability, { ...approved, accountId: b.accountId })).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
     expect(synthA.seen).toBe(false);
-    expect(await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: other.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
-    expect(await call(engine, "mail.messages.loadBody", { ...a, localMessageId: other.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(
+      await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: other.message.localMessageId }),
+    ).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(
+      await call(engine, "mail.messages.loadBody", { ...a, localMessageId: other.message.localMessageId }),
+    ).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
     const manifest = await exportPackage(vaultPath, path.join(root, "mail.zip"));
     expect(manifest.files.some(({ path: file }) => file.startsWith(".huhu/cache/mail/"))).toBe(false);
 
@@ -119,13 +164,20 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     await checkSource(engine, other.message, synthB.source);
     expect(await accountSummaries(engine)).toMatchObject({
       ok: true,
-      data: { accounts: expect.arrayContaining([expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 1, synced: true } })]) },
+      data: {
+        accounts: expect.arrayContaining([
+          expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 1, synced: true } }),
+        ]),
+      },
     });
     const receivedA = imapA.fetchRequests.length;
     const receivedB = imapB.fetchRequests.length;
     readOnly = await boot({ vaultPath, desktopUserData, readOnly: true });
     await checkSource(readOnly, first.message, synthA.source);
-    expect(await call(readOnly, mailRefreshDescriptor.name, a)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+    expect(await call(readOnly, mailRefreshDescriptor.name, a)).toMatchObject({
+      ok: false,
+      error: { code: "READ_ONLY_VAULT" },
+    });
     expect(imapA.fetchRequests).toHaveLength(receivedA);
     expect(imapB.fetchRequests).toHaveLength(receivedB);
     for (const imap of [imapA, imapB]) {
@@ -134,14 +186,20 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
       expect(imap.storeRequests).toHaveLength(0);
       expect(imap.fetchRequests.some((line) => /UID FETCH 42 .*BODY\.PEEK\[\]/i.test(line))).toBe(true);
     }
-    expect(await call(readOnly, "mail.messages.markUnread", key(first.message))).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+    expect(await call(readOnly, "mail.messages.markUnread", key(first.message))).toMatchObject({
+      ok: false,
+      error: { code: "READ_ONLY_VAULT" },
+    });
     expect(await mark(readOnly, first.message)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
     expect(imapA.storeRequests).toHaveLength(0);
     expect(await mark(engine, first.message)).toMatchObject({ ok: true, data: { state: "local" } });
     expect(await accountSummaries(engine)).toMatchObject({
       ok: true,
       data: {
-        accounts: expect.arrayContaining([expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 0, synced: true } }), expect.objectContaining({ accountId: b.accountId, mailbox: { unread: 1, synced: true } })]),
+        accounts: expect.arrayContaining([
+          expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 0, synced: true } }),
+          expect.objectContaining({ accountId: b.accountId, mailbox: { unread: 1, synced: true } }),
+        ]),
       },
     });
     expect(imapA.storeRequests).toHaveLength(1);
@@ -149,7 +207,10 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect((await refresh(engine, a)).message.readState).toBe("local");
     await engine.shutdown();
     engine = await boot({ vaultPath, desktopUserData });
-    expect(await call(engine, "mail.messages.latest", a)).toMatchObject({ ok: true, data: { message: { readState: "local" } } });
+    expect(await call(engine, "mail.messages.latest", a)).toMatchObject({
+      ok: true,
+      data: { message: { readState: "local" } },
+    });
     synthA.ignoreRead = false;
     const [, marked] = await Promise.all([refresh(engine, a), mark(engine, first.message)]);
     expect(marked).toMatchObject({ ok: true, data: { state: "synced" } });
@@ -164,16 +225,30 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect(await mark(engine, first.message)).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
     expect(imapA.storeRequests).toHaveLength(2);
     const changed = await refresh(engine, a);
-    expect(changed).toMatchObject({ mailboxChanged: true, message: { uidValidity: "13", uid: 42, readState: "unread" } });
+    expect(changed).toMatchObject({
+      mailboxChanged: true,
+      message: { uidValidity: "13", uid: 42, readState: "unread" },
+    });
     expect(changed.message.localMessageId).not.toBe(first.message.localMessageId);
-    expect(await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: first.message.localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
-    expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(
+      await call(engine, mailMessageSourceDescriptor.name, { ...a, localMessageId: first.message.localMessageId }),
+    ).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(await call(engine, "mail.messages.loadBody", key(first.message))).toMatchObject({
+      ok: true,
+      data: { state: "needs-refresh" },
+    });
     expect(engine.vault.files.read(cacheFile)?.version).not.toBe(cached.version);
-    expect(await call(engine, remoteImageCapability, approved)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await call(engine, remoteImageCapability, approved)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
     await checkSource(engine, changed.message, synthA.source);
     await checkSource(engine, other.message, synthB.source);
     expect(imapB.fetchRequests).toHaveLength(receivedB);
-    expect(await call(engine, "mail.messages.markUnread", key(first.message))).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(await call(engine, "mail.messages.markUnread", key(first.message))).toMatchObject({
+      ok: true,
+      data: { state: "needs-refresh" },
+    });
     expect(await mark(engine, changed.message)).toMatchObject({ ok: true, data: { state: "synced" } });
     const unread = () => call(engine!, "mail.messages.markUnread", key(changed.message));
     synthA.ignoreRead = true;
@@ -185,7 +260,11 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     expect(imapA.storeRequests.at(-1)).toContain("-FLAGS");
     expect(await accountSummaries(engine)).toMatchObject({
       ok: true,
-      data: { accounts: expect.arrayContaining([expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 1, synced: true } })]) },
+      data: {
+        accounts: expect.arrayContaining([
+          expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 1, synced: true } }),
+        ]),
+      },
     });
     expect(synthA.seen).toBe(false);
     expect((await refresh(engine, a)).message.readState).toBe("unread");
@@ -201,7 +280,12 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
           targets: ({ settings }) => accountTargets(settings),
         });
         for (const { accountId, revision, definition } of saved) {
-          await credentials.save({ entityId: accountId, expectedRevision: revision, definition, actions: [{ purpose: accountPasswordPurpose, action: "clear" }] });
+          await credentials.save({
+            entityId: accountId,
+            expectedRevision: revision,
+            definition,
+            actions: [{ purpose: accountPasswordPurpose, action: "clear" }],
+          });
         }
       }
     } finally {
@@ -219,7 +303,14 @@ function mailboxCacheFile(accountId: string, folder: string) {
   return `.huhu/cache/mail/${cacheDigest([accountId, folder])}.json`;
 }
 
-async function writeMailboxCopy(vault: Vault, accountId: string, folder: string, uid: number, seen: boolean, legacy = false) {
+async function writeMailboxCopy(
+  vault: Vault,
+  accountId: string,
+  folder: string,
+  uid: number,
+  seen: boolean,
+  legacy = false,
+) {
   const internetId = "<copy@example.test>";
   const date = "2026-09-01T10:00:00.000Z";
   const sender = "sender@example.test";
@@ -229,7 +320,16 @@ async function writeMailboxCopy(vault: Vault, accountId: string, folder: string,
     format: 1,
     uidValidity,
     message: {
-      summary: { transport: "imap", accountId, folder, uid, uidValidity, subject: "Same message", readState: seen ? "synced" : "unread", localMessageId: cacheDigest([accountId, folder, uidValidity, uid]) },
+      summary: {
+        transport: "imap",
+        accountId,
+        folder,
+        uid,
+        uidValidity,
+        subject: "Same message",
+        readState: seen ? "synced" : "unread",
+        localMessageId: cacheDigest([accountId, folder, uidValidity, uid]),
+      },
       source: Buffer.from(source).toString("base64"),
       ...(!legacy && { publicMail: { participants: [sender, "owner@example.test"], internetId, date } }),
     },
@@ -238,7 +338,12 @@ async function writeMailboxCopy(vault: Vault, accountId: string, folder: string,
 }
 
 async function withMailboxFixture(
-  run: (fixture: { vault: Vault; addAccount(email: string, folders: string[]): Promise<{ accountId: string; revision: string }>; call(name: string, input?: unknown): Promise<unknown>; outside: string }) => Promise<void>,
+  run: (fixture: {
+    vault: Vault;
+    addAccount(email: string, folders: string[]): Promise<{ accountId: string; revision: string }>;
+    call(name: string, input?: unknown): Promise<unknown>;
+    outside: string;
+  }) => Promise<void>,
 ) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-mailbox-"));
   const vaultPath = path.join(root, "vault");
@@ -249,8 +354,18 @@ async function withMailboxFixture(
   const vault = await Vault.open(vaultPath, { create: true });
   const cleanup: (() => Promise<void>)[] = [];
   try {
-    const owner = { vault, localRoot, protection: new TestProtection(protectionRoot), localVaultInstanceId: "mailbox-test-instance" };
-    const credentials = new ModuleCredentials({ ...owner, pluginId: "mail", definition: mailAccountDefinitionSchema, targets: ({ settings }) => accountTargets(settings) });
+    const owner = {
+      vault,
+      localRoot,
+      protection: new TestProtection(protectionRoot),
+      localVaultInstanceId: "mailbox-test-instance",
+    };
+    const credentials = new ModuleCredentials({
+      ...owner,
+      pluginId: "mail",
+      definition: mailAccountDefinitionSchema,
+      targets: ({ settings }) => accountTargets(settings),
+    });
     const bindings = new Map<string, CapabilityDefinition>();
     const api = {
       vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir },
@@ -269,16 +384,34 @@ async function withMailboxFixture(
         const accountId = randomUUID();
         const definition = mailAccountDefinitionSchema.parse({
           format: 1,
-          settings: { provider: "custom_imap", email, label: email, auth: "password", imap: { host: "127.0.0.1", port: 1143, security: "none" }, smtpEnabled: false, smtp: { host: "", port: 1025, security: "none" } },
+          settings: {
+            provider: "custom_imap",
+            email,
+            label: email,
+            auth: "password",
+            imap: { host: "127.0.0.1", port: 1143, security: "none" },
+            smtpEnabled: false,
+            smtp: { host: "", port: 1025, security: "none" },
+          },
           folders: folders.map((name) => ({ path: name, name, delimiter: "/", specialUse: null, flags: [] })),
         });
-        const { revision } = await credentials.save({ entityId: accountId, expectedRevision: null, definition, actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "synthetic-test-password" }] });
+        const { revision } = await credentials.save({
+          entityId: accountId,
+          expectedRevision: null,
+          definition,
+          actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "synthetic-test-password" }],
+        });
         return { accountId, revision };
       },
       async call(name, input = {}) {
         const entry = bindings.get(name);
         assert(entry, name);
-        return entry.output.parse(await entry.handler({ caller: "desktop", subject: "mailbox-test", signal, requestId: randomUUID() }, entry.input.parse(input)));
+        return entry.output.parse(
+          await entry.handler(
+            { caller: "desktop", subject: "mailbox-test", signal, requestId: randomUUID() },
+            entry.input.parse(input),
+          ),
+        );
       },
     });
   } finally {
@@ -291,18 +424,25 @@ async function withMailboxFixture(
   }
 }
 
-engineTest.each([{ folders: ["Archive", "Work"] }, { folders: ["Work", "Archive"] }])("普通目录副本的未读计数沿用对话的胜出副本 $folders", async ({ folders }) => {
-  await withMailboxFixture(async ({ addAccount, call, vault }) => {
-    const { accountId } = await addAccount("owner@example.test", ["INBOX", ...folders]);
-    for (const workSeen of [true, false]) {
-      await writeMailboxCopy(vault, accountId, "Archive", 1, !workSeen);
-      await writeMailboxCopy(vault, accountId, "Work", 2, workSeen, !workSeen);
-      const unread = workSeen ? 0 : 1;
-      expect(await call("mail.conversations.list", { accountId })).toMatchObject({ conversations: [{ count: 1, unread, latest: { folder: "Work", uid: 2 } }] });
-      expect(await call("mail.accounts.list", { includeMailboxSummary: true })).toMatchObject({ accounts: [{ accountId, mailbox: { unread, synced: true } }] });
-    }
-  });
-});
+engineTest.each([{ folders: ["Archive", "Work"] }, { folders: ["Work", "Archive"] }])(
+  "普通目录副本的未读计数沿用对话的胜出副本 $folders",
+  async ({ folders }) => {
+    await withMailboxFixture(async ({ addAccount, call, vault }) => {
+      const { accountId } = await addAccount("owner@example.test", ["INBOX", ...folders]);
+      for (const workSeen of [true, false]) {
+        await writeMailboxCopy(vault, accountId, "Archive", 1, !workSeen);
+        await writeMailboxCopy(vault, accountId, "Work", 2, workSeen, !workSeen);
+        const unread = workSeen ? 0 : 1;
+        expect(await call("mail.conversations.list", { accountId })).toMatchObject({
+          conversations: [{ count: 1, unread, latest: { folder: "Work", uid: 2 } }],
+        });
+        expect(await call("mail.accounts.list", { includeMailboxSummary: true })).toMatchObject({
+          accounts: [{ accountId, mailbox: { unread, synced: true } }],
+        });
+      }
+    });
+  },
+);
 
 engineTest("一号邮箱的缓存被 Vault 拦截时，两号邮箱仍可列出，健康邮箱可阅读，异常邮箱可改名", async () => {
   await withMailboxFixture(async ({ addAccount, call, vault, outside }) => {
@@ -313,26 +453,51 @@ engineTest("一号邮箱的缓存被 Vault 拦截时，两号邮箱仍可列出�
     const target = vault.files.abs(relative);
     symlinkSync(outside, target, "junction");
     expect(() => vault.files.abs(relative)).toThrow(expect.objectContaining({ code: "PATH_OUTSIDE_VAULT" }));
-    await expect(call("mail.messages.latest", { accountId: bad.accountId, folder: "INBOX" })).rejects.toMatchObject({ code: "PATH_OUTSIDE_VAULT" });
+    await expect(call("mail.messages.latest", { accountId: bad.accountId, folder: "INBOX" })).rejects.toMatchObject({
+      code: "PATH_OUTSIDE_VAULT",
+    });
 
     const list = () => call("mail.accounts.list", { includeMailboxSummary: true });
     const configured = { "account-password": "configured" };
     expect(await list()).toMatchObject({
       available: true,
       accounts: expect.arrayContaining([
-        expect.objectContaining({ ...bad, definition: expect.objectContaining({ settings: expect.objectContaining({ email: "bad@example.test" }) }), authState: configured, mailbox: null }),
+        expect.objectContaining({
+          ...bad,
+          definition: expect.objectContaining({ settings: expect.objectContaining({ email: "bad@example.test" }) }),
+          authState: configured,
+          mailbox: null,
+        }),
         expect.objectContaining({ ...good, authState: configured, mailbox: { unread: 1, synced: true } }),
       ]),
     });
-    expect(await call("mail.conversations.list", { accountId: good.accountId })).toMatchObject({ conversations: [{ unread: 1, latest: { subject: "Same message" } }] });
-    expect(await call("mail.accounts.rename", { accountId: bad.accountId, expectedRevision: bad.revision, label: "Recovered name" })).toMatchObject({ accountId: bad.accountId });
+    expect(await call("mail.conversations.list", { accountId: good.accountId })).toMatchObject({
+      conversations: [{ unread: 1, latest: { subject: "Same message" } }],
+    });
+    expect(
+      await call("mail.accounts.rename", {
+        accountId: bad.accountId,
+        expectedRevision: bad.revision,
+        label: "Recovered name",
+      }),
+    ).toMatchObject({ accountId: bad.accountId });
     rmSync(target);
     await vault.files.write(relative, Buffer.from("{bad JSON"));
     expect(await list()).toMatchObject({
-      accounts: expect.arrayContaining([expect.objectContaining({ accountId: bad.accountId, mailbox: null, definition: expect.objectContaining({ settings: expect.objectContaining({ label: "Recovered name" }) }) })]),
+      accounts: expect.arrayContaining([
+        expect.objectContaining({
+          accountId: bad.accountId,
+          mailbox: null,
+          definition: expect.objectContaining({ settings: expect.objectContaining({ label: "Recovered name" }) }),
+        }),
+      ]),
     });
     await writeMailboxCopy(vault, bad.accountId, "INBOX", 1, false);
-    expect(await list()).toMatchObject({ accounts: expect.arrayContaining([expect.objectContaining({ accountId: bad.accountId, mailbox: { unread: 1, synced: true } })]) });
+    expect(await list()).toMatchObject({
+      accounts: expect.arrayContaining([
+        expect.objectContaining({ accountId: bad.accountId, mailbox: { unread: 1, synced: true } }),
+      ]),
+    });
   });
 });
 
@@ -341,19 +506,33 @@ engineTest("邮件分栏经过现有设置能力分别合并，重开读取同�
   const openSettings = (name: string) => {
     const directory = path.join(root, name);
     const registry = new CapabilityRegistry();
-    registerNotificationAndSettings(registry, new NotificationStore(path.join(directory, "notifications.ndjson")), path.join(directory, "settings.json"));
+    registerNotificationAndSettings(
+      registry,
+      new NotificationStore(path.join(directory, "notifications.ndjson")),
+      path.join(directory, "settings.json"),
+    );
     return async (name: string, input: unknown = {}) => {
       const entry = registry.get(name);
       assert(entry, name);
-      return entry.output.parse(await entry.handler({ caller: "desktop", subject: "mailbox-test", signal: new AbortController().signal, requestId: randomUUID() }, entry.input.parse(input)));
+      return entry.output.parse(
+        await entry.handler(
+          { caller: "desktop", subject: "mailbox-test", signal: new AbortController().signal, requestId: randomUUID() },
+          entry.input.parse(input),
+        ),
+      );
     };
   };
   try {
     const first = openSettings("first-vault");
     await first("settings.update", { patch: { appearance: { mode: "dark" }, mail: { accountWidth: 320 } } });
     await first("settings.update", { patch: { mail: { contactWidth: 280 } } });
-    expect(await openSettings("first-vault")("settings.get")).toMatchObject({ appearance: { mode: "dark" }, mail: { accountWidth: 320, contactWidth: 280 } });
-    expect(await openSettings("second-vault")("settings.get")).toMatchObject({ mail: { accountWidth: 260, contactWidth: 336 } });
+    expect(await openSettings("first-vault")("settings.get")).toMatchObject({
+      appearance: { mode: "dark" },
+      mail: { accountWidth: 320, contactWidth: 280 },
+    });
+    expect(await openSettings("second-vault")("settings.get")).toMatchObject({
+      mail: { accountWidth: 260, contactWidth: 336 },
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

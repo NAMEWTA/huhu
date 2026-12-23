@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { expect, test } from "vitest";
-import { bindCapability, CapabilityRegistry, defineCapability, defineCapabilityDescriptor } from "../src/capabilities/define.js";
+import {
+  bindCapability,
+  CapabilityRegistry,
+  defineCapability,
+  defineCapabilityDescriptor,
+} from "../src/capabilities/define.js";
 
 const descriptor = defineCapabilityDescriptor({
   name: "notes.read",
@@ -38,7 +43,9 @@ test("登记的静态描述只接受同源 handler，卸载 handler 后可重新
 
   const mismatched = defineCapabilityDescriptor({ ...descriptor, input: z.object({ path: z.string().min(3) }) });
   expect(() => registry.register(bindCapability(mismatched, (_c, i) => i.path))).toThrow("与已登记的描述不匹配");
-  expect(() => registry.register(defineCapability({ ...descriptor, handler: (_c, i) => i.path }))).toThrow("与已登记的描述不匹配");
+  expect(() => registry.register(defineCapability({ ...descriptor, handler: (_c, i) => i.path }))).toThrow(
+    "与已登记的描述不匹配",
+  );
 
   const unbind = registry.register(bound);
   expect(registry.get(descriptor.name)).toBe(bound);

@@ -11,14 +11,18 @@ type WholePick = "ours" | "theirs" | "delete";
 interface Listing {
   conflict: { id: string; files: { path: string; kind: "blocks" | "whole"; blocks: number; reason?: string }[] } | null;
 }
-type Seg = { kind: "common"; text: string } | { kind: "conflict"; index: number; base: string; ours: string; theirs: string };
+type Seg =
+  | { kind: "common"; text: string }
+  | { kind: "conflict"; index: number; base: string; ours: string; theirs: string };
 interface Side {
   exists: boolean;
   size?: number;
   binary?: boolean;
   preview?: string;
 }
-type FileView = { path: string; kind: "blocks"; segments: Seg[] } | { path: string; kind: "whole"; reason: string; ours: Side; theirs: Side };
+type FileView =
+  | { path: string; kind: "blocks"; segments: Seg[] }
+  | { path: string; kind: "whole"; reason: string; ours: Side; theirs: Side };
 
 const CONTEXT = 3;
 
@@ -34,7 +38,9 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const cancelDelete = useRef<HTMLButtonElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ sessionId: string; tone: "ok" | "error" | "stale"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ sessionId: string; tone: "ok" | "error" | "stale"; text: string } | null>(
+    null,
+  );
 
   async function resync() {
     if (blocked || busy) return;
@@ -84,7 +90,12 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           action={
             <div className="hu-row">
               {msg?.tone === "stale" ? (
-                <Button variant="primary" disabled={blocked || busy} onClick={() => void resync()} data-testid="conflict-resync">
+                <Button
+                  variant="primary"
+                  disabled={blocked || busy}
+                  onClick={() => void resync()}
+                  data-testid="conflict-resync"
+                >
                   {t.conflicts.resync}
                 </Button>
               ) : null}
@@ -98,7 +109,10 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const files = conflict.files;
   const current = files.find((f) => f.path === sel) ?? files[0];
   const total = files.reduce((n, f) => n + (f.kind === "blocks" ? f.blocks : 1), 0);
-  const resolvedCount = (f: (typeof files)[number]) => (f.kind === "blocks" ? (blocks[f.path] ?? []).filter((choice) => choice !== undefined).length : Number(whole[f.path] !== undefined));
+  const resolvedCount = (f: (typeof files)[number]) =>
+    f.kind === "blocks"
+      ? (blocks[f.path] ?? []).filter((choice) => choice !== undefined).length
+      : Number(whole[f.path] !== undefined);
   const done = files.reduce((n, f) => n + resolvedCount(f), 0);
   const complete = done === total && total > 0;
   const deleting = files.filter((file) => file.kind === "whole" && whole[file.path] === "delete");
@@ -107,8 +121,15 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
     if (blocked || !conflictId || busy || msg?.tone === "stale") return;
     setBusy(true);
     setMessage(null);
-    const resolutions = files.map((f) => (f.kind === "blocks" ? { path: f.path, blocks: Array.from({ length: f.blocks }, (_, i) => (blocks[f.path] ?? [])[i] as Choice) } : { path: f.path, whole: whole[f.path] as WholePick }));
-    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", { sessionId: conflictId, resolutions });
+    const resolutions = files.map((f) =>
+      f.kind === "blocks"
+        ? { path: f.path, blocks: Array.from({ length: f.blocks }, (_, i) => (blocks[f.path] ?? [])[i] as Choice) }
+        : { path: f.path, whole: whole[f.path] as WholePick },
+    );
+    const r = await call<{ commit: string; pushed: boolean; syncError?: string }>("conflicts.resolve", {
+      sessionId: conflictId,
+      resolutions,
+    });
     setBusy(false);
     if (r.ok) {
       if (activeConflictId.current === conflictId) {
@@ -117,8 +138,13 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         setWhole({});
         setSel(null);
       }
-      setMessage({ sessionId: conflictId, tone: "ok", text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}` });
-    } else if (r.code === "VERSION_CONFLICT") setMessage({ sessionId: conflictId, tone: "stale", text: t.conflicts.stale });
+      setMessage({
+        sessionId: conflictId,
+        tone: "ok",
+        text: `${t.conflicts.resolved}${r.data.pushed ? t.conflicts.pushed : ""}${r.data.syncError ? t.conflicts.syncFailed(r.data.syncError) : ""}`,
+      });
+    } else if (r.code === "VERSION_CONFLICT")
+      setMessage({ sessionId: conflictId, tone: "stale", text: t.conflicts.stale });
     else setMessage({ sessionId: conflictId, tone: "error", text: r.message });
   }
 
@@ -162,7 +188,15 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           const count = resolvedCount(f);
           const total = f.kind === "blocks" ? f.blocks : 1;
           return (
-            <ContentButton key={f.path} variant="navigation" aria-label={f.path} aria-describedby={`${fileProgressId}-${index}`} aria-current={f.path === current?.path} data-testid="conflict-file" onClick={() => setSel(f.path)}>
+            <ContentButton
+              key={f.path}
+              variant="navigation"
+              aria-label={f.path}
+              aria-describedby={`${fileProgressId}-${index}`}
+              aria-current={f.path === current?.path}
+              data-testid="conflict-file"
+              onClick={() => setSel(f.path)}
+            >
               <span className="version-conflict-file">
                 <span>{f.path}</span>
                 <Badge tone={count === total ? "success" : "neutral"}>
@@ -195,7 +229,13 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         <span data-testid="conflict-progress" role="status">
           {t.conflicts.progress(done, total)}
         </span>
-        <Button variant="primary" disabled={blocked || !complete || busy || msg?.tone === "stale"} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
+        <Button
+          variant="primary"
+          disabled={blocked || !complete || busy || msg?.tone === "stale"}
+          loading={busy}
+          onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())}
+          data-testid="conflict-apply"
+        >
           {busy ? t.conflicts.applying : t.conflicts.apply}
         </Button>
         <Button disabled={blocked || busy} onClick={() => void cancel()} data-testid="conflict-cancel">
@@ -215,7 +255,12 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
             <Button ref={cancelDelete} disabled={busy} onClick={() => setConfirmDelete(false)}>
               取消
             </Button>
-            <Button variant="danger" loading={busy} disabled={blocked || msg?.tone === "stale"} onClick={() => void apply()}>
+            <Button
+              variant="danger"
+              loading={busy}
+              disabled={blocked || msg?.tone === "stale"}
+              onClick={() => void apply()}
+            >
               删除并同步
             </Button>
           </>
@@ -231,7 +276,19 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   );
 }
 
-function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; choices: (Choice | undefined)[]; pick: WholePick | undefined; onChoice: (i: number, c: Choice) => void; onPick: (p: WholePick) => void }) {
+function FileBody({
+  path,
+  choices,
+  pick,
+  onChoice,
+  onPick,
+}: {
+  path: string;
+  choices: (Choice | undefined)[];
+  pick: WholePick | undefined;
+  onChoice: (i: number, c: Choice) => void;
+  onPick: (p: WholePick) => void;
+}) {
   const view = useCapability<FileView>("conflicts.read", { path });
   if (view.isError)
     return (
@@ -242,7 +299,12 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
   if (!view.data) return <VersioningLoading label="正在读取冲突内容" />;
   const v = view.data;
   if (v.kind === "whole") {
-    const sideText = (s: Side) => (!s.exists ? t.conflicts.absent : s.binary ? `${t.conflicts.binary}（${t.conflicts.size(s.size ?? 0)}）` : (s.preview ?? t.conflicts.size(s.size ?? 0)));
+    const sideText = (s: Side) =>
+      !s.exists
+        ? t.conflicts.absent
+        : s.binary
+          ? `${t.conflicts.binary}（${t.conflicts.size(s.size ?? 0)}）`
+          : (s.preview ?? t.conflicts.size(s.size ?? 0));
     return (
       <div data-testid="conflict-whole">
         <p>
@@ -271,7 +333,14 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
           ).map(([k, label]) => {
             const selected = v[k].exists ? k : "delete";
             return (
-              <Button key={k} role="radio" aria-checked={pick === selected} variant={pick === selected ? "primary" : "secondary"} data-testid={`whole-pick-${k}`} onClick={() => onPick(selected)}>
+              <Button
+                key={k}
+                role="radio"
+                aria-checked={pick === selected}
+                variant={pick === selected ? "primary" : "secondary"}
+                data-testid={`whole-pick-${k}`}
+                onClick={() => onPick(selected)}
+              >
                 {label}
               </Button>
             );
@@ -284,7 +353,11 @@ function FileBody({ path, choices, pick, onChoice, onPick }: { path: string; cho
   return (
     <div data-testid="conflict-blocks">
       {v.segments.map((s, i) =>
-        s.kind === "common" ? <Common key={i} text={s.text} first={i === 0} last={i === v.segments.length - 1} /> : <Block key={i} seg={s} n={nBlocks} choice={choices[s.index]} onChoice={(c) => onChoice(s.index, c)} />,
+        s.kind === "common" ? (
+          <Common key={i} text={s.text} first={i === 0} last={i === v.segments.length - 1} />
+        ) : (
+          <Block key={i} seg={s} n={nBlocks} choice={choices[s.index]} onChoice={(c) => onChoice(s.index, c)} />
+        ),
       )}
     </div>
   );
@@ -308,7 +381,17 @@ function Common({ text, first, last }: { text: string; first: boolean; last: boo
   );
 }
 
-function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "conflict" }>; n: number; choice: Choice | undefined; onChoice: (c: Choice) => void }) {
+function Block({
+  seg,
+  n,
+  choice,
+  onChoice,
+}: {
+  seg: Extract<Seg, { kind: "conflict" }>;
+  n: number;
+  choice: Choice | undefined;
+  onChoice: (c: Choice) => void;
+}) {
   const kind = choice === undefined ? null : typeof choice === "string" ? choice : "custom";
   const [draft, setDraft] = useState(typeof choice === "object" ? choice.custom : seg.ours);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -347,7 +430,14 @@ function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "confli
             ["both", t.conflicts.both],
           ] as const
         ).map(([k, text]) => (
-          <Button key={k} role="radio" aria-checked={kind === k} variant={kind === k ? "primary" : "secondary"} data-testid={`block-pick-${k}`} onClick={() => onChoice(k)}>
+          <Button
+            key={k}
+            role="radio"
+            aria-checked={kind === k}
+            variant={kind === k ? "primary" : "secondary"}
+            data-testid={`block-pick-${k}`}
+            onClick={() => onChoice(k)}
+          >
             {text}
           </Button>
         ))}

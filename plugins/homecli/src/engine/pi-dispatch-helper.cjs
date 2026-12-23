@@ -2,7 +2,19 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
-const { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, writeFileSync } = require("node:fs");
+const {
+  chmodSync,
+  closeSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  writeFileSync,
+} = require("node:fs");
 const { createServer } = require("node:net");
 const { stripVTControlCharacters } = require("node:util");
 const path = require("node:path");
@@ -10,9 +22,17 @@ const { createInterface } = require("node:readline");
 
 const tool = "huhu_ask_user";
 const ready = "huhu-pi-choice-v1";
-const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+const validText = (value, limit) =>
+  typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 function validChoice(question, options) {
-  return validText(question, 8000) && Array.isArray(options) && options.length >= 2 && options.length <= 8 && options.every((v) => validText(v, 512)) && new Set(options).size === options.length;
+  return (
+    validText(question, 8000) &&
+    Array.isArray(options) &&
+    options.length >= 2 &&
+    options.length <= 8 &&
+    options.every((v) => validText(v, 512)) &&
+    new Set(options).size === options.length
+  );
 }
 
 // Loaded explicitly by Pi with extension discovery and all built-in tools disabled.
@@ -28,7 +48,13 @@ module.exports = function registerChoice(pi) {
       required: ["question", "options"],
       properties: {
         question: { type: "string", minLength: 1, maxLength: 8000 },
-        options: { type: "array", minItems: 2, maxItems: 8, uniqueItems: true, items: { type: "string", maxLength: 512 } },
+        options: {
+          type: "array",
+          minItems: 2,
+          maxItems: 8,
+          uniqueItems: true,
+          items: { type: "string", maxLength: 512 },
+        },
       },
     },
     executionMode: "sequential",
@@ -98,7 +124,10 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
-  const sameExecution = (execution) => execution?.sessionBinding && run?.execution && JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(run?.execution));
+  const sameExecution = (execution) =>
+    execution?.sessionBinding &&
+    run?.execution &&
+    JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(run?.execution));
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   const key = Buffer.from(config.secret, "hex");
@@ -106,14 +135,25 @@ function main(file) {
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
-  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  const authentic = (actual, expected) =>
+    typeof actual === "string" &&
+    digest.test(actual) &&
+    timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 
-  if (![config.vaultId, config.machineId, config.sessionId, config.coreId, config.attempt, address].every(validId) || !digest.test(config.secret)) return;
+  if (
+    ![config.vaultId, config.machineId, config.sessionId, config.coreId, config.attempt, address].every(validId) ||
+    !digest.test(config.secret)
+  )
+    return;
   const exists = (name) => !!lstatSync(path.join(directory, name + ".json"), { throwIfNoEntry: false });
   function save(name, data) {
     if (exists(name)) throw new Error("Duplicate control artifact");
     const target = path.join(directory, name + ".json");
-    writeFileSync(target + ".tmp", JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", mode: 0o600, flush: true });
+    writeFileSync(target + ".tmp", JSON.stringify({ data, mac: sign(name, data) }), {
+      flag: "wx",
+      mode: 0o600,
+      flush: true,
+    });
     renameSync(target + ".tmp", target);
   }
   function refuse(reason) {
@@ -139,7 +179,12 @@ function main(file) {
 
   function safeDirectory(dir) {
     const stat = lstatSync(dir);
-    return path.isAbsolute(dir) && stat.isDirectory() && !path.relative(realpathSync(dir), dir) && (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077)));
+    return (
+      path.isAbsolute(dir) &&
+      stat.isDirectory() &&
+      !path.relative(realpathSync(dir), dir) &&
+      (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077)))
+    );
   }
   function isolated() {
     const root = path.dirname(plan.sessions);
@@ -161,7 +206,18 @@ function main(file) {
       plan.files.every(([name, expected]) => {
         const stat = lstatSync(name, { bigint: true, throwIfNoEntry: false });
         if (!stat) return expected === null;
-        return stat.isFile() && realpathSync(name) === name && hash([name, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]) === expected;
+        return (
+          stat.isFile() &&
+          realpathSync(name) === name &&
+          hash([
+            name,
+            String(stat.dev),
+            String(stat.ino),
+            String(stat.size),
+            String(stat.mtimeNs),
+            String(stat.ctimeNs),
+          ]) === expected
+        );
       }) &&
       executableSha256(plan.executable) === plan.binarySha256 &&
       executableSha256(__filename) === plan.helperSha256
@@ -177,7 +233,13 @@ function main(file) {
     return refuse("launch_configuration_changed");
   }
 
-  const env = { HOME: plan.home, USERPROFILE: plan.home, PI_CODING_AGENT_DIR: plan.home, PI_CODING_AGENT_SESSION_DIR: config.sessionDir, PI_SKIP_VERSION_CHECK: "1" };
+  const env = {
+    HOME: plan.home,
+    USERPROFILE: plan.home,
+    PI_CODING_AGENT_DIR: plan.home,
+    PI_CODING_AGENT_SESSION_DIR: config.sessionDir,
+    PI_SKIP_VERSION_CHECK: "1",
+  };
   if (plan.command === plan.node) env.ELECTRON_RUN_AS_NODE = "1";
   for (const name of ["PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "LANG"]) env[name] = process.env[name];
   const args = [
@@ -225,10 +287,22 @@ function main(file) {
       const { phase } = stateRequest;
       stateRequest = undefined;
       const state = event.data;
-      if (event.success !== true || !validId(state?.sessionId) || state.isStreaming !== false || state.isCompacting !== false || state.pendingMessageCount !== 0 || (threadId && state.sessionId !== threadId))
+      if (
+        event.success !== true ||
+        !validId(state?.sessionId) ||
+        state.isStreaming !== false ||
+        state.isCompacting !== false ||
+        state.pendingMessageCount !== 0 ||
+        (threadId && state.sessionId !== threadId)
+      )
         return refuse("pi_rpc_protocol_unsupported");
       const model = state.model;
-      if (!validText(model?.id, 512) || (plan.model && ![model.id, model.provider + "/" + model.id].includes(plan.model)) || (plan.effort && state.thinkingLevel !== plan.effort)) return refuse("pi_model_unavailable");
+      if (
+        !validText(model?.id, 512) ||
+        (plan.model && ![model.id, model.provider + "/" + model.id].includes(plan.model)) ||
+        (plan.effort && state.thinkingLevel !== plan.effort)
+      )
+        return refuse("pi_model_unavailable");
       if (phase === "startup") {
         if (!bridge) return refuse("pi_choice_bridge_unavailable");
         threadId = state.sessionId;
@@ -244,11 +318,23 @@ function main(file) {
       return finish();
     }
     if (!run?.sent || run.started || event.id !== run.promptId || event.command !== "prompt") return;
-    if (event.success !== true || event.data?.disposition !== "started" || (event.data.sessionId !== undefined && event.data.sessionId !== threadId)) return stop();
+    if (
+      event.success !== true ||
+      event.data?.disposition !== "started" ||
+      (event.data.sessionId !== undefined && event.data.sessionId !== threadId)
+    )
+      return stop();
     run.started = true;
   }
   function submit({ execution, input, resultMode }) {
-    if (closing || !listening || run || !validText(input, 64000) || (resultMode !== undefined && resultMode !== "allow_no_update")) return;
+    if (
+      closing ||
+      !listening ||
+      run ||
+      !validText(input, 64000) ||
+      (resultMode !== undefined && resultMode !== "allow_no_update")
+    )
+      return;
     const b = execution?.sessionBinding;
     if (
       !b ||
@@ -278,7 +364,8 @@ function main(file) {
   function accept(message) {
     if (!run.agent || !run.turn || run.turnId) return stop();
     const content = message.content;
-    const text = Array.isArray(content) && content.length === 1 && content[0]?.type === "text" ? content[0].text : content;
+    const text =
+      Array.isArray(content) && content.length === 1 && content[0]?.type === "text" ? content[0].text : content;
     if (!validText(text, 64000) || createHash("sha256").update(text).digest("hex") !== run.inputSha256) return stop();
     clearTimeout(watchdog);
     const { execution, promptId, inputSha256 } = run;
@@ -300,7 +387,16 @@ function main(file) {
       else if (!message.trim() && resultMode === "allow_no_update") completion.withoutFinal = true;
     }
     save(runFile(execution, "completed"), completion);
-    project(completion.message ?? (completion.status === "interrupted" ? "执行已中断" : completion.status === "failed" ? "执行失败" : completion.withoutFinal ? "本轮无更新" : "本轮结束，结果待核实"));
+    project(
+      completion.message ??
+        (completion.status === "interrupted"
+          ? "执行已中断"
+          : completion.status === "failed"
+            ? "执行失败"
+            : completion.withoutFinal
+              ? "本轮无更新"
+              : "本轮结束，结果待核实"),
+    );
     run = undefined;
     if (completion.status === "interrupted") stop();
   }
@@ -337,17 +433,41 @@ function main(file) {
     }
     const { execution, turnId } = run;
     const key = hash([config.attempt, executionFields(execution), threadId, turnId, call.toolCallId, rpcId]);
-    const payload = { mode: "native_deferred", requestId: "pi-question-" + key, requestVersion: 1, nativeRequestId: "pi-request-" + key, text: title, options };
+    const payload = {
+      mode: "native_deferred",
+      requestId: "pi-question-" + key,
+      requestVersion: 1,
+      nativeRequestId: "pi-request-" + key,
+      text: title,
+      options,
+    };
     const receipt = { version: 1, receiptId: "pi-" + key, execution, kind: "question", payload };
     run.question = { rpcId, payload, key };
     save("report-" + receipt.receiptId, { threadId, turnId, rpcId, receipt });
     project("请在任务中回答\n" + title + "\n" + options.map((value, index) => index + 1 + ". " + value).join("\n"));
   }
   function nativeAnswer({ execution, operation, requestId, requestVersion, nativeRequestId, replyId, answer }) {
-    const fingerprint = hash([...executionFields(execution), requestId, requestVersion, nativeRequestId, replyId, answer]);
+    const fingerprint = hash([
+      ...executionFields(execution),
+      requestId,
+      requestVersion,
+      nativeRequestId,
+      replyId,
+      answer,
+    ]);
     if (answers.has(fingerprint)) return "accepted";
     const q = run?.question;
-    if (closing || !q || !sameExecution(execution) || run.stopping || run.settled || requestId !== q.payload.requestId || requestVersion !== q.payload.requestVersion || nativeRequestId !== q.payload.nativeRequestId) return "stale";
+    if (
+      closing ||
+      !q ||
+      !sameExecution(execution) ||
+      run.stopping ||
+      run.settled ||
+      requestId !== q.payload.requestId ||
+      requestVersion !== q.payload.requestVersion ||
+      nativeRequestId !== q.payload.nativeRequestId
+    )
+      return "stale";
     if (!validText(replyId, 256) || !q.payload.options.includes(answer)) return "unsupported";
     if (q.fingerprint) return fingerprint === q.fingerprint ? "unknown" : "stale";
     if (operation === "answer.inspect") return "not_sent";
@@ -362,7 +482,13 @@ function main(file) {
     const q = run.question;
     const parts = event.result?.content;
     // extension_ui_response has no response of its own. Require consumption by this exact tool call.
-    if (q?.fingerprint && event.isError === false && parts?.length === 1 && parts[0]?.type === "text" && parts[0].text === q.answer) {
+    if (
+      q?.fingerprint &&
+      event.isError === false &&
+      parts?.length === 1 &&
+      parts[0]?.type === "text" &&
+      parts[0].text === q.answer
+    ) {
       save("answer-ack-" + q.fingerprint, { fingerprint: q.fingerprint });
       answers.add(q.fingerprint);
       project("已收到回答，继续执行");
@@ -389,14 +515,24 @@ function main(file) {
 
   function notice(event) {
     if (event.type === "response") return response(event);
-    if ((event.sessionId !== undefined && event.sessionId !== threadId) || (event.requestId !== undefined && event.requestId !== run?.promptId)) return;
+    if (
+      (event.sessionId !== undefined && event.sessionId !== threadId) ||
+      (event.requestId !== undefined && event.requestId !== run?.promptId)
+    )
+      return;
     if (event.type === "extension_ui_request") return ui(event);
     if (!run?.started || run.settled) return;
     if (event.type === "agent_start") run.agent = true;
     if (event.type === "turn_start" && run.agent) run.turn = true;
     if (event.type === "message_start" && event.message?.role === "user") return accept(event.message);
     if (!run.turnId) return;
-    if (event.type === "tool_execution_start" && event.toolName === tool && validText(event.toolCallId, 512) && !run.call) run.call = event;
+    if (
+      event.type === "tool_execution_start" &&
+      event.toolName === tool &&
+      validText(event.toolCallId, 512) &&
+      !run.call
+    )
+      run.call = event;
     if (event.type === "tool_execution_end") toolEnd(event);
     if (event.type === "message_end" && event.message?.role === "assistant") run.last = event.message;
     // agent_end can precede retries. Only agent_settled plus an idle matching session is terminal.
@@ -451,7 +587,12 @@ function main(file) {
             status = "unknown";
             stop();
           }
-          return socket.end(JSON.stringify({ status, mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]) }) + "\n");
+          return socket.end(
+            JSON.stringify({
+              status,
+              mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]),
+            }) + "\n",
+          );
         }
         try {
           submit(envelope.data);

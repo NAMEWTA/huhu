@@ -20,7 +20,8 @@ export function matchTerminalHighlights(text: string, rules: readonly TerminalHi
     for (const match of text.matchAll(new RegExp(pattern, "gu"))) {
       const offset = match.index;
       const length = match[0].length;
-      if (!length || matches.some((prior) => offset < prior.offset + prior.length && offset + length > prior.offset)) continue;
+      if (!length || matches.some((prior) => offset < prior.offset + prior.length && offset + length > prior.offset))
+        continue;
       matches.push({ offset, length, ruleIndex });
       if (matches.length >= 64) return matches;
     }

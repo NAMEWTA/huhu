@@ -42,7 +42,13 @@ export function CliSection() {
       setConfirm(false);
       setMsg({ kind: "ok", text: after ? after(s) : c.done });
     } catch (e) {
-      setMsg({ kind: "error", text: (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") });
+      setMsg({
+        kind: "error",
+        text: (e instanceof Error ? e.message : String(e)).replace(
+          /^Error invoking remote method '[^']+': (Error: )?/,
+          "",
+        ),
+      });
     }
   }
   return (
@@ -96,11 +102,20 @@ export function CliSection() {
                 ) : null}
                 {st.installed && st.method === "path" ? <p className="hu-hint-text">{c.restartTerminal}</p> : null}
                 {confirm ? (
-                  <div role="alertdialog" aria-label={c.confirmInstall} data-testid="cli-confirm" className="hu-callout">
+                  <div
+                    role="alertdialog"
+                    aria-label={c.confirmInstall}
+                    data-testid="cli-confirm"
+                    className="hu-callout"
+                  >
                     <div>
                       <p>{st.method === "symlink" ? c.symlink(st.location) : c.pathMethod(st.location)}</p>
                       <div className="row">
-                        <Button variant="primary" onClick={() => void run(() => h.cliInstall())} data-testid="cli-confirm-yes">
+                        <Button
+                          variant="primary"
+                          onClick={() => void run(() => h.cliInstall())}
+                          data-testid="cli-confirm-yes"
+                        >
                           {c.confirmInstall}
                         </Button>
                         <Button onClick={() => setConfirm(false)}>{c.cancel}</Button>
@@ -113,7 +128,11 @@ export function CliSection() {
           </>
         )}
         {msg ? (
-          <div role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "hu-field-error" : "hu-hint-text"} data-testid="cli-msg">
+          <div
+            role={msg.kind === "error" ? "alert" : "status"}
+            className={msg.kind === "error" ? "hu-field-error" : "hu-hint-text"}
+            data-testid="cli-msg"
+          >
             {msg.text}
           </div>
         ) : null}
@@ -123,7 +142,16 @@ export function CliSection() {
       </div>
       <div className="shell-cli-suggestions">
         {c.cheat.map((l) => (
-          <Button key={l} controlSize="compact" onClick={() => void clipboard.copy(l).then((result) => setMsg(result === "copied" ? { kind: "ok", text: "已复制命令。" } : null))} title="点击复制">
+          <Button
+            key={l}
+            controlSize="compact"
+            onClick={() =>
+              void clipboard
+                .copy(l)
+                .then((result) => setMsg(result === "copied" ? { kind: "ok", text: "已复制命令。" } : null))
+            }
+            title="点击复制"
+          >
             <code>{l}</code>
           </Button>
         ))}

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { KnowledgeHash, KnowledgeId, KnowledgePurpose, KnowledgeRevisionId, KnowledgeScope, KnowledgeVaultPath } from "./knowledge.js";
+import {
+  KnowledgeHash,
+  KnowledgeId,
+  KnowledgePurpose,
+  KnowledgeRevisionId,
+  KnowledgeScope,
+  KnowledgeVaultPath,
+} from "./knowledge.js";
 
 export const KnowledgeAccessResource = z.strictObject({
   id: KnowledgeId,

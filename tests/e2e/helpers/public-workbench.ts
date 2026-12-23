@@ -1,7 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { RunningEngine } from "../../../apps/engine/src/boot.js";
-import { webKeyLink, type AccessKeyCreateResult, type HostAccessStatus, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type HostAccessStatus,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 export async function engineCall<T>(engine: RunningEngine, capability: string, input: object): Promise<T> {
@@ -17,7 +22,11 @@ export async function engineCall<T>(engine: RunningEngine, capability: string, i
 }
 
 export async function startLocalHost(desktop: Page) {
-  const listener = await call<PublicHostStatus>(desktop, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
+  const listener = await call<PublicHostStatus>(desktop, "host.configure", {
+    enabled: true,
+    bind: "127.0.0.1",
+    port: 0,
+  });
   if (listener.state !== "running") throw new Error(`测试公开 Host 未运行：${listener.state}`);
   return listener;
 }

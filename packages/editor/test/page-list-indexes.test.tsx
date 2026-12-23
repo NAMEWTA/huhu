@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { createHostFetch } from "../src/host/host-fetch";
 import { PageListProvider, usePageList } from "../src/vendor/open-knowledge/app/src/components/PageListContext";
-import { buildPagesByBasenameIndex, buildPagesBySlugIndex, getPageListCache } from "../src/vendor/open-knowledge/app/src/editor/page-list-cache";
+import {
+  buildPagesByBasenameIndex,
+  buildPagesBySlugIndex,
+  getPageListCache,
+} from "../src/vendor/open-knowledge/app/src/editor/page-list-cache";
 import { OkFetchContext } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
 
 vi.mock("@lingui/core/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));

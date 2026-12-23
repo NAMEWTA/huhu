@@ -25,7 +25,8 @@ test("复制分类时，每次发布任务文件后，其前置副本已经存�
     });
     const origin = { kind: "desktop" } as const;
     const { folder } = await tasks.folders.create({ name: "原分类", parentId: null });
-    const create = (title: string, prerequisiteIds: string[] = []) => tasks.create(TaskWritableSchema.parse({ title, folderId: folder.id, prerequisiteIds }), origin);
+    const create = (title: string, prerequisiteIds: string[] = []) =>
+      tasks.create(TaskWritableSchema.parse({ title, folderId: folder.id, prerequisiteIds }), origin);
     const prerequisite = await create("Z prerequisite");
     const dependent = await create("A dependent", [prerequisite.id]);
     expect(repo.list("task").map(({ id }) => id)).toEqual([dependent.id, prerequisite.id]);
@@ -41,7 +42,11 @@ test("复制分类时，每次发布任务文件后，其前置副本已经存�
           hooks?.afterPublish?.(index);
           const current = repo.list("task");
           const present = new Set(current.map(({ id }) => id));
-          orphanedAtPublication.push(current.filter(({ data }) => (data["prerequisiteIds"] as string[]).some((id) => !present.has(id))).map(({ data }) => String(data["title"])));
+          orphanedAtPublication.push(
+            current
+              .filter(({ data }) => (data["prerequisiteIds"] as string[]).some((id) => !present.has(id)))
+              .map(({ data }) => String(data["title"])),
+          );
         },
         beforeFinalize() {
           hooks?.beforeFinalize?.();
@@ -61,10 +66,15 @@ test("复制分类时，每次发布任务文件后，其前置副本已经存�
     const copy = await copyFolder();
     expect(orphanedAtPublication).toEqual([[], [], []]);
     const copies = tasks.list({ folderId: copy.folderId });
-    expect(copies.find(({ title }) => title === dependent.title)?.prerequisiteIds).toEqual([copies.find(({ title }) => title === prerequisite.title)?.id]);
+    expect(copies.find(({ title }) => title === dependent.title)?.prerequisiteIds).toEqual([
+      copies.find(({ title }) => title === prerequisite.title)?.id,
+    ]);
     expect(tasks.folders.snapshot().byId.get(copy.folderId)?.colorSlot).toBe(1);
 
-    const [concurrentCopy, created] = await Promise.all([copyFolder(), tasks.folders.create({ name: "同时创建", parentId: null })]);
+    const [concurrentCopy, created] = await Promise.all([
+      copyFolder(),
+      tasks.folders.create({ name: "同时创建", parentId: null }),
+    ]);
     const tree = tasks.folders.snapshot();
     expect([tree.byId.get(concurrentCopy.folderId)?.colorSlot, created.folder.colorSlot].sort()).toEqual([2, 3]);
     expect(tree.nextColorSlot).toBe(4);

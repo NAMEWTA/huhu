@@ -26,7 +26,12 @@ test("U10 窄屏菜单、拒绝与重新核对、编辑取消和分栏回焦", a
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
       const module = page.getByTestId("ssh-module");
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 820, deviceScaleFactor: 1, mobile: false });
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 820,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
       const sidebar = await sshSidebar(page);
       const row = sidebar.getByRole("button", { name: /^窄屏测试主机 127/ });
       await row.press("Shift+F10");
@@ -42,7 +47,9 @@ test("U10 窄屏菜单、拒绝与重新核对、编辑取消和分栏回焦", a
       await expect(trust.getByRole("button", { name: "取消连接", exact: true })).toBeFocused();
       await expect(trust).toContainText("fixture@127.0.0.1:" + server.port);
       await expect(trust).toContainText(server.fingerprint);
-      expect(await trust.locator(".ssh-key-details").evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      expect(await trust.locator(".ssh-key-details").evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(
+        true,
+      );
       await trust.getByRole("button", { name: "拒绝并取消" }).click();
       await expect(module.getByRole("alert")).toContainText("已拒绝主机指纹");
       await expect(module.getByTestId("terminal-view")).toHaveCount(0);

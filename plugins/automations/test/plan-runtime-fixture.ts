@@ -14,11 +14,24 @@ import {
   type PlanRef,
   type PlanSchedule,
 } from "@huhu/contracts";
-import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager, type VaultServices } from "@huhu/kernel";
+import {
+  CapabilityRegistry,
+  createHuhuContext,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  IdempotencyStore,
+  PluginManager,
+  type VaultServices,
+} from "@huhu/kernel";
 import { Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, expect, vi } from "vitest";
 import extensionManifest from "../../../tests/fixtures/automation-action/extension/huhu-plugin.json";
-import { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost, type RegisteredAutomationHandlers } from "../src/engine/action-registry.js";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  type AutomationPlanHost,
+  type RegisteredAutomationHandlers,
+} from "../src/engine/action-registry.js";
 import { planManagementDescriptors } from "../src/engine/plan-management.js";
 import { applyPlanRuntime, type PlanRuntimeOptions } from "../src/engine/plan-runtime.js";
 import type { PlanScheduler } from "../src/engine/plan-scheduler.js";
@@ -33,7 +46,12 @@ export const second = { ...first, id: "second" };
 export const everyMinute: PlanSchedule = { kind: "interval", every: 1, unit: "minutes" };
 export const extension = PluginManifestSchema.parse(extensionManifest);
 const fixtureDefinition = extension.contributes.automationActions![0]!.definition;
-export const builtinAction = { ...fixtureDefinition, actionId: "fixture.record", externalUse: "write", triggers: ["once", "interval", "calendar", "cron"] } satisfies ActionDefinition;
+export const builtinAction = {
+  ...fixtureDefinition,
+  actionId: "fixture.record",
+  externalUse: "write",
+  triggers: ["once", "interval", "calendar", "cron"],
+} satisfies ActionDefinition;
 export const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -45,14 +63,34 @@ export function directory() {
   return root;
 }
 
-const manifest = (id: string) => PluginManifestSchema.parse({ id, title: id, description: "", origin: "builtin", version: "1.0.0", defaultEnabled: true });
-export const request = (plan: PlanRef, intentId = randomUUID()) => ({ planId: plan.planId, expectedRevision: plan.revision, intentId });
-export const completedReceipt = (occurrence: Occurrence) => ({ state: "completed", operationRef: occurrence.operationRef, domainRef: null, safeSummary: "Recorded" }) as const;
+const manifest = (id: string) =>
+  PluginManifestSchema.parse({
+    id,
+    title: id,
+    description: "",
+    origin: "builtin",
+    version: "1.0.0",
+    defaultEnabled: true,
+  });
+export const request = (plan: PlanRef, intentId = randomUUID()) => ({
+  planId: plan.planId,
+  expectedRevision: plan.revision,
+  intentId,
+});
+export const completedReceipt = (occurrence: Occurrence) =>
+  ({ state: "completed", operationRef: occurrence.operationRef, domainRef: null, safeSummary: "Recorded" }) as const;
 const handlers = () => ({
   preflight: vi.fn<RegisteredAutomationHandlers["preflight"]>(async () => ({ kind: "ready", safeSummary: "Ready" })),
-  execute: vi.fn<RegisteredAutomationHandlers["execute"]>(async (_input, { occurrence }) => completedReceipt(occurrence)),
-  inspect: vi.fn<NonNullable<RegisteredAutomationHandlers["inspect"]>>(async () => ({ kind: "unknown", reason: "not-yet-visible" })),
-  verifyObject: vi.fn<VerifyPlanObject>((_, object) => (object.id === first.id || object.id === second.id ? "allowed" : "not-owned")),
+  execute: vi.fn<RegisteredAutomationHandlers["execute"]>(async (_input, { occurrence }) =>
+    completedReceipt(occurrence),
+  ),
+  inspect: vi.fn<NonNullable<RegisteredAutomationHandlers["inspect"]>>(async () => ({
+    kind: "unknown",
+    reason: "not-yet-visible",
+  })),
+  verifyObject: vi.fn<VerifyPlanObject>((_, object) =>
+    object.id === first.id || object.id === second.id ? "allowed" : "not-owned",
+  ),
 });
 type HandlerFixture = ReturnType<typeof handlers>;
 
@@ -69,12 +107,20 @@ export async function open(
   } = {},
 ) {
   const vault = await Vault.open(root, options.readOnly ? { readOnly: true } : { create: true });
-  if (vault.stateDir !== path.join(root, ".huhu")) cleanups.push(() => rmSync(path.dirname(vault.stateDir), { recursive: true, force: true }));
+  if (vault.stateDir !== path.join(root, ".huhu"))
+    cleanups.push(() => rmSync(path.dirname(vault.stateDir), { recursive: true, force: true }));
   const capabilities = new CapabilityRegistry();
   capabilities.declareDescriptors("automations", Object.values(planManagementDescriptors));
   const events = new EventBus(() => vault.id);
-  const ctx = createHuhuContext({ registry: capabilities, events, vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir } as VaultServices, call: async () => null });
-  const manager = new PluginManager(ctx.root, ctx.facade, events, { selection: () => ({ source: "user", enabled: true }) });
+  const ctx = createHuhuContext({
+    registry: capabilities,
+    events,
+    vault: { files: vault.files, vaultId: vault.id, stateDir: vault.stateDir } as VaultServices,
+    call: async () => null,
+  });
+  const manager = new PluginManager(ctx.root, ctx.facade, events, {
+    selection: () => ({ source: "user", enabled: true }),
+  });
   const dispatcher = new Dispatcher({
     registry: capabilities,
     readOnly: vault.readOnly,
@@ -116,7 +162,10 @@ export async function open(
     grantedPermissions: () => ["automations.register"],
     apply(_, api) {
       api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (host) => {
-        host.registerAction(action, { ...callbacks, ...(options.external && { commandRevision: options.commandRevision ?? "fixture:1.0.0" }) });
+        host.registerAction(action, {
+          ...callbacks,
+          ...(options.external && { commandRevision: options.commandRevision ?? "fixture:1.0.0" }),
+        });
         if (options.builtin) host.registerBuiltin(options.builtin);
         scoped = host;
       });
@@ -136,11 +185,22 @@ export async function open(
   await vi.waitFor(() => expect(runtime.plans.registry.getAction(action.actionId)).toBeDefined());
 
   const call = async (capability: string, input: unknown, caller: Caller = "desktop", subject: string = caller) => {
-    const outcome = await dispatcher.call(caller, { capability: `automations.plans.${capability}`, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, subject);
+    const outcome = await dispatcher.call(
+      caller,
+      { capability: `automations.plans.${capability}`, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+      undefined,
+      subject,
+    );
     if (!outcome.ok) throw Object.assign(new Error(outcome.error.message), outcome.error);
     return outcome.data;
   };
-  const draft = (trigger: PlanSchedule, target = first) => ({ actionId: action.actionId, target, trigger, params: {}, intent: "enabled" });
+  const draft = (trigger: PlanSchedule, target = first) => ({
+    actionId: action.actionId,
+    target,
+    trigger,
+    params: {},
+    intent: "enabled",
+  });
   return {
     vault,
     gate,
@@ -164,7 +224,9 @@ export async function open(
       expect(failures).toEqual([]);
     },
     async create(trigger = everyMinute, target = first) {
-      const result = PlanMutationResultSchema.parse(await call("createUser", { ...draft(trigger, target), intentId: randomUUID() }));
+      const result = PlanMutationResultSchema.parse(
+        await call("createUser", { ...draft(trigger, target), intentId: randomUUID() }),
+      );
       if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
       return result.plan;
     },

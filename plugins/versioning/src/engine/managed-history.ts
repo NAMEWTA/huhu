@@ -20,7 +20,8 @@ const version = z.strictObject({
 type Version = z.infer<typeof version>;
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const summary = ({ body: _body, bytesHash: _hash, ...entry }: Version): HistoryEntry => entry;
-const newestFirst = (left: Version, right: Version) => right.at.localeCompare(left.at) || right.id.localeCompare(left.id);
+const newestFirst = (left: Version, right: Version) =>
+  right.at.localeCompare(left.at) || right.id.localeCompare(left.id);
 
 export class ManagedHistory {
   constructor(
@@ -52,7 +53,14 @@ export class ManagedHistory {
       .map(summary);
   }
 
-  async record(entityId: string, relative: string, bytes: Uint8Array, source: HistorySource, title: string | null, intent?: string) {
+  async record(
+    entityId: string,
+    relative: string,
+    bytes: Uint8Array,
+    source: HistorySource,
+    title: string | null,
+    intent?: string,
+  ) {
     const at = this.now().toISOString();
     const body = Buffer.from(bytes);
     const bytesHash = hash(body);
@@ -64,7 +72,16 @@ export class ManagedHistory {
       if (!last || newestFirst(row, last) < 0) last = row;
     }
     if (!title && last?.bytesHash === bytesHash && last.path === relative) return null;
-    const row = version.parse({ id, at, source, title, path: relative, size: body.length, bytesHash, body: body.toString("base64") });
+    const row = version.parse({
+      id,
+      at,
+      source,
+      title,
+      path: relative,
+      size: body.length,
+      bytesHash,
+      body: body.toString("base64"),
+    });
     await this.files.write(path, Buffer.from(JSON.stringify(row)), { expectedVersion: null });
     return summary(row);
   }
@@ -88,7 +105,8 @@ export class ManagedHistory {
         aliases.add(row.path);
         const relative = directory + "/" + row.id + ".json";
         const object = this.files.abs(relative);
-        if (lstatSync(object, { throwIfNoEntry: false })?.nlink !== 1) throw errors.permissionDenied("历史对象文件不再独立");
+        if (lstatSync(object, { throwIfNoEntry: false })?.nlink !== 1)
+          throw errors.permissionDenied("历史对象文件不再独立");
         this.files.guardSynchronousCommit([relative]);
         rmSync(object, { force: true });
       }

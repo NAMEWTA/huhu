@@ -18,20 +18,45 @@ export const PERMISSION_TABLE: Readonly<Record<string, readonly string[]>> = {
   "tasks.receipt-consume": ["tasks.receipts.consume"],
   /** 合成并启动 Agent CLI 的命令行。 */
   "homecli.sessions.run": ["homecli.sessions.resolveLaunch"],
-  "homecli.runs.taskInput": ["homecli.workspaces.targets", "homecli.runs.dispatch", "homecli.runs.inspect", "homecli.runs.answer", "homecli.runs.answer.inspect", "homecli.runs.stop", "homecli.runs.stop.inspect"],
+  "homecli.runs.taskInput": [
+    "homecli.workspaces.targets",
+    "homecli.runs.dispatch",
+    "homecli.runs.inspect",
+    "homecli.runs.answer",
+    "homecli.runs.answer.inspect",
+    "homecli.runs.stop",
+    "homecli.runs.stop.inspect",
+  ],
   /** 查询任务是否有活动运行。 */
   /** 终端命令：启动命令会话、读取输出、结束会话（automations 的 terminal 动作）。 */
-  "homecli.sessions.terminal": ["homecli.sessions.launch", "homecli.sessions.list", "homecli.sessions.output", "homecli.sessions.kill", "homecli.workspaces.local.list"],
+  "homecli.sessions.terminal": [
+    "homecli.sessions.launch",
+    "homecli.sessions.list",
+    "homecli.sessions.output",
+    "homecli.sessions.kill",
+    "homecli.workspaces.local.list",
+  ],
   "archives.read": ["archives.list", "archives.read"],
   "archives.write": ["archives.create", "archives.update", "archives.move", "archives.delete"],
   "vault.read": ["vault.info", "vault.indexEntries", "vault.list", "vault.search", "vault.readFile"],
-  "automations.read": ["automations.plans.list", "automations.plans.read", "automations.plans.history", "automations.plans.readOccurrence"],
+  "automations.read": [
+    "automations.plans.list",
+    "automations.plans.read",
+    "automations.plans.history",
+    "automations.plans.readOccurrence",
+  ],
   "automations.register": [],
   "history.read": ["history.timeline", "history.read"],
 };
 
 /** 只有内置插件可以声明和使用的权限组。 */
-export const BUILTIN_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(["tasks.comment.system", "tasks.receipt-consume", "homecli.sessions.run", "homecli.runs.taskInput", "homecli.sessions.terminal"]);
+export const BUILTIN_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
+  "tasks.comment.system",
+  "tasks.receipt-consume",
+  "homecli.sessions.run",
+  "homecli.runs.taskInput",
+  "homecli.sessions.terminal",
+]);
 
 export function isGrantable(scope: CapabilityScope): boolean {
   return scope === "read" || scope === "write";
@@ -42,7 +67,14 @@ export function isGrantable(scope: CapabilityScope): boolean {
  * - 内置插件：只看权限组，不要求能力 exposable，也不限制 scope（execute / admin 的内部能力可以授予内置插件）；
  * - 外部（第三方）插件：能力必须 exposable（由调用方检查），且只能授予 read / write。
  */
-export function permissionsAllow(granted: readonly string[], capability: string, scope: CapabilityScope, origin: "builtin" | "external" = "external"): boolean {
+export function permissionsAllow(
+  granted: readonly string[],
+  capability: string,
+  scope: CapabilityScope,
+  origin: "builtin" | "external" = "external",
+): boolean {
   if (origin === "external" && !isGrantable(scope)) return false;
-  return granted.some((p) => PERMISSION_TABLE[p]?.includes(capability) && (origin === "builtin" || !BUILTIN_ONLY_PERMISSIONS.has(p)));
+  return granted.some(
+    (p) => PERMISSION_TABLE[p]?.includes(capability) && (origin === "builtin" || !BUILTIN_ONLY_PERMISSIONS.has(p)),
+  );
 }

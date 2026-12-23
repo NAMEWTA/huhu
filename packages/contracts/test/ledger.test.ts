@@ -23,7 +23,14 @@ const book = LedgerBook.parse({
   schemaVersion: 1,
   revision: "r1",
 });
-const account = LedgerAccount.parse({ id: "cash", bookId: book.id, name: "备用金", type: "cash", currency: "CNY", status: "active" });
+const account = LedgerAccount.parse({
+  id: "cash",
+  bookId: book.id,
+  name: "备用金",
+  type: "cash",
+  currency: "CNY",
+  status: "active",
+});
 const base = LedgerBalanceBase.parse({
   bookId: book.id,
   accountId: account.id,
@@ -59,7 +66,9 @@ describe("ledger domain fixtures", () => {
     ["NaN", "CNY"],
     ["1.00", "XXX"],
     ["", "USD"],
-  ])("rejects unrepresentable amount %s for %s", (decimal, currency) => expect(() => ledgerDecimalToMinor(decimal, currency)).toThrow());
+  ])("rejects unrepresentable amount %s for %s", (decimal, currency) =>
+    expect(() => ledgerDecimalToMinor(decimal, currency)).toThrow(),
+  );
 
   it("uses the explicit source zone, then attributes the instant to the ledger day", () => {
     expect(ledgerSourceTime("2026-11-24T09:00", "America/Los_Angeles", "Asia/Taipei")).toEqual({
@@ -102,14 +111,49 @@ describe("ledger domain fixtures", () => {
   });
 
   it("uses the business start of the calibration date and both actual transfer sides", () => {
-    const old = LedgerRecord.parse({ ...common, occurredAt: "2026-11-24T15:59:59.999Z", id: "old", type: "income", accountId: "cash", amountMinor: "500", currency: "CNY" });
-    const expense = LedgerRecord.parse({ ...common, id: "expense", type: "expense", accountId: "cash", amountMinor: "1000", currency: "CNY" });
+    const old = LedgerRecord.parse({
+      ...common,
+      occurredAt: "2026-11-24T15:59:59.999Z",
+      id: "old",
+      type: "income",
+      accountId: "cash",
+      amountMinor: "500",
+      currency: "CNY",
+    });
+    const expense = LedgerRecord.parse({
+      ...common,
+      id: "expense",
+      type: "expense",
+      accountId: "cash",
+      amountMinor: "1000",
+      currency: "CNY",
+    });
     const foreign = LedgerRecord.parse({ ...expense, id: "other-vault", bookId: "other" });
-    const transfer = LedgerRecord.parse({ ...common, id: "transfer", type: "transfer", fromAccountId: "cash", toAccountId: "yen", fromAmountMinor: "3800", fromCurrency: "CNY", toAmountMinor: "800", toCurrency: "JPY" });
-    const legacy = LedgerRecord.parse({ ...transfer, id: "same-account", toAccountId: "cash", toAmountMinor: "3800", toCurrency: "CNY" });
+    const transfer = LedgerRecord.parse({
+      ...common,
+      id: "transfer",
+      type: "transfer",
+      fromAccountId: "cash",
+      toAccountId: "yen",
+      fromAmountMinor: "3800",
+      fromCurrency: "CNY",
+      toAmountMinor: "800",
+      toCurrency: "JPY",
+    });
+    const legacy = LedgerRecord.parse({
+      ...transfer,
+      id: "same-account",
+      toAccountId: "cash",
+      toAmountMinor: "3800",
+      toCurrency: "CNY",
+    });
     const yen = LedgerAccount.parse({ ...account, id: "yen", currency: "JPY" });
-    expect(ledgerBalanceFromBase(book, account, base, [old, expense, foreign, transfer, legacy], "Asia/Taipei")).toBe("-14825");
-    expect(ledgerBalanceFromBase(book, yen, { ...base, accountId: "yen", balanceMinor: "30" }, [transfer], "Asia/Taipei")).toBe("830");
+    expect(ledgerBalanceFromBase(book, account, base, [old, expense, foreign, transfer, legacy], "Asia/Taipei")).toBe(
+      "-14825",
+    );
+    expect(
+      ledgerBalanceFromBase(book, yen, { ...base, accountId: "yen", balanceMinor: "30" }, [transfer], "Asia/Taipei"),
+    ).toBe("830");
     expect(() => ledgerBalanceFromBase(book, yen, base, [transfer], "Asia/Taipei")).toThrow("余额基准与账本账户不匹配");
     expect(LedgerRecord.safeParse({ ...transfer, toCurrency: "CNY" }).success).toBe(false);
   });
@@ -117,10 +161,25 @@ describe("ledger domain fixtures", () => {
   it("pins new operations to a book and preview without trusting candidate rows from the UI", () => {
     const frame = { bookId: book.id, expectedRevision: book.revision, intentKey: "ledger-20261125-01" };
     const { bookId: _book, revision: _revision, ...record } = common;
-    const transfer = { ...record, type: "transfer", fromAccountId: "cash", toAccountId: "cash", fromAmountMinor: "50", fromCurrency: "CNY", toAmountMinor: "50", toCurrency: "CNY" };
+    const transfer = {
+      ...record,
+      type: "transfer",
+      fromAccountId: "cash",
+      toAccountId: "cash",
+      fromAmountMinor: "50",
+      fromCurrency: "CNY",
+      toAmountMinor: "50",
+      toCurrency: "CNY",
+    };
     expect(LedgerCreateRecord.safeParse({ ...frame, record: transfer }).success).toBe(false);
     expect(LedgerCreateRecord.safeParse({ ...frame, record: { ...transfer, toAccountId: "bank" } }).success).toBe(true);
-    const confirmation = { ...frame, previewId: "import-one", inputDigest: "a".repeat(64), mappingRevision: "map-r1", selectedRowIds: ["row-7"] };
+    const confirmation = {
+      ...frame,
+      previewId: "import-one",
+      inputDigest: "a".repeat(64),
+      mappingRevision: "map-r1",
+      selectedRowIds: ["row-7"],
+    };
     expect(LedgerConfirmImport.parse(confirmation)).toEqual(confirmation);
     expect(LedgerConfirmImport.safeParse({ ...confirmation, sourcePath: "/tmp/bill.csv" }).success).toBe(false);
     expect(LedgerConfirmImport.safeParse({ ...confirmation, selectedRowIds: ["row-7", "row-7"] }).success).toBe(false);
@@ -129,9 +188,25 @@ describe("ledger domain fixtures", () => {
   it("keeps prior financial facts readable when references are archived, missing or outside the book", () => {
     const archived = { status: "archived", bookId: book.id } as const;
     expect(checkLedgerReference(book.id, "category", archived, "existing")).toEqual({ state: "ready" });
-    expect(checkLedgerReference(book.id, "category", archived, "new")).toEqual({ state: "unavailable", reason: "archived", blocksCommit: true });
-    expect(checkLedgerReference(book.id, "attachment", null, "existing")).toEqual({ state: "unavailable", reason: "missing", blocksCommit: false });
-    expect(checkLedgerReference(book.id, "note", null, "new")).toEqual({ state: "unavailable", reason: "missing", blocksCommit: false });
-    expect(checkLedgerReference(book.id, "account", { status: "active", bookId: "private" }, "new")).toEqual({ state: "unavailable", reason: "wrong-book", blocksCommit: true });
+    expect(checkLedgerReference(book.id, "category", archived, "new")).toEqual({
+      state: "unavailable",
+      reason: "archived",
+      blocksCommit: true,
+    });
+    expect(checkLedgerReference(book.id, "attachment", null, "existing")).toEqual({
+      state: "unavailable",
+      reason: "missing",
+      blocksCommit: false,
+    });
+    expect(checkLedgerReference(book.id, "note", null, "new")).toEqual({
+      state: "unavailable",
+      reason: "missing",
+      blocksCommit: false,
+    });
+    expect(checkLedgerReference(book.id, "account", { status: "active", bookId: "private" }, "new")).toEqual({
+      state: "unavailable",
+      reason: "wrong-book",
+      blocksCommit: true,
+    });
   });
 });

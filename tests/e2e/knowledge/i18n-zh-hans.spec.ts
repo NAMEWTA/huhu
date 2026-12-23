@@ -15,8 +15,14 @@ async function latinLabels(surface: Locator): Promise<string[]> {
     };
     function scan(element: Element): void {
       if (!element.getClientRects().length || getComputedStyle(element).visibility !== "visible") return;
-      for (const key of ["aria-label", "placeholder", "title", "alt", "data-placeholder"]) add(element.getAttribute(key));
-      if (element.matches("svg, svg *, script, style, .cm-content, pre code, .ok-mirror-state code, .ok-mirror-source-badge code, .ok-mirror-badge code")) return;
+      for (const key of ["aria-label", "placeholder", "title", "alt", "data-placeholder"])
+        add(element.getAttribute(key));
+      if (
+        element.matches(
+          "svg, svg *, script, style, .cm-content, pre code, .ok-mirror-state code, .ok-mirror-source-badge code, .ok-mirror-badge code",
+        )
+      )
+        return;
       for (const node of element.childNodes) {
         if (node.nodeType === Node.TEXT_NODE) add(node.textContent);
       }
@@ -114,7 +120,15 @@ const starterSample: Record<string, string> = {
 
 function untranslatedLabels(result: Record<string, string[]>): string[] {
   return Object.entries(result).flatMap(([surface, labels]) =>
-    labels.filter((label) => !allowed.has(label) && (label.replace(/#[a-f\d]{6}\b/gi, "").match(/[a-z][a-z0-9-]+/gi) ?? []).some((word) => !allowedWords.has(word.toLowerCase()))).map((label) => `${surface}: ${label}`),
+    labels
+      .filter(
+        (label) =>
+          !allowed.has(label) &&
+          (label.replace(/#[a-f\d]{6}\b/gi, "").match(/[a-z][a-z0-9-]+/gi) ?? []).some(
+            (word) => !allowedWords.has(word.toLowerCase()),
+          ),
+      )
+      .map((label) => `${surface}: ${label}`),
   );
 }
 
@@ -154,7 +168,10 @@ test("H03：简体中文知识库扫描编辑器、命令菜单、文件树和�
     await expect(notifications).toHaveCount(1);
     result.notifications = [(await notifications.getAttribute("aria-label")) ?? ""];
     const resourceTree = page.locator(".notes-resource-tree");
-    await expect(resourceTree.getByRole("button", { name: "文件操作选项", includeHidden: true })).toHaveAttribute("aria-label", "文件操作选项");
+    await expect(resourceTree.getByRole("button", { name: "文件操作选项", includeHidden: true })).toHaveAttribute(
+      "aria-label",
+      "文件操作选项",
+    );
     result.tree = await latinLabels(resourceTree);
 
     const details = page.getByTestId("note-inspector");
@@ -205,7 +222,9 @@ test("H03：实际应用每个斜杠命令后扫描块、占位与属性", async
     const prose = page.getByTestId("markdown-editor").locator(".ProseMirror");
     await expect(prose).toContainText("起始");
     const menu = await openSlash(page, prose);
-    const commands = await menu.getByRole("option").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-slash-command") ?? ""));
+    const commands = await menu
+      .getByRole("option")
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-slash-command") ?? ""));
     expect(commands.length).toBeGreaterThan(20);
     expect(new Set(commands).size).toBe(commands.length);
     expect(commands).not.toContain("");
@@ -223,7 +242,15 @@ test("H03：实际应用每个斜杠命令后扫描块、占位与属性", async
       // Matching text alone can still be the previous document (an empty footnote definition has no text).
       // Wait until the preview holds only the reset paragraph, or Enter lands in the old document.
       // Ignore an empty trailing paragraph; every other block must be gone.
-      await expect.poll(() => prose.evaluate((root) => [...root.children].map((block) => `${block.tagName}:${block.textContent}`).filter((block) => block !== "P:"))).toEqual(["P:起始"]);
+      await expect
+        .poll(() =>
+          prose.evaluate((root) =>
+            [...root.children]
+              .map((block) => `${block.tagName}:${block.textContent}`)
+              .filter((block) => block !== "P:"),
+          ),
+        )
+        .toEqual(["P:起始"]);
       const slash = await openSlash(page, prose);
       const option = slash.locator(`[data-slash-command="${command}"]`);
       if (command === "component-File") {
@@ -240,7 +267,9 @@ test("H03：实际应用每个斜杠命令后扫描块、占位与属性", async
         await expect(picker.getByText("笑脸", { exact: true })).toBeVisible();
         await expect(picker.getByRole("gridcell", { name: "嘿嘿", exact: true })).toBeVisible();
       } else {
-        await expect.poll(() => prose.innerHTML(), { message: command }).not.toMatch(/^<p>起始<\/p>(?:<p><br[^>]*><\/p>)?$/);
+        await expect
+          .poll(() => prose.innerHTML(), { message: command })
+          .not.toMatch(/^<p>起始<\/p>(?:<p><br[^>]*><\/p>)?$/);
       }
       const block = prose.locator("[data-jsx-gear]").first();
       const propPanel = page.locator("[data-prop-panel]:visible");
@@ -251,7 +280,8 @@ test("H03：实际应用每个斜杠命令后扫描块、占位与属性", async
       }
       if (await propPanel.count()) {
         const advanced = propPanel.locator("[data-prop-panel-advanced-trigger]");
-        if ((await advanced.count()) && (await advanced.getAttribute("data-state")) === "closed") await advanced.click();
+        if ((await advanced.count()) && (await advanced.getAttribute("data-state")) === "closed")
+          await advanced.click();
       }
       const popup = page.locator('[data-radix-popper-content-wrapper]:visible, [role="dialog"]:visible');
       const labels = await latinLabels(prose);
@@ -280,7 +310,9 @@ test("H03：实际应用每个斜杠命令后扫描块、占位与属性", async
       await page.keyboard.press("Escape");
     }
   } finally {
-    await test.info().attach("斜杠命令结果", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
+    await test
+      .info()
+      .attach("斜杠命令结果", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
     console.log(JSON.stringify(result));
     await close();
   }
@@ -291,7 +323,8 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
   const { app, page, vault, close } = await openApp();
   const sample = path.join(vault, "语言切换.md");
   const original = '# 标题\n\n原文\n\n<Embed src="" />\n';
-  const navigate = (name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
+  const navigate = (name: string) =>
+    page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
   try {
     writeFileSync(sample, original);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1510, 900));
@@ -318,7 +351,9 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     const originalEditor = await prose.elementHandle();
     await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
-    await expect(page.getByTestId("comments-panel")).toBeVisible();
+    const comments = page.getByTestId("comments-panel");
+    const empty = "还没有评论。在文档中选中文本即可添加。";
+    await expect(comments.getByText(empty, { exact: true })).toBeVisible();
     await navigate("设置");
     await language.selectOption("en");
     await expect(notifications).toHaveCount(1);
@@ -326,7 +361,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "Embed properties");
     expect(JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).editor.knowledgeLocale).toBe("en");
     await expect(page.locator('.notes-resource-tree [aria-label="File options"]')).toHaveCount(1);
-    await expect(page.getByTestId("comments-panel")).toContainText("Add comment");
+    await expect(comments).toContainText("No comments yet. Select text in the document to add one.");
     await navigate("知识库");
     expect(await prose.evaluate((node, prior) => node === prior, originalEditor)).toBe(true);
     await expect(prose).toContainText("未保存的草稿");
@@ -337,6 +372,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await expect(prose.getByText("嵌入 URL", { exact: true })).toHaveCount(1);
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "嵌入属性");
     await navigate("知识库");
+    await expect(comments.getByText(empty, { exact: true })).toBeVisible();
     expect(untranslatedLabels({ editor: await latinLabels(prose) })).toEqual([]);
     await expect(prose).toContainText("未保存的草稿");
   } finally {

@@ -24,7 +24,14 @@ import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex, en
 import { assert, expect, onTestFinished, test, vi } from "vitest";
 import manifestJson from "../huhu-plugin.json" with { type: "json" };
 import { MailDrafts } from "../src/engine/drafts.js";
-import { MAIL_WEB_ATTACHMENTS_SERVICE, MAX_DRAFT_ATTACHMENT_BYTES, apply, mailCapabilityDescriptors, type MailOptions, type MailWebAttachmentUpload } from "../src/engine/index.js";
+import {
+  MAIL_WEB_ATTACHMENTS_SERVICE,
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  apply,
+  mailCapabilityDescriptors,
+  type MailOptions,
+  type MailWebAttachmentUpload,
+} from "../src/engine/index.js";
 
 const manifest = PluginManifestSchema.parse({ ...manifestJson, defaultEnabled: true });
 const begin = "mail.drafts.beginAttachmentUpload";
@@ -60,7 +67,13 @@ async function browserSessions() {
     vaultId: vault.id,
     vaultInstance,
     authenticateKey: (bearer) => gateway.authenticateKey(bearer),
-    policy: { ttlMs: 60_000, maxSessionsPerKey: 8, maxSessions: 16, failuresPerAddress: { attempts: 10, windowMs: 10_000 }, failuresGlobal: { attempts: 10, windowMs: 10_000 } },
+    policy: {
+      ttlMs: 60_000,
+      maxSessionsPerKey: 8,
+      maxSessions: 16,
+      failuresPerAddress: { attempts: 10, windowMs: 10_000 },
+      failuresGlobal: { attempts: 10, windowMs: 10_000 },
+    },
   });
   let activeGeneration: WebSessionGeneration | undefined;
   const registry = new CapabilityRegistry();
@@ -96,9 +109,21 @@ async function browserSessions() {
   function invoke(caller: Caller, capability: string, input: unknown): Promise<CapabilityResult<unknown>> {
     return dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   }
-  const options: MailOptions = { aiCatalogDeclared: true, webPrincipal: (caller, subject) => activeGeneration?.principal(caller, subject) ?? null };
-  plugins.register({ manifest, apply: (ctx, api) => apply(ctx, api, undefined, undefined, undefined, undefined, options) });
-  const webSessions = createPublicWebSessionHttp({ vaultInstance, generation: (id) => (activeGeneration?.generation === id ? activeGeneration : undefined), dispatcher, hostVersion: "fixture-host", webVersion: "fixture-web" });
+  const options: MailOptions = {
+    aiCatalogDeclared: true,
+    webPrincipal: (caller, subject) => activeGeneration?.principal(caller, subject) ?? null,
+  };
+  plugins.register({
+    manifest,
+    apply: (ctx, api) => apply(ctx, api, undefined, undefined, undefined, undefined, options),
+  });
+  const webSessions = createPublicWebSessionHttp({
+    vaultInstance,
+    generation: (id) => (activeGeneration?.generation === id ? activeGeneration : undefined),
+    dispatcher,
+    hostVersion: "fixture-host",
+    webVersion: "fixture-web",
+  });
   const workbench = createPublicCapabilityHttpHandler({
     dispatcher,
     tokens,
@@ -109,7 +134,13 @@ async function browserSessions() {
       return upload(...args);
     },
   });
-  const handler = createPublicHostHttpHandler({ assetRoot, hostStatus: () => host.status(), enginePhase: () => "ready", webSessions, handlers: { capabilities: workbench, mailAttachment: workbench } });
+  const handler = createPublicHostHttpHandler({
+    assetRoot,
+    hostStatus: () => host.status(),
+    enginePhase: () => "ready",
+    webSessions,
+    handlers: { capabilities: workbench, mailAttachment: workbench },
+  });
   const host: PublicHostConfigService = new PublicHostConfigService(vault, {
     assetRoot,
     handler,
@@ -154,7 +185,10 @@ async function browserSessions() {
     },
     async join(key = webKey) {
       const origin = currentOrigin;
-      const response = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
+      const response = await fetch(`${origin}/api/v1/session`, {
+        method: "POST",
+        headers: { origin, authorization: `Bearer ${key.token}` },
+      });
       expect(response.status).toBe(204);
       const cookie = response.headers.get("set-cookie")?.split(";")[0];
       assert(cookie);
@@ -271,6 +305,68 @@ test("公开监听换代后旧附件句柄失效，新会话可立即登记", as
   expect((await next.upload(await reserve(next, input), "x")).status).toBe(200);
 });
 
+test.each(["receiving", "published"])("真实邮件草稿上传撤权按正文与提交阶段区分 %s", async (phase) => {
+  const engine = await browserSessions();
+  const owner = await engine.join();
+  const observer = await engine.join(engine.createKey());
+  const input = await saveDraft(owner);
+  const handle = await reserve(owner, input);
+  const paused = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const original = MailDrafts.prototype.addUploadedAttachment;
+  const spy = vi.spyOn(MailDrafts.prototype, "addUploadedAttachment").mockImplementationOnce(async function (
+    this: MailDrafts,
+    ...args
+  ) {
+    if (phase === "receiving") {
+      const task = original.apply(this, args);
+      paused.resolve();
+      return task;
+    }
+    const result = await original.apply(this, args);
+    paused.resolve();
+    await resume.promise;
+    return result;
+  });
+  const upload =
+    phase === "receiving"
+      ? owner.uploadStream(
+          handle,
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(Uint8Array.of(1));
+            },
+            async pull(controller) {
+              await resume.promise;
+              controller.close();
+            },
+          }),
+        )
+      : owner.upload(handle, "x");
+  try {
+    await paused.promise;
+    expect((await owner.logout()).status).toBe(204);
+  } finally {
+    resume.resolve();
+    spy.mockRestore();
+  }
+  const response = await upload;
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({
+    ok: false,
+    error: {
+      code: "PERMISSION_DENIED",
+      retryable: false,
+      details: { handle, outcome: phase === "receiving" ? "rejected" : "unknown" },
+    },
+  });
+  const { draft } = data<{ draft: { revision: string; attachments?: unknown[] } }>(
+    await observer.call("mail.drafts.get", { draftId: input.draftId }),
+  );
+  expect(draft.attachments ?? []).toHaveLength(phase === "receiving" ? 0 : 1);
+  expect(draft.revision === input.expectedRevision).toBe(phase === "receiving");
+});
+
 test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、时限和已登记字节数", async () => {
   const engine = await browserSessions();
   const crossVault = await (await browserSessions()).join();
@@ -280,11 +376,21 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
   const bytes = new Uint8Array(9 * 1024 * 1024).fill(0x77);
   const digest = createHash("sha256").update(bytes).digest("hex");
   input.size = bytes.byteLength;
-  const beginUpload = async (overrides: Partial<typeof input> = {}) => data<{ handle: string }>(await owner.call(begin, { ...input, ...overrides })).handle;
-  expect(await owner.call(begin, { ...input, path: "/etc/hostname" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await owner.call(begin, { ...input, size: MAX_DRAFT_ATTACHMENT_BYTES + 1 })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  const beginUpload = async (overrides: Partial<typeof input> = {}) =>
+    data<{ handle: string }>(await owner.call(begin, { ...input, ...overrides })).handle;
+  expect(await owner.call(begin, { ...input, path: "/etc/hostname" })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  expect(await owner.call(begin, { ...input, size: MAX_DRAFT_ATTACHMENT_BYTES + 1 })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
   expect(await owner.call(begin, { ...input, name: "../fixture.bin" })).toMatchObject({ ok: false });
-  expect(await owner.call(cancel, { handle: await beginUpload() })).toMatchObject({ ok: true, data: { cancelled: true } });
+  expect(await owner.call(cancel, { handle: await beginUpload() })).toMatchObject({
+    ok: true,
+    data: { cancelled: true },
+  });
   const wrongSize = await beginUpload({ size: 2 });
   expect((await owner.upload(wrongSize, "three")).status).toBe(400);
   expect((await owner.upload(wrongSize, "ok")).status).toBe(404);
@@ -292,7 +398,10 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
   const streaming = await beginUpload({ size: 2 });
   const reading = Promise.withResolvers<void>();
   const realUpload = MailDrafts.prototype.addUploadedAttachment;
-  const spy = vi.spyOn(MailDrafts.prototype, "addUploadedAttachment").mockImplementationOnce(function (this: MailDrafts, ...args) {
+  const spy = vi.spyOn(MailDrafts.prototype, "addUploadedAttachment").mockImplementationOnce(function (
+    this: MailDrafts,
+    ...args
+  ) {
     reading.resolve();
     return realUpload.apply(this, args);
   });
@@ -348,12 +457,21 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
     release.resolve();
     write.mockRestore();
   }
-  expect((await interruptedCommit).status).toBe(401);
+  const interrupted = await interruptedCommit;
+  expect(interrupted.status).toBe(401);
+  expect(await interrupted.json()).toMatchObject({
+    ok: false,
+    error: { retryable: false, details: { handle: beforeCommit, outcome: "unknown" } },
+  });
   expect(engine.vault.files.read(temporaryPath)).toBeNull();
 
   const timeout = globalThis.setTimeout;
   const expire = Promise.withResolvers<void>();
-  const timer = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, delay?: number, ...args: unknown[]) => {
+  const timer = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    fn: () => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
     if (delay !== 90_000) return timeout(fn, delay, ...args);
     return timeout(() => {
       fn();
@@ -379,7 +497,10 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
   expect(await owner.call("mail.drafts.get", { draftId })).toMatchObject({ ok: true, data: { draft: { revision } } });
   const result = await owner.upload(handle, bytes);
   expect(result.status).toBe(200);
-  expect(await result.json()).toMatchObject({ ok: true, data: { status: "attached", draft: { attachments: [{ digest, size: bytes.byteLength, state: "ready" }] } } });
+  expect(await result.json()).toMatchObject({
+    ok: true,
+    data: { status: "attached", draft: { attachments: [{ digest, size: bytes.byteLength, state: "ready" }] } },
+  });
   expect((await owner.upload(handle, "x")).status).toBe(404);
   const managed = ".huhu/mail/attachments";
   expect(readdirSync(path.join(engine.vaultPath, managed))).toEqual([digest]);
@@ -390,8 +511,13 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
   ).toBe(digest);
   const reopened = await engine.join();
   const restored = await reopened.call("mail.drafts.get", { draftId });
-  expect(restored).toMatchObject({ ok: true, data: { draft: { attachments: [{ digest, name: "fixture.bin", size: bytes.byteLength }] } } });
+  expect(restored).toMatchObject({
+    ok: true,
+    data: { draft: { attachments: [{ digest, name: "fixture.bin", size: bytes.byteLength }] } },
+  });
   const current = data<{ draft: { revision: string } }>(restored).draft;
-  expect(await reopened.call("mail.drafts.removeAttachment", { draftId, expectedRevision: current.revision, digest })).toMatchObject({ ok: true, data: { draftId } });
+  expect(
+    await reopened.call("mail.drafts.removeAttachment", { draftId, expectedRevision: current.revision, digest }),
+  ).toMatchObject({ ok: true, data: { draftId } });
   expect(readdirSync(path.join(engine.vaultPath, managed))).toEqual([]);
 }, 25_000);

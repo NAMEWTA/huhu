@@ -48,7 +48,11 @@ export function escapeContent(content: string): string {
 export function unescapeContent(content: string): string {
   return content
     .split("\n")
-    .map((line) => (/^[ \t]*\\/.test(line) && TAG.test(line.replace(/\r$/, "").replace(/^([ \t]*)\\/, "$1")) ? line.replace(/^([ \t]*)\\/, "$1") : line))
+    .map((line) =>
+      /^[ \t]*\\/.test(line) && TAG.test(line.replace(/\r$/, "").replace(/^([ \t]*)\\/, "$1"))
+        ? line.replace(/^([ \t]*)\\/, "$1")
+        : line,
+    )
     .join("\n");
 }
 
@@ -64,7 +68,12 @@ const attrUnescape = (v: string): string => v.replace(/&quot;/g, '"');
 export function parseTaskBody(body: string): TaskRegions {
   const ranges = codeRanges(body);
   const problems: string[] = [];
-  type Ev = { kind: "task" | "/task" | "comments" | "/comments" | "comment" | "/comment"; start: number; end: number; tag: string };
+  type Ev = {
+    kind: "task" | "/task" | "comments" | "/comments" | "comment" | "/comment";
+    start: number;
+    end: number;
+    tag: string;
+  };
   const events: Ev[] = [];
   for (let i = 0; i <= body.length;) {
     const nl = body.indexOf("\n", i);
@@ -73,7 +82,9 @@ export function parseTaskBody(body: string): TaskRegions {
     const m = TAG.exec(raw);
     if (m && !inCodeRange(ranges, i)) {
       const tag = m[1]!;
-      const kind = tag.startsWith("</") ? (`/${tag.slice(2, -1)}` as Ev["kind"]) : (tag.slice(1).split(/[\s>]/)[0] as Ev["kind"]);
+      const kind = tag.startsWith("</")
+        ? (`/${tag.slice(2, -1)}` as Ev["kind"])
+        : (tag.slice(1).split(/[\s>]/)[0] as Ev["kind"]);
       events.push({ kind, start: i, end: nl === -1 ? body.length : nl + 1, tag });
     }
     if (nl === -1) break;
@@ -137,8 +148,15 @@ export function parseTaskBody(body: string): TaskRegions {
         else if (seenIds.has(a["id"]!)) problems.push(`评论 id 重复：${a["id"]}`);
         else {
           seenIds.add(a["id"]!);
-          const c: ParsedComment = { id: a["id"]!, at: a["at"]!, source: a["source"] as CommentSource, body: unescapeContent(inner(current.ev, ev)), range: [current.ev.start, ev.end] };
-          for (const k of ["author", "run", "ask", "session", "event"] as const) if (a[k] !== undefined) c[k] = attrUnescape(a[k]!);
+          const c: ParsedComment = {
+            id: a["id"]!,
+            at: a["at"]!,
+            source: a["source"] as CommentSource,
+            body: unescapeContent(inner(current.ev, ev)),
+            range: [current.ev.start, ev.end],
+          };
+          for (const k of ["author", "run", "ask", "session", "event"] as const)
+            if (a[k] !== undefined) c[k] = attrUnescape(a[k]!);
           comments.push(c);
         }
         current = null;
@@ -146,7 +164,8 @@ export function parseTaskBody(body: string): TaskRegions {
       } else problems.push(`评论内出现未转义的结构标签：${ev.tag}`);
     }
   }
-  if (state !== "top") problems.push(state === "task" ? "<task> 未闭合" : state === "comments" ? "<comments> 未闭合" : "<comment> 未闭合");
+  if (state !== "top")
+    problems.push(state === "task" ? "<task> 未闭合" : state === "comments" ? "<comments> 未闭合" : "<comment> 未闭合");
   if (tasksSeen === 0) problems.push("缺少 <task> 区段");
 
   const covered = [taskRange, commentsRange].filter(Boolean) as [number, number][];
@@ -187,7 +206,9 @@ export interface NewComment {
 }
 
 const commentBlock = (c: NewComment): string => {
-  const attrs = COMMENT_ATTRS.flatMap((k) => (c[k] === undefined || c[k] === "" ? [] : [`${k}="${attrEscape(String(c[k]))}"`])).join(" ");
+  const attrs = COMMENT_ATTRS.flatMap((k) =>
+    c[k] === undefined || c[k] === "" ? [] : [`${k}="${attrEscape(String(c[k]))}"`],
+  ).join(" ");
   return `<comment ${attrs}>${LF}${LF}${escapeContent(c.body.trim())}${LF}${LF}</comment>${LF}`;
 };
 
@@ -196,8 +217,14 @@ export function appendComment(body: string, c: NewComment): { body: string; adde
   const r = parseTaskBody(body);
   if (r.comments.some((x) => x.id === c.id)) return { body, added: false };
   if (r.commentsRange) {
-    const closeStart = r.commentsRange[1] - body.slice(r.commentsRange[0], r.commentsRange[1]).length + body.slice(r.commentsRange[0], r.commentsRange[1]).lastIndexOf("</comments>");
+    const closeStart =
+      r.commentsRange[1] -
+      body.slice(r.commentsRange[0], r.commentsRange[1]).length +
+      body.slice(r.commentsRange[0], r.commentsRange[1]).lastIndexOf("</comments>");
     return { body: `${body.slice(0, closeStart)}${commentBlock(c)}${LF}${body.slice(closeStart)}`, added: true };
   }
-  return { body: `${body.replace(/\s*$/, "")}${LF}${LF}<comments>${LF}${LF}${commentBlock(c)}${LF}</comments>${LF}`, added: true };
+  return {
+    body: `${body.replace(/\s*$/, "")}${LF}${LF}<comments>${LF}${LF}${commentBlock(c)}${LF}</comments>${LF}`,
+    added: true,
+  };
 }

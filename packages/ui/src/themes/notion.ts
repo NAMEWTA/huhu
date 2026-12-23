@@ -1,15 +1,39 @@
 import type { ThemeDefinition } from "./schema.js";
 import { darkElevation, darkStates, darkSurface, lightElevation, lightStates, lightSurface } from "./surfaces.js";
 
-const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = ["#dd5b00", "#ff64c8", "#1aae39", "#7b3ff2", "#0075de", "#f5d75e", "#2a9d99", "#523410"];
+const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = [
+  "#dd5b00",
+  "#ff64c8",
+  "#1aae39",
+  "#7b3ff2",
+  "#0075de",
+  "#f5d75e",
+  "#2a9d99",
+  "#523410",
+];
 
 export const notion: ThemeDefinition = {
   id: "notion",
   name: "Notion",
   description: "淡紫灰功能栏与紫色主按钮",
   reference: "design-refs/notion/DESIGN.md",
-  type: { titleWeight: 600, titleTracking: "0", bodyLeading: 1.5, strongWeight: 600, labelTransform: "none", labelTracking: "0" },
-  shape: { control: "5px", card: "8px", popover: "13px", badge: "5px", buttonPrimary: "5px", pressTransform: "none", focusHalo: "none" },
+  type: {
+    titleWeight: 600,
+    titleTracking: "0",
+    bodyLeading: 1.5,
+    strongWeight: 600,
+    labelTransform: "none",
+    labelTracking: "0",
+  },
+  shape: {
+    control: "5px",
+    card: "8px",
+    popover: "13px",
+    badge: "5px",
+    buttonPrimary: "5px",
+    pressTransform: "none",
+    focusHalo: "none",
+  },
   modes: {
     light: {
       core: {

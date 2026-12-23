@@ -12,7 +12,10 @@ const portableArgon2 = { argon2d: argon2dAsync, argon2i: argon2iAsync, argon2id:
  * Electron ships BoringSSL, whose Node crypto rejects Argon2 ("Argon2 algorithm not supported"),
  * so PPK v3 falls back to the audited pure-JS implementation when the native KDF is unavailable.
  */
-async function derive(algorithm: Argon2Algorithm, options: { message: string; nonce: Buffer; memory: number; passes: number; parallelism: number; tagLength: number }): Promise<Buffer> {
+async function derive(
+  algorithm: Argon2Algorithm,
+  options: { message: string; nonce: Buffer; memory: number; passes: number; parallelism: number; tagLength: number },
+): Promise<Buffer> {
   try {
     return await nativeArgon2(algorithm, options);
   } catch (error) {
@@ -87,13 +90,27 @@ function opensshKey(algorithm: string, publicBlob: Buffer, privateBlob: Buffer, 
   if (!pub.done) return invalid();
   const key = Buffer.concat([uint32(1), uint32(1), field(algorithm), ...parameters.map(field), field(comment)]);
   const pad = Buffer.from(Array.from({ length: 8 - (key.length % 8) }, (_, index) => index + 1));
-  const envelope = Buffer.concat([Buffer.from("openssh-key-v1\0"), field("none"), field("none"), uint32(0), uint32(1), field(publicBlob), field(Buffer.concat([key, pad]))]);
+  const envelope = Buffer.concat([
+    Buffer.from("openssh-key-v1\0"),
+    field("none"),
+    field("none"),
+    uint32(0),
+    uint32(1),
+    field(publicBlob),
+    field(Buffer.concat([key, pad])),
+  ]);
   const armored = `-----BEGIN OPENSSH PRIVATE KEY-----\n${envelope
     .toString("base64")
     .match(/.{1,70}/gu)!
     .join("\n")}\n-----END OPENSSH PRIVATE KEY-----`;
   const parsed = ssh2.utils.parseKey(armored);
-  if (parsed instanceof Error || Array.isArray(parsed) || !parsed.isPrivateKey() || !parsed.getPublicSSH().equals(publicBlob)) return invalid();
+  if (
+    parsed instanceof Error ||
+    Array.isArray(parsed) ||
+    !parsed.isPrivateKey() ||
+    !parsed.getPublicSSH().equals(publicBlob)
+  )
+    return invalid();
   const check = Buffer.from("HUHU PuTTY key validation");
   const hash = algorithm === "ssh-rsa" ? "sha256" : undefined;
   if (parsed.verify(check, parsed.sign(check, hash), hash) !== true) return invalid();
@@ -102,9 +119,13 @@ function opensshKey(algorithm: string, publicBlob: Buffer, privateBlob: Buffer, 
 
 // The container layout and authenticated encryption are documented by PuTTY
 // Appendix C, with equivalent bounded parsing in Motty internal/ppk.
-export async function prepareSshPrivateKey(privateKey: string, passphrase?: string): Promise<{ privateKey: string; passphrase?: string; encrypted?: boolean }> {
+export async function prepareSshPrivateKey(
+  privateKey: string,
+  passphrase?: string,
+): Promise<{ privateKey: string; passphrase?: string; encrypted?: boolean }> {
   const text = privateKey.replace(/^\uFEFF/u, "");
-  if (!text.startsWith(prefix) || nativeV2.test(text)) return { privateKey, ...(passphrase !== undefined && { passphrase }) };
+  if (!text.startsWith(prefix) || nativeV2.test(text))
+    return { privateKey, ...(passphrase !== undefined && { passphrase }) };
   try {
     if (Buffer.byteLength(privateKey, "utf8") > 256 * 1024) return invalid();
     const lines = text.replace(/\r\n/g, "\n").replace(/\n+$/u, "").split("\n");
@@ -142,8 +163,16 @@ export async function prepareSshPrivateKey(privateKey: string, passphrase?: stri
       const passes = positiveInteger(header("Argon2-Passes"), 64);
       const parallelism = positiveInteger(header("Argon2-Parallelism"), 8);
       const salt = header("Argon2-Salt");
-      if (!/^(?:[0-9a-f]{2}){8,64}$/iu.test(salt) || memory < 8 * parallelism || memory * passes > 4 * 1024 * 1024) return invalid();
-      cipherMaterial = await derive(derivation as Argon2Algorithm, { message: passphrase!, nonce: Buffer.from(salt, "hex"), memory, passes, parallelism, tagLength: 80 });
+      if (!/^(?:[0-9a-f]{2}){8,64}$/iu.test(salt) || memory < 8 * parallelism || memory * passes > 4 * 1024 * 1024)
+        return invalid();
+      cipherMaterial = await derive(derivation as Argon2Algorithm, {
+        message: passphrase!,
+        nonce: Buffer.from(salt, "hex"),
+        memory,
+        passes,
+        parallelism,
+        tagLength: 80,
+      });
       macKey = cipherMaterial.subarray(48);
     } else if (version === "2") {
       const secret = encrypted ? passphrase! : "";

@@ -45,18 +45,24 @@ export function decodeHostInput(content: string | Uint8Array, encoding?: "gb1803
   if (typeof content === "string") return content.replace(/^\uFEFF/, "");
   if (content[0] === 0xff && content[1] === 0xfe) return new TextDecoder("utf-16le", { fatal: true }).decode(content);
   if (content[0] === 0xfe && content[1] === 0xff) return new TextDecoder("utf-16be", { fatal: true }).decode(content);
-  if (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf) return new TextDecoder("utf-8", { fatal: true }).decode(content);
+  if (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf)
+    return new TextDecoder("utf-8", { fatal: true }).decode(content);
   return new TextDecoder(encoding ?? "utf-8", { fatal: true }).decode(content);
 }
 
-export function fieldIssues(fields: Iterable<[string, unknown]>, mapped: Set<string>, path: ImportLocation): ImportIssue[] {
+export function fieldIssues(
+  fields: Iterable<[string, unknown]>,
+  mapped: Set<string>,
+  path: ImportLocation,
+): ImportIssue[] {
   const issues: ImportIssue[] = [];
   for (const [field, value] of fields) {
     if (mapped.has(field.toLowerCase()) || value === "" || value === null || value === undefined) continue;
     const key = field.toLowerCase();
     let code: ImportIssue["code"] = "unsupported-field";
     if (/command|script|localshell|logon action/.test(key)) code = "command-ignored";
-    else if (/password|passphrase|autologin|privatekey|userkey|keypath|publickeyfile|identity.?file/.test(key)) code = "credential-reconfigure";
+    else if (/password|passphrase|autologin|privatekey|userkey|keypath|publickeyfile|identity.?file/.test(key))
+      code = "credential-reconfigure";
     issues.push({ code, field, location: path });
   }
   return issues;
@@ -86,11 +92,16 @@ export function intValue(value: unknown): unknown {
 }
 
 export function sshProtocol(value: unknown, ssh1 = false): boolean {
-  return value === undefined || (typeof value === "string" && (ssh1 ? /^(?:ssh(?:-?[12])?)?$/i : /^(?:ssh(?:-?2)?)?$/i).test(value.trim()));
+  return (
+    value === undefined ||
+    (typeof value === "string" && (ssh1 ? /^(?:ssh(?:-?[12])?)?$/i : /^(?:ssh(?:-?2)?)?$/i).test(value.trim()))
+  );
 }
 
 export function sessionHost(host: unknown, user: unknown): { host: unknown; user: unknown } {
   if (typeof host !== "string") return { host, user };
   const at = host.lastIndexOf("@");
-  return at > 0 && (user === undefined || user === "") ? { host: host.slice(at + 1), user: host.slice(0, at) } : { host, user };
+  return at > 0 && (user === undefined || user === "")
+    ? { host: host.slice(at + 1), user: host.slice(0, at) }
+    : { host, user };
 }

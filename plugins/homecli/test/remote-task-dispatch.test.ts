@@ -33,15 +33,37 @@ test("lost native reply reconciles on the stored host once and the verified work
   const fake = await startHcMachineCore(({ method, params }) => {
     if (method !== "machine.exec") return undefined;
     const host = String(params.on);
-    const send = (value: unknown) => ({ result: { code: 0, stdout: Buffer.from(JSON.stringify(value)).toString("base64"), stderr: "", truncated: false, timed_out: false } });
+    const send = (value: unknown) => ({
+      result: {
+        code: 0,
+        stdout: Buffer.from(JSON.stringify(value)).toString("base64"),
+        stderr: "",
+        truncated: false,
+        timed_out: false,
+      },
+    });
     const argv = params.argv as string[];
-    if (argv[0] === "/bin/sh") return { result: { code: 0, stdout: Buffer.from(`${argv[4]}\n`).toString("base64"), stderr: "", truncated: false, timed_out: false } };
+    if (argv[0] === "/bin/sh")
+      return {
+        result: {
+          code: 0,
+          stdout: Buffer.from(`${argv[4]}\n`).toString("base64"),
+          stderr: "",
+          truncated: false,
+          timed_out: false,
+        },
+      };
     const op = argv[3];
     const namespace = argv[4]!;
     const data = JSON.parse(Buffer.from(String(params.input), "base64").toString("utf8"));
     if (op === "probe") return send(host === "host-box" ? profile : null);
     if (op === "setup") {
-      workers.set(namespace, { host, secret: data.identity.secret, sessionId: data.identity.sessionId, threadId: `native-${host}` });
+      workers.set(namespace, {
+        host,
+        secret: data.identity.secret,
+        sessionId: data.identity.sessionId,
+        threadId: `native-${host}`,
+      });
       return send({ argv: workerArgs });
     }
     const worker = workers.get(namespace);
@@ -51,39 +73,78 @@ test("lost native reply reconciles on the stored host once and the verified work
       return { error: { kind: "unavailable", message: "reply lost after native control write" } };
     }
     const rows: { name: string; envelope: { mac: string; data: unknown } }[] = [];
-    const put = (name: string, data: unknown) => rows.push({ name, envelope: { data, mac: remoteSignature(worker.secret, name, data) } });
+    const put = (name: string, data: unknown) =>
+      rows.push({ name, envelope: { data, mac: remoteSignature(worker.secret, name, data) } });
     put("thread", { attempt: namespace, threadId: worker.threadId, address: "t3", pid: 4303, protocol: 2 });
     for (const { execution, input } of submissions.filter(({ host: machine }) => machine === host)) {
       const dispatchId = execution.dispatchId;
       if (!accepted.has(dispatchId)) continue;
       const name = runArtifact(execution, "receipt", 2);
       const nativeTurnId = `turn-${dispatchId}`;
-      put(name, { id: `proof-${dispatchId}`, execution, inputSha256: createHash("sha256").update(input).digest("hex"), nativeTurnId });
+      put(name, {
+        id: `proof-${dispatchId}`,
+        execution,
+        inputSha256: createHash("sha256").update(input).digest("hex"),
+        nativeTurnId,
+      });
       if (finished.has(dispatchId)) {
         const receiptId = `codex-${hex(dispatchId.endsWith("1") ? "b" : "c")}`;
-        put(`report-${receiptId}`, { source: { kind: "result", threadId: worker.threadId, turnId: nativeTurnId }, receipt: { version: 1, kind: "result", receiptId, execution, payload: { message: "通过原生通知完成" } } });
+        put(`report-${receiptId}`, {
+          source: { kind: "result", threadId: worker.threadId, turnId: nativeTurnId },
+          receipt: { version: 1, kind: "result", receiptId, execution, payload: { message: "通过原生通知完成" } },
+        });
       }
     }
-    return send(rows.filter(({ name }) => data.names?.includes(name) || (data.dispatchId && name.startsWith("report-"))));
+    return send(
+      rows.filter(({ name }) => data.names?.includes(name) || (data.dispatchId && name.startsWith("report-"))),
+    );
   });
   const base = { vaultId: "remote-vault", machineId: "engine-device" };
   const core = new HerdrCore({ bin: process.execPath, ...base, runtimeDir: root, borrowedEndpoint: fake.endpoint });
   const signal = new AbortController().signal;
-  const spaces = new SpaceStore(path.join(root, ".huhu", "homecli", "spaces"), base.machineId, undefined, { vaultRoot: root });
-  const machines = new HcMachines(core, { vaultId: base.vaultId, deviceId: base.machineId, stateDir: path.join(root, "terminals"), signal, readOnly: false });
-  const open = (files = new VaultFiles(root)) => new RemoteTaskDispatch({ ...base, helper, spaces, core, machines, signal, files, finalAdmission: ({ taskId }) => (taskId === "task-revoked" ? "等待前置" : undefined) });
+  const spaces = new SpaceStore(path.join(root, ".huhu", "homecli", "spaces"), base.machineId, undefined, {
+    vaultRoot: root,
+  });
+  const machines = new HcMachines(core, {
+    vaultId: base.vaultId,
+    deviceId: base.machineId,
+    stateDir: path.join(root, "terminals"),
+    signal,
+    readOnly: false,
+  });
+  const open = (files = new VaultFiles(root)) =>
+    new RemoteTaskDispatch({
+      ...base,
+      helper,
+      spaces,
+      core,
+      machines,
+      signal,
+      files,
+      finalAdmission: ({ taskId }) => (taskId === "task-revoked" ? "等待前置" : undefined),
+    });
   try {
     await machines.add({ kind: "via", name: "box", command: "/fixture" }, terminalId(1), false);
     await machines.add({ kind: "via", name: "lab", command: "/fixture" }, terminalId(2), false);
-    const box = spaces.saveRemote({ name: "box" }, { machineId: "host-box", coreId: hostId, root: "/srv/app", os: "linux", arch: "x86_64" });
-    const lab = spaces.saveRemote({ name: "lab" }, { machineId: "host-lab", coreId: hostId, root: "/srv/app", os: "linux", arch: "x86_64" });
+    const box = spaces.saveRemote(
+      { name: "box" },
+      { machineId: "host-box", coreId: hostId, root: "/srv/app", os: "linux", arch: "x86_64" },
+    );
+    const lab = spaces.saveRemote(
+      { name: "lab" },
+      { machineId: "host-lab", coreId: hostId, root: "/srv/app", os: "linux", arch: "x86_64" },
+    );
     // A live interactive terminal with the same bare HC address exists on the other machine.
     await machines.shell({ id: "host-lab", name: "lab" }, "/srv/app", terminalId(3));
     const port = open();
     const [target] = await port.targets({ ...base, spaceId: box.id }, signal);
     expect(target).toMatchObject({ mode: "new", available: true, host: { machineId: "host-box", coreId: hostId } });
     const denied = await port.targets({ ...base, spaceId: lab.id }, signal);
-    expect(denied.filter((row) => row.mode === "new").map(({ provider, available, reason }) => [provider, available, reason])).toEqual([
+    expect(
+      denied
+        .filter((row) => row.mode === "new")
+        .map(({ provider, available, reason }) => [provider, available, reason]),
+    ).toEqual([
       ["codex", false, "remote_bridge_unverified"],
       ["claude", false, "remote_provider_unsupported"],
       ["pi", false, "remote_provider_unsupported"],
@@ -99,7 +160,14 @@ test("lost native reply reconciles on the stored host once and the verified work
       inputSnapshotRef: "event-1",
       inputSnapshotHash: hex("d"),
       input: "原生输入一",
-      target: { mode: "new", spaceId: box.id, spaceRevision: box.revision, provider: "codex", configurationId: target!.configurationId!, host: target!.host! },
+      target: {
+        mode: "new",
+        spaceId: box.id,
+        spaceRevision: box.revision,
+        provider: "codex",
+        configurationId: target!.configurationId!,
+        host: target!.host!,
+      },
     };
     expect(await port.dispatch(first, signal)).toMatchObject({ status: "unknown", nativeWrite: "unknown" });
     expect(submissions).toHaveLength(1);
@@ -111,17 +179,35 @@ test("lost native reply reconciles on the stored host once and the verified work
     fake.machines.get("box")!.state = "connected";
     accepted.add(first.dispatchId);
     const recovered = await open().dispatch(first, signal);
-    expect(recovered).toMatchObject({ status: "accepted", execution: { sessionBinding: { machineId: "host-box", coreAddress: "box/t3", nativeSessionId: "native-host-box" } } });
+    expect(recovered).toMatchObject({
+      status: "accepted",
+      execution: {
+        sessionBinding: { machineId: "host-box", coreAddress: "box/t3", nativeSessionId: "native-host-box" },
+      },
+    });
     expect(submissions).toHaveLength(1);
-    await expect(open().dispatch({ ...first, input: "另一项输入" }, signal)).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
-    const fakeStop = { execution: { ...recovered.execution!, sessionBinding: { ...recovered.execution!.sessionBinding, machineId: "host-lab", coreAddress: "lab/t3" } }, stopId: "wrong-host" };
+    await expect(open().dispatch({ ...first, input: "另一项输入" }, signal)).rejects.toMatchObject({
+      code: "IDEMPOTENCY_MISMATCH",
+    });
+    const fakeStop = {
+      execution: {
+        ...recovered.execution!,
+        sessionBinding: { ...recovered.execution!.sessionBinding, machineId: "host-lab", coreAddress: "lab/t3" },
+      },
+      stopId: "wrong-host",
+    };
     expect(await port.control(fakeStop, "stop", true, signal)).toBe("stale");
     finished.add(first.dispatchId);
-    const call = vi.fn<HuhuApi["call"]>(async (_capability, input) => ({ stage: "tasks_consumed", receipt: executionReceiptIdentity(input as ExecutionReceipt) }));
+    const call = vi.fn<HuhuApi["call"]>(async (_capability, input) => ({
+      stage: "tasks_consumed",
+      receipt: executionReceiptIdentity(input as ExecutionReceipt),
+    }));
     await port.drain({ call } as unknown as HuhuApi, signal);
     expect(call).toHaveBeenCalledTimes(1);
     expect(call.mock.calls[0]?.[1]).toMatchObject({ kind: "result", execution: recovered.execution });
-    const reusable = (await open().targets({ ...base, spaceId: box.id }, signal)).find(({ mode }) => mode === "existing");
+    const reusable = (await open().targets({ ...base, spaceId: box.id }, signal)).find(
+      ({ mode }) => mode === "existing",
+    );
     expect(reusable).toMatchObject({ available: true, sessionId });
     const second: DispatchInput = {
       ...first,
@@ -129,7 +215,13 @@ test("lost native reply reconciles on the stored host once and the verified work
       runId: "run-2",
       dispatchId: "dispatch-2",
       input: "原生输入二",
-      target: { mode: "existing", spaceId: box.id, spaceRevision: box.revision, binding: reusable!.binding!, host: reusable!.host! },
+      target: {
+        mode: "existing",
+        spaceId: box.id,
+        spaceRevision: box.revision,
+        binding: reusable!.binding!,
+        host: reusable!.host!,
+      },
     };
     const cancelled = new AbortController();
     const cancelledFiles = new VaultFiles(root);
@@ -141,16 +233,29 @@ test("lost native reply reconciles on the stored host once and the verified work
       return result;
     });
     const aborted = { ...second, taskId: "task-cancelled", runId: "run-cancelled", dispatchId: "dispatch-cancelled" };
-    expect(await open(cancelledFiles).dispatch(aborted, cancelled.signal)).toMatchObject({ status: "not_sent", nativeWrite: "not_sent", ownerActive: false });
+    expect(await open(cancelledFiles).dispatch(aborted, cancelled.signal)).toMatchObject({
+      status: "not_sent",
+      nativeWrite: "not_sent",
+      ownerActive: false,
+    });
     expect(await open().inspect(aborted, signal)).toMatchObject({ status: "not_sent", execution: null });
     expect(submissions).toHaveLength(1);
     const revoked = { ...second, taskId: "task-revoked", runId: "run-revoked", dispatchId: "dispatch-revoked" };
-    expect(await open().dispatch(revoked, signal)).toMatchObject({ status: "not_sent", reason: "task_admission_revoked", detail: "等待前置", nativeWrite: "not_sent", ownerActive: false });
+    expect(await open().dispatch(revoked, signal)).toMatchObject({
+      status: "not_sent",
+      reason: "task_admission_revoked",
+      detail: "等待前置",
+      nativeWrite: "not_sent",
+      ownerActive: false,
+    });
     expect(await open().inspect(revoked, signal)).toMatchObject({ status: "not_sent", execution: null });
     expect(submissions).toHaveLength(1);
     expect(await open().dispatch(second, signal)).toMatchObject({ status: "unknown" });
     accepted.add(second.dispatchId);
-    expect(await open().inspect(second, signal)).toMatchObject({ status: "accepted", execution: { sessionBinding: { sessionId } } });
+    expect(await open().inspect(second, signal)).toMatchObject({
+      status: "accepted",
+      execution: { sessionBinding: { sessionId } },
+    });
     expect(submissions.map(({ host, input }) => [host, input])).toEqual([
       ["host-box", "原生输入一"],
       ["host-box", "原生输入二"],
@@ -163,18 +268,40 @@ test("lost native reply reconciles on the stored host once and the verified work
     vi.spyOn(reboundFiles, "withCommit").mockImplementation(async (paths, write) => {
       const result = await commitBeforeRebind(paths, write);
       if (++rebindWrites === 2) {
-        const rebound = spaces.saveRemote({ id: box.id, revision: box.revision, name: box.name }, { machineId: "host-lab", coreId: hostId, root: "/srv/rebound", os: "linux", arch: "x86_64" });
-        expect(rebound).toMatchObject({ id: box.id, revision: box.revision + 1, machineId: "host-lab", root: "/srv/rebound" });
+        const rebound = spaces.saveRemote(
+          { id: box.id, revision: box.revision, name: box.name },
+          { machineId: "host-lab", coreId: hostId, root: "/srv/rebound", os: "linux", arch: "x86_64" },
+        );
+        expect(rebound).toMatchObject({
+          id: box.id,
+          revision: box.revision + 1,
+          machineId: "host-lab",
+          root: "/srv/rebound",
+        });
       }
       return result;
     });
     const stale = { ...second, taskId: "task-rebound", runId: "run-rebound", dispatchId: "dispatch-rebound" };
-    expect(await open(reboundFiles).dispatch(stale, signal)).toMatchObject({ status: "not_sent", reason: "task_admission_revoked", detail: expect.stringContaining("工作区已变更"), nativeWrite: "not_sent", ownerActive: false });
-    const blocked = { status: "not_sent", reason: "task_admission_revoked", detail: expect.stringContaining("工作区已变更"), execution: null };
+    expect(await open(reboundFiles).dispatch(stale, signal)).toMatchObject({
+      status: "not_sent",
+      reason: "task_admission_revoked",
+      detail: expect.stringContaining("工作区已变更"),
+      nativeWrite: "not_sent",
+      ownerActive: false,
+    });
+    const blocked = {
+      status: "not_sent",
+      reason: "task_admission_revoked",
+      detail: expect.stringContaining("工作区已变更"),
+      execution: null,
+    };
     expect(await open().inspect(stale, signal)).toMatchObject(blocked);
     expect(await open().dispatch(stale, signal)).toMatchObject(blocked);
     expect(submissions).toHaveLength(2);
-    expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => params.on)).toEqual(["host-lab", "host-box"]);
+    expect(fake.calls.filter(({ method }) => method === "terminal.run").map(({ params }) => params.on)).toEqual([
+      "host-lab",
+      "host-box",
+    ]);
   } finally {
     core.dispose();
     await fake.close();

@@ -1,14 +1,23 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { GripVertical } from "lucide-react";
-import { formatVaultInstant, Button, FileIcon } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, FileIcon } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
-import { fileColumnDefaults, fileColumnLimits, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
+import {
+  fileColumnDefaults,
+  fileColumnLimits,
+  saveDevicePreferences,
+  saveFileColumnWidth,
+  useDevicePreferences,
+  type FileColumn,
+} from "./device-preferences.js";
 import { FileColumnResize } from "./FileColumnResize.js";
 import { t } from "./i18n.js";
 
-const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const fmtSize = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 const columns = [
   { key: "name", label: t.files.name },
   { key: "size", label: t.files.size },
@@ -45,19 +54,34 @@ export function FileTable({
   const { zone } = useWorkbenchTimeZone();
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
-  const shown = columns.filter(({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !((compact || fit) && key === "mode")));
+  const shown = columns.filter(
+    ({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !((compact || fit) && key === "mode")),
+  );
   const [override, setSort] = useState<{ key: FileColumn; desc: boolean }>();
   const [preview, setPreview] = useState<{ key: FileColumn; width: number }>();
   const [error, setError] = useState("");
-  const widthFor = (key: FileColumn) => (compact ? compactWidths[key] : ((preview?.key === key ? preview.width : undefined) ?? fileColumnWidths[key] ?? (fit ? fitWidths[key] : fileColumnDefaults[key])));
+  const widthFor = (key: FileColumn) =>
+    compact
+      ? compactWidths[key]
+      : ((preview?.key === key ? preview.width : undefined) ??
+        fileColumnWidths[key] ??
+        (fit ? fitWidths[key] : fileColumnDefaults[key]));
   /** 并排双栏里没有被拖动过的名称列不设宽度，由表格分配剩余空间。 */
-  const flexible = (key: FileColumn) => key === "name" && (compact || (fit && preview?.key !== "name" && fileColumnWidths.name === undefined));
+  const flexible = (key: FileColumn) =>
+    key === "name" && (compact || (fit && preview?.key !== "name" && fileColumnWidths.name === undefined));
   const selectionWidth = selection?.handle && !compact ? utilityWidths.selection : 34;
   const actionWidth = utilityWidths.actions;
-  const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? selectionWidth : 0) + (actions ? actionWidth : 0);
+  const tableWidth =
+    shown.reduce((total, { key }) => total + widthFor(key), 0) +
+    (selection ? selectionWidth : 0) +
+    (actions ? actionWidth : 0);
   // 其余列调宽后，弹性名称列仍需容纳排序和调宽两个独立操作。
   const fitMinimum = flexible("name") ? tableWidth - widthFor("name") + fileColumnLimits.min : tableWidth;
-  const tableStyle = compact ? undefined : fit ? ({ inlineSize: "100%", "--ssh-file-fit-min": `${fitMinimum}px` } as CSSProperties) : { inlineSize: tableWidth };
+  const tableStyle = compact
+    ? undefined
+    : fit
+      ? ({ inlineSize: "100%", "--ssh-file-fit-min": `${fitMinimum}px` } as CSSProperties)
+      : { inlineSize: tableWidth };
   function persist(update: () => void) {
     try {
       update();
@@ -73,12 +97,20 @@ export function FileTable({
   const sorted = [...entries].sort((left, right) => {
     const { key, desc } = sort;
     const result = key === "name" || key === "mode" ? left[key].localeCompare(right[key]) : left[key] - right[key];
-    return Number(right.type === "dir") - Number(left.type === "dir") || (desc ? -result : result) || left.name.localeCompare(right.name);
+    return (
+      Number(right.type === "dir") - Number(left.type === "dir") ||
+      (desc ? -result : result) ||
+      left.name.localeCompare(right.name)
+    );
   });
   return (
     <>
       {!compact && Object.keys(fileColumnWidths).length > 0 && (
-        <Button type="button" variant="ghost" onClick={() => persist(() => saveDevicePreferences({ fileColumnWidths: {} }))}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => persist(() => saveDevicePreferences({ fileColumnWidths: {} }))}
+        >
           恢复默认列宽
         </Button>
       )}
@@ -91,7 +123,11 @@ export function FileTable({
           <colgroup>
             {selection && <col style={{ inlineSize: selectionWidth }} />}
             {shown.map(({ key }) => (
-              <col key={key} data-file-column={key} {...(flexible(key) ? {} : { style: { inlineSize: widthFor(key) } })} />
+              <col
+                key={key}
+                data-file-column={key}
+                {...(flexible(key) ? {} : { style: { inlineSize: widthFor(key) } })}
+              />
             ))}
             {actions && <col style={{ inlineSize: actionWidth }} />}
           </colgroup>
@@ -113,12 +149,32 @@ export function FileTable({
                 </th>
               )}
               {shown.map(({ key, label }) => (
-                <th className="ssh-file-value-header" key={key} data-file-column={key} scope="col" aria-label={label} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
+                <th
+                  className="ssh-file-value-header"
+                  key={key}
+                  data-file-column={key}
+                  scope="col"
+                  aria-label={label}
+                  aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
+                >
                   <span className="ssh-file-heading">
-                    <Button type="button" variant="ghost" data-control-hit-box={!compact || undefined} controlSize={compact ? "compact" : "standard"} onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      data-control-hit-box={!compact || undefined}
+                      controlSize={compact ? "compact" : "standard"}
+                      onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}
+                    >
                       {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
                     </Button>
-                    {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
+                    {!compact && (
+                      <FileColumnResize
+                        label={label}
+                        width={widthFor(key)}
+                        preview={(width) => setPreview(width === undefined ? undefined : { key, width })}
+                        save={(width) => persist(() => saveFileColumnWidth(key, width))}
+                      />
+                    )}
                   </span>
                 </th>
               ))}
@@ -140,7 +196,9 @@ export function FileTable({
                   data-testid="files-row"
                   data-selected={selectable && selected.has(entry.name) ? "true" : undefined}
                   onContextMenu={(event) => {
-                    const menu = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:not(:disabled)');
+                    const menu = event.currentTarget.querySelector<HTMLButtonElement>(
+                      'button[aria-haspopup="menu"]:not(:disabled)',
+                    );
                     if (!menu || (event.target as HTMLElement).closest("[popover]")) return;
                     event.preventDefault();
                     menu.click();
@@ -150,9 +208,21 @@ export function FileTable({
                     <td>
                       {selectable && (
                         <div className="ssh-file-selection">
-                          <input type="checkbox" aria-label={`选择 ${entry.name}`} checked={selected.has(entry.name)} disabled={selection.disabled} onChange={() => selection.toggle(entry.name)} />
+                          <input
+                            type="checkbox"
+                            aria-label={`选择 ${entry.name}`}
+                            checked={selected.has(entry.name)}
+                            disabled={selection.disabled}
+                            onChange={() => selection.toggle(entry.name)}
+                          />
                           {selection.handle && (
-                            <span aria-hidden="true" className="ssh-file-drag-handle" data-testid="ssh-file-drag-handle" data-drag-enabled={selection.canDrag} {...selection.handle(entry.name)}>
+                            <span
+                              aria-hidden="true"
+                              className="ssh-file-drag-handle"
+                              data-testid="ssh-file-drag-handle"
+                              data-drag-enabled={selection.canDrag}
+                              {...selection.handle(entry.name)}
+                            >
                               <GripVertical size={14} />
                             </span>
                           )}

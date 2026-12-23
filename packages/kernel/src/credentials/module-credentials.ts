@@ -9,11 +9,21 @@ const entityIdSchema = z.string().min(1);
 const actionSchema = z.discriminatedUnion("action", [
   z.strictObject({ purpose, action: z.literal("keep") }),
   z.strictObject({ purpose, action: z.literal("clear") }),
-  z.strictObject({ purpose, action: z.literal("replace"), value: z.string().min(1), reconfigure: z.literal(true).optional() }),
+  z.strictObject({
+    purpose,
+    action: z.literal("replace"),
+    value: z.string().min(1),
+    reconfigure: z.literal(true).optional(),
+  }),
 ]);
 
 export type CredentialAction = z.input<typeof actionSchema>;
-export type CredentialState = "unconfigured" | "configured" | "temporarily-unavailable" | "needs-reconfiguration" | "corrupt";
+export type CredentialState =
+  | "unconfigured"
+  | "configured"
+  | "temporarily-unavailable"
+  | "needs-reconfiguration"
+  | "corrupt";
 export interface CredentialSummary {
   entityId: string;
   revision: string;
@@ -69,14 +79,21 @@ function assertUnique(values: readonly string[], code: "invalid-input" | "corrup
 const definitionFile = (pluginId: string) => `.huhu/module-credentials/${identityHash(pluginId)}.json`;
 type DefinitionFiles = Pick<Vault["files"], "abs" | "read">;
 
-function loadDefinitions<T>(files: DefinitionFiles, path: string, definition: z.ZodType<T>, onBytes?: (bytes: Buffer) => void): { entries: Definition<T>[]; version: string | null } {
+function loadDefinitions<T>(
+  files: DefinitionFiles,
+  path: string,
+  definition: z.ZodType<T>,
+  onBytes?: (bytes: Buffer) => void,
+): { entries: Definition<T>[]; version: string | null } {
   const stats = lstatSync(files.abs(path), { throwIfNoEntry: false });
   if (stats && !stats.isFile()) throw new CredentialError("corrupt");
   const file = files.read(path);
   if (file === null) return { entries: [], version: null };
   const schema = z.strictObject({
     format: z.literal(1),
-    entries: z.array(z.strictObject({ entityId: entityIdSchema, revision: generation, definition, configured: z.array(purpose) })),
+    entries: z.array(
+      z.strictObject({ entityId: entityIdSchema, revision: generation, definition, configured: z.array(purpose) }),
+    ),
   });
   const { entries } = parse(schema, readJson(file.bytes), "corrupt");
   assertUnique(
@@ -97,15 +114,30 @@ function loadDefinitions<T>(files: DefinitionFiles, path: string, definition: z.
  * Callers authorize before entry and keep the writer open through use.
  */
 export class ModuleCredentials<T> {
-  static readPortableDefinition<T>(files: DefinitionFiles, pluginId: string, definition: z.ZodType<T>, entityId: string): Definition<T> | undefined {
-    return ModuleCredentials.readPortableDefinitions(files, pluginId, definition).find((entry) => entry.entityId === entityId);
+  static readPortableDefinition<T>(
+    files: DefinitionFiles,
+    pluginId: string,
+    definition: z.ZodType<T>,
+    entityId: string,
+  ): Definition<T> | undefined {
+    return ModuleCredentials.readPortableDefinitions(files, pluginId, definition).find(
+      (entry) => entry.entityId === entityId,
+    );
   }
 
-  static readPortableDefinitions<T>(files: DefinitionFiles, pluginId: string, definition: z.ZodType<T>): readonly Definition<T>[] {
+  static readPortableDefinitions<T>(
+    files: DefinitionFiles,
+    pluginId: string,
+    definition: z.ZodType<T>,
+  ): readonly Definition<T>[] {
     return loadDefinitions(files, definitionFile(pluginId), definition).entries;
   }
 
-  static portablePackageFile<T>(files: DefinitionFiles, pluginId: string, definition: z.ZodType<T>): { path: string; sha256: string | null } {
+  static portablePackageFile<T>(
+    files: DefinitionFiles,
+    pluginId: string,
+    definition: z.ZodType<T>,
+  ): { path: string; sha256: string | null } {
     const path = definitionFile(pluginId);
     let sha256: string | null = null;
     loadDefinitions(files, path, definition, (bytes) => {
@@ -128,7 +160,13 @@ export class ModuleCredentials<T> {
     const vaultRoot = realpathSync.native(this.#vault.root);
     this.#file = definitionFile(owner.pluginId);
     this.#queueKey = `${vaultRoot}/${this.#file}`;
-    this.#versions = new LocalVersions(vaultRoot, owner.localRoot, owner.localVaultInstanceId, owner.pluginId, owner.protection);
+    this.#versions = new LocalVersions(
+      vaultRoot,
+      owner.localRoot,
+      owner.localVaultInstanceId,
+      owner.pluginId,
+      owner.protection,
+    );
   }
 
   async #serial<R>(operation: (queue: OwnerQueue) => Promise<R>): Promise<R> {
@@ -160,13 +198,24 @@ export class ModuleCredentials<T> {
 
   #snapshot(entry: Definition<T>, targets = this.#targets(entry.definition)): Snapshot | null {
     const snapshot = this.#versions.readSnapshot(entry.entityId, entry.revision);
-    if (snapshot?.references.some((ref) => !entry.configured.includes(ref.purpose) || !targets.has(ref.purpose) || targets.get(ref.purpose) !== ref.target)) {
+    if (
+      snapshot?.references.some(
+        (ref) =>
+          !entry.configured.includes(ref.purpose) ||
+          !targets.has(ref.purpose) ||
+          targets.get(ref.purpose) !== ref.target,
+      )
+    ) {
       throw new CredentialError("corrupt");
     }
     return snapshot;
   }
 
-  async #summarize(entry: Definition<T>, snapshot: Snapshot | null | "corrupt" | "read-only", verified?: ReadonlySet<string>): Promise<CredentialSummary> {
+  async #summarize(
+    entry: Definition<T>,
+    snapshot: Snapshot | null | "corrupt" | "read-only",
+    verified?: ReadonlySet<string>,
+  ): Promise<CredentialSummary> {
     const states = await Promise.all(
       [...this.#targets(entry.definition)].map(async ([name]): Promise<[string, CredentialState]> => {
         if (!entry.configured.includes(name)) return [name, "unconfigured"];
@@ -207,7 +256,14 @@ export class ModuleCredentials<T> {
     );
   }
 
-  async save(input: { entityId: string; expectedRevision: string | null; definition: T; actions: readonly CredentialAction[]; signal?: AbortSignal; isCurrent?: () => boolean }): Promise<CredentialSummary> {
+  async save(input: {
+    entityId: string;
+    expectedRevision: string | null;
+    definition: T;
+    actions: readonly CredentialAction[];
+    signal?: AbortSignal;
+    isCurrent?: () => boolean;
+  }): Promise<CredentialSummary> {
     this.#vault.assertWritable();
     const { entityId, expectedRevision, signal } = input;
     parse(entityIdSchema, entityId, "invalid-input");
@@ -229,7 +285,12 @@ export class ModuleCredentials<T> {
       const snapshot: Snapshot = { format: 1, entityId, revision: next.revision, references: [] };
       const targets = this.#targets(definition);
       const required = new Set([...targets.keys(), ...(current?.configured ?? [])]);
-      if (required.size !== actions.length || actions.some((action) => !required.has(action.purpose) || (!targets.has(action.purpose) && action.action !== "clear"))) {
+      if (
+        required.size !== actions.length ||
+        actions.some(
+          (action) => !required.has(action.purpose) || (!targets.has(action.purpose) && action.action !== "clear"),
+        )
+      ) {
         throw new CredentialError("invalid-input");
       }
       try {
@@ -251,7 +312,8 @@ export class ModuleCredentials<T> {
               await this.#versions.read(entityId, old);
               key = old.key;
             } catch (error) {
-              if (!(error instanceof CredentialError && error.code === "missing-key" && action.reconfigure)) throw error;
+              if (!(error instanceof CredentialError && error.code === "missing-key" && action.reconfigure))
+                throw error;
               key = newKey ??= await this.#versions.createKey();
             }
           }
@@ -280,9 +342,18 @@ export class ModuleCredentials<T> {
   }
 
   /** Atomically edit existing definitions with identical credential targets. The planner sees only portable data. */
-  async editDefinitions(targets: readonly DefinitionRevision[], prepare: (entries: readonly PortableDefinition<T>[]) => ReadonlyMap<string, T>, signal?: AbortSignal, isCurrent?: () => boolean): Promise<string[]> {
+  async editDefinitions(
+    targets: readonly DefinitionRevision[],
+    prepare: (entries: readonly PortableDefinition<T>[]) => ReadonlyMap<string, T>,
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+  ): Promise<string[]> {
     this.#vault.assertWritable();
-    const requested = parse(z.array(z.strictObject({ entityId: entityIdSchema, expectedRevision: generation })).min(1), targets, "invalid-input");
+    const requested = parse(
+      z.array(z.strictObject({ entityId: entityIdSchema, expectedRevision: generation })).min(1),
+      targets,
+      "invalid-input",
+    );
     assertUnique(
       requested.map(({ entityId }) => entityId),
       "invalid-input",
@@ -301,7 +372,9 @@ export class ModuleCredentials<T> {
 
       let changes: ReadonlyMap<string, T>;
       try {
-        changes = prepare(entries.map(({ entityId, definition }) => ({ entityId, definition: structuredClone(definition) })));
+        changes = prepare(
+          entries.map(({ entityId, definition }) => ({ entityId, definition: structuredClone(definition) })),
+        );
       } catch (error) {
         // Return planner validation errors without classifying them as storage failures.
         return { error };
@@ -318,7 +391,8 @@ export class ModuleCredentials<T> {
         parse(z.json(), definition, "invalid-input");
         const before = this.#targets(current.definition);
         const after = this.#targets(definition);
-        if (before.size !== after.size || [...before].some(([purpose, target]) => after.get(purpose) !== target)) throw new CredentialError("invalid-input");
+        if (before.size !== after.size || [...before].some(([purpose, target]) => after.get(purpose) !== target))
+          throw new CredentialError("invalid-input");
 
         const revision = randomUUID();
         const previous = this.#snapshot(current, before);
@@ -332,7 +406,8 @@ export class ModuleCredentials<T> {
         this.#versions.recordInitiallyUnbound(entries.filter((entry) => entry.configured.length > 0));
         const proven = this.#versions.initiallyUnbound();
         // An unexplained missing snapshot could still own local material.
-        if (missing.some(({ entityId, revision }) => !proven.has(identityHash(entityId, revision)))) throw new CredentialError("corrupt");
+        if (missing.some(({ entityId, revision }) => !proven.has(identityHash(entityId, revision))))
+          throw new CredentialError("corrupt");
       }
       try {
         for (const snapshot of snapshots) this.#versions.stageSnapshot(snapshot);
@@ -372,7 +447,12 @@ export class ModuleCredentials<T> {
     return undefined;
   }
 
-  async delete(entityId: string, expectedRevision: string, signal?: AbortSignal, isCurrent?: () => boolean): Promise<void> {
+  async delete(
+    entityId: string,
+    expectedRevision: string,
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+  ): Promise<void> {
     this.#vault.assertWritable();
     parse(entityIdSchema, entityId, "invalid-input");
     parse(generation, expectedRevision, "invalid-input");
@@ -391,7 +471,12 @@ export class ModuleCredentials<T> {
     });
   }
 
-  async #publish(entries: Definition<T>[], expectedVersion: string | null, signal?: AbortSignal, isCurrent?: () => boolean): Promise<void> {
+  async #publish(
+    entries: Definition<T>[],
+    expectedVersion: string | null,
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+  ): Promise<void> {
     try {
       const options = {
         expectedVersion,
@@ -405,13 +490,18 @@ export class ModuleCredentials<T> {
       await this.#vault.files.write(this.#file, Buffer.from(JSON.stringify({ format: 1, entries }) + "\n"), options);
     } catch (error) {
       const code = (error as { code?: string }).code;
-      if (code === "VERSION_CONFLICT" || code === "NAME_CONFLICT" || code === "NOT_FOUND") throw new CredentialError("conflict");
+      if (code === "VERSION_CONFLICT" || code === "NAME_CONFLICT" || code === "NOT_FOUND")
+        throw new CredentialError("conflict");
       throw error;
     }
   }
 
   /** The Vault writer pins one committed definition, its revision and its values for trusted authentication. */
-  async use<R>(entityId: string, purposes: readonly string[], operation: (definition: T, values: ReadonlyMap<string, string>, revision: string) => Promise<R>): Promise<R> {
+  async use<R>(
+    entityId: string,
+    purposes: readonly string[],
+    operation: (definition: T, values: ReadonlyMap<string, string>, revision: string) => Promise<R>,
+  ): Promise<R> {
     this.#vault.assertWritable();
     parse(entityIdSchema, entityId, "invalid-input");
     const requested = parse(z.array(purpose), purposes, "invalid-input");
@@ -454,7 +544,9 @@ export class ModuleCredentials<T> {
   async #collect(queue: OwnerQueue): Promise<boolean> {
     if (this.#vault.readOnly) return false;
     try {
-      const snapshots = [...queue.pins].filter((pin) => pin.directory === this.#versions.directory).map((pin) => pin.snapshot);
+      const snapshots = [...queue.pins]
+        .filter((pin) => pin.directory === this.#versions.directory)
+        .map((pin) => pin.snapshot);
       let initiallyUnbound: ReadonlySet<string> | undefined;
       for (const entry of this.#load().entries) {
         if (!entry.configured.length) continue;

@@ -1,6 +1,17 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
-import { browserSessionLifetime, CapabilityError, EngineClient, EventStream, createPlanIntentId, createRequestId, invalidateForEvent, invalidateVaultQueries, queryKey, randomUuidV4 } from "../src/index.js";
+import {
+  browserSessionLifetime,
+  CapabilityError,
+  EngineClient,
+  EventStream,
+  createPlanIntentId,
+  createRequestId,
+  invalidateForEvent,
+  invalidateVaultQueries,
+  queryKey,
+  randomUuidV4,
+} from "../src/index.js";
 
 const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "t" }, vaultId: "vault-a" };
 const browserEndpoint = {
@@ -47,7 +58,9 @@ describe("EngineClient", () => {
     [endpoint, "Bearer t"],
     [browserEndpoint, null],
   ] as const)("按当前入口发现能力，使用对应凭据", async (entry, authorization) => {
-    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json([{ name: "notes.list" }]));
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      Response.json([{ name: "notes.list" }]),
+    );
     const client = new EngineClient(entry, request);
     const signal = new AbortController().signal;
     expect(await client.capabilities(signal)).toEqual([{ name: "notes.list" }]);
@@ -61,16 +74,22 @@ describe("EngineClient", () => {
 
   test("重登后用当前 cookie 查询原意图或操作 ID，失效后冻结查询", async () => {
     const endpoint = { ...browserEndpoint };
-    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ ok: true, data: { state: "completed" } }));
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      Response.json({ ok: true, data: { state: "completed" } }),
+    );
     const client = new EngineClient(endpoint, request);
-    await expect(client.readOperation({ capability: "tasks.create", intentKey: "previous-write" })).resolves.toEqual({ state: "completed" });
+    await expect(client.readOperation({ capability: "tasks.create", intentKey: "previous-write" })).resolves.toEqual({
+      state: "completed",
+    });
     const [url, init] = request.mock.calls[0]!;
     expect(String(url)).toBe(endpoint.baseUrl + "/api/v1/operations?capability=tasks.create&intentKey=previous-write");
     expect(new Headers(init?.headers).has("authorization")).toBe(false);
     const lookup = { operationId: "1ecd751c-38f9-44d7-afee-cbd1e2978c62" };
     request.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await expect(client.readOperation(lookup)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
-    expect(String(request.mock.calls[1]![0])).toBe(endpoint.baseUrl + "/api/v1/operations?operationId=" + lookup.operationId);
+    expect(String(request.mock.calls[1]![0])).toBe(
+      endpoint.baseUrl + "/api/v1/operations?operationId=" + lookup.operationId,
+    );
     await expect(client.readOperation(lookup)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
     expect(request).toHaveBeenCalledTimes(2);
   });
@@ -91,7 +110,14 @@ describe("EngineClient", () => {
     const f = vi.fn(async (_u: unknown, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       calls.push({ body });
-      return new Response(JSON.stringify(body["capability"] === "bad" ? { ok: false, error: { code: "NOT_FOUND", message: "没了", retryable: false } } : { ok: true, data: { n: 1 } }), { status: 200 });
+      return new Response(
+        JSON.stringify(
+          body["capability"] === "bad"
+            ? { ok: false, error: { code: "NOT_FOUND", message: "没了", retryable: false } }
+            : { ok: true, data: { n: 1 } },
+        ),
+        { status: 200 },
+      );
     }) as unknown as typeof fetch;
     const c = new EngineClient(endpoint, f);
     expect(await c.call("x.read")).toEqual({ n: 1 });
@@ -103,6 +129,73 @@ describe("EngineClient", () => {
     await expect(c.call("bad")).rejects.toMatchObject({ name: "CapabilityError", code: "NOT_FOUND" });
     expect(CapabilityError).toBeDefined();
   });
+  test("429 错误保留重试间隔、错误码和原始详情，目录和回执也能解码", async () => {
+    const error = {
+      code: "INTERNAL",
+      message: "过载",
+      retryable: true,
+      details: { retryAfterMs: 1300, outcome: "rejected" },
+    };
+    const c = new EngineClient(endpoint, async () =>
+      Response.json({ ok: false, error }, { status: 429, headers: { "Retry-After": "2" } }),
+    );
+    for (const run of [
+      () => c.call("x", {}, { write: true }),
+      () => c.capabilities(new AbortController().signal),
+      () => c.readOperation({ capability: "x", intentKey: "original" }),
+    ]) {
+      await expect(run()).rejects.toMatchObject({ ...error, retryAfterMs: 1300 });
+    }
+  });
+  test.each([400, 413, 429, 502])("HTTP %i 非 JSON 也有明确错误与写入状态", async (status) => {
+    const c = new EngineClient(
+      endpoint,
+      async () => new Response("not-json", { status, headers: status === 429 ? { "Retry-After": "3" } : {} }),
+    );
+    await expect(c.call("write", {}, { write: true })).rejects.toMatchObject({
+      code: expect.any(String),
+      message: expect.any(String),
+      retryable: status === 429,
+      details: { outcome: status === 502 ? "unknown" : "rejected" },
+      ...(status === 429 && { retryAfterMs: 3000 }),
+    });
+  });
+  test("一次性上传回包损坏后保留原句柄，不能自动重发", async () => {
+    const request = vi.fn(async () => new Response("gateway", { status: 502 }));
+    const client = new EngineClient({ ...browserEndpoint }, request);
+    await expect(
+      client.uploadBrowserTransfer("original", new File(["ZIP"], "payload.zip"), new AbortController().signal),
+    ).rejects.toMatchObject({
+      code: "INTERNAL",
+      retryable: false,
+      details: { outcome: "unknown", handle: "original" },
+    });
+    expect(request).toHaveBeenCalledOnce();
+  });
+  test.each(["rejected", "unknown", "invalid"])("401 立即冻结会话但不丢失写入证据 %s", async (outcome) => {
+    const endpoint = { ...browserEndpoint };
+    const lifetime = browserSessionLifetime(endpoint)!;
+    const request = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const response = new Response("", { status: 401 });
+      vi.spyOn(response, "json").mockImplementation(async () => {
+        expect(lifetime.signal.aborted).toBe(true);
+        expect(init?.signal?.aborted).toBe(false);
+        if (outcome === "invalid") throw new SyntaxError();
+        return {
+          ok: false,
+          error: { code: "PERMISSION_DENIED", message: "撤权", retryable: false, details: { outcome } },
+        };
+      });
+      return response;
+    });
+    const client = new EngineClient(endpoint, request);
+    await expect(client.call("save", {}, { write: true })).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+      details: { outcome: outcome === "invalid" ? "unknown" : outcome },
+    });
+    await expect(client.call("save", {}, { write: true })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(request).toHaveBeenCalledOnce();
+  });
   test("401 → UNAUTHENTICATED", async () => {
     const c = new EngineClient(endpoint, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch);
     await expect(c.call("x")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
@@ -111,14 +204,26 @@ describe("EngineClient", () => {
   test("响应体截断时只有写入报告结果未知", async () => {
     const c = new EngineClient(endpoint, async () => new Response('{"ok":'));
     const error = { code: "INTERNAL", message: "引擎返回了无法解析的响应（HTTP 200）" };
-    await expect(c.call("x.write", {}, { write: true })).rejects.toMatchObject({ ...error, details: { outcome: "unknown" } });
+    await expect(c.call("x.write", {}, { write: true })).rejects.toMatchObject({
+      ...error,
+      details: { outcome: "unknown" },
+    });
     await expect(c.call("x.read")).rejects.toMatchObject({ ...error, details: undefined });
   });
 
-  test.each([{ correlationId: "failed-write" }, { correlationId: "pending-write", outcome: "unknown" }])("已解码的写失败保留 Engine details %j", async (details) => {
-    const c = new EngineClient(endpoint, async () => Response.json({ ok: false, error: { code: "INTERNAL", message: "写入失败", details } }));
-    await expect(c.call("x.write", {}, { write: true })).rejects.toMatchObject({ code: "INTERNAL", message: "写入失败", details });
-  });
+  test.each([{ correlationId: "failed-write" }, { correlationId: "pending-write", outcome: "unknown" }])(
+    "已解码的写失败保留 Engine details %j",
+    async (details) => {
+      const c = new EngineClient(endpoint, async () =>
+        Response.json({ ok: false, error: { code: "INTERNAL", message: "写入失败", details } }),
+      );
+      await expect(c.call("x.write", {}, { write: true })).rejects.toMatchObject({
+        code: "INTERNAL",
+        message: "写入失败",
+        details,
+      });
+    },
+  );
 
   test("普通 HTTP 生成请求 ID，重试同一次写入可带回原键", async () => {
     const source = crypto;
@@ -159,9 +264,34 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test("重连通知中同步关闭事件流，不再安排重连定时器", () => {
+    vi.useFakeTimers();
+    FakeWS.instances = [];
+    const stream = new EventStream(endpoint, {
+      WebSocketImpl: FakeWS as never,
+      onEvent: () => {},
+      onResync: () => {},
+      onState(state) {
+        if (state === "reconnecting") stream.close();
+      },
+    });
+    try {
+      stream.start();
+      FakeWS.instances[0]!.onclose?.();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stream.close();
+      vi.useRealTimers();
+    }
+  });
+
   test("浏览器事件流使用同源 cookie 建连", () => {
     FakeWS.instances = [];
-    const stream = new EventStream(browserEndpoint, { onEvent: () => {}, onResync: () => {}, WebSocketImpl: FakeWS as never });
+    const stream = new EventStream(browserEndpoint, {
+      onEvent: () => {},
+      onResync: () => {},
+      WebSocketImpl: FakeWS as never,
+    });
     stream.start();
     try {
       expect(FakeWS.instances[0]?.url).toBe("ws://192.168.1.2:8080/ws/events");
@@ -175,7 +305,12 @@ describe("EventStream", () => {
     FakeWS.instances = [];
     const events: unknown[] = [];
     let resyncs = 0;
-    const s = new EventStream(endpoint, { onEvent: (e) => events.push(e), onResync: () => resyncs++, WebSocketImpl: FakeWS as never, backoffMs: () => 1 });
+    const s = new EventStream(endpoint, {
+      onEvent: (e) => events.push(e),
+      onResync: () => resyncs++,
+      WebSocketImpl: FakeWS as never,
+      backoffMs: () => 1,
+    });
     s.start();
     const ws = FakeWS.instances[0] as FakeWS;
     expect(ws.protocols).toEqual(["bearer.t"]);
@@ -198,7 +333,10 @@ describe("EventStream", () => {
   });
 });
 
-const fileChanged = { type: "vault.fileChanged", payload: { path: ".huhu/tasks/items/task.md", change: "modified" } } as const;
+const fileChanged = {
+  type: "vault.fileChanged",
+  payload: { path: ".huhu/tasks/items/task.md", change: "modified" },
+} as const;
 
 function watchVersion<T>(qc: QueryClient, key: ReturnType<typeof queryKey>, read: () => T, cached = true) {
   const requests: { version: T; signal: AbortSignal; finish(): void; fail(): void }[] = [];
@@ -209,7 +347,12 @@ function watchVersion<T>(qc: QueryClient, key: ReturnType<typeof queryKey>, read
     queryFn: ({ signal }) => {
       const version = read();
       return new Promise<T>((resolve, reject) => {
-        requests.push({ version, signal, finish: () => resolve(version), fail: () => reject(new Error("Engine read failed")) });
+        requests.push({
+          version,
+          signal,
+          finish: () => resolve(version),
+          fail: () => reject(new Error("Engine read failed")),
+        });
       });
     },
   });
@@ -222,7 +365,8 @@ describe("查询失效", () => {
     const qc = new QueryClient();
     try {
       const overview = (vaultId: string) => queryKey(vaultId, "ledger.overview.activity", { bookId: "book" });
-      const references = (vaultId: string) => queryKey(vaultId, "ledger.references.list", { bookId: "book", owner: { kind: "book" } });
+      const references = (vaultId: string) =>
+        queryKey(vaultId, "ledger.references.list", { bookId: "book", owner: { kind: "book" } });
       for (const vaultId of ["vault-a", "vault-b"]) {
         qc.setQueryData(overview(vaultId), {});
         qc.setQueryData(references(vaultId), {});
@@ -233,7 +377,10 @@ describe("查询失效", () => {
       });
       expect(qc.getQueryState(overview("vault-a"))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(references("vault-a"))?.isInvalidated).toBe(false);
-      await invalidateForEvent(qc, "vault-a", { type: "plugin.stateChanged", payload: { id: "notes", state: "disabled" } });
+      await invalidateForEvent(qc, "vault-a", {
+        type: "plugin.stateChanged",
+        payload: { id: "notes", state: "disabled" },
+      });
       expect(qc.getQueryState(references("vault-a"))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(overview("vault-b"))?.isInvalidated).toBe(false);
       expect(qc.getQueryState(references("vault-b"))?.isInvalidated).toBe(false);
@@ -245,7 +392,11 @@ describe("查询失效", () => {
   test("原生会话身份确认后，正在读取的历史列表随后重查并恢复资格", async () => {
     const qc = new QueryClient();
     let childConfirmed = false;
-    const historyKey = queryKey("vault-a", "homecli.history.local.list", { spaceId: "space", query: "parent", offset: 0 });
+    const historyKey = queryKey("vault-a", "homecli.history.local.list", {
+      spaceId: "space",
+      query: "parent",
+      offset: 0,
+    });
     const history = watchVersion(qc, historyKey, () => Number(childConfirmed));
     const sessionsKey = queryKey("vault-a", "homecli.sessions.list", { spaceId: "space" });
     const otherVault = queryKey("vault-b", "homecli.history.local.list", { spaceId: "space" });
@@ -255,7 +406,10 @@ describe("查询失效", () => {
       const oldRead = history.observer.refetch();
       expect(history.requests.map(({ version }) => version)).toEqual([0]);
       childConfirmed = true;
-      const refreshed = invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "homecli-session", id: "child", op: "updated" } });
+      const refreshed = invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "homecli-session", id: "child", op: "updated" },
+      });
       expect(history.requests[0]?.signal.aborted).toBe(false);
       history.requests[0]?.finish();
       await oldRead;
@@ -273,13 +427,25 @@ describe("查询失效", () => {
   });
 
   test.each([
-    { source: "工具权限", event: { type: "entity.changed", payload: { kind: "tool-access", id: "policy", op: "updated" } } as const, capabilities: ["gateway.get", "capabilities.list"] },
-    { source: "插件状态", event: { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } } as const, capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"] },
+    {
+      source: "工具权限",
+      event: { type: "entity.changed", payload: { kind: "tool-access", id: "policy", op: "updated" } } as const,
+      capabilities: ["gateway.get", "capabilities.list"],
+    },
+    {
+      source: "插件状态",
+      event: { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } } as const,
+      capabilities: ["plugins.list", "capabilities.list", "capabilities.discovered"],
+    },
   ])("$source变化立即重查权限，首页和健康汇总继续合并", async ({ event, capabilities }) => {
     const qc = new QueryClient();
     let version = 0;
-    const permissions = capabilities.map((capability) => watchVersion(qc, queryKey("vault-a", capability), () => version));
-    const summaries = ["home.summary", "health.run"].map((capability) => watchVersion(qc, queryKey("vault-a", capability), () => version));
+    const permissions = capabilities.map((capability) =>
+      watchVersion(qc, queryKey("vault-a", capability), () => version),
+    );
+    const summaries = ["home.summary", "health.run"].map((capability) =>
+      watchVersion(qc, queryKey("vault-a", capability), () => version),
+    );
     const watched = [...permissions, ...summaries];
     try {
       version = 1;
@@ -384,7 +550,10 @@ describe("查询失效", () => {
     try {
       const refreshes = Array.from({ length: 1_000 }, (_, i) => {
         version++;
-        return invalidateForEvent(qc, "vault-a", { type: "vault.fileChanged", payload: { path: `.huhu/tasks/items/${i}.md`, change: "modified" } });
+        return invalidateForEvent(qc, "vault-a", {
+          type: "vault.fileChanged",
+          payload: { path: `.huhu/tasks/items/${i}.md`, change: "modified" },
+        });
       });
       expect(requests).toHaveLength(1);
       expect(requests[0]?.version).toBe(1);
@@ -403,7 +572,10 @@ describe("查询失效", () => {
 
   test.each([
     ["tasks.list", fileChanged],
-    ["ssh.workspace.runs.list", { type: "entity.changed", payload: { kind: "ssh-workspace-run", id: "run-1", op: "updated" } }],
+    [
+      "ssh.workspace.runs.list",
+      { type: "entity.changed", payload: { kind: "ssh-workspace-run", id: "run-1", op: "updated" } },
+    ],
   ] as const)("冷加载期间的变更会触发 %s 后继刷新", async (capability, event) => {
     const qc = new QueryClient();
     let version = 1;
@@ -603,7 +775,10 @@ describe("查询失效", () => {
     qc.setQueryData(queryKey("vault-b", "automations.plans.preview"), []);
     qc.setQueryData(queryKey("vault-a", "notes.list"), []);
     qc.setQueryData(queryKey("vault-b", "tasks.list"), []);
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task", id: "task-1", op: "updated" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "task", id: "task-1", op: "updated" },
+    });
     expect(qc.getQueryState(queryKey("vault-a", "tasks.list"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(graph)?.isInvalidated).toBe(true);
     expect(qc.getQueryState(receipt)?.isInvalidated).toBe(true);
@@ -616,22 +791,38 @@ describe("查询失效", () => {
 
   test("分类变更刷新同 Vault 的分类树、任务列表和任务详情", async () => {
     const qc = new QueryClient();
-    const affected = [queryKey("vault-a", "tasks.folders.list"), queryKey("vault-a", "tasks.list"), queryKey("vault-a", "tasks.read", { id: "task-1" })];
+    const affected = [
+      queryKey("vault-a", "tasks.folders.list"),
+      queryKey("vault-a", "tasks.list"),
+      queryKey("vault-a", "tasks.read", { id: "task-1" }),
+    ];
     const other = [queryKey("vault-b", "tasks.folders.list"), queryKey("vault-a", "notes.list")];
     for (const key of [...affected, ...other]) qc.setQueryData(key, []);
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task-folder", id: "folder-1", op: "updated" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "task-folder", id: "folder-1", op: "updated" },
+    });
     for (const key of affected) expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
     for (const key of other) expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
   });
 
   test("Agent 目录变动刷新当前 Vault 的计划可用性与提供者，运行历史保持缓存", async () => {
     const qc = new QueryClient();
-    const affected = ["homecli.runtime.settings.get", "homecli.runtime.catalog.detect", "automations.plans.list", "automations.plans.read", "automations.plans.actions"];
+    const affected = [
+      "homecli.runtime.settings.get",
+      "homecli.runtime.catalog.detect",
+      "automations.plans.list",
+      "automations.plans.read",
+      "automations.plans.actions",
+    ];
     const unrelated = ["automations.plans.history", "homecli.sessions.list"];
     for (const vault of ["vault-a", "vault-b"]) {
       for (const name of [...affected, ...unrelated]) qc.setQueryData(queryKey(vault, name), {});
     }
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "homecli-catalog", id: "providers", op: "updated" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "homecli-catalog", id: "providers", op: "updated" },
+    });
     for (const name of affected) {
       expect(qc.getQueryState(queryKey("vault-a", name))?.isInvalidated).toBe(true);
       expect(qc.getQueryState(queryKey("vault-b", name))?.isInvalidated).toBe(false);
@@ -652,9 +843,23 @@ describe("查询失效", () => {
       queryKey("v", "automations.plans.summary"),
     ];
     for (const key of keys) qc.setQueryData(key, {});
-    const payload = { kind: "automation-occurrence", id: "a", planId: "first", sourcePlugin: "tasks", op: "updated" as const };
+    const payload = {
+      kind: "automation-occurrence",
+      id: "a",
+      planId: "first",
+      sourcePlugin: "tasks",
+      op: "updated" as const,
+    };
     await invalidateForEvent(qc, "v", { type: "entity.changed", payload });
-    expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, false, true, false, true, false, true]);
+    expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+    ]);
     qc.clear();
   });
 
@@ -668,7 +873,10 @@ describe("查询失效", () => {
       payload: { kind: "automation-occurrence", id: "plan", sourcePlugin: "ssh", op: "updated" },
     });
     expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, true, false, false]);
-    await invalidateForEvent(qc, "vault-a", { type: "plugin.stateChanged", payload: { id: "automations", state: "disabled" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "plugin.stateChanged",
+      payload: { id: "automations", state: "disabled" },
+    });
     expect(keys.map((key) => qc.getQueryState(key)?.isInvalidated)).toEqual([true, true, true, true]);
     qc.clear();
   });
@@ -679,14 +887,18 @@ describe("查询失效", () => {
   ])("%s 同时刷新同一 Vault 的源查询与计划目录", async (kind, sourceCapability) => {
     const clients = [new QueryClient(), new QueryClient()];
     const capabilities = [sourceCapability, "automations.plans.list", "automations.plans.read"];
-    const key = (vault: string, capability: string) => queryKey(vault, capability, capability === "automations.plans.read" ? { planId: "plan" } : {});
+    const key = (vault: string, capability: string) =>
+      queryKey(vault, capability, capability === "automations.plans.read" ? { planId: "plan" } : {});
     for (const client of clients) {
       for (const vault of ["vault-a", "vault-b"]) {
         for (const capability of capabilities) client.setQueryData(key(vault, capability), {});
       }
       const other = queryKey("vault-a", "automations.plans.read", { planId: "other" });
       client.setQueryData(other, {});
-      await invalidateForEvent(client, "vault-a", { type: "entity.changed", payload: { kind, id: "plan", op: "updated" } });
+      await invalidateForEvent(client, "vault-a", {
+        type: "entity.changed",
+        payload: { kind, id: "plan", op: "updated" },
+      });
       expect(client.getQueryState(other)?.isInvalidated).toBe(kind === "task-run");
       for (const capability of capabilities) {
         expect(client.getQueryState(key("vault-a", capability))?.isInvalidated).toBe(true);
@@ -699,7 +911,10 @@ describe("查询失效", () => {
     qc.setQueryData(queryKey("vault-a", "mail.ai.getSettings"), {});
     qc.setQueryData(queryKey("vault-a", "mail.accounts.list"), {});
     qc.setQueryData(queryKey("vault-b", "mail.ai.getSettings"), {});
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "mail-ai-settings", id: "settings", op: "updated" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "mail-ai-settings", id: "settings", op: "updated" },
+    });
     expect(qc.getQueryState(queryKey("vault-a", "mail.ai.getSettings"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "mail.accounts.list"))?.isInvalidated).toBe(false);
     expect(qc.getQueryState(queryKey("vault-b", "mail.ai.getSettings"))?.isInvalidated).toBe(false);
@@ -718,7 +933,10 @@ describe("查询失效", () => {
     const qc = new QueryClient();
     qc.setQueryData(queryKey("vault-a", "home.summary"), {});
     qc.setQueryData(queryKey("vault-a", "health.run"), {});
-    await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task", id: "task-1", op: "created" } });
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "task", id: "task-1", op: "created" },
+    });
     expect(qc.getQueryState(queryKey("vault-a", "home.summary"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "health.run"))?.isInvalidated).toBe(true);
   });
@@ -731,7 +949,8 @@ describe("插件启停", () => {
     qc.setQueryData(queryKey("v", "health.run"), {});
     qc.setQueryData(queryKey("v", "plugins.list"), []);
     await invalidateForEvent(qc, "v", { type: "plugin.stateChanged", payload: { id: "tasks", state: "disabled" } });
-    for (const k of ["home.summary", "health.run", "plugins.list"]) expect(qc.getQueryState(queryKey("v", k))?.isInvalidated).toBe(true);
+    for (const k of ["home.summary", "health.run", "plugins.list"])
+      expect(qc.getQueryState(queryKey("v", k))?.isInvalidated).toBe(true);
   });
 
   test("任务插件启停刷新同一 Vault 的运行、跟进和计划来源", async () => {
@@ -755,7 +974,10 @@ describe("同步状态事件", () => {
     qc.setQueryData(queryKey("v", "sync.status"), {});
     qc.setQueryData(queryKey("v", "conflicts.list"), {});
     qc.setQueryData(queryKey("v", "tasks.list"), []);
-    await invalidateForEvent(qc, "v", { type: "sync.statusChanged", payload: { status: "conflict", ahead: 0, behind: 0, conflicts: 1 } });
+    await invalidateForEvent(qc, "v", {
+      type: "sync.statusChanged",
+      payload: { status: "conflict", ahead: 0, behind: 0, conflicts: 1 },
+    });
     expect(qc.getQueryState(queryKey("v", "sync.status"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("v", "conflicts.list"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("v", "tasks.list"))?.isInvalidated).toBe(false);
@@ -770,9 +992,15 @@ describe("通知与自动化事件失效", () => {
     await invalidateForEvent(qc, "v", { type: "notification.created", payload: { id: "n", title: "t", module: "m" } });
     expect(qc.getQueryState(queryKey("v", "notifications.list"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
-    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-activation", id: "retired", op: "updated" } });
+    await invalidateForEvent(qc, "v", {
+      type: "entity.changed",
+      payload: { kind: "automation-activation", id: "retired", op: "updated" },
+    });
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
-    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-plan", id: "p", planId: "p", sourcePlugin: "tasks", op: "updated" } });
+    await invalidateForEvent(qc, "v", {
+      type: "entity.changed",
+      payload: { kind: "automation-plan", id: "p", planId: "p", sourcePlugin: "tasks", op: "updated" },
+    });
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(true);
   });
 });
@@ -796,7 +1024,11 @@ test("F23 正文保存按修订更新原位元信息，不请求完整路径树"
   const commit = (before: number, revision: number, size: number, tagsChanged = false) =>
     invalidateForEvent(qc, "v", {
       type: "vault.fileChanged",
-      payload: { path: entry.path, change: "modified", noteIndex: { before, revision, entry: { ...entry, size }, tagsChanged } },
+      payload: {
+        path: entry.path,
+        change: "modified",
+        noteIndex: { before, revision, entry: { ...entry, size }, tagsChanged },
+      },
     });
   try {
     await commit(1, 2, 25);
@@ -827,7 +1059,12 @@ test("F23 正文保存按修订更新原位元信息，不请求完整路径树"
 test("F23 5,000 条路径比较旧保存事件组合与增量缓存的查询次数和数据量", async () => {
   const qc = new QueryClient();
   const vault = "fixture";
-  const entries = Array.from({ length: 5000 }, (_, i) => ({ path: `notes/${String(i).padStart(4, "0")}.md`, type: "file" as const, size: 10, mtimeMs: 1 }));
+  const entries = Array.from({ length: 5000 }, (_, i) => ({
+    path: `notes/${String(i).padStart(4, "0")}.md`,
+    type: "file" as const,
+    size: 10,
+    mtimeMs: 1,
+  }));
   const before = { revision: 1, entries };
   const entry = { ...entries[200]!, size: 20, mtimeMs: 2 };
   const changed = { type: "vault.fileChanged", payload: { path: entry.path, change: "modified" } } as const;
@@ -835,7 +1072,10 @@ test("F23 5,000 条路径比较旧保存事件组合与增量缓存的查询次�
   const legacy = watchVersion(qc, queryKey(vault, "vault.indexEntries"), () => after.entries);
   try {
     const first = invalidateForEvent(qc, vault, changed);
-    const second = invalidateForEvent(qc, vault, { type: "entity.changed", payload: { kind: "note", id: "fixture", op: "updated" } });
+    const second = invalidateForEvent(qc, vault, {
+      type: "entity.changed",
+      payload: { kind: "note", id: "fixture", op: "updated" },
+    });
     expect(legacy.requests).toHaveLength(1);
     legacy.requests[0]!.finish();
     await expect.poll(() => legacy.requests.length).toBe(2);
@@ -853,7 +1093,9 @@ test("F23 5,000 条路径比较旧保存事件组合与增量缓存的查询次�
     expect(next.requests).toHaveLength(0);
     expect(qc.getQueryData(queryKey(vault, "vault.indexSnapshot"))).toEqual(after);
     const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
-    console.info(`F23 5,000 项合成缓存：旧路径树 ${legacy.requests.length} 次 / ${legacy.requests.length * bytes(after.entries)} B，新快照 ${next.requests.length} 次，增量 ${bytes(delta)} B`);
+    console.info(
+      `F23 5,000 项合成缓存：旧路径树 ${legacy.requests.length} 次 / ${legacy.requests.length * bytes(after.entries)} B，新快照 ${next.requests.length} 次，增量 ${bytes(delta)} B`,
+    );
   } finally {
     next.stop();
     qc.clear();
@@ -875,7 +1117,10 @@ test("时区切换取消当前 Vault 的旧查询，刷新打开的账本与设�
     const oldReport = report.observer.refetch();
     const oldSettings = settings.observer.refetch();
     zone = "Asia/Taipei";
-    const refresh = invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "settings", id: "date-time-zone", op: "updated" } });
+    const refresh = invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "settings", id: "date-time-zone", op: "updated" },
+    });
     expect(report.requests[0]?.signal.aborted).toBe(true);
     expect(settings.requests[0]?.signal.aborted).toBe(true);
     await expect.poll(() => [report.requests.length, settings.requests.length]).toEqual([2, 2]);

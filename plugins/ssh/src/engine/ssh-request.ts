@@ -1,7 +1,12 @@
 import { HuhuError } from "@huhu/contracts";
 import type { Client } from "ssh2";
 
-export function sshRequest<T>(client: Client, signal: AbortSignal, request: (done: (error?: Error | null, value?: T) => void) => void, discard?: (value: T) => void): Promise<T> {
+export function sshRequest<T>(
+  client: Client,
+  signal: AbortSignal,
+  request: (done: (error?: Error | null, value?: T) => void) => void,
+  discard?: (value: T) => void,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     let finished = false;
     const complete = (error?: Error | null, value?: T) => {

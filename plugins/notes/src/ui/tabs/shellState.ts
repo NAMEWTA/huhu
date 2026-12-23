@@ -30,7 +30,8 @@ export function shellReducer(state: ShellState, action: ShellAction): ShellState
   const base = explicit ? { ...state.sidebar, lastActiveKey: null } : state.sidebar;
   const sidebar = sidebarReducer(base, { type: "activate", tab: activeTab(tabs) });
   // 文件改名 / 移动：文件树的展开路径同步
-  const remapped = action.type === "remap" ? sidebarReducer(sidebar, { type: "remap", from: action.from, to: action.to }) : sidebar;
+  const remapped =
+    action.type === "remap" ? sidebarReducer(sidebar, { type: "remap", from: action.from, to: action.to }) : sidebar;
   if (tabs === state.tabs && remapped === state.sidebar) return state;
   return { tabs, sidebar: remapped };
 }
@@ -46,9 +47,15 @@ export function archiveTypeTab(vaultId: string, typePath: string): DocTab | null
 /** 档案路径 `<类型>/<名称>/`（或其 `index.md`）→ 记录标签。 */
 export function archiveRecordTab(vaultId: string, archivePath: string): DocTab | null {
   const parts = archiveSegments(archivePath.replace(/\/index\.md$/i, ""));
-  return parts?.length === 2 && parts[0] && parts[1] ? { kind: "archive-record", vaultId, type: parts[0], name: parts[1] } : null;
+  return parts?.length === 2 && parts[0] && parts[1]
+    ? { kind: "archive-record", vaultId, type: parts[0], name: parts[1] }
+    : null;
 }
-export const fileTab = (vaultId: string, path: string, view: "rich" | "source" | "read" | "viewer" = "rich"): DocTab => ({ kind: "file", vaultId, path, view });
+export const fileTab = (
+  vaultId: string,
+  path: string,
+  view: "rich" | "source" | "read" | "viewer" = "rich",
+): DocTab => ({ kind: "file", vaultId, path, view });
 
 /** 档案标签在侧栏的“选中键”：记录 = `<类型>/<名称>`，类型 = `<类型>`，首页 = 档案根。 */
 export function archiveSelectionOf(tab: DocTab | null): string | null {
@@ -77,10 +84,21 @@ export function parseTabs(raw: unknown, vaultId: string): PersistedTabs | null {
     if (!t || typeof t !== "object") continue;
     const x = t as Record<string, unknown>;
     if (x.vaultId !== vaultId) continue;
-    if (x.kind === "file" && typeof x.path === "string" && x.path) tabs.push(fileTab(vaultId, x.path, x.view === "source" || x.view === "read" || x.view === "viewer" ? x.view : "rich"));
+    if (x.kind === "file" && typeof x.path === "string" && x.path)
+      tabs.push(
+        fileTab(vaultId, x.path, x.view === "source" || x.view === "read" || x.view === "viewer" ? x.view : "rich"),
+      );
     else if (x.kind === "archives-home") tabs.push(archivesHomeTab(vaultId));
-    else if (x.kind === "archive-type" && typeof x.type === "string" && x.type) tabs.push({ kind: "archive-type", vaultId, type: x.type });
-    else if (x.kind === "archive-record" && typeof x.type === "string" && typeof x.name === "string" && x.type && x.name) tabs.push({ kind: "archive-record", vaultId, type: x.type, name: x.name });
+    else if (x.kind === "archive-type" && typeof x.type === "string" && x.type)
+      tabs.push({ kind: "archive-type", vaultId, type: x.type });
+    else if (
+      x.kind === "archive-record" &&
+      typeof x.type === "string" &&
+      typeof x.name === "string" &&
+      x.type &&
+      x.name
+    )
+      tabs.push({ kind: "archive-record", vaultId, type: x.type, name: x.name });
   }
   return { tabs, activeKey: typeof r.activeKey === "string" ? r.activeKey : null };
 }

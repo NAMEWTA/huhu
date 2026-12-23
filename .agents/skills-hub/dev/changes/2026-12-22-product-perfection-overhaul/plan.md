@@ -2,7 +2,7 @@
 
 面向 HUHU 桌面端（Electron `44.9.1` / Chromium `152`）与独立 Web 端，在 **100% 保留现有能力、零兼容直接替换内部实现、绝不损用户文件、不静默扩大外发授权** 的工程宪法下，按 6 个交付波次（Wave 0 → Wave 5）共 **24 张垂直切片票据**（[tasks/01](tasks/01-perf-baselines-e1-e3.md)–[tasks/24](tasks/24-docs-skills-sync-and-final-acceptance.md)）系统完成审美、交互、极限性能、稳定性与全仓架构边界升级。
 
-> **当前停泊门禁（严格遵守用户授权）**：用户已选定全部 8+1 项推荐方向（**Q1-A、Q2-A、Q3-A、Q3-Mono-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A**），但明确指示「**先不进行代码实施，直到所有文档文件完成、Change 已经准备好、我确认之后**」。因此本计划目前处于 **规划就绪 / 待最终放行** 状态，零产品代码改动，不预建 `evidences/` 报告。
+> **已放行**　用户已确认 A 的固定原型 `32a9bf4d`、本计划与 24 票。按[总编排](../2026-12-22-workbench-delivery-program/program.md)推进 A01–22、B01–15、A23–24。
 
 - **共享上下文**：
   - 行为契约与 SLO：[spec.md](./spec.md) · [decisions.md](./decisions.md) · [roadmap-and-prototype-plan.md](./roadmap-and-prototype-plan.md)

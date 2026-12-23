@@ -39,7 +39,13 @@ export const keyboardQuestion = {
   instructions: "Enter a one-time response",
   prompts: [{ label: "Verification code", echo: false }],
 };
-export const keyboardReply = { ...challenge, promptId: keyboardQuestion.promptId, hop: keyboardQuestion.hop, serverHostId: keyboardQuestion.serverHostId, responses: ["042913"] };
+export const keyboardReply = {
+  ...challenge,
+  promptId: keyboardQuestion.promptId,
+  hop: keyboardQuestion.hop,
+  serverHostId: keyboardQuestion.serverHostId,
+  responses: ["042913"],
+};
 
 // Intended contract for tickets 04, 06, 08 and 09. These limits and names are exercised as production behavior there.
 export const workbenchLimits = {
@@ -59,15 +65,32 @@ export const workbenchLimits = {
   forwardSockets: 64,
 } as const;
 
-export const managementGrant = { entry: "mcp-http", credentialId: "fixture-manager", expiresAt: "2026-12-31T00:00:00.000Z" } as const;
+export const managementGrant = {
+  entry: "mcp-http",
+  credentialId: "fixture-manager",
+  expiresAt: "2026-12-31T00:00:00.000Z",
+} as const;
 export const fixtureTime = "2026-11-30T00:00:00.000Z";
 export const managementCreate = { ...createHosts[0]!, intentKey: "fixture-create-host-a" };
 export const createReceipt = { hostId: baselineHostIds.A, revision: "00000000-0000-4000-8000-00000000000a" };
-export const ephemeralPasswordReply = { ...challenge, promptRevision: "c".repeat(64), hop: 3, serverHostId: baselineHostIds.D, promptId: "fixture-password-d", action: "answer", password: "fixture-only-this-attempt" } as const;
+export const ephemeralPasswordReply = {
+  ...challenge,
+  promptRevision: "c".repeat(64),
+  hop: 3,
+  serverHostId: baselineHostIds.D,
+  promptId: "fixture-password-d",
+  action: "answer",
+  password: "fixture-only-this-attempt",
+} as const;
 
 export const restrictedSubjects = [
   { credentialId: "fixture-manager", selectedHosts: [], canCreate: true, canConnectD: true },
-  { credentialId: "fixture-selected", selectedHosts: Object.values(baselineHostIds), canCreate: false, canConnectD: true },
+  {
+    credentialId: "fixture-selected",
+    selectedHosts: Object.values(baselineHostIds),
+    canCreate: false,
+    canConnectD: true,
+  },
   { credentialId: "fixture-leaf-only", selectedHosts: [baselineHostIds.D], canCreate: false, canConnectD: false },
 ] as const;
 
@@ -87,12 +110,27 @@ export const policyChanges = {
   sshRetry: { expectedRevision: 8, resources: sshPatch },
   final: { revision: 9, choices: originalPolicy.choices, resources: { ...sshPatch, ...knowledgePatch } },
   clearSshManagement: { expectedRevision: 9, resources: { "ssh.management": [] } },
-  afterClear: { revision: 10, choices: originalPolicy.choices, resources: { ...sshPatch, ...knowledgePatch, "ssh.management": [] } },
+  afterClear: {
+    revision: 10,
+    choices: originalPolicy.choices,
+    resources: { ...sshPatch, ...knowledgePatch, "ssh.management": [] },
+  },
 } as const;
 
 export const uploadRequests = {
-  start: { fileSessionId: "10000000-0000-4000-8000-000000000001", remotePath: "/home/test/示例.bin", size: 3, intentKey: "fixture-upload-start", overwrite: false },
-  chunk: { transferId: "10000000-0000-4000-8000-000000000002", offset: 0, dataBase64: "AQID", sha256: "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81" },
+  start: {
+    fileSessionId: "10000000-0000-4000-8000-000000000001",
+    remotePath: "/home/test/示例.bin",
+    size: 3,
+    intentKey: "fixture-upload-start",
+    overwrite: false,
+  },
+  chunk: {
+    transferId: "10000000-0000-4000-8000-000000000002",
+    offset: 0,
+    dataBase64: "AQID",
+    sha256: "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81",
+  },
 };
 export const workbenchMethods = {
   passwordAnswer: "ssh.auth.password.respond",

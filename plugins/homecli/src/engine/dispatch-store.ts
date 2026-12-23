@@ -1,6 +1,14 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ExecutionBindingSchema, ExecutionSessionBindingSchema, HuhuError, TaskExecutionProfileSchema, TaskHistorySelectionSchema, TaskMcpAuthorizationSchema, TaskRunAttemptSchema } from "@huhu/contracts";
+import {
+  ExecutionBindingSchema,
+  ExecutionSessionBindingSchema,
+  HuhuError,
+  TaskExecutionProfileSchema,
+  TaskHistorySelectionSchema,
+  TaskMcpAuthorizationSchema,
+  TaskRunAttemptSchema,
+} from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { putReceiptFile } from "./execution-receipts.js";
@@ -27,9 +35,30 @@ export const LaunchOptions = z.strictObject({
 });
 export const DispatchHost = z.strictObject({ machineId: Id, coreId: Id });
 export const DispatchTarget = z.discriminatedUnion("mode", [
-  LaunchOptions.extend({ mode: z.literal("new"), spaceId: Id, spaceRevision: z.number().int().positive(), provider, configurationId: Fingerprint, host: DispatchHost.optional() }),
-  z.strictObject({ mode: z.literal("existing"), spaceId: Id, spaceRevision: z.number().int().positive().optional(), binding: ExecutionSessionBindingSchema, host: DispatchHost.optional() }),
-  z.strictObject({ mode: z.literal("resume"), spaceId: Id, provider, nativeSessionId: Id, history: TaskHistorySelectionSchema.optional(), spaceRevision: z.number().int().positive().optional(), configurationId: Fingerprint.optional() }),
+  LaunchOptions.extend({
+    mode: z.literal("new"),
+    spaceId: Id,
+    spaceRevision: z.number().int().positive(),
+    provider,
+    configurationId: Fingerprint,
+    host: DispatchHost.optional(),
+  }),
+  z.strictObject({
+    mode: z.literal("existing"),
+    spaceId: Id,
+    spaceRevision: z.number().int().positive().optional(),
+    binding: ExecutionSessionBindingSchema,
+    host: DispatchHost.optional(),
+  }),
+  z.strictObject({
+    mode: z.literal("resume"),
+    spaceId: Id,
+    provider,
+    nativeSessionId: Id,
+    history: TaskHistorySelectionSchema.optional(),
+    spaceRevision: z.number().int().positive().optional(),
+    configurationId: Fingerprint.optional(),
+  }),
 ]);
 
 function isInputText(text: string): boolean {
@@ -88,12 +117,27 @@ const StoredDispatch = z
     const { machineId, ...expected } = key;
     const { sessionBinding, ...actual } = execution;
     if (sessionBinding.machineId !== machineId || launchHash(expected) !== launchHash(actual)) return false;
-    if (transport === "native" && (!provider.safeParse(sessionBinding.provider).success || !sessionBinding.nativeSessionId || (providerAcceptance && !providerAcceptance.nativeTurnId))) return false;
+    if (
+      transport === "native" &&
+      (!provider.safeParse(sessionBinding.provider).success ||
+        !sessionBinding.nativeSessionId ||
+        (providerAcceptance && !providerAcceptance.nativeTurnId))
+    )
+      return false;
     if (write === "not_sent" && (ownerActive || providerAcceptance)) return false;
-    return !providerAcceptance || (providerAcceptance.inputSha256 === inputSha256 && launchHash(providerAcceptance.execution) === launchHash(execution));
+    return (
+      !providerAcceptance ||
+      (providerAcceptance.inputSha256 === inputSha256 &&
+        launchHash(providerAcceptance.execution) === launchHash(execution))
+    );
   }, "The dispatch facts must refer to the same execution");
 export type StoredDispatch = z.infer<typeof StoredDispatch>;
-const WriteIntent = z.strictObject({ key: DispatchLookup, fingerprint: Fingerprint, sessionId: Id, executionHash: Fingerprint });
+const WriteIntent = z.strictObject({
+  key: DispatchLookup,
+  fingerprint: Fingerprint,
+  sessionId: Id,
+  executionHash: Fingerprint,
+});
 type WriteIntent = z.infer<typeof WriteIntent>;
 
 /** Keeps the claim and write intent in one atomic Vault file. The request body belongs to Tasks. */
@@ -117,7 +161,10 @@ export class AgentDispatchStore {
   }
 
   private unavailable(id: string): HuhuError {
-    return new HuhuError("RUN_UNKNOWN", "派遣的输入凭据待核实", { retryable: true, details: { dispatchId: id, reason: "dispatch_receipt_unavailable" } });
+    return new HuhuError("RUN_UNKNOWN", "派遣的输入凭据待核实", {
+      retryable: true,
+      details: { dispatchId: id, reason: "dispatch_receipt_unavailable" },
+    });
   }
 
   private readFile(file: string): StoredDispatch {
@@ -132,7 +179,8 @@ export class AgentDispatchStore {
 
   private readIntent(file: string): WriteIntent {
     const intent = WriteIntent.parse(JSON.parse(readFileSync(file, "utf8")));
-    if (this.intentFile(intent.key.dispatchId) !== file) throw new Error("Agent input intent has the wrong file identity");
+    if (this.intentFile(intent.key.dispatchId) !== file)
+      throw new Error("Agent input intent has the wrong file identity");
     return intent;
   }
 
@@ -179,7 +227,10 @@ export class AgentDispatchStore {
     }
     if (
       intent &&
-      (record.fingerprint !== intent.fingerprint || record.execution?.sessionBinding.sessionId !== intent.sessionId || launchHash(record.execution) !== intent.executionHash || launchHash(intent.key) !== launchHash(record.key))
+      (record.fingerprint !== intent.fingerprint ||
+        record.execution?.sessionBinding.sessionId !== intent.sessionId ||
+        launchHash(record.execution) !== intent.executionHash ||
+        launchHash(intent.key) !== launchHash(record.key))
     ) {
       throw this.unavailable(id);
     }
@@ -207,7 +258,15 @@ export class AgentDispatchStore {
         const entry = this.readFile(file);
         if (!this.local(entry.key) || entry.transport !== "native" || entry.write === "not_sent") continue;
         const record = this.read(entry.key.dispatchId);
-        if (record?.execution) yield { execution: record.execution, inputSha256: record.inputSha256, resultMode: record.resultMode, accepted: !!record.providerAcceptance, acceptedAt: record.acceptedAt, active: record.ownerActive };
+        if (record?.execution)
+          yield {
+            execution: record.execution,
+            inputSha256: record.inputSha256,
+            resultMode: record.resultMode,
+            accepted: !!record.providerAcceptance,
+            acceptedAt: record.acceptedAt,
+            active: record.ownerActive,
+          };
       } catch {
         // Unverified input records cannot authorize reports.
       }
@@ -227,14 +286,20 @@ export class AgentDispatchStore {
     }
     for (const file of this.jsonFiles(this.directory)) {
       const record = this.readFile(file);
-      if (this.local(record.key) && record.ownerActive && record.execution?.sessionBinding.sessionId === sessionId) return record.key.dispatchId;
+      if (this.local(record.key) && record.ownerActive && record.execution?.sessionBinding.sessionId === sessionId)
+        return record.key.dispatchId;
     }
     return undefined;
   }
 
   private protectInput(record: StoredDispatch, execution: NonNullable<StoredDispatch["execution"]>): void {
     const id = record.key.dispatchId;
-    const next: WriteIntent = { key: record.key, fingerprint: record.fingerprint, sessionId: execution.sessionBinding.sessionId, executionHash: launchHash(execution) };
+    const next: WriteIntent = {
+      key: record.key,
+      fingerprint: record.fingerprint,
+      sessionId: execution.sessionBinding.sessionId,
+      executionHash: launchHash(execution),
+    };
     const previous = this.intent(id);
     if (previous) {
       if (launchHash(previous) !== launchHash(next)) throw this.unavailable(id);

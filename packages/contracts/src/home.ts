@@ -50,7 +50,9 @@ export const HabitsStateSchema = z.object({
 });
 export type HabitsState = z.infer<typeof HabitsStateSchema>;
 
-export const HabitsViewSchema = z.object({ habits: z.array(z.object({ id: z.string(), title: z.string(), done: z.boolean() })) });
+export const HabitsViewSchema = z.object({
+  habits: z.array(z.object({ id: z.string(), title: z.string(), done: z.boolean() })),
+});
 export type HabitsView = z.infer<typeof HabitsViewSchema>;
 
 export const HabitsActionSchema = z.discriminatedUnion("action", [
@@ -93,10 +95,17 @@ export const HomeWidgetDefinitionSchema = z
     /** required 为 false 的能力单独投影授权，例如卡内写动作。 */
     capabilities: z.array(WidgetCapabilitySchema).readonly(),
   })
-  .refine(({ minSize, defaultSize, maxSize }) => minSize.w <= defaultSize.w && defaultSize.w <= maxSize.w && minSize.h <= defaultSize.h && defaultSize.h <= maxSize.h, {
-    path: ["defaultSize"],
-    message: "Default widget size must lie between minSize and maxSize",
-  })
+  .refine(
+    ({ minSize, defaultSize, maxSize }) =>
+      minSize.w <= defaultSize.w &&
+      defaultSize.w <= maxSize.w &&
+      minSize.h <= defaultSize.h &&
+      defaultSize.h <= maxSize.h,
+    {
+      path: ["defaultSize"],
+      message: "Default widget size must lie between minSize and maxSize",
+    },
+  )
   .refine(({ capabilities }) => new Set(capabilities.map(({ name }) => name)).size === capabilities.length, {
     path: ["capabilities"],
     message: "Duplicate widget capability",
@@ -114,9 +123,14 @@ function freezeWidgetJson(value: unknown): void {
 }
 
 /** 用同一个 Zod 配置 schema 验证默认值并生成供目录使用的 JSON Schema。 */
-export function defineHomeWidget(input: Omit<HomeWidgetDefinition, "configSchema"> & { configSchema: z.ZodObject }): HomeWidgetDefinition {
+export function defineHomeWidget(
+  input: Omit<HomeWidgetDefinition, "configSchema"> & { configSchema: z.ZodObject },
+): HomeWidgetDefinition {
   const { configSchema, ...metadata } = input;
-  const definition = HomeWidgetDefinitionSchema.parse({ ...metadata, configSchema: z.toJSONSchema(configSchema, { io: "input" }) });
+  const definition = HomeWidgetDefinitionSchema.parse({
+    ...metadata,
+    configSchema: z.toJSONSchema(configSchema, { io: "input" }),
+  });
   configSchema.parse(definition.defaultConfig);
   freezeWidgetJson(definition.configSchema);
   freezeWidgetJson(definition.defaultConfig);
@@ -124,16 +138,23 @@ export function defineHomeWidget(input: Omit<HomeWidgetDefinition, "configSchema
   return definition;
 }
 
-export function homeWidgetConfigSchema(definition: HomeWidgetDefinition): z.ZodType<DashboardBoard["instances"][number]["config"]> {
+export function homeWidgetConfigSchema(
+  definition: HomeWidgetDefinition,
+): z.ZodType<DashboardBoard["instances"][number]["config"]> {
   const schema = definedHomeWidgets.get(definition);
   if (!schema) throw new Error(`Unregistered home widget ${definition.owner}:${definition.id}`);
   return schema as z.ZodType<DashboardBoard["instances"][number]["config"]>;
 }
 
 /** source 由宿主静态传入。插件使用内置清单，kernel 提供自己的声明列表。 */
-export type HomeWidgetSource = (Pick<PluginManifest, "id" | "origin"> & { contributes: { homeWidgets: readonly string[] } }) | { id: "kernel"; origin: "kernel"; contributes: { homeWidgets: readonly string[] } };
+export type HomeWidgetSource =
+  | (Pick<PluginManifest, "id" | "origin"> & { contributes: { homeWidgets: readonly string[] } })
+  | { id: "kernel"; origin: "kernel"; contributes: { homeWidgets: readonly string[] } };
 
-export function assertHomeWidgetDefinitions(source: HomeWidgetSource, definitions: readonly HomeWidgetDefinition[]): void {
+export function assertHomeWidgetDefinitions(
+  source: HomeWidgetSource,
+  definitions: readonly HomeWidgetDefinition[],
+): void {
   const { id: owner, origin, contributes } = source;
   if (origin !== (owner === "kernel" ? "kernel" : "builtin")) {
     throw new Error(`Untrusted home widget owner ${owner}`);
@@ -146,7 +167,8 @@ export function assertHomeWidgetDefinitions(source: HomeWidgetSource, definition
   }
   const implemented = new Set<HomeWidgetType>();
   for (const definition of definitions) {
-    if (!definedHomeWidgets.has(definition)) throw new Error(`Home widget for ${owner} must be created with defineHomeWidget`);
+    if (!definedHomeWidgets.has(definition))
+      throw new Error(`Home widget for ${owner} must be created with defineHomeWidget`);
     const key = homeWidgetType(definition.owner, definition.id);
     if (definition.owner !== owner) throw new Error(`Home widget ${key} belongs to a different owner than ${owner}`);
     if (implemented.has(key)) throw new Error(`Duplicate home widget definition ${key}`);
@@ -155,16 +177,32 @@ export function assertHomeWidgetDefinitions(source: HomeWidgetSource, definition
   const missing = [...declared].filter((key) => !implemented.has(key));
   const undeclared = [...implemented].filter((key) => !declared.has(key));
   if (missing.length || undeclared.length) {
-    throw new Error(`Home widget declarations differ for ${owner} (missing definitions: [${missing.join(", ")}], undeclared definitions: [${undeclared.join(", ")}])`);
+    throw new Error(
+      `Home widget declarations differ for ${owner} (missing definitions: [${missing.join(", ")}], undeclared definitions: [${undeclared.join(", ")}])`,
+    );
   }
 }
 
 /** 每次按当前宿主的插件快照和当前调用者的能力授权计算目录。 */
-export function projectHomeWidget(definition: HomeWidgetDefinition, enabledPlugins: ReadonlySet<string> | "pending", allowedCapabilities: ReadonlySet<string>) {
+export function projectHomeWidget(
+  definition: HomeWidgetDefinition,
+  enabledPlugins: ReadonlySet<string> | "pending",
+  allowedCapabilities: ReadonlySet<string>,
+) {
   const pending = definition.owner !== "kernel" && enabledPlugins === "pending";
-  const enabled = definition.owner === "kernel" || (enabledPlugins !== "pending" && enabledPlugins.has(definition.owner));
-  const capabilities = definition.capabilities.map((capability) => ({ ...capability, allowed: enabled && allowedCapabilities.has(capability.name) }));
-  const status = pending ? "pending" : !enabled ? "disabled" : capabilities.some(({ required, allowed }) => required && !allowed) ? "unauthorized" : "available";
+  const enabled =
+    definition.owner === "kernel" || (enabledPlugins !== "pending" && enabledPlugins.has(definition.owner));
+  const capabilities = definition.capabilities.map((capability) => ({
+    ...capability,
+    allowed: enabled && allowedCapabilities.has(capability.name),
+  }));
+  const status = pending
+    ? "pending"
+    : !enabled
+      ? "disabled"
+      : capabilities.some(({ required, allowed }) => required && !allowed)
+        ? "unauthorized"
+        : "available";
   return { widgetType: homeWidgetType(definition.owner, definition.id), definition, status, capabilities } as const;
 }
 
@@ -206,7 +244,9 @@ export const DashboardBoardSchema = z.strictObject({
 });
 export type DashboardBoard = z.infer<typeof DashboardBoardSchema>;
 
-export const DashboardUpdateSchema = DashboardBoardSchema.pick({ instances: true, layout: true }).extend({ baseRevision: z.string().min(1) });
+export const DashboardUpdateSchema = DashboardBoardSchema.pick({ instances: true, layout: true }).extend({
+  baseRevision: z.string().min(1),
+});
 export type DashboardUpdate = z.infer<typeof DashboardUpdateSchema>;
 
 export const DashboardViewSchema = z.strictObject({
@@ -222,7 +262,14 @@ const digestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const DashboardRepairChangeSchema = z.strictObject({
   instanceId: dashboardPlacementSchema.shape.instanceId,
   reasons: z.array(z.enum(["orphan", "missing", "size-reset", "position-clamped", "collision"])),
-  before: z.strictObject({ x: z.number().nullable(), y: z.number().nullable(), w: z.number().nullable(), h: z.number().nullable() }).nullable(),
+  before: z
+    .strictObject({
+      x: z.number().nullable(),
+      y: z.number().nullable(),
+      w: z.number().nullable(),
+      h: z.number().nullable(),
+    })
+    .nullable(),
   after: dashboardPlacementSchema.nullable(),
 });
 export type DashboardRepairChange = z.infer<typeof DashboardRepairChangeSchema>;
@@ -233,7 +280,10 @@ export const DashboardRecoveryConfirmationSchema = z.strictObject({
   candidateDigest: digestSchema,
 });
 export type DashboardRecoveryConfirmation = z.infer<typeof DashboardRecoveryConfirmationSchema>;
-export const DashboardRecoveryIntentSchema = z.discriminatedUnion("action", [z.strictObject({ action: z.literal("restore"), backup: DashboardBoardSchema }), z.strictObject({ action: z.literal("repair") })]);
+export const DashboardRecoveryIntentSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("restore"), backup: DashboardBoardSchema }),
+  z.strictObject({ action: z.literal("repair") }),
+]);
 export type DashboardRecoveryIntent = z.infer<typeof DashboardRecoveryIntentSchema>;
 export const DashboardRecoveryPreviewSchema = z.strictObject({
   confirmation: DashboardRecoveryConfirmationSchema,
@@ -242,7 +292,10 @@ export const DashboardRecoveryPreviewSchema = z.strictObject({
   writable: z.boolean(),
 });
 export type DashboardRecoveryPreview = z.infer<typeof DashboardRecoveryPreviewSchema>;
-export const DashboardRecoveryResultSchema = z.strictObject({ view: DashboardViewSchema, preservedPath: z.string().nullable() });
+export const DashboardRecoveryResultSchema = z.strictObject({
+  view: DashboardViewSchema,
+  preservedPath: z.string().nullable(),
+});
 export type DashboardRecoveryResult = z.infer<typeof DashboardRecoveryResultSchema>;
 
 const emptyWidgetConfig = z.strictObject({});
@@ -271,10 +324,22 @@ export const kernelHomeWidgets = {
 
 export function defaultDashboardBoard(): DashboardBoard {
   const defaults = [
-    { instanceId: "default-metrics", widgetType: "widget:kernel:metrics", x: 0, y: 0, ...kernelHomeWidgets.metrics.defaultSize },
+    {
+      instanceId: "default-metrics",
+      widgetType: "widget:kernel:metrics",
+      x: 0,
+      y: 0,
+      ...kernelHomeWidgets.metrics.defaultSize,
+    },
     { instanceId: "default-tasks", widgetType: "widget:tasks:tasks", x: 0, y: 1, w: 3, h: 3 },
     { instanceId: "default-notes", widgetType: "widget:notes:recent", x: 3, y: 1, w: 3, h: 3 },
-    { instanceId: "default-focus", widgetType: "widget:kernel:focus", x: 0, y: 4, ...kernelHomeWidgets.focus.defaultSize },
+    {
+      instanceId: "default-focus",
+      widgetType: "widget:kernel:focus",
+      x: 0,
+      y: 4,
+      ...kernelHomeWidgets.focus.defaultSize,
+    },
   ] as const;
   return {
     schemaVersion: DASHBOARD_SCHEMA_VERSION,

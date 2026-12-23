@@ -54,7 +54,11 @@ export function WorkspaceFilesPanel({
   const [message, setMessage] = useState<{ path: string; text: string }>();
   const { id: spaceId, revision: spaceRevision } = space;
   const selected = view.preview ? view.selected : null;
-  const preview = useCapability<FileView>(remote ? "homecli.workspaces.file" : "homecli.workspaces.local.files.open", { spaceId, spaceRevision, ...(checkoutRoot && { checkoutRoot }), path: selected }, { enabled: !!selected && !suspended });
+  const preview = useCapability<FileView>(
+    remote ? "homecli.workspaces.file" : "homecli.workspaces.local.files.open",
+    { spaceId, spaceRevision, ...(checkoutRoot && { checkoutRoot }), path: selected },
+    { enabled: !!selected && !suspended },
+  );
   const native = host()?.openVaultFile;
   const loadPage = useCallback<LoadFileTreePage>(
     async (directory, cursor, signal) => {
@@ -67,8 +71,13 @@ export function WorkspaceFilesPanel({
           truncated: result.truncated,
         };
       }
-      const result = await engine.call<VaultListOutput>("homecli.workspaces.local.files.list", { ...scope, directory, ...(cursor && { cursor }) }, { signal });
-      if (!directory && !cursor && !signal.aborted) onEntryCount?.(result.nextCursor ? undefined : result.entries.length);
+      const result = await engine.call<VaultListOutput>(
+        "homecli.workspaces.local.files.list",
+        { ...scope, directory, ...(cursor && { cursor }) },
+        { signal },
+      );
+      if (!directory && !cursor && !signal.aborted)
+        onEntryCount?.(result.nextCursor ? undefined : result.entries.length);
       return {
         entries: result.entries.map(({ path, kind }) => ({
           path,
@@ -123,13 +132,29 @@ export function WorkspaceFilesPanel({
           </header>
           {preview.isError ? <p role="alert">{preview.error.message}</p> : null}
           {preview.isFetching && !preview.data ? <p role="status">正在打开文件…</p> : null}
-          {preview.data?.kind === "text" ? <FileTextPreview text={preview.data.text} start={selected === initialPath?.path ? initialPath?.line : undefined} /> : null}
-          {preview.data?.kind === "unsupported" ? <p>{preview.data.reason === "size" ? "文件超过 256 KiB 预览上限。" : "二进制或非 UTF-8 文件无法预览。"}</p> : null}
+          {preview.data?.kind === "text" ? (
+            <FileTextPreview
+              text={preview.data.text}
+              start={selected === initialPath?.path ? initialPath?.line : undefined}
+            />
+          ) : null}
+          {preview.data?.kind === "unsupported" ? (
+            <p>{preview.data.reason === "size" ? "文件超过 256 KiB 预览上限。" : "二进制或非 UTF-8 文件无法预览。"}</p>
+          ) : null}
           {preview.data?.relativeToVault && native ? (
             <Button
               onClick={() =>
                 void native(preview.data!.relativeToVault!).then(
-                  (result) => setMessage({ path: selected, text: result === "opened" ? "已通过系统打开。" : result === "revealed" ? "已定位到文件夹。" : "系统无法打开此文件。" }),
+                  (result) =>
+                    setMessage({
+                      path: selected,
+                      text:
+                        result === "opened"
+                          ? "已通过系统打开。"
+                          : result === "revealed"
+                            ? "已定位到文件夹。"
+                            : "系统无法打开此文件。",
+                    }),
                   () => setMessage({ path: selected, text: "系统无法打开此文件。" }),
                 )
               }

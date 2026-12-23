@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { errors, type PlanOccurrenceLink } from "@huhu/contracts";
@@ -18,6 +18,8 @@ const MAX = 1000;
 
 /** 站内通知（`.huhu/notifications.ndjson`，最近 1000 条）；属于 kernel，health 停用时仍可用。 */
 export class NotificationStore {
+  private rows = 0;
+  private needsNewline = false;
   private items: Notification[] | null = null;
 
   constructor(
@@ -30,11 +32,14 @@ export class NotificationStore {
     if (this.items) return this.items;
     const out = new Map<string, Notification>();
     if (existsSync(this.file)) {
-      for (const line of readFileSync(this.file, "utf8").split("\n").filter(Boolean)) {
+      const text = readFileSync(this.file, "utf8");
+      this.needsNewline = !!text && !text.endsWith("\n");
+      for (const line of text.split("\n").filter(Boolean)) {
+        this.rows++;
         try {
           const n = JSON.parse(line) as Notification & { deleted?: boolean };
-          if (n.deleted) out.delete(n.id);
-          else out.set(n.id, n);
+          out.delete(n.id);
+          if (!n.deleted) out.set(n.id, n);
         } catch {
           // 崩溃时的半行
         }
@@ -46,9 +51,19 @@ export class NotificationStore {
 
   private rewrite(items = this.load()): void {
     mkdirSync(path.dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, items.map((n) => JSON.stringify(n)).join("\n") + (items.length ? "\n" : ""));
-    renameSync(tmp, this.file); // 原子替换：崩溃不会留下被截断的文件
+    const tmp = this.file + "." + randomUUID() + ".tmp";
+    try {
+      writeFileSync(tmp, items.map((n) => JSON.stringify(n)).join("\n") + (items.length ? "\n" : ""), {
+        flag: "wx",
+        mode: 0o600,
+        flush: true,
+      });
+      renameSync(tmp, this.file);
+      this.rows = items.length;
+      this.needsNewline = false;
+    } finally {
+      rmSync(tmp, { force: true });
+    }
   }
 
   has(id: string): boolean {
@@ -63,7 +78,9 @@ export class NotificationStore {
         existing.title !== input.title ||
         existing.module !== input.module ||
         existing.body !== (input.body || undefined) ||
-        (existing.occurrence && (existing.occurrence.planId !== input.occurrence?.planId || existing.occurrence.occurrenceId !== input.occurrence?.occurrenceId))
+        (existing.occurrence &&
+          (existing.occurrence.planId !== input.occurrence?.planId ||
+            existing.occurrence.occurrenceId !== input.occurrence?.occurrenceId))
       ) {
         throw errors.idempotencyMismatch();
       }
@@ -80,13 +97,18 @@ export class NotificationStore {
       read: false,
     };
     mkdirSync(path.dirname(this.file), { recursive: true });
-    if (list.length >= MAX) {
-      const retained = [...list.slice(1), n];
+    if (this.rows >= MAX + MAX / 4) {
+      const retained = [...list, n].slice(-MAX);
       this.rewrite(retained);
       this.items = retained;
     } else {
-      appendFileSync(this.file, JSON.stringify(n) + "\n");
+      const prefix = this.needsNewline ? "\n" : "";
+      this.needsNewline = true;
+      appendFileSync(this.file, prefix + JSON.stringify(n) + "\n", { mode: 0o600 });
+      this.needsNewline = false;
+      this.rows++;
       list.push(n);
+      if (list.length > MAX) list.shift();
     }
     this.onCreated?.(n);
     return n;

@@ -63,13 +63,18 @@ export interface ScanFilter {
   includeUnscheduled?: boolean;
 }
 
-export const processingKeyOf = (t: Pick<SnapshotTask, "id" | "inputRevision" | "inputHash">): string => `${t.id}:${t.inputRevision}:${t.inputHash}`;
+export const processingKeyOf = (t: Pick<SnapshotTask, "id" | "inputRevision" | "inputHash">): string =>
+  `${t.id}:${t.inputRevision}:${t.inputHash}`;
 
 /**
  * 只读分类：候选与跳过原因。预览和真实扫描共用，保证两者一致。
  * 只有 type=agent、status=open 且符合标签筛选的任务才可能成为候选。
  */
-export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filter: ScanFilter = {}): { candidates: Candidate<T>[]; skipped: Skipped<T>[] } {
+export function classify<T extends SnapshotTask>(
+  tasks: T[],
+  env: ScanEnv,
+  filter: ScanFilter = {},
+): { candidates: Candidate<T>[]; skipped: Skipped<T>[] } {
   const candidates: Candidate<T>[] = [];
   const skipped: Skipped<T>[] = [];
   const now = filter.now ?? new Date();
@@ -136,7 +141,10 @@ export function classify<T extends SnapshotTask>(tasks: T[], env: ScanEnv, filte
       skip(sp === "missing" ? "missing-space" : "space-inaccessible");
       continue;
     }
-    if (task.execution?.target === undefined && (!task.execution?.provider || !env.cliAvailable(task.execution.provider))) {
+    if (
+      task.execution?.target === undefined &&
+      (!task.execution?.provider || !env.cliAvailable(task.execution.provider))
+    ) {
       skip("cli-missing");
       continue;
     }

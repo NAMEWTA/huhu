@@ -1,5 +1,22 @@
-import { _electron as electron, expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  _electron as electron,
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+  type Response,
+} from "@playwright/test";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
@@ -9,7 +26,12 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { VaultPreferencesSnapshot } from "../../../plugins/ssh/src/shared/preferences.js";
 import type { WorkspaceRun, WorkspaceTemplate } from "../../../plugins/ssh/src/shared/workspace.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
-import type { TransferBatch, TransferBatchRequest, TransferJob, TransferQueue } from "../../../plugins/ssh/src/shared/transfers.js";
+import type {
+  TransferBatch,
+  TransferBatchRequest,
+  TransferJob,
+  TransferQueue,
+} from "../../../plugins/ssh/src/shared/transfers.js";
 import type { ArchiveResult, ArchiveSupport } from "../../../plugins/ssh/src/shared/archives.js";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { shellDirectoryProbe } from "../../../plugins/ssh/src/engine/shell-directory.js";
@@ -24,14 +46,23 @@ async function setFollow(page: Page, follow: { followShellDirectory: boolean; fo
   }, follow);
 }
 
-async function sshCall<T>(page: Page, capability: string, input: unknown = {}): Promise<{ ok: boolean; data: T; error?: { code: string; message: string } }> {
+async function sshCall<T>(
+  page: Page,
+  capability: string,
+  input: unknown = {},
+): Promise<{ ok: boolean; data: T; error?: { code: string; message: string } }> {
   const engine = await page.evaluate(() => window.huhuHost.engine());
   return page.evaluate(
     async ({ engine, capability, input }) => {
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${engine.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
       });
       return response.json();
     },
@@ -53,7 +84,10 @@ async function showRun(page: Page, name: RegExp) {
 
 /** 传输中心是模态对话框：看完任务后点「完成」才能继续操作页面。 */
 async function closeTransferCenter(page: Page) {
-  await page.getByRole("dialog", { name: "传输中心", exact: true }).getByRole("button", { name: "完成", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "传输中心", exact: true })
+    .getByRole("button", { name: "完成", exact: true })
+    .click();
 }
 
 async function configureLoopback(page: Page, name: string, port: number, password: string | undefined) {
@@ -191,7 +225,8 @@ test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", a
     // Hold the real empty snapshot until the run exists and its library is mounted.
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
-      if (firstRead || request.method() !== "POST" || request.postDataJSON().capability !== "ssh.workspace.runs.list") return route.continue();
+      if (firstRead || request.method() !== "POST" || request.postDataJSON().capability !== "ssh.workspace.runs.list")
+        return route.continue();
       const response = await route.fetch();
       firstRead = await response.json();
       await release.promise;
@@ -199,7 +234,11 @@ test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", a
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await expect.poll(() => firstRead).toMatchObject({ ok: true, data: [] });
-    const started = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "首次工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    const started = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "首次工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     expect(started).toMatchObject({ ok: true, data: { generation: 1 } });
     await sshTool(page, "工作区模板");
     const library = page.getByTestId("ssh-workspace-library");
@@ -241,7 +280,11 @@ test("A12 disabling connection sharing isolates same-host workspace shells", asy
     ).toBe(true);
     const runs = [];
     for (const name of ["独立甲", "独立乙"]) {
-      const run = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name, layout: { kind: "one" }, panes: [{ hostId }] });
+      const run = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+        name,
+        layout: { kind: "one" },
+        panes: [{ hostId }],
+      });
       expect(run.ok).toBe(true);
       runs.push(run.data);
       await page.getByRole("button", { name: new RegExp(name + ".*代次 1") }).click();
@@ -286,7 +329,10 @@ test("A06 dragging and keyboard resizing a running workspace retain the original
     const b = await configureLoopback(page, "右侧回环", second.port, password);
     const started = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
       name: "分隔线回环",
-      layout: { kind: "custom", tree: { kind: "split", axis: "row", firstPercent: 50, first: { kind: "pane" }, second: { kind: "pane" } } },
+      layout: {
+        kind: "custom",
+        tree: { kind: "split", axis: "row", firstPercent: 50, first: { kind: "pane" }, second: { kind: "pane" } },
+      },
       panes: [{ hostId: a.hostId }, { hostId: b.hostId }],
     });
     expect(started.ok).toBe(true);
@@ -318,7 +364,9 @@ test("A06 dragging and keyboard resizing a running workspace retain the original
     await expect(thumb).toHaveAttribute("aria-disabled", "false");
     await thumb.press("Home");
     await expect(thumb).toHaveAttribute("aria-valuenow", "10");
-    expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-session-id")))).toEqual(sessions);
+    expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-session-id")))).toEqual(
+      sessions,
+    );
     expect([first.conns.length, second.conns.length]).toEqual([1, 1]);
   } finally {
     await fixture.close();
@@ -356,7 +404,11 @@ test("A05 adding a split opens only the new host and keeps the original pane ses
     await splitDialog.getByRole("button", { name: "上下分割活动分栏" }).click();
     const added = run.getByRole("article", { name: "新增分栏" });
     await expect(run.locator('[data-workspace-spot][data-active="true"]')).toContainText("新增分栏");
-    const confirm = page.waitForResponse((response) => response.url().endsWith("/api/v1/call") && response.request().postDataJSON()?.capability === "ssh.hostKey.decide");
+    const confirm = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/call") &&
+        response.request().postDataJSON()?.capability === "ssh.hostKey.decide",
+    );
     await added.getByRole("button", { name: "信任并连接" }).click();
     expect(await (await confirm).json()).toMatchObject({ ok: true, data: { applied: true } });
     await expect(added).toHaveAttribute("data-phase", "ready");
@@ -392,7 +444,15 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
     });
     await openWorkspace(page);
     const host = await configureLoopback(page, "回滚与链接", server.port, password);
-    expect((await sshCall(page, "ssh.workspace.runs.start", { name: "回滚查找回环", layout: { kind: "one" }, panes: [{ hostId: host.hostId }] })).ok).toBe(true);
+    expect(
+      (
+        await sshCall(page, "ssh.workspace.runs.start", {
+          name: "回滚查找回环",
+          layout: { kind: "one" },
+          panes: [{ hostId: host.hostId }],
+        })
+      ).ok,
+    ).toBe(true);
     await page.getByRole("button", { name: /回滚查找回环.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await run.getByRole("button", { name: "信任并连接" }).click();
@@ -436,7 +496,9 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
         await page.keyboard.up("Control");
       }
     }
-    await expect.poll(() => app.evaluate(() => (globalThis as { sshLinksOpened?: string[] }).sshLinksOpened)).toEqual([plain, osc]);
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as { sshLinksOpened?: string[] }).sshLinksOpened))
+      .toEqual([plain, osc]);
     await expect(pane).toHaveAttribute("data-session-id", session!);
     expect(server.conns).toHaveLength(1);
   } finally {
@@ -463,8 +525,14 @@ test("A06 workspace tab actions rename and close neighboring tabs without replac
   try {
     const { page } = fixture;
     await openWorkspace(page);
-    const panes = await Promise.all(labels.map(async (label, index) => ({ hostId: (await configureLoopback(page, label, servers[index]!.port, password)).hostId })));
-    expect((await sshCall(page, "ssh.workspace.runs.start", { name: "标签菜单回环", layout: { kind: "tabs" }, panes })).ok).toBe(true);
+    const panes = await Promise.all(
+      labels.map(async (label, index) => ({
+        hostId: (await configureLoopback(page, label, servers[index]!.port, password)).hostId,
+      })),
+    );
+    expect(
+      (await sshCall(page, "ssh.workspace.runs.start", { name: "标签菜单回环", layout: { kind: "tabs" }, panes })).ok,
+    ).toBe(true);
     await page.getByRole("button", { name: /标签菜单回环.*代次 1/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     for (const name of labels) {
@@ -500,9 +568,16 @@ test("A06 workspace tab actions rename and close neighboring tabs without replac
     await expect.poll(() => closed[2]).toBe(1);
     await keep.press("Shift+F10");
     await keepMenu.getByRole("menuitem", { name: "关闭其他", exact: true }).click();
-    await page.getByRole("dialog", { name: "关闭「标签甲」？" }).getByRole("button", { name: "关闭", exact: true }).last().click();
+    await page
+      .getByRole("dialog", { name: "关闭「标签甲」？" })
+      .getByRole("button", { name: "关闭", exact: true })
+      .last()
+      .click();
     await expect(run.getByRole("tab")).toHaveCount(1);
-    await expect(run.getByRole("article", { name: "保留终端", exact: true })).toHaveAttribute("data-session-id", identity!);
+    await expect(run.getByRole("article", { name: "保留终端", exact: true })).toHaveAttribute(
+      "data-session-id",
+      identity!,
+    );
     await expect.poll(() => closed[0]).toBe(1);
     expect(closed[1]).toBe(0);
   } finally {
@@ -514,20 +589,32 @@ test("A06 workspace tab actions rename and close neighboring tabs without replac
 async function verifyDirectoryFollow(kind: "bash" | "zsh") {
   test.setTimeout(90_000);
   const windows = process.platform === "win32";
-  const shell = kind === "bash" ? (process.env.HUHU_TEST_BASH ?? (process.platform === "linux" ? "/bin/bash" : undefined)) : process.platform === "linux" ? (process.env.HUHU_TEST_ZSH ?? "/usr/bin/zsh") : undefined;
-  test.skip(!shell || !path.isAbsolute(shell) || !existsSync(shell), kind === "bash" ? "需要 Linux Bash 或配置的 Git Bash 绝对路径" : "需要 Linux Zsh，可通过 HUHU_TEST_ZSH 指定绝对路径");
+  const shell =
+    kind === "bash"
+      ? (process.env.HUHU_TEST_BASH ?? (process.platform === "linux" ? "/bin/bash" : undefined))
+      : process.platform === "linux"
+        ? (process.env.HUHU_TEST_ZSH ?? "/usr/bin/zsh")
+        : undefined;
+  test.skip(
+    !shell || !path.isAbsolute(shell) || !existsSync(shell),
+    kind === "bash"
+      ? "需要 Linux Bash 或配置的 Git Bash 绝对路径"
+      : "需要 Linux Zsh，可通过 HUHU_TEST_ZSH 指定绝对路径",
+  );
   const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { page, vault } = fixture;
   const password = randomUUID();
   const home = path.join(vault, "isolated-shell");
   const tmp = path.join(home, "private-tmp");
   const awkward = "q' report [draft]";
-  for (const dir of [tmp, path.join(home, "manual"), path.join(home, awkward), path.join(home, "race")]) mkdirSync(dir, { recursive: true });
+  for (const dir of [tmp, path.join(home, "manual"), path.join(home, awkward), path.join(home, "race")])
+    mkdirSync(dir, { recursive: true });
   const profile = "export HISTFILE=/dev/null\nPS1='fixture> '\n";
   const profileFile = path.join(home, kind === "bash" ? ".bash_profile" : ".zlogin");
   writeFileSync(profileFile, profile);
   writeFileSync(path.join(home, "manual", "source-marker.txt"), "real fixture source");
-  const toPosix = (dir: string) => (windows ? dir.replace(/^([A-Z]):/i, (_, drive: string) => `/${drive.toLowerCase()}`).replaceAll("\\", "/") : dir);
+  const toPosix = (dir: string) =>
+    windows ? dir.replace(/^([A-Z]):/i, (_, drive: string) => `/${drive.toLowerCase()}`).replaceAll("\\", "/") : dir;
   const shellEnv = {
     ...process.env,
     HOME: toPosix(home),
@@ -538,7 +625,12 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     TERM: "xterm-256color",
   };
   const startupFlags = kind === "bash" ? ["--noprofile", "--norc"] : ["-f"];
-  const probe = spawnSync(shell!, [...startupFlags, "-c", "builtin pwd -P"], { cwd: home, env: shellEnv, encoding: "utf8", windowsHide: true });
+  const probe = spawnSync(shell!, [...startupFlags, "-c", "builtin pwd -P"], {
+    cwd: home,
+    env: shellEnv,
+    encoding: "utf8",
+    windowsHide: true,
+  });
   expect(probe.status, probe.stderr).toBe(0);
   const remoteHome = probe.stdout.replace(/\r?\n$/, "");
   const inputs: string[] = [];
@@ -601,7 +693,10 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
   try {
     a.fs.dirs.add(remoteHome);
     for (const name of ["manual", awkward, "race"]) a.fs.dirs.add(`${remoteHome}/${name}`);
-    a.fs.files.set(`${remoteHome}/manual/source-marker.txt`, readFileSync(path.join(home, "manual", "source-marker.txt")));
+    a.fs.files.set(
+      `${remoteHome}/manual/source-marker.txt`,
+      readFileSync(path.join(home, "manual", "source-marker.txt")),
+    );
     b.fs.files.set("/home/test/other-pane.txt", Buffer.from("other"));
     await fixture.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 600));
     await openWorkspace(page);
@@ -634,7 +729,10 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     await fileMenuButton.click();
     const fileMenu = await controlledMenu(fileMenuButton);
     // 默认偏好只开了 Shell → 文件一个方向：菜单显示混合态，而不是未勾选。
-    await expect(fileMenu.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute("aria-checked", "mixed");
+    await expect(fileMenu.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "mixed",
+    );
     await page.keyboard.press("Escape");
     await enter("cd manual");
     const sourceFile = files.getByRole("button", { name: "source-marker.txt", exact: true });
@@ -692,7 +790,10 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     expect(readFileSync(path.join(home, "manual", "source-marker.txt"), "utf8")).toBe("real fixture source");
   } finally {
     block?.release();
-    await test.info().attach(`loopback-${kind}-output`, { body: shellOutput.replace(/Huhu;[a-f0-9]{48};/g, "Huhu;[session];"), contentType: "text/plain" });
+    await test.info().attach(`loopback-${kind}-output`, {
+      body: shellOutput.replace(/Huhu;[a-f0-9]{48};/g, "Huhu;[session];"),
+      contentType: "text/plain",
+    });
     await fixture.close();
     await Promise.all([a.close(), b.close()]);
   }
@@ -710,12 +811,23 @@ test("H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删
     const hosts: { id: string; name: string; revision: string }[] = [];
     for (let i = 1; i <= 13; i++) {
       const name = `测试主机 ${i}`;
-      const saved = await sshCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", { name, host: "127.0.0.1", port: 21000 + i, user: "fixture", authKind: "agent", expectedRevision: null });
+      const saved = await sshCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", {
+        name,
+        host: "127.0.0.1",
+        port: 21000 + i,
+        user: "fixture",
+        authKind: "agent",
+        expectedRevision: null,
+      });
       expect(saved.ok, saved.error?.message).toBe(true);
       hosts.push({ id: saved.data.hostId, name, revision: saved.data.revision });
     }
     const createGroup = async (version: string, name: string, parentId: string | null) => {
-      const result = await sshCall<{ version: string; groups: { groupId: string; name: string }[] }>(page, "ssh.hosts.organize", { expectedVersion: version, operation: { type: "group.create", name, parentId } });
+      const result = await sshCall<{ version: string; groups: { groupId: string; name: string }[] }>(
+        page,
+        "ssh.hosts.organize",
+        { expectedVersion: version, operation: { type: "group.create", name, parentId } },
+      );
       expect(result.ok, result.error?.message).toBe(true);
       return { version: result.data.version, id: result.data.groups.find((group) => group.name === name)!.groupId };
     };
@@ -771,7 +883,9 @@ test("H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删
     await expect(page.getByRole("heading", { name: "开发工作区" })).toBeVisible();
     const file = readFileSync(path.join(vault, ".huhu/ssh/workspace-templates.json"), "utf8");
     expect(file).not.toMatch(/auth|credential|secretRef|sessionId|output/i);
-    const listed = await sshCall<{ id: string; revision: string; panes: { hostId: string; loginCommand?: string }[]; layout: unknown }[]>(page, "ssh.workspace.templates.list");
+    const listed = await sshCall<
+      { id: string; revision: string; panes: { hostId: string; loginCommand?: string }[]; layout: unknown }[]
+    >(page, "ssh.workspace.templates.list");
     const saved = listed.data[0]!;
     expect(saved.panes.map(({ hostId }) => hostId)).toEqual([hosts[0]!.id, hosts[2]!.id, hosts[1]!.id]);
     expect(saved.panes[0]?.loginCommand).toBe("printf fixture");
@@ -779,7 +893,10 @@ test("H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删
     for (const invalid of [
       { panes: [{ hostId: hosts[0]!.id }, { hostId: hosts[0]!.id }], layout: { kind: "two" } },
       { panes: hosts.map(({ id }) => ({ hostId: id })), layout: { kind: "three" } },
-      { panes: hosts.slice(0, 2).map(({ id }) => ({ hostId: id })), layout: { kind: "custom", tree: { kind: "pane" } } },
+      {
+        panes: hosts.slice(0, 2).map(({ id }) => ({ hostId: id })),
+        layout: { kind: "custom", tree: { kind: "pane" } },
+      },
       { panes: [{ hostId: hosts[0]!.id, password: "fixture-only" }], layout: { kind: "one" } },
     ]) {
       expect((await sshCall(page, "ssh.workspace.templates.save", { name: "无效模板", ...invalid })).ok).toBe(false);
@@ -792,14 +909,24 @@ test("H4.1 工作区模板保存顺序与自定义布局，跨应用重开并删
     await page.getByLabel("模板名称").fill("重命名工作区");
     await page.getByRole("button", { name: "保存模板" }).click();
     await expect(page.getByRole("heading", { name: "重命名工作区" })).toBeVisible();
-    expect((await sshCall(page, "ssh.workspace.templates.delete", { id: saved.id, expectedRevision: saved.revision })).error?.code).toBe("VERSION_CONFLICT");
+    expect(
+      (await sshCall(page, "ssh.workspace.templates.delete", { id: saved.id, expectedRevision: saved.revision })).error
+        ?.code,
+    ).toBe("VERSION_CONFLICT");
     await fixture.app.close();
-    const reopened = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+    const reopened = await electron.launch({
+      args: [root, "--no-sandbox", USER_DATA_ARG],
+      env: { ...process.env, HUHU_VAULT: vault },
+    });
     try {
       const fresh = await reopened.firstWindow();
       await openWorkspace(fresh);
       await fresh.getByRole("button", { name: "重命名工作区" }).click();
-      await expect(fresh.getByRole("list", { name: "主机顺序" }).getByRole("listitem")).toHaveText(["测试主机 1", "测试主机 3", "测试主机 2"]);
+      await expect(fresh.getByRole("list", { name: "主机顺序" }).getByRole("listitem")).toHaveText([
+        "测试主机 1",
+        "测试主机 3",
+        "测试主机 2",
+      ]);
       await fresh.getByRole("button", { name: "编辑模板" }).click();
       await expect(fresh.getByLabel("首区比例（%）").first()).toHaveValue("70");
       await fresh.getByRole("button", { name: "取消", exact: true }).click();
@@ -903,7 +1030,10 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
     expect(file).not.toContain("welcome");
     await fixture.app.close();
 
-    const reopened = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+    const reopened = await electron.launch({
+      args: [root, "--no-sandbox", USER_DATA_ARG],
+      env: { ...process.env, HUHU_VAULT: vault },
+    });
     try {
       const fresh = await reopened.firstWindow();
       await openWorkspace(fresh);
@@ -922,7 +1052,11 @@ test("H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属
       await expect(restoredPane).toHaveAttribute("data-pane-id", paneA);
       await fresh.getByRole("button", { name: "关闭运行" }).click();
       await expect(restored).toHaveCount(0);
-      await expect.poll(async () => (await sshCall<WorkspaceRun[]>(fresh, "ssh.workspace.runs.list")).data.some(({ id }) => id === original)).toBe(false);
+      await expect
+        .poll(async () =>
+          (await sshCall<WorkspaceRun[]>(fresh, "ssh.workspace.runs.list")).data.some(({ id }) => id === original),
+        )
+        .toBe(false);
     } finally {
       await reopened.close();
     }
@@ -946,7 +1080,14 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
     await openWorkspace(page);
     const change = await configureLoopback(page, "身份已变", oldTarget.port, password);
     const unreachableHost = await configureLoopback(page, "本机端口未监听", unreachablePort, password);
-    const removed = await sshCall<{ hostId: string }>(page, "ssh.hosts.configure", { name: "稍后移除", host: "127.0.0.1", port: oldTarget.port, user: "fixture", authKind: "agent", expectedRevision: null });
+    const removed = await sshCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "稍后移除",
+      host: "127.0.0.1",
+      port: oldTarget.port,
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     expect(removed.ok).toBe(true);
     const template = await sshCall<WorkspaceTemplate>(page, "ssh.workspace.templates.save", {
       name: "检查旧目标",
@@ -996,7 +1137,13 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
     );
     const directory = JSON.parse(readFileSync(definitions, "utf8")) as { format: 1; entries: { entityId: string }[] };
     expect(directory.entries.some(({ entityId }) => entityId === removed.data.hostId)).toBe(true);
-    writeFileSync(definitions, JSON.stringify({ ...directory, entries: directory.entries.filter(({ entityId }) => entityId !== removed.data.hostId) }) + "\n");
+    writeFileSync(
+      definitions,
+      JSON.stringify({
+        ...directory,
+        entries: directory.entries.filter(({ entityId }) => entityId !== removed.data.hostId),
+      }) + "\n",
+    );
     await page.reload();
     await openWorkspace(page);
     await page.getByRole("button", { name: "检查旧目标" }).click();
@@ -1067,7 +1214,10 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await attached.getByLabel("递归搜索文件名").fill("nested-marker");
     await attached.getByRole("button", { name: "开始搜索", exact: true }).click();
     await attached.getByRole("button", { name: "/home/test/subdir-a/nested-marker.txt", exact: true }).click();
-    await expect(attached.getByRole("button", { name: "nested-marker.txt", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(attached.getByRole("button", { name: "nested-marker.txt", exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     await expect(attached.getByTestId("files-preview")).toHaveCount(0);
     await attached.getByRole("button", { name: "后退", exact: true }).click();
     await expect(attached.getByRole("button", { name: "remote-a.txt", exact: true })).toBeVisible();
@@ -1091,7 +1241,11 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await expect(pinned.getByTestId("files-path")).toHaveText("/home/test/subdir-a");
     const bookmarksButton = pinned.getByRole("button", { name: "书签", exact: true });
     await bookmarksButton.click();
-    await (await controlledMenu(bookmarksButton)).getByRole("menuitem", { name: "添加当前目录书签", exact: true }).click();
+    await (
+      await controlledMenu(bookmarksButton)
+    )
+      .getByRole("menuitem", { name: "添加当前目录书签", exact: true })
+      .click();
     await local.getByRole("button", { name: /local-child/ }).click();
     await expect(local.locator("code").first()).toContainText("local-child");
     await local.getByRole("button", { name: "后退本机目录", exact: true }).click();
@@ -1133,7 +1287,9 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     const fresh = await sshCall<FileSession>(page, "ssh.fileSessions.open", { hostId: hostA.hostId, attached: true });
     expect(fresh.ok).toBe(true);
     expect(fresh.data.connectionId).not.toBe(oldConnection);
-    expect((await sshCall(page, "ssh.sftp.list", { fileSessionId: firstSession, path: "" })).error?.code).toBe("SSH_DISCONNECTED");
+    expect((await sshCall(page, "ssh.sftp.list", { fileSessionId: firstSession, path: "" })).error?.code).toBe(
+      "SSH_DISCONNECTED",
+    );
     await expect(pinned.getByRole("button", { name: "刷新目录", exact: true })).toBeDisabled();
     await independent.getByRole("button", { name: "关闭独立文件视图" }).click();
     await expect(independent).toHaveCount(0);
@@ -1145,7 +1301,9 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await independent.getByRole("button", { name: "关闭独立文件视图" }).click();
     await showRun(page, /双主机文件绑定.*代次 1/);
     await expect(sourcePane).toHaveAttribute("data-session-id", shellB);
-    expect((await sshCall<{ id: string; state: string }[]>(page, "ssh.shells.list", { hostId: hostB.hostId })).data).toContainEqual(expect.objectContaining({ id: shellB, state: "running" }));
+    expect(
+      (await sshCall<{ id: string; state: string }[]>(page, "ssh.shells.list", { hostId: hostB.hostId })).data,
+    ).toContainEqual(expect.objectContaining({ id: shellB, state: "running" }));
   } finally {
     await fixture.close();
     await Promise.all([remoteA.close(), remoteB.close()]);
@@ -1195,7 +1353,10 @@ test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内
     await fileRowAction(pinned, "edit.txt", "编辑");
     const editor = page.getByRole("dialog", { name: "编辑远端文本" });
     const draft = editor.getByLabel("正文");
-    const selection = () => draft.evaluate((input: HTMLTextAreaElement) => (input.ownerDocument.activeElement === input ? [input.selectionStart, input.selectionEnd] : null));
+    const selection = () =>
+      draft.evaluate((input: HTMLTextAreaElement) =>
+        input.ownerDocument.activeElement === input ? [input.selectionStart, input.selectionEnd] : null,
+      );
     await expect(draft).toHaveValue("alpha\nsecond\n");
     await editor.getByLabel("查找", { exact: true }).fill("alpha");
     await editor.getByRole("button", { name: "下一个匹配" }).click();
@@ -1210,7 +1371,9 @@ test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内
     await editor.getByRole("button", { name: "跳到行" }).click();
     await expect(editor.getByText("第 2 行，共 3 行")).toBeVisible();
     await expect.poll(() => draft.evaluate((input: HTMLTextAreaElement) => input.selectionStart)).toBe("beta\n".length);
-    await draft.evaluate((input: HTMLTextAreaElement) => input.setSelectionRange(input.selectionStart, input.value.length));
+    await draft.evaluate((input: HTMLTextAreaElement) =>
+      input.setSelectionRange(input.selectionStart, input.value.length),
+    );
     await editor.getByRole("button", { name: "缩进选中行" }).click();
     await expect(draft).toHaveValue("beta\n  second\n");
     await editor.getByRole("button", { name: "保存远端文件" }).click();
@@ -1221,7 +1384,10 @@ test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内
 
     const other = await sshCall<FileSession>(page, "ssh.fileSessions.open", { hostId: host.hostId });
     expect(other.ok).toBe(true);
-    const read = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", { fileSessionId: other.data.fileSessionId, path: editPath });
+    const read = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", {
+      fileSessionId: other.data.fileSessionId,
+      path: editPath,
+    });
     expect(read.ok).toBe(true);
     const secondWrite = await sshCall(page, "ssh.fileSessions.document.save", {
       fileSessionId: other.data.fileSessionId,
@@ -1241,7 +1407,10 @@ test("H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内
     await expect(draft).toHaveValue("待保留的本地草稿\n");
     await editor.getByRole("button", { name: "关闭编辑" }).click();
 
-    const latest = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", { fileSessionId: other.data.fileSessionId, path: editPath });
+    const latest = await sshCall<FileDocument>(page, "ssh.fileSessions.document.open", {
+      fileSessionId: other.data.fileSessionId,
+      path: editPath,
+    });
     duringStage = () => {
       duringStage = undefined;
       remote.fs.files.set(editPath, Buffer.from("暂存期间外部改动"));
@@ -1347,7 +1516,10 @@ test("H7.1/H7.2 传输中心保留任务和来源，拒绝或确认覆盖后核�
     await expect(rows.first()).toHaveAttribute("data-state", "completed");
     expect(readFileSync(download).toString()).toBe("等待确认时改写的目标");
     await transferAction(rows.first(), "返回原文件会话");
-    await expect(panel.getByRole("button", { name: "transfer.txt", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(panel.getByRole("button", { name: "transfer.txt", exact: true })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     writeFileSync(download, "本机旧目标");
     await fileRowAction(panel.getByTestId("files-panel"), "transfer.txt", "下载");
     await panel.getByTestId("files-save-to").fill(download);
@@ -1360,7 +1532,9 @@ test("H7.1/H7.2 传输中心保留任务和来源，拒绝或确认覆盖后核�
     await expect(rows.first()).toHaveAttribute("data-state", "completed");
     expect(readFileSync(download).toString()).toBe("等待确认时改写的目标");
     const listed = await sshCall<TransferQueue>(page, "ssh.transfers.list");
-    expect(listed.data.jobs.find(({ transferId }) => transferId === confirmed)?.target).toMatchObject({ fileSessionId: originalFileSession });
+    expect(listed.data.jobs.find(({ transferId }) => transferId === confirmed)?.target).toMatchObject({
+      fileSessionId: originalFileSession,
+    });
     await page.getByRole("button", { name: "清理已结束记录" }).click();
     await expect(rows).toHaveCount(0);
     expect(remote.fs.files.get(destination)?.toString()).toBe("等待确认时改写的目标");
@@ -1401,7 +1575,8 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
       return ++installsWithLostReply === 1;
     },
     waitReadFile(file) {
-      if (hideReadback && installsWithLostReply && file === uncertainPath) return Promise.reject(new Error("fixture blocks readback"));
+      if (hideReadback && installsWithLostReply && file === uncertainPath)
+        return Promise.reject(new Error("fixture blocks readback"));
     },
   });
   const fixture = await openApp({}, withPluginChoices({ ssh: true }));
@@ -1540,10 +1715,16 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
     expect(destination.fs.files.has(backup!)).toBe(false);
     expect(installsWithLostReply).toBe(1);
 
-    const input = { source: { kind: "remote", fileSessionId: origin, path: name }, target: { kind: "remote", fileSessionId: target, path: bad } };
+    const input = {
+      source: { kind: "remote", fileSessionId: origin, path: name },
+      target: { kind: "remote", fileSessionId: target, path: bad },
+    };
     const linkPath = "/home/test/linked-target";
     destination.fs.links.set(linkPath, retryPath);
-    const linked = await sshCall<TransferJob>(page, "ssh.transfers.start", { ...input, target: { ...input.target, path: linkPath } });
+    const linked = await sshCall<TransferJob>(page, "ssh.transfers.start", {
+      ...input,
+      target: { ...input.target, path: linkPath },
+    });
     expect(linked.ok).toBe(true);
     await expect(rowById(linked.data.transferId)).toHaveAttribute("data-state", "failed");
     await expect(rowById(linked.data.transferId)).toContainText("链接和目录不得覆盖");
@@ -1575,7 +1756,10 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
         const list = await sshCall<TransferQueue>(page, "ssh.transfers.list");
         const original = list.data.jobs.filter(({ transferId }) => jobs.includes(transferId));
         // Report the unfinished states, not just false, when a transfer outlives its connection.
-        return { missing: jobs.length - original.length, unfinished: original.map(({ state }) => state).filter((state) => state !== "failed" && state !== "cancelled") };
+        return {
+          missing: jobs.length - original.length,
+          unfinished: original.map(({ state }) => state).filter((state) => state !== "failed" && state !== "cancelled"),
+        };
       })
       .toEqual({ missing: 0, unfinished: [] });
     expect(destination.fs.files.get(bad)?.toString()).toBe("错误前缀");
@@ -1602,7 +1786,10 @@ function observeBatchCalls(page: Page) {
   const responses: Promise<void>[] = [];
   const onRequest = (request: Request) => {
     const input = batchCallInput(request);
-    if (input) calls.set(request, { request: { at: Date.now(), source: input.source.kind, target: input.target.kind, names: input.names } });
+    if (input)
+      calls.set(request, {
+        request: { at: Date.now(), source: input.source.kind, target: input.target.kind, names: input.names },
+      });
   };
   const onResponse = (response: Response) => {
     const call = calls.get(response.request());
@@ -1655,7 +1842,18 @@ async function dragFileBatch(page: Page, handle: Locator, evidence: { geometry?:
         side: element.closest("[data-file-batch-side]")?.getAttribute("data-file-batch-side"),
       };
     };
-    const types = ["pointerdown", "pointermove", "pointerup", "pointercancel", "gotpointercapture", "lostpointercapture", "dragstart", "dragover", "drop", "dragend"];
+    const types = [
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "pointercancel",
+      "gotpointercapture",
+      "lostpointercapture",
+      "dragstart",
+      "dragover",
+      "drop",
+      "dragend",
+    ];
     const record = (event: Event) => {
       if (!(event instanceof MouseEvent)) return;
       const hit = doc.elementFromPoint(event.clientX, event.clientY);
@@ -1737,8 +1935,16 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
       if (!result.ok) throw new Error(result.error?.code ?? "ssh.transfers.list failed");
       queue[phase] = result.data.batches.map(({ batchId, source, target, state }) => ({
         batchId,
-        source: { kind: source.kind, path: source.path, fileSessionId: source.kind === "remote" ? source.fileSessionId : undefined },
-        target: { kind: target.kind, path: target.path, fileSessionId: target.kind === "remote" ? target.fileSessionId : undefined },
+        source: {
+          kind: source.kind,
+          path: source.path,
+          fileSessionId: source.kind === "remote" ? source.fileSessionId : undefined,
+        },
+        target: {
+          kind: target.kind,
+          path: target.path,
+          fileSessionId: target.kind === "remote" ? target.fileSessionId : undefined,
+        },
         state,
       }));
       return result.data.batches;
@@ -1770,7 +1976,8 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
     await app.evaluate(({ dialog }, directory) => {
       dialog.showOpenDialog = (async (ownerOrOptions, options) => {
         const props = options ?? ownerOrOptions;
-        if (!("properties" in props) || !props.properties?.includes("openDirectory")) return { canceled: true, filePaths: [] };
+        if (!("properties" in props) || !props.properties?.includes("openDirectory"))
+          return { canceled: true, filePaths: [] };
         return { canceled: false, filePaths: [directory] };
       }) as typeof dialog.showOpenDialog;
     }, localRoot);
@@ -1792,7 +1999,10 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
       await run.getByRole("button", { name: "信任并连接" }).click();
       await run.getByRole("button", { name: "分栏文件" }).click();
       await fileMore(run.getByTestId("files-panel"), "打开独立双栏");
-      return (await page.getByTestId("ssh-independent-files").filter({ visible: true }).getAttribute("data-file-session-id"))!;
+      return (await page
+        .getByTestId("ssh-independent-files")
+        .filter({ visible: true })
+        .getAttribute("data-file-session-id"))!;
     }
     const sourceId = await openSource();
     const local = page.getByRole("region", { name: "本机文件", exact: true });
@@ -1859,7 +2069,13 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
     expect(
       after?.filter(({ batchId }) => !priorIds.has(batchId)),
       "真实拖放恰好新增一个批次",
-    ).toMatchObject([{ batchId: download.data.batchId, source: { kind: "remote", fileSessionId: sourceId, path: "/home/test" }, target: { kind: "local", path: localRoot } }]);
+    ).toMatchObject([
+      {
+        batchId: download.data.batchId,
+        source: { kind: "remote", fileSessionId: sourceId, path: "/home/test" },
+        target: { kind: "local", path: localRoot },
+      },
+    ]);
     await center.click();
     const batchId = page.locator(`[data-batch-id="${download.data.batchId}"]`);
     const downloaded = page.getByTestId("ssh-transfer-batch").and(batchId);
@@ -1881,7 +2097,9 @@ test("H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃�
     });
     expect(cross.ok, cross.error?.message).toBe(true);
     await center.click();
-    await expect(page.getByTestId("ssh-transfer-batch").and(page.locator(`[data-batch-id="${cross.data.batchId}"]`))).toHaveAttribute("data-state", "completed");
+    await expect(
+      page.getByTestId("ssh-transfer-batch").and(page.locator(`[data-batch-id="${cross.data.batchId}"]`)),
+    ).toHaveAttribute("data-state", "completed");
     expect(second.fs.files.get("/home/test/sub/pulled.txt")?.toString()).toBe("从回环 SFTP 下载");
   } finally {
     try {
@@ -1908,7 +2126,10 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
     mkdirSync(path.join(localRoot, "local-docs"), { recursive: true });
     writeFileSync(path.join(localRoot, "local-docs", "local.txt"), "本机 ZIP 成员");
     await app.evaluate(({ dialog }, directory) => {
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [directory] })) as typeof dialog.showOpenDialog;
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [directory],
+      })) as typeof dialog.showOpenDialog;
     }, localRoot);
     const body = Buffer.from("绑定回环 SFTP 的归档内容");
     const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -1953,17 +2174,25 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
       expect(archiveHost.fs.files.get(file)).toEqual(body);
       expect(archiveHost.fs.files.has("/home/test/docs.zip")).toBe(false);
       const local = panel.getByRole("region", { name: "本机文件", exact: true });
-      await page.getByRole("dialog", { name: "远端 ZIP 归档" }).getByRole("button", { name: "关闭", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "远端 ZIP 归档" })
+        .getByRole("button", { name: "关闭", exact: true })
+        .click();
       await local.getByRole("button", { name: "选择本机目录" }).click();
       await local.getByRole("button", { name: "本机 ZIP 归档", exact: true }).click();
-      await expect(local.getByRole("region", { name: "本机归档能力" }).getByRole("status")).toHaveText(`ZIP 不可用 · ${probe.data.local.reason}`);
+      await expect(local.getByRole("region", { name: "本机归档能力" }).getByRole("status")).toHaveText(
+        `ZIP 不可用 · ${probe.data.local.reason}`,
+      );
       return;
     }
     await expect(remote).toContainText("ZIP 可用");
     await expect(remote).toContainText("TAR、TGZ 和 7z");
     await remote.getByLabel("归档项目", { exact: true }).selectOption("docs");
     await remote.getByRole("button", { name: "生成 ZIP" }).click();
-    await page.getByRole("dialog", { name: "生成 ZIP 归档" }).getByRole("button", { name: "确认", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "生成 ZIP 归档" })
+      .getByRole("button", { name: "确认", exact: true })
+      .click();
     const result = remote.getByTestId("ssh-archive-result");
     await expect(result).toContainText("docs/子目录/正文.txt", { timeout: 20_000 });
     await expect(result).toContainText(digest(body));
@@ -1983,15 +2212,25 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
     const restored = "/home/test/unpacked/docs/子目录/正文.txt";
     expect(archiveHost.fs.files.get(restored)).toEqual(body);
     expect(archiveHost.fs.timestamps.get(restored)).toBe(stamp);
-    const req = { directory: { kind: "remote", fileSessionId: id, path: "/home/test" }, name: "docs.zip", operation: "extract", output: "unpacked" };
+    const req = {
+      directory: { kind: "remote", fileSessionId: id, path: "/home/test" },
+      name: "docs.zip",
+      operation: "extract",
+      output: "unpacked",
+    };
     expect((await sshCall(page, "ssh.archives.run", req)).ok).toBe(false);
     expect(archiveHost.fs.files.get(restored)).toEqual(body);
     await remote.getByLabel("归档项目", { exact: true }).selectOption("broken.zip");
     await remote.getByRole("button", { name: "查看 ZIP 清单" }).click();
     await expect(remote.getByRole("alert")).toContainText("ZIP 损坏");
-    expect([...archiveHost.fs.dirs, ...archiveHost.fs.files.keys()].some((name) => name.includes(".huhu-zip-"))).toBe(false);
+    expect([...archiveHost.fs.dirs, ...archiveHost.fs.files.keys()].some((name) => name.includes(".huhu-zip-"))).toBe(
+      false,
+    );
 
-    await page.getByRole("dialog", { name: "远端 ZIP 归档" }).getByRole("button", { name: "关闭", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "远端 ZIP 归档" })
+      .getByRole("button", { name: "关闭", exact: true })
+      .click();
     const local = panel.getByRole("region", { name: "本机文件", exact: true });
     await local.getByRole("button", { name: "选择本机目录" }).click();
     await local.getByRole("button", { name: "本机 ZIP 归档", exact: true }).click();
@@ -2015,10 +2254,15 @@ test("H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归�
       output: "restored",
     });
     expect(extracted.ok, extracted.error?.message).toBe(true);
-    expect(extracted.data.entries.find(({ name }) => name === "local-docs/local.txt")?.sha256).toBe(digest(Buffer.from("本机 ZIP 成员")));
+    expect(extracted.data.entries.find(({ name }) => name === "local-docs/local.txt")?.sha256).toBe(
+      digest(Buffer.from("本机 ZIP 成员")),
+    );
     expect(readFileSync(path.join(localRoot, "restored", "local-docs", "local.txt"), "utf8")).toBe("本机 ZIP 成员");
 
-    await page.getByRole("dialog", { name: "本机 ZIP 归档" }).getByRole("button", { name: "关闭", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "本机 ZIP 归档" })
+      .getByRole("button", { name: "关闭", exact: true })
+      .click();
     await showRun(page, /归档能力双端.*代次 1/);
     await run.getByRole("tab", { name: "无 SFTP 乙", exact: true }).click();
     const idB = await openBoundFiles();

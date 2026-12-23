@@ -1,7 +1,13 @@
 // 新编辑器公共出口（经动态 import 加载：`import("@huhu/editor/rich")`；不暴露 CM view / PM view）。
 import "./token-map.css";
 export { OkRoot, releaseDocumentProviders, type OkRootProps } from "./OkRoot";
-export { RichMarkdownEditor, type EditorVariant, type EditorViewMode, type RichEditorPort, type RichMarkdownEditorProps } from "./RichMarkdownEditor";
+export {
+  RichMarkdownEditor,
+  type EditorVariant,
+  type EditorViewMode,
+  type RichEditorPort,
+  type RichMarkdownEditorProps,
+} from "./RichMarkdownEditor";
 export { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
 export { ReadonlyMarkdown } from "./ReadonlyMarkdown";
 export { SourceMarkdownEditor } from "../source/SourceMarkdownEditor";

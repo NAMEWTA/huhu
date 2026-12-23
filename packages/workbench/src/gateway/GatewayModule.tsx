@@ -1,5 +1,17 @@
 import type { HostAccessStatus } from "@huhu/contracts";
-import { Disclosure, formatVaultInstant, Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  Disclosure,
+  Badge,
+  Banner,
+  Button,
+  CrossfadeSwitch,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  PageHead,
+} from "@huhu/ui";
 import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings } from "lucide-react";
 import { useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -23,7 +35,12 @@ function maskCredentialText(value: string) {
 }
 
 function maskCredentials(key: string, value: unknown) {
-  if (/^(?:password|passphrase|secret|token|(?:access|refresh|id)[_-]?token|authorization|cookie|api[_-]?key|private[_-]?key)$/i.test(key)) return "已隐藏";
+  if (
+    /^(?:password|passphrase|secret|token|(?:access|refresh|id)[_-]?token|authorization|cookie|api[_-]?key|private[_-]?key)$/i.test(
+      key,
+    )
+  )
+    return "已隐藏";
   return typeof value === "string" ? maskCredentialText(value) : value;
 }
 
@@ -73,7 +90,11 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
       const data = await engine.call<unknown>(bench.trim(), JSON.parse(argsText), { write: true });
       setInvoked({ ok: true, code: "OK", body: JSON.stringify(data, maskCredentials, 2) ?? "null" });
     } catch (e) {
-      setInvoked({ ok: false, code: e instanceof CapabilityError ? e.code : "ERROR", body: maskCredentialText(e instanceof Error ? e.message : String(e)) });
+      setInvoked({
+        ok: false,
+        code: e instanceof CapabilityError ? e.code : "ERROR",
+        body: maskCredentialText(e instanceof Error ? e.message : String(e)),
+      });
     }
     await refresh();
   }
@@ -110,7 +131,13 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
             {verdict ? (
               verdict.found ? (
                 verdict.identities.map((v) => (
-                  <div key={v.identity} className="row" data-testid="bench-row" data-identity={v.identity} data-allowed={v.allowed}>
+                  <div
+                    key={v.identity}
+                    className="row"
+                    data-testid="bench-row"
+                    data-identity={v.identity}
+                    data-allowed={v.allowed}
+                  >
                     <strong>{v.identity}</strong>
                     <Badge tone={v.allowed ? "success" : "danger"}>{v.allowed ? g.allowed : g.denied}</Badge>
                     <span className="small muted">{v.reason}</span>
@@ -141,10 +168,23 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
           }}
         >
           <Field label="参数（JSON）" error={argsError}>
-            <textarea aria-label="调用参数 JSON" rows={5} spellCheck={false} className="mono" value={argsText} onChange={(e) => (setArgsText(e.target.value), setInvoked(null))} />
+            <textarea
+              aria-label="调用参数 JSON"
+              rows={5}
+              spellCheck={false}
+              className="mono"
+              value={argsText}
+              onChange={(e) => (setArgsText(e.target.value), setInvoked(null))}
+            />
           </Field>
           <div className="row">
-            <Button type="submit" variant="primary" icon={Play} disabled={!bench.trim() || argsError !== null} data-testid="bench-invoke">
+            <Button
+              type="submit"
+              variant="primary"
+              icon={Play}
+              disabled={!bench.trim() || argsError !== null}
+              data-testid="bench-invoke"
+            >
               调用
             </Button>
             <span className="small muted">测试台以桌面身份调用，与外部开放状态无关；写入类调用会真实执行。</span>
@@ -228,9 +268,14 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             清空
                           </Button>
                         </div>
-                        <p className="hu-hint-text">只记录外部入口（CLI / MCP / HTTP）的调用：时间、入口、能力、结果与耗时，不含输入内容。</p>
+                        <p className="hu-hint-text">
+                          只记录外部入口（CLI / MCP / HTTP）的调用：时间、入口、能力、结果与耗时，不含输入内容。
+                        </p>
                         {audit.isError ? (
-                          <Banner tone="danger" action={<Button onClick={() => void audit.refetch()}>重试读取记录</Button>}>
+                          <Banner
+                            tone="danger"
+                            action={<Button onClick={() => void audit.refetch()}>重试读取记录</Button>}
+                          >
                             无法读取调用记录。
                           </Banner>
                         ) : audit.isPending ? (
@@ -244,10 +289,25 @@ export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiSt
                             rowKey={(r) => `${r.at}-${r.capability}-${r.entry}-${r.ms}`}
                             rowTestId="audit-row"
                             columns={[
-                              { id: "at", header: "时间", width: 185, cell: (r) => formatVaultInstant(r.at, zone, { seconds: true }) },
+                              {
+                                id: "at",
+                                header: "时间",
+                                width: 185,
+                                cell: (r) => formatVaultInstant(r.at, zone, { seconds: true }),
+                              },
                               { id: "entry", header: "入口", width: 90, cell: (r) => r.entry },
-                              { id: "capability", header: "能力", width: 260, cell: (r) => <code>{r.capability}</code> },
-                              { id: "code", header: "结果", width: 130, cell: (r) => <Badge tone={r.code === "OK" ? "success" : "danger"}>{r.code}</Badge> },
+                              {
+                                id: "capability",
+                                header: "能力",
+                                width: 260,
+                                cell: (r) => <code>{r.capability}</code>,
+                              },
+                              {
+                                id: "code",
+                                header: "结果",
+                                width: 130,
+                                cell: (r) => <Badge tone={r.code === "OK" ? "success" : "danger"}>{r.code}</Badge>,
+                              },
                               { id: "ms", header: "耗时", width: 90, cell: (r) => `${r.ms} ms` },
                             ]}
                           />

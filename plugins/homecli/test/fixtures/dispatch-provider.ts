@@ -34,7 +34,10 @@ export function readFixtureJson<T>(file: string): T | null {
   }
 }
 
-export function createDispatchProviderFixture(sandbox: string, cli: (...args: string[]) => Pick<SpawnSyncReturns<string>, "status" | "stdout">) {
+export function createDispatchProviderFixture(
+  sandbox: string,
+  cli: (...args: string[]) => Pick<SpawnSyncReturns<string>, "status" | "stdout">,
+) {
   const proofDir = path.join(sandbox, "proof");
   mkdirSync(proofDir);
   const script = path.join(sandbox, "synthetic.mjs");
@@ -80,7 +83,13 @@ export function createDispatchProviderFixture(sandbox: string, cli: (...args: st
     const result = cli("get", address);
     return result.status === 0 ? (JSON.parse(result.stdout) as { pid?: number }).pid : undefined;
   };
-  const controls: { allowProof: boolean; allowReady: boolean; blockReady?: (() => Promise<void>) | undefined; readySignal?: AbortSignal; afterReady?: (() => void) | undefined } = {
+  const controls: {
+    allowProof: boolean;
+    allowReady: boolean;
+    blockReady?: (() => Promise<void>) | undefined;
+    readySignal?: AbortSignal;
+    afterReady?: (() => void) | undefined;
+  } = {
     allowProof: true,
     allowReady: true,
   };
@@ -110,7 +119,13 @@ export function createDispatchProviderFixture(sandbox: string, cli: (...args: st
       const address = execution.sessionBinding.coreAddress;
       const pid = pidOf(address);
       for (let i = 0; i < 30; i++) {
-        const match = readers(address).find((entry) => entry.proof && entry.pid === pid && entry.dispatchId === execution.dispatchId && entry.sha256 === inputSha256);
+        const match = readers(address).find(
+          (entry) =>
+            entry.proof &&
+            entry.pid === pid &&
+            entry.dispatchId === execution.dispatchId &&
+            entry.sha256 === inputSha256,
+        );
         if (match) return { id: execution.dispatchId + "-received", execution, inputSha256 };
         await pause(25, undefined, { signal });
       }

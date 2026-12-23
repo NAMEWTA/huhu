@@ -42,10 +42,13 @@ for (const n of [...used].sort()) {
     continue;
   }
   if (!byMod.has(e.mod)) byMod.set(e.mod, []);
-  byMod.get(e.mod).push(e.orig === n ? `${e.isType ? "type " : ""}${n}` : `${e.isType ? "type " : ""}${e.orig} as ${n}`);
+  byMod
+    .get(e.mod)
+    .push(e.orig === n ? `${e.isType ? "type " : ""}${n}` : `${e.isType ? "type " : ""}${e.orig} as ${n}`);
 }
 let out = `// 生成文件（scripts/ok-barrel-gen.mjs）——不要手改。上游 core 根入口的精确子集（只含 server-bridge 实际用到的符号）。\n`;
-for (const [mod, names] of byMod) out += `export {\n  ${names.join(",\n  ")},\n} from '${mod.replace(/^\.\//, "../vendor/open-knowledge/core/src/")}';\n`;
+for (const [mod, names] of byMod)
+  out += `export {\n  ${names.join(",\n  ")},\n} from '${mod.replace(/^\.\//, "../vendor/open-knowledge/core/src/")}';\n`;
 mkdirSync(join(ROOT, "packages/editor/src/host"), { recursive: true });
 writeFileSync(join(ROOT, "packages/editor/src/host/core-barrel.ts"), out);
 console.log("symbols", used.size, "missing", missing);

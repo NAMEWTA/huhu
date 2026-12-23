@@ -13,9 +13,16 @@ export const KnownHostKey = z.object({
     .optional(),
 });
 export type KnownHostKey = z.infer<typeof KnownHostKey>;
-export const KnownHostAuthority = z.strictObject({ scope: z.string().min(1), keyType: KnownHostKey.shape.keyType, fingerprint: KnownHostKey.shape.fingerprint });
+export const KnownHostAuthority = z.strictObject({
+  scope: z.string().min(1),
+  keyType: KnownHostKey.shape.keyType,
+  fingerprint: KnownHostKey.shape.fingerprint,
+});
 export type KnownHostAuthority = z.infer<typeof KnownHostAuthority>;
-export const KnownHostAuthorities = z.strictObject({ revision: z.string().min(1).nullable(), authorities: z.array(KnownHostAuthority) });
+export const KnownHostAuthorities = z.strictObject({
+  revision: z.string().min(1).nullable(),
+  authorities: z.array(KnownHostAuthority),
+});
 export type KnownHostAuthorities = z.infer<typeof KnownHostAuthorities>;
 
 const ConnectionHost = z.object({ id: z.string(), name: z.string(), host: z.string(), port: z.number() });
@@ -50,7 +57,16 @@ export const SshAuthenticationPrompt = z.strictObject({
 });
 export type SshAuthenticationPrompt = z.infer<typeof SshAuthenticationPrompt>;
 
-const HopStage = z.enum(["dialing", "proxy", "trust", "authenticating", "answering", "forwarding", "connected", "failed"]);
+const HopStage = z.enum([
+  "dialing",
+  "proxy",
+  "trust",
+  "authenticating",
+  "answering",
+  "forwarding",
+  "connected",
+  "failed",
+]);
 export const ConnectionHop = ConnectionHost.extend({
   user: z.string(),
   auth: z.enum(["password", "key", "key-library", "agent", "identity-file", "keyboard-interactive"]),
@@ -59,7 +75,11 @@ export const ConnectionHop = ConnectionHost.extend({
   verifiedHost: z
     .discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("fingerprint"), fingerprint: KnownHostKey.shape.fingerprint }),
-      z.strictObject({ kind: z.literal("certificate"), fingerprint: KnownHostKey.shape.fingerprint, authority: KnownHostKey.shape.fingerprint }),
+      z.strictObject({
+        kind: z.literal("certificate"),
+        fingerprint: KnownHostKey.shape.fingerprint,
+        authority: KnownHostKey.shape.fingerprint,
+      }),
     ])
     .optional(),
   stage: HopStage,
@@ -78,8 +98,24 @@ const connection = {
 };
 export const ConnectionStatus = z.discriminatedUnion("state", [
   z.object({ ...connection, state: z.enum(["connecting", "connected", "disconnected"]) }),
-  z.object({ ...connection, state: z.enum(["waiting", "key-changed"]), prompt: HostKeyPrompt, workspace: z.literal(true).optional() }),
-  z.object({ ...connection, state: z.literal("auth-waiting"), authPrompt: SshAuthenticationPrompt, workspace: z.literal(true).optional() }),
-  z.object({ ...connection, state: z.literal("failed"), message: z.string(), hop: z.int().nonnegative().optional(), server: ConnectionHost.optional() }),
+  z.object({
+    ...connection,
+    state: z.enum(["waiting", "key-changed"]),
+    prompt: HostKeyPrompt,
+    workspace: z.literal(true).optional(),
+  }),
+  z.object({
+    ...connection,
+    state: z.literal("auth-waiting"),
+    authPrompt: SshAuthenticationPrompt,
+    workspace: z.literal(true).optional(),
+  }),
+  z.object({
+    ...connection,
+    state: z.literal("failed"),
+    message: z.string(),
+    hop: z.int().nonnegative().optional(),
+    server: ConnectionHost.optional(),
+  }),
 ]);
 export type ConnectionStatus = z.infer<typeof ConnectionStatus>;

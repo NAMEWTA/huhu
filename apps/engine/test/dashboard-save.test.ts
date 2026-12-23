@@ -8,22 +8,39 @@ import { DashboardBoardSchema, DashboardViewSchema, type DashboardUpdate } from 
 import { expect, test } from "vitest";
 import { boot, type RunningEngine } from "../src/boot.js";
 
-function call(port: number, token: string, capability: string, input: unknown, key: string = randomUUID()): Promise<{ ok: boolean; data?: unknown; error?: { code: string } }> {
+function call(
+  port: number,
+  token: string,
+  capability: string,
+  input: unknown,
+  key: string = randomUUID(),
+): Promise<{ ok: boolean; data?: unknown; error?: { code: string } }> {
   const body = JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: key });
   return new Promise((resolve, reject) => {
-    const req = request(`http://127.0.0.1:${port}/api/v1/call`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, (response) => {
-      response.setEncoding("utf8");
-      let text = "";
-      response.on("data", (chunk) => (text += chunk));
-      response.on("error", reject);
-      response.on("end", () => {
-        try {
-          resolve(JSON.parse(text));
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+    const req = request(
+      `http://127.0.0.1:${port}/api/v1/call`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(body),
+        },
+      },
+      (response) => {
+        response.setEncoding("utf8");
+        let text = "";
+        response.on("data", (chunk) => (text += chunk));
+        response.on("error", reject);
+        response.on("end", () => {
+          try {
+            resolve(JSON.parse(text));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
     req.on("error", reject);
     req.end(body);
   });
@@ -37,9 +54,11 @@ test("W02-03/04 断开前后的整板重读、原意图回放和已提交备份"
     const e = await boot({ vaultPath: root, create: true });
     engine = e;
     const widgetType = "widget:tasks:tasks";
-    const get = async () => DashboardViewSchema.parse((await call(e.port, e.rendererToken, "home.dashboard.get", {})).data);
+    const get = async () =>
+      DashboardViewSchema.parse((await call(e.port, e.rendererToken, "home.dashboard.get", {})).data);
     const backup = () => call(e.port, e.rendererToken, "home.dashboard.backup", {});
-    const update = (draft: DashboardUpdate, key: string, port = e.port) => call(port, e.rendererToken, "home.dashboard.update", draft, key);
+    const update = (draft: DashboardUpdate, key: string, port = e.port) =>
+      call(port, e.rendererToken, "home.dashboard.update", draft, key);
     const base = (await get()).board;
     expect(await backup()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 
@@ -49,11 +68,15 @@ test("W02-03/04 断开前后的整板重读、原意图回放和已提交备份"
         response.destroy();
         return;
       }
-      const upstream = request(`http://127.0.0.1:${e.port}${incoming.url}`, { method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${e.port}` } }, (ack) => {
-        ack.resume();
-        ack.on("end", () => response.destroy());
-        ack.on("error", (error) => response.destroy(error));
-      });
+      const upstream = request(
+        `http://127.0.0.1:${e.port}${incoming.url}`,
+        { method: incoming.method, headers: { ...incoming.headers, host: `127.0.0.1:${e.port}` } },
+        (ack) => {
+          ack.resume();
+          ack.on("end", () => response.destroy());
+          ack.on("error", (error) => response.destroy(error));
+        },
+      );
       upstream.on("error", (error) => response.destroy(error));
       incoming.pipe(upstream);
     });
@@ -77,7 +100,11 @@ test("W02-03/04 断开前后的整板重读、原意图回放和已提交备份"
 
     const file = e.vault.files.abs(".huhu/home/widgets.json");
     const bytes = readFileSync(file);
-    const other: DashboardUpdate = { ...first, baseRevision: saved.board.revision, layout: first.layout.map(({ y, ...item }) => ({ ...item, y: y + 1 })) };
+    const other: DashboardUpdate = {
+      ...first,
+      baseRevision: saved.board.revision,
+      layout: first.layout.map(({ y, ...item }) => ({ ...item, y: y + 1 })),
+    };
     expect(DashboardBoardSchema.parse((await backup()).data)).toEqual(saved.board);
     expect(readFileSync(file)).toEqual(bytes);
     expect(await update(other, randomUUID())).toMatchObject({ ok: true });

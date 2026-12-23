@@ -1,4 +1,12 @@
-import { KnowledgeHash, KnowledgeInstant, KnowledgeScope, encodeKnowledgeRef, type KnowledgeEvidence, type KnowledgeRef, type KnowledgeSource } from "@huhu/contracts";
+import {
+  KnowledgeHash,
+  KnowledgeInstant,
+  KnowledgeScope,
+  encodeKnowledgeRef,
+  type KnowledgeEvidence,
+  type KnowledgeRef,
+  type KnowledgeSource,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { safeKnowledgeText } from "../knowledge/memory.js";
 import type { KnowledgeModel } from "../knowledge/model.js";
@@ -47,7 +55,15 @@ const resolved = z.strictObject({
     .max(resolverLimit),
 });
 const reviewed = z.strictObject({
-  findings: z.array(z.strictObject({ factId: z.string(), state: z.enum(["verified", "disputed"]), reason: z.string().min(1).max(240) })).max(120),
+  findings: z
+    .array(
+      z.strictObject({
+        factId: z.string(),
+        state: z.enum(["verified", "disputed"]),
+        reason: z.string().min(1).max(240),
+      }),
+    )
+    .max(120),
 });
 const layout = z.strictObject({ order: z.array(z.string().max(160)).max(120) });
 
@@ -86,7 +102,13 @@ export const wikiExtraction = z.strictObject({ facts: z.array(wikiFact), questio
 export type WikiExtraction = z.infer<typeof wikiExtraction>;
 
 export type FrozenWikiSource = { source: KnowledgeSource; body: string };
-export const evidenceRef = (value: WikiFact["evidence"][number]): KnowledgeRef => encodeKnowledgeRef({ kind: "evidence", id: value.evidenceId, revision: value.sourceRevision, fragmentId: value.fragmentId });
+export const evidenceRef = (value: WikiFact["evidence"][number]): KnowledgeRef =>
+  encodeKnowledgeRef({
+    kind: "evidence",
+    id: value.evidenceId,
+    revision: value.sourceRevision,
+    fragmentId: value.fragmentId,
+  });
 
 export function asEvidence(value: WikiFact["evidence"][number], observedAt: string): KnowledgeEvidence {
   return {
@@ -128,7 +150,11 @@ function fragments(text: string) {
   return groups;
 }
 
-export async function extractWikiSource(model: KnowledgeModel, material: FrozenWikiSource, signal: AbortSignal): Promise<WikiExtraction> {
+export async function extractWikiSource(
+  model: KnowledgeModel,
+  material: FrozenWikiSource,
+  signal: AbortSignal,
+): Promise<WikiExtraction> {
   const { source, body } = material;
   const facts: WikiFact[] = [];
   const questions: WikiQuestion[] = [];
@@ -139,7 +165,16 @@ export async function extractWikiSource(model: KnowledgeModel, material: FrozenW
     const result = await model.complete(
       [
         { role: "system", content: extractorPrompt },
-        { role: "user", content: JSON.stringify({ stage: "extractor", sourceId: source.sourceId, revision: source.sourceRevision, fragment: block.id, text: block.text }) },
+        {
+          role: "user",
+          content: JSON.stringify({
+            stage: "extractor",
+            sourceId: source.sourceId,
+            revision: source.sourceRevision,
+            fragment: block.id,
+            text: block.text,
+          }),
+        },
       ],
       extraction,
       2400,
@@ -148,13 +183,33 @@ export async function extractWikiSource(model: KnowledgeModel, material: FrozenW
       const { quote, fragment, origin, ...claim } = fact;
       if (origin && origin !== "direct") continue;
       const at = block.text.indexOf(quote);
-      if (fragment !== block.id || at < 0 || !safeKnowledgeText(claim.statement) || (claim.validFrom && claim.validTo && Date.parse(claim.validFrom) >= Date.parse(claim.validTo))) throw new WikiStageError("invalid-evidence");
+      if (
+        fragment !== block.id ||
+        at < 0 ||
+        !safeKnowledgeText(claim.statement) ||
+        (claim.validFrom && claim.validTo && Date.parse(claim.validFrom) >= Date.parse(claim.validTo))
+      )
+        throw new WikiStageError("invalid-evidence");
       const start = block.start + Buffer.byteLength(block.text.slice(0, at));
       const end = start + Buffer.byteLength(quote);
-      const fragmentId = "frag-" + hashKnowledgeBytes(JSON.stringify([source.sourceId, source.sourceRevision, source.scope, start, end]));
+      const fragmentId =
+        "frag-" +
+        hashKnowledgeBytes(JSON.stringify([source.sourceId, source.sourceRevision, source.scope, start, end]));
       const evidenceId = "evd-" + hashKnowledgeBytes(fragmentId);
       const hash = hashKnowledgeBytes(quote);
-      const id = "clm-" + hashKnowledgeBytes(JSON.stringify([claim.key, claim.predicate, claim.statement, claim.qualifier, claim.validFrom, claim.validTo, source.scope]));
+      const id =
+        "clm-" +
+        hashKnowledgeBytes(
+          JSON.stringify([
+            claim.key,
+            claim.predicate,
+            claim.statement,
+            claim.qualifier,
+            claim.validFrom,
+            claim.validTo,
+            source.scope,
+          ]),
+        );
       facts.push({
         ...claim,
         id,
@@ -176,7 +231,13 @@ export async function extractWikiSource(model: KnowledgeModel, material: FrozenW
       });
     }
     for (const item of result.questions) {
-      questions.push({ ...item, id: "question-" + hashKnowledgeBytes(JSON.stringify([source.sourceId, item.key, item.question])), state: "still-open", factIds: [], sourceId: source.sourceId });
+      questions.push({
+        ...item,
+        id: "question-" + hashKnowledgeBytes(JSON.stringify([source.sourceId, item.key, item.question])),
+        state: "still-open",
+        factIds: [],
+        sourceId: source.sourceId,
+      });
     }
   }
   return { facts, questions };
@@ -213,7 +274,15 @@ export async function organizeWiki(
     const output = await model.complete(
       [
         { role: "system", content: resolverPrompt },
-        { role: "user", content: JSON.stringify({ stage: "resolver", pending, summaries: summaries.slice(0, 6), facts: facts.map(({ id, statement }) => ({ id, statement })) }) },
+        {
+          role: "user",
+          content: JSON.stringify({
+            stage: "resolver",
+            pending,
+            summaries: summaries.slice(0, 6),
+            facts: facts.map(({ id, statement }) => ({ id, statement })),
+          }),
+        },
       ],
       resolved,
       2400,
@@ -221,7 +290,12 @@ export async function organizeWiki(
     const answers = new Map(output.questions.map((answer) => [answer.id, answer]));
     if (
       answers.size !== output.questions.length ||
-      output.questions.some((answer) => !pending.some((item) => item.id === answer.id) || answer.factIds.some((id) => !factIds.has(id)) || (answer.state === "resolved" && !answer.factIds.length))
+      output.questions.some(
+        (answer) =>
+          !pending.some((item) => item.id === answer.id) ||
+          answer.factIds.some((id) => !factIds.has(id)) ||
+          (answer.state === "resolved" && !answer.factIds.length),
+      )
     ) {
       throw new WikiStageError("invalid-structure");
     }
@@ -236,14 +310,23 @@ export async function organizeWiki(
         role: "user",
         content: JSON.stringify({
           stage: "analyzer",
-          facts: facts.map(({ id, statement, validFrom, validTo, evidence }) => ({ id, statement, validFrom, validTo, support: evidence.map((edge) => ({ quote: quote(edge), relation: edge.relation })) })),
+          facts: facts.map(({ id, statement, validFrom, validTo, evidence }) => ({
+            id,
+            statement,
+            validFrom,
+            validTo,
+            support: evidence.map((edge) => ({ quote: quote(edge), relation: edge.relation })),
+          })),
         }),
       },
     ],
     reviewed,
     2400,
   );
-  if (analysis.findings.some(({ factId }) => !factIds.has(factId)) || new Set(analysis.findings.map(({ factId }) => factId)).size !== analysis.findings.length) {
+  if (
+    analysis.findings.some(({ factId }) => !factIds.has(factId)) ||
+    new Set(analysis.findings.map(({ factId }) => factId)).size !== analysis.findings.length
+  ) {
     throw new WikiStageError("invalid-structure");
   }
   const checks = new Map(analysis.findings.map(({ factId, state }) => [factId, state]));
@@ -258,6 +341,11 @@ export async function organizeWiki(
     layout,
     2400,
   );
-  if (ordered.order.some((key) => !keys.includes(key)) || new Set(ordered.order).size !== ordered.order.length) throw new WikiStageError("invalid-structure");
-  return { order: [...new Set([...ordered.order, ...keys])], facts: facts.map((fact) => ({ ...fact, check: checks.get(fact.id) ?? ("disputed" as const) })), questions };
+  if (ordered.order.some((key) => !keys.includes(key)) || new Set(ordered.order).size !== ordered.order.length)
+    throw new WikiStageError("invalid-structure");
+  return {
+    order: [...new Set([...ordered.order, ...keys])],
+    facts: facts.map((fact) => ({ ...fact, check: checks.get(fact.id) ?? ("disputed" as const) })),
+    questions,
+  };
 }

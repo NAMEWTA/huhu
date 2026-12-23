@@ -1,7 +1,13 @@
 import { mailActor, mailRequestId, mailTool, requireMailCaller } from "./tool-access.js";
 import { randomUUID } from "node:crypto";
 import { errors, HuhuError } from "@huhu/contracts";
-import { bindCapability, CredentialError, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  CredentialError,
+  defineCapabilityDescriptor,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { z } from "zod";
 import type { MailWebPrincipalLookup } from "./web-attachments.js";
 import { accountSettingsSchema, mailFolderSchema } from "./account-definition.js";
@@ -40,8 +46,10 @@ function setupError(error: unknown, fallback: string): never {
     throw new HuhuError("INVALID_INPUT", message, { details: { reason: error.code } });
   }
   if (error instanceof HuhuError) throw error;
-  if (error instanceof CredentialError && error.code === "conflict") throw new HuhuError("VERSION_CONFLICT", "邮箱配置已更新，请关闭后重新打开该账号。");
-  if (error instanceof CredentialError && error.code === "cancelled") throw new HuhuError("INVALID_INPUT", "邮箱设置已取消。", { details: { reason: "cancelled" } });
+  if (error instanceof CredentialError && error.code === "conflict")
+    throw new HuhuError("VERSION_CONFLICT", "邮箱配置已更新，请关闭后重新打开该账号。");
+  if (error instanceof CredentialError && error.code === "cancelled")
+    throw new HuhuError("INVALID_INPUT", "邮箱设置已取消。", { details: { reason: "cancelled" } });
   throw new HuhuError("INTERNAL", fallback);
 }
 
@@ -66,7 +74,10 @@ export const accountSetupDescriptors = {
     risk: "high",
     scope: "execute",
     idempotency: "handler",
-    input: z.union([z.strictObject({ settings: accountSettingsSchema, password: passwordInput, requestId: mailRequestId }), accountVersion.extend({ password: passwordInput, requestId: mailRequestId })]),
+    input: z.union([
+      z.strictObject({ settings: accountSettingsSchema, password: passwordInput, requestId: mailRequestId }),
+      accountVersion.extend({ password: passwordInput, requestId: mailRequestId }),
+    ]),
     output: setupKey.extend({ folders: setupFolders }),
   }),
   accountsSave: defineCapabilityDescriptor({
@@ -130,7 +141,14 @@ export function registerAccountSetup(
   function authorize({ caller, subject }: CapabilityContext, name: string) {
     requireMailCaller(caller, name);
     const browser = caller.startsWith("web:") && subject ? webPrincipal?.(caller, subject) : undefined;
-    if (caller.startsWith("web:") && (!browser || browser.caller !== caller || browser.subject !== subject || browser.signal.aborted || name === accountSetupDescriptors.accountsRename.name)) {
+    if (
+      caller.startsWith("web:") &&
+      (!browser ||
+        browser.caller !== caller ||
+        browser.subject !== subject ||
+        browser.signal.aborted ||
+        name === accountSetupDescriptors.accountsRename.name)
+    ) {
       throw errors.permissionDenied(name);
     }
     lifetime.throwIfAborted();
@@ -141,7 +159,8 @@ export function registerAccountSetup(
 
   function ownSetup(setupId: string, actor: string) {
     const setup = pending.get(setupId);
-    if (setup?.actor !== actor) throw new HuhuError("NOT_FOUND", "连接测试已失效，请重新测试。", { details: { reason: "discovery-required" } });
+    if (setup?.actor !== actor)
+      throw new HuhuError("NOT_FOUND", "连接测试已失效，请重新测试。", { details: { reason: "discovery-required" } });
     return setup;
   }
 
@@ -158,7 +177,8 @@ export function registerAccountSetup(
         input,
         async () => {
           signal.throwIfAborted();
-          if ([...pending.values()].filter((setup) => !setup.saved).length >= 16) throw new HuhuError("INVALID_INPUT", "邮箱设置会话已满，请取消旧的连接测试后重试。");
+          if ([...pending.values()].filter((setup) => !setup.saved).length >= 16)
+            throw new HuhuError("INVALID_INPUT", "邮箱设置会话已满，请取消旧的连接测试后重试。");
           const repair = "accountId" in input;
           const draft = repair ? owner.beginRepair(input, input.password) : owner.begin(input.settings, input.password);
           const setupId = randomUUID();
@@ -171,7 +191,10 @@ export function registerAccountSetup(
           pending.set(setupId, setup);
           const abort = () => release(setupId, setup);
           if (repair || browser) {
-            const generation = AbortSignal.any([...(repair ? [owner.signal(input.accountId)] : []), ...(browser ? [browser.signal] : [])]);
+            const generation = AbortSignal.any([
+              ...(repair ? [owner.signal(input.accountId)] : []),
+              ...(browser ? [browser.signal] : []),
+            ]);
             generation.addEventListener("abort", abort, { once: true });
             setup.detachAccount = () => generation.removeEventListener("abort", abort);
             if (generation.aborted) abort();
@@ -235,11 +258,14 @@ export function registerAccountSetup(
             : (async () => {
                 const { email } = setup.draft.snapshot().settings;
                 const address = email.trim().toLowerCase();
-                if (savingAddresses.has(address)) throw new HuhuError("INVALID_INPUT", "此邮箱正在保存，请稍后查看邮箱列表。");
+                if (savingAddresses.has(address))
+                  throw new HuhuError("INVALID_INPUT", "此邮箱正在保存，请稍后查看邮箱列表。");
                 savingAddresses.add(address);
                 try {
                   return await serializeAddress(address, async () => {
-                    if ((await owner.list()).some(({ definition }) => definition.settings.email.toLowerCase() === address)) {
+                    if (
+                      (await owner.list()).some(({ definition }) => definition.settings.email.toLowerCase() === address)
+                    ) {
                       throw new HuhuError("NAME_CONFLICT", "该邮箱已存在于此 Vault。");
                     }
                     cancelled.throwIfAborted();
@@ -252,7 +278,12 @@ export function registerAccountSetup(
           const receipt = result.then(
             ({ accountId }) => {
               setup.saved = true;
-              if (!lifetime.aborted) api.events.publish("entity.changed", { kind: "mail-account", id: accountId, op: setup.repair ? "updated" : "created" });
+              if (!lifetime.aborted)
+                api.events.publish("entity.changed", {
+                  kind: "mail-account",
+                  id: accountId,
+                  op: setup.repair ? "updated" : "created",
+                });
               return { accountId };
             },
             (error: unknown) => {

@@ -10,7 +10,16 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, fileMore, fileRowAction, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
+import {
+  browserBinary,
+  desktopCall,
+  fileMore,
+  fileRowAction,
+  localWebLink,
+  sshSetting,
+  sshSidebar,
+  sshTool,
+} from "./workbench.js";
 import type { CapabilityCatalogEntry } from "../../../packages/contracts/src/capability.js";
 
 test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效", async () => {
@@ -26,7 +35,9 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       originalPreferences = await page.evaluate(async () => {
         const { vaultId } = await window.huhuHost.engine();
-        return ["huhu.ssh.device-preferences.v1", `huhu.ssh.startup.v1.${vaultId}`].map((key): [string, string | null] => [key, localStorage.getItem(key)]);
+        return ["huhu.ssh.device-preferences.v1", `huhu.ssh.startup.v1.${vaultId}`].map(
+          (key): [string, string | null] => [key, localStorage.getItem(key)],
+        );
       });
       const configure = (name: string, port: number) =>
         call<{ hostId: string }>("ssh.hosts.configure", {
@@ -41,13 +52,24 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
         });
       const direct = await configure("启动直连夹具", startup.port);
       const workspace = await configure("恢复工作区夹具", restored.port);
-      const run = await call<WorkspaceRun>("ssh.workspace.runs.start", { name: "恢复首选项", layout: { kind: "one" }, panes: [{ hostId: workspace.hostId }] });
-      const view = () => call<WorkspaceRun[]>("ssh.workspace.runs.list").then((runs) => runs.find(({ id }) => id === run.id));
+      const run = await call<WorkspaceRun>("ssh.workspace.runs.start", {
+        name: "恢复首选项",
+        layout: { kind: "one" },
+        panes: [{ hostId: workspace.hostId }],
+      });
+      const view = () =>
+        call<WorkspaceRun[]>("ssh.workspace.runs.list").then((runs) => runs.find(({ id }) => id === run.id));
       const current = () => call<ConnectionStatus[]>("ssh.connections.status");
       await expect.poll(async () => (await view())?.panes[0]?.phase).toBe("trust");
       const prompt = (await view())?.panes[0]?.prompt;
       if (!prompt) throw new Error("Expected restored workspace fingerprint");
-      await call("ssh.hostKey.decide", { attemptId: prompt.attemptId, promptId: prompt.promptId, hop: prompt.hop, accept: true, remember: true });
+      await call("ssh.hostKey.decide", {
+        attemptId: prompt.attemptId,
+        promptId: prompt.promptId,
+        hop: prompt.hop,
+        accept: true,
+        remember: true,
+      });
       await expect.poll(async () => (await view())?.panes[0]?.phase).toBe("ready");
       const shell = (await view())?.panes[0]?.sessionId;
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -76,9 +98,18 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
 
       const token = await page.evaluate(async () => (await window.huhuHost.engine()).host.token);
-      expect(await page.evaluate((vault) => window.huhuHost.vault.open(vault), fixture.vault)).toMatchObject({ ok: true });
-      await expect.poll(async () => await page.evaluate(async () => (await window.huhuHost.engine()).host.token).catch(() => token), { timeout: 25_000 }).not.toBe(token);
-      await expect.poll(async () => (await current()).find(({ hostId }) => hostId === direct.hostId)?.state).toBe("waiting");
+      expect(await page.evaluate((vault) => window.huhuHost.vault.open(vault), fixture.vault)).toMatchObject({
+        ok: true,
+      });
+      await expect
+        .poll(
+          async () => await page.evaluate(async () => (await window.huhuHost.engine()).host.token).catch(() => token),
+          { timeout: 25_000 },
+        )
+        .not.toBe(token);
+      await expect
+        .poll(async () => (await current()).find(({ hostId }) => hostId === direct.hostId)?.state)
+        .toBe("waiting");
       await expect.poll(async () => (await view())?.panes[0]?.phase).toBe("ready");
       expect((await view())?.generation).toBe(2);
       expect((await view())?.panes[0]?.sessionId).not.toBe(shell);
@@ -140,11 +171,17 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
       await directory.getByRole("button", { name: "打开主机详情 自动重连夹具", exact: true }).click();
       await expect(module.getByRole("heading", { name: "自动重连夹具", exact: true })).toBeVisible();
       await call("ssh.connect", { hostId, background: true });
-      const current = async () => (await call<ConnectionStatus[]>("ssh.connections.status")).find((item) => item.hostId === hostId);
+      const current = async () =>
+        (await call<ConnectionStatus[]>("ssh.connections.status")).find((item) => item.hostId === hostId);
       await expect.poll(async () => (await current())?.state).toBe("waiting");
       const waiting = await current();
       if (waiting?.state !== "waiting") throw new Error("回环指纹不可用");
-      await call("ssh.hostKey.decide", { attemptId: waiting.attemptId, hop: 0, promptId: waiting.prompt.promptId, accept: true });
+      await call("ssh.hostKey.decide", {
+        attemptId: waiting.attemptId,
+        hop: 0,
+        promptId: waiting.prompt.promptId,
+        accept: true,
+      });
       await expect.poll(async () => (await current())?.state).toBe("connected");
       await module.getByRole("tab", { name: "自动重连夹具", exact: true }).click();
       const connection = module.getByRole("tabpanel", { name: "自动重连夹具", exact: true });
@@ -195,7 +232,10 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
         vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
-      await desktopCall(page, "ssh.shortcuts.save", { expectedRevision: null, shortcuts: [{ id: "completion-fixture", name: "回显建议", text: "completion-fixture" }] });
+      await desktopCall(page, "ssh.shortcuts.save", {
+        expectedRevision: null,
+        shortcuts: [{ id: "completion-fixture", name: "回显建议", text: "completion-fixture" }],
+      });
       const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
       await ssh.click();
       await sshSetting(page, "设备与连接");
@@ -223,7 +263,11 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await search.fill("允许在工作区移动工具栏");
       await settings.getByLabel("允许在工作区移动工具栏").uncheck();
       await settings.getByRole("button", { name: "保存设置", exact: true }).click();
-      await desktopCall(page, "ssh.workspace.runs.start", { name: "终端显示验证", layout: { kind: "one" }, panes: [{ hostId }] });
+      await desktopCall(page, "ssh.workspace.runs.start", {
+        name: "终端显示验证",
+        layout: { kind: "one" },
+        panes: [{ hostId }],
+      });
       await ssh.click();
       await sshTool(page, "工作区模板");
       await page.getByRole("button", { name: /终端显示验证.*代次 1/ }).click();
@@ -244,7 +288,10 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await expect(tools.getByRole("button", { name: "分栏监控", exact: true })).toBeEnabled();
       await expect(run.getByRole("button", { name: "命令补全", exact: true })).toBeEnabled();
       await terminal.locator(".xterm-helper-textarea").press("Control+Space");
-      await page.getByRole("dialog", { name: "终端命令补全", exact: true }).getByRole("button", { name: "选择 回显建议", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "终端命令补全", exact: true })
+        .getByRole("button", { name: "选择 回显建议", exact: true })
+        .click();
       await expect.poll(() => input).toBe("completion-fixture");
       await page.getByTestId("ssh-workspace-library").getByRole("button", { name: "主机", exact: true }).click();
       await sshSetting(page, "设备与连接");
@@ -320,7 +367,11 @@ test("A12 SSH recording settings apply to the workspace and can be restored", as
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "录制设置工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "录制设置工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await ssh.click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /录制设置工作区.*代次 1/ }).click();
@@ -417,7 +468,9 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await settings.getByLabel("协议保活间隔（秒）").fill("0");
     await settings.getByRole("button", { name: "保存库内设置" }).click();
     await expect(settings.getByText("已保存到当前库。")).toBeVisible();
-    expect(await desktopCall(page, "ssh.settings.get")).toMatchObject({ values: { connection: { connectTimeoutSec: 4, keepaliveIntervalSec: 0 }, transfer: { parallel: 3 } } });
+    expect(await desktopCall(page, "ssh.settings.get")).toMatchObject({
+      values: { connection: { connectTimeoutSec: 4, keepaliveIntervalSec: 0 }, transfer: { parallel: 3 } },
+    });
     await search.clear();
     await settings.getByRole("button", { name: "终端" }).click();
     const font = settings.getByLabel("终端字号");
@@ -450,7 +503,11 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await expect(scrollback).toHaveValue("10000");
     await expect(separator).toHaveValue(" _");
     await expect(links).not.toBeChecked();
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "设备布局验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "设备布局验收",
+      layout: { kind: "tabs" },
+      panes: [{ hostId }],
+    });
     await ssh.click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /设备布局验收.*代次 1/ }).click();
@@ -466,7 +523,9 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     const scale = run.getByTestId("ssh-terminal-preferences").locator("[data-font]");
     expect(await scale.evaluate((el) => Number.parseFloat(getComputedStyle(el).zoom))).toBeCloseTo(18 / 13);
     await expect(scale).toHaveAttribute("data-font", "system");
-    expect(await terminal.evaluate((el) => getComputedStyle(el).getPropertyValue("--terminal-font"))).toContain("Consolas");
+    expect(await terminal.evaluate((el) => getComputedStyle(el).getPropertyValue("--terminal-font"))).toContain(
+      "Consolas",
+    );
     await terminal.locator(".xterm-helper-textarea").focus();
     const activeCursor = terminal.locator(".xterm-cursor");
     await expect(activeCursor).toHaveClass(/xterm-cursor-underline/);
@@ -525,7 +584,9 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     await fileMore(run.getByTestId("files-panel"), "打开独立双栏");
     const fileWorkspace = page.getByTestId("ssh-file-workspace");
     const independent = fileWorkspace.getByTestId("ssh-independent-files");
-    await expect(independent.locator(".ssh-file-columns > section").first().getByRole("table", { name: "远端目录项目" })).toBeVisible();
+    await expect(
+      independent.locator(".ssh-file-columns > section").first().getByRole("table", { name: "远端目录项目" }),
+    ).toBeVisible();
     await independent.getByRole("button", { name: "交换左右位置" }).click();
     const remoteFiles = independent.locator(".ssh-file-columns > section").last();
     const independentWidth = remoteFiles.getByRole("separator", { name: "调整“名称”列宽" });
@@ -561,16 +622,20 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
   const statuses = "ssh.connections.status";
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const { hostId, revision: hostRevision } = await desktopCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", {
-      name: "外部只读目录回环",
-      host: "127.0.0.1",
-      port: server.port,
-      user: "fixture-user",
-      authKind: "password",
-      expectedRevision: null,
-      vaultPassphrase: "ssh-fixture-wrap",
-      credentials: [{ purpose: "password", action: "replace", value: password }],
-    });
+    const { hostId, revision: hostRevision } = await desktopCall<{ hostId: string; revision: string }>(
+      page,
+      "ssh.hosts.configure",
+      {
+        name: "外部只读目录回环",
+        host: "127.0.0.1",
+        port: server.port,
+        user: "fixture-user",
+        authKind: "password",
+        expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
+        credentials: [{ purpose: "password", action: "replace", value: password }],
+      },
+    );
     const host = await desktopCall(page, resource, { hostId });
     const openSharedTools = async () => {
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -583,10 +648,21 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     const revision = shared.getByTestId("ssh-tool-policy-revision");
     const initial = await desktopCall<{ toolAccess: { revision: number } }>(page, "gateway.get");
     await expect(revision).toHaveText(String(initial.toolAccess.revision));
-    await expect(desktopCall(page, "gateway.policy.preview", { changes: [{ capability: "ssh.fileSessions.localList", exposed: true }] })).rejects.toThrow("INVALID_INPUT");
+    await expect(
+      desktopCall(page, "gateway.policy.preview", {
+        changes: [{ capability: "ssh.fileSessions.localList", exposed: true }],
+      }),
+    ).rejects.toThrow("INVALID_INPUT");
 
-    const { id, token } = await desktopCall<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "temporary MCP loopback fixture" });
-    const url = await page.evaluate(async () => (await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string }> } }).huhuHost.engine()).baseUrl + "/mcp");
+    const { id, token } = await desktopCall<{ id: string; token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "temporary MCP loopback fixture",
+    });
+    const url = await page.evaluate(
+      async () =>
+        (await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string }> } }).huhuHost.engine())
+          .baseUrl + "/mcp",
+    );
     expect(new URL(url).hostname).toBe("127.0.0.1");
     let session: string | undefined;
     const rpc = (method: string, params = {}) => mcpRequest(url, token, mcpRpc(method, params), session);
@@ -601,7 +677,10 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await expect(grants.getByRole("status")).toContainText("已保存 SSH 主机授权");
     const mcp = gateway.getByRole("switch", { name: "启用 MCP 服务" });
     await mcp.click();
-    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "启动 MCP 服务？" })
+      .getByRole("button", { name: "启动服务", exact: true })
+      .click();
     await expect(mcp).toBeChecked();
     await gateway.getByTestId("gateway-mcp-config").click();
     await expect(page.getByTestId("gateway-mcp-dialog").getByLabel("本机端口")).toHaveValue(new URL(url).port);
@@ -611,8 +690,14 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
       { capability: resource, exposed: true },
       { capability: statuses, exposed: true },
     ];
-    const preview = await desktopCall<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { changes });
-    const saved = await desktopCall<{ revision: number }>(page, "gateway.policy.update", { changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    const preview = await desktopCall<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      changes,
+    });
+    const saved = await desktopCall<{ revision: number }>(page, "gateway.policy.update", {
+      changes,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
     expect(saved.revision).toBeGreaterThan(initial.toolAccess.revision);
     await openSharedTools();
     await expect(revision).toHaveText(String(saved.revision));
@@ -621,7 +706,9 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await shared.getByRole("button", { name: "复制 HTTP 示例" }).click();
     await expect(shared.getByText("已复制配置示例。")).toBeVisible();
     const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
-    expect(JSON.parse(copied)).toEqual({ mcpServers: { huhu: { url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } } });
+    expect(JSON.parse(copied)).toEqual({
+      mcpServers: { huhu: { url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } },
+    });
     expect(copied.includes(token)).toBe(false);
 
     session = await openMcpSession(url, token);
@@ -629,45 +716,102 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     expect(listed.status).toBe(200);
     const tool = "ssh_resources_host_get";
     const statusTool = "ssh_connections_status";
-    expect(await listed.json()).toMatchObject({ result: { tools: expect.arrayContaining(["notes_list", tool, statusTool].map((name) => expect.objectContaining({ name }))) } });
-    expect(await (await rpc("tools/call", { name: tool, arguments: { hostId } })).json()).toMatchObject({ result: { structuredContent: { data: host } } });
-    expect(await (await rpc("tools/call", { name: statusTool, arguments: {} })).json()).toMatchObject({ result: { structuredContent: { data: [] } } });
+    expect(await listed.json()).toMatchObject({
+      result: {
+        tools: expect.arrayContaining(
+          ["notes_list", tool, statusTool].map((name) => expect.objectContaining({ name })),
+        ),
+      },
+    });
+    expect(await (await rpc("tools/call", { name: tool, arguments: { hostId } })).json()).toMatchObject({
+      result: { structuredContent: { data: host } },
+    });
+    expect(await (await rpc("tools/call", { name: statusTool, arguments: {} })).json()).toMatchObject({
+      result: { structuredContent: { data: [] } },
+    });
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-    const { stdout } = await promisify(execFile)(process.execPath, [cli, "capabilities", "list", "--vault", vault, "--json"]);
-    expect(JSON.parse(stdout)).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: "notes.list" }), expect.objectContaining({ name: resource })]) });
-    const cliRead = await promisify(execFile)(process.execPath, [cli, "call", resource, "--vault", vault, "--input-json", JSON.stringify({ hostId }), "--json"]);
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      cli,
+      "capabilities",
+      "list",
+      "--vault",
+      vault,
+      "--json",
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      data: expect.arrayContaining([
+        expect.objectContaining({ name: "notes.list" }),
+        expect.objectContaining({ name: resource }),
+      ]),
+    });
+    const cliRead = await promisify(execFile)(process.execPath, [
+      cli,
+      "call",
+      resource,
+      "--vault",
+      vault,
+      "--input-json",
+      JSON.stringify({ hostId }),
+      "--json",
+    ]);
     expect(JSON.parse(cliRead.stdout)).toEqual({ ok: true, data: host });
     expect(cliRead.stdout).not.toContain(password);
     const resolveSdk = createRequire(cli).resolve;
     const { Client } = await import(pathToFileURL(resolveSdk("@modelcontextprotocol/sdk/client/index.js")).href);
-    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolveSdk("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+    const { StreamableHTTPClientTransport } = await import(
+      pathToFileURL(resolveSdk("@modelcontextprotocol/sdk/client/streamableHttp.js")).href
+    );
     const client = new Client({ name: "ssh-settings-fixture", version: "1" });
     try {
-      await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
-      expect(await client.listTools()).toMatchObject({ tools: expect.arrayContaining([expect.objectContaining({ name: tool })]) });
-      expect(await client.callTool({ name: tool, arguments: { hostId } })).toMatchObject({ structuredContent: { data: host } });
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(url), {
+          requestInit: { headers: { authorization: `Bearer ${token}` } },
+        }),
+      );
+      expect(await client.listTools()).toMatchObject({
+        tools: expect.arrayContaining([expect.objectContaining({ name: tool })]),
+      });
+      expect(await client.callTool({ name: tool, arguments: { hostId } })).toMatchObject({
+        structuredContent: { data: host },
+      });
     } finally {
       await client.close();
     }
 
     expect(server.conns).toHaveLength(0);
     await desktopCall(page, "gateway.update", { capability: statuses, exposed: false });
-    expect(await (await rpc("tools/call", { name: statusTool, arguments: {} })).json()).toMatchObject({ result: { isError: true } });
+    expect(await (await rpc("tools/call", { name: statusTool, arguments: {} })).json()).toMatchObject({
+      result: { isError: true },
+    });
     await desktopCall(page, "gateway.update", { capability: resource, exposed: false });
-    expect(await (await rpc("tools/call", { name: tool, arguments: { hostId } })).json()).toMatchObject({ result: { isError: true } });
+    expect(await (await rpc("tools/call", { name: tool, arguments: { hostId } })).json()).toMatchObject({
+      result: { isError: true },
+    });
     const denied = await rpc("tools/call", { name: "ssh_hosts_list", arguments: {} });
     expect(await denied.json()).toMatchObject({ result: { isError: true } });
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     if (!(await shared.isVisible())) await openSharedTools();
     await shared.getByRole("tab", { name: "网关活动", exact: true }).click();
-    await expect(shared.getByRole("region", { name: "SSH 网关最近活动" }).getByText("ssh.hosts.list", { exact: true })).toBeVisible();
+    await expect(
+      shared.getByRole("region", { name: "SSH 网关最近活动" }).getByText("ssh.hosts.list", { exact: true }),
+    ).toBeVisible();
     await desktopCall(page, "access.keys.revoke", { id });
     await desktopCall(page, "ssh.hosts.remove", { hostId, expectedRevision: hostRevision });
     await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false });
     const catalog = await desktopCall<CapabilityCatalogEntry[]>(page, "capabilities.list", { includeInactive: true });
-    expect(catalog.find(({ name }) => name === "ssh.hosts.list")).toMatchObject({ availability: "plugin-disabled", exposable: true, exposed: false });
-    expect(catalog.find(({ name }) => name === resource)).toMatchObject({ availability: "plugin-disabled", exposable: true, exposed: false, scope: "read" });
+    expect(catalog.find(({ name }) => name === "ssh.hosts.list")).toMatchObject({
+      availability: "plugin-disabled",
+      exposable: true,
+      exposed: false,
+    });
+    expect(catalog.find(({ name }) => name === resource)).toMatchObject({
+      availability: "plugin-disabled",
+      exposable: true,
+      exposed: false,
+      scope: "read",
+    });
     await expect(page.getByRole("button", { name: "远程连接", exact: true })).toHaveCount(0);
   } finally {
     await fixture.close();
@@ -681,7 +825,13 @@ test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化
   let browser: Browser | undefined;
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const host = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { name: "共享授权回环", host: "127.0.0.1", user: "fixture", authKind: "agent", expectedRevision: null });
+    const host = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "共享授权回环",
+      host: "127.0.0.1",
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     const link = await localWebLink(page);
     browser = await chromium.launch({ executablePath: browserBinary, headless: true });
     const web = await browser.newPage();
@@ -701,7 +851,9 @@ test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化
     await checkbox(page).check();
     await save(page);
     await expect(checkbox(web)).toBeChecked();
-    expect(await desktopCall(page, "gateway.get")).toMatchObject({ toolAccess: { resources: { "ssh.hosts": [host.hostId] } } });
+    expect(await desktopCall(page, "gateway.get")).toMatchObject({
+      toolAccess: { resources: { "ssh.hosts": [host.hostId] } },
+    });
     await expect(checkbox(web)).toBeDisabled();
     await expect(form(web).getByRole("button", { name: "保存主机授权" })).toBeDisabled();
     await expect(web.getByText(/请在桌面工作台更改授权/).first()).toBeVisible();
@@ -720,9 +872,13 @@ test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化
     expect(await web.evaluate(() => "huhuHost" in window)).toBe(false);
     const desktopTools = await shared(page);
     const webTools = await shared(web);
-    const tool = (section: typeof webTools) => section.getByRole("listitem").filter({ hasText: "ssh.resources.host.get" });
+    const tool = (section: typeof webTools) =>
+      section.getByRole("listitem").filter({ hasText: "ssh.resources.host.get" });
     await expect(tool(webTools)).toContainText("工具未开放");
-    const changed = await desktopCall<{ revision: number }>(page, "gateway.update", { capability: "ssh.resources.host.get", exposed: true });
+    const changed = await desktopCall<{ revision: number }>(page, "gateway.update", {
+      capability: "ssh.resources.host.get",
+      exposed: true,
+    });
     for (const section of [desktopTools, webTools]) {
       await expect(section.getByTestId("ssh-tool-policy-revision")).toHaveText(String(changed.revision));
       await expect(tool(section)).toContainText("已开放，MCP 已关闭");

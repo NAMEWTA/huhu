@@ -20,7 +20,16 @@ import {
   type PlanRef,
   type PluginReasonCode,
 } from "@huhu/contracts";
-import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager, type VaultServices } from "@huhu/kernel";
+import {
+  CapabilityRegistry,
+  createHuhuContext,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  IdempotencyStore,
+  PluginManager,
+  type VaultServices,
+} from "@huhu/kernel";
 import { AUTOMATION_DATABASE_PATH, Vault } from "@huhu/vault";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import extensionManifest from "../../../tests/fixtures/automation-action/extension/huhu-plugin.json";
@@ -38,7 +47,8 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     accessSync(file: import("node:fs").PathLike, mode?: number) {
-      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK) throw Object.assign(new Error("read-only"), { code: "EACCES" });
+      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK)
+        throw Object.assign(new Error("read-only"), { code: "EACCES" });
       return fs.accessSync(file, mode);
     },
   };
@@ -47,7 +57,15 @@ vi.mock("node:fs", async (original) => {
 const instant = "2026-12-06T01:00:00.000Z";
 const first = { kind: "fixture-object", id: "first" };
 const second = { ...first, id: "second" };
-const manifest = (id: string) => PluginManifestSchema.parse({ id, title: id, description: "", origin: "builtin", version: "1.0.0", defaultEnabled: true });
+const manifest = (id: string) =>
+  PluginManifestSchema.parse({
+    id,
+    title: id,
+    description: "",
+    origin: "builtin",
+    version: "1.0.0",
+    defaultEnabled: true,
+  });
 const extensionAction = PluginManifestSchema.parse(extensionManifest).contributes.automationActions![0]!.definition;
 const action: ActionDefinition = {
   ...extensionAction,
@@ -55,7 +73,14 @@ const action: ActionDefinition = {
   externalUse: "write",
   fields: [
     { path: "trigger.every", kind: "number", label: "Every", required: true, nullable: false, min: 1, max: 60 },
-    { path: "params.reference", kind: "object", label: "Reference", required: false, nullable: false, selectorId: extensionAction.targetSelectorId },
+    {
+      path: "params.reference",
+      kind: "object",
+      label: "Reference",
+      required: false,
+      nullable: false,
+      selectorId: extensionAction.targetSelectorId,
+    },
     { path: "params.safeText", kind: "text", label: "Text", required: false, nullable: false },
     { path: "params.privateText", kind: "text", label: "Private", required: false, nullable: false, sensitive: true },
   ],
@@ -65,12 +90,19 @@ const baseline: BuiltinPlanDefinition = {
   actionId: action.actionId,
   version: "1",
   instanceScope: "object",
-  defaults: { trigger: { kind: "interval", every: 15, unit: "minutes" }, params: { safeText: "first default", privateText: "private-body" } },
+  defaults: {
+    trigger: { kind: "interval", every: 15, unit: "minutes" },
+    params: { safeText: "first default", privateText: "private-body" },
+  },
   fixed: {},
   overridable: ["trigger.every", "params.safeText"],
   operations: ["update", "pause", "resume", "restoreDefaults", "runNow"],
 };
-const request = (plan: PlanRef, intentId = randomUUID()) => ({ planId: plan.planId, expectedRevision: plan.revision, intentId });
+const request = (plan: PlanRef, intentId = randomUUID()) => ({
+  planId: plan.planId,
+  expectedRevision: plan.revision,
+  intentId,
+});
 const draft = {
   actionId: action.actionId,
   target: first,
@@ -91,7 +123,8 @@ function temporaryVault() {
 
 async function setup(root: string, readOnly = false, options: PlanServiceOptions = {}) {
   const vault = await Vault.open(root, readOnly ? { readOnly } : { create: true });
-  if (vault.stateDir !== path.join(root, ".huhu")) cleanups.push(() => rmSync(path.dirname(vault.stateDir), { recursive: true, force: true }));
+  if (vault.stateDir !== path.join(root, ".huhu"))
+    cleanups.push(() => rmSync(path.dirname(vault.stateDir), { recursive: true, force: true }));
   const capabilities = new CapabilityRegistry();
   capabilities.declareDescriptors("automations", Object.values(planManagementDescriptors));
   const events = new EventBus(() => vault.id);
@@ -118,20 +151,30 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
   const pluginChanges = { fixture: [] as string[], other: [] as string[] };
   const callbacks = {
     preflight: vi.fn(async () => ({ kind: "ready", safeSummary: "verified" }) as const),
-    execute: vi.fn(async () => ({ state: "accepted", operationRef: "unused", domainRef: null, safeSummary: "unused" }) as const),
-    verifyObject: vi.fn<VerifyPlanObject>((_, object) => (object.id === first.id || object.id === second.id ? "allowed" : "not-owned")),
+    execute: vi.fn(
+      async () => ({ state: "accepted", operationRef: "unused", domainRef: null, safeSummary: "unused" }) as const,
+    ),
+    verifyObject: vi.fn<VerifyPlanObject>((_, object) =>
+      object.id === first.id || object.id === second.id ? "allowed" : "not-owned",
+    ),
   };
   manager.register({
     manifest: manifest("automations"),
     apply(context, api) {
-      plans = applyPlanManagement(context, api, { now: () => new Date(now), timeZone: () => "UTC", sourceReason: () => sourceReason, ...options });
+      plans = applyPlanManagement(context, api, {
+        now: () => new Date(now),
+        timeZone: () => "UTC",
+        sourceReason: () => sourceReason,
+        ...options,
+      });
     },
   });
   manager.register({
     manifest: manifest("fixture"),
     apply(_, api) {
       api.events.subscribe((event) => {
-        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId) pluginChanges.fixture.push(event.payload.planId);
+        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId)
+          pluginChanges.fixture.push(event.payload.planId);
       });
       api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (registration) => {
         registration.registerAction(definition, callbacks);
@@ -144,7 +187,8 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
     manifest: manifest("other"),
     apply(_, api) {
       api.events.subscribe((event) => {
-        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId) pluginChanges.other.push(event.payload.planId);
+        if (event.type === "entity.changed" && "planId" in event.payload && event.payload.planId)
+          pluginChanges.other.push(event.payload.planId);
       });
       api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (registration) => {
         other = registration;
@@ -168,7 +212,12 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
   });
 
   const invoke = (operation: string, input: unknown, caller: Caller = "desktop", subject: string = caller) =>
-    dispatcher.call(caller, { capability: `automations.plans.${operation}`, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, subject);
+    dispatcher.call(
+      caller,
+      { capability: `automations.plans.${operation}`, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+      undefined,
+      subject,
+    );
   const call = async (...args: Parameters<typeof invoke>) => {
     const result = await invoke(...args);
     if (!result.ok) throw Object.assign(new Error(result.error.message), result.error);
@@ -204,7 +253,8 @@ async function setup(root: string, readOnly = false, options: PlanServiceOptions
     },
     mutate: async (...args: Parameters<typeof call>) => PlanMutationResultSchema.parse(await call(...args)),
     read: async (planId: string) => PlanDetailSchema.parse(await call("read", { planId })),
-    list: async (filter: Record<string, unknown> = {}) => PlanListPageSchema.parse(await call("list", { limit: 20, ...filter })),
+    list: async (filter: Record<string, unknown> = {}) =>
+      PlanListPageSchema.parse(await call("list", { limit: 20, ...filter })),
   };
 }
 
@@ -216,12 +266,36 @@ function completed(result: ReturnType<typeof PlanMutationResultSchema.parse>) {
 function addOccurrence(plans: PlanService, ref: PlanRef, phase: Occurrence["phase"], state: Occurrence["state"]) {
   return plans.database.write((db) => {
     const record = getPlan(db, ref.planId)!;
-    const claimed = insertOccurrence(db, record.plan, baseline.defaults, null, record.plan.createdBy, { trigger: "scheduled", slotKey: randomUUID(), scheduledFor: instant }, "UTC", Date.parse(instant))!;
+    const claimed = insertOccurrence(
+      db,
+      record.plan,
+      baseline.defaults,
+      null,
+      record.plan.createdBy,
+      { trigger: "scheduled", slotKey: randomUUID(), scheduledFor: instant },
+      "UTC",
+      Date.parse(instant),
+    )!;
     const occurrence: Occurrence = { ...claimed, actualAt: instant, phase, state };
     updateOccurrence(db, claimed, occurrence);
     const effect: Effect | undefined =
-      state === "completed" ? { effectId: randomUUID(), occurrenceId: occurrence.occurrenceId, operationRef: "fixture-domain", state: "completed", domainRef: first, safeSummary: "fixture delivered" } : undefined;
-    if (effect) db.prepare("INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload) VALUES (?, ?, ?, ?)").run(effect.effectId, occurrence.occurrenceId, effect.operationRef, JSON.stringify(effect));
+      state === "completed"
+        ? {
+            effectId: randomUUID(),
+            occurrenceId: occurrence.occurrenceId,
+            operationRef: "fixture-domain",
+            state: "completed",
+            domainRef: first,
+            safeSummary: "fixture delivered",
+          }
+        : undefined;
+    if (effect)
+      db.prepare("INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload) VALUES (?, ?, ?, ?)").run(
+        effect.effectId,
+        occurrence.occurrenceId,
+        effect.operationRef,
+        JSON.stringify(effect),
+      );
     return { occurrence, effects: effect ? [effect] : [] };
   });
 }
@@ -229,8 +303,14 @@ function addOccurrence(plans: PlanService, ref: PlanRef, phase: Occurrence["phas
 async function setupScopedPlans() {
   const env = await setup(temporaryVault());
   const id = baseline.definitionId;
-  const [one, repeat, two] = await Promise.all([env.host.ensureBuiltin(id, first), env.host.ensureBuiltin(id, first), env.host.ensureBuiltin(id, second)]);
-  const override = completed(await env.mutate("update", { ...request(one), patch: { "trigger.every": 40, "params.safeText": "overridden" } }));
+  const [one, repeat, two] = await Promise.all([
+    env.host.ensureBuiltin(id, first),
+    env.host.ensureBuiltin(id, first),
+    env.host.ensureBuiltin(id, second),
+  ]);
+  const override = completed(
+    await env.mutate("update", { ...request(one), patch: { "trigger.every": 40, "params.safeText": "overridden" } }),
+  );
   const paused = completed(await env.mutate("pause", request(override)));
   const user = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
   return { env, id, one, repeat, two, paused, user };
@@ -253,7 +333,11 @@ describe("scoped builtin plans", () => {
     const previousHost = env.host;
     await env.manager.disable("fixture");
     const offline = await env.read(one.planId);
-    expect(offline).toMatchObject({ revision: paused.revision, availability: { state: "blocked", reason: "plugin-disabled", sourceReason: "dependency-disabled" }, intent: "paused" });
+    expect(offline).toMatchObject({
+      revision: paused.revision,
+      availability: { state: "blocked", reason: "plugin-disabled", sourceReason: "dependency-disabled" },
+      intent: "paused",
+    });
     expect(JSON.stringify(offline)).not.toContain("private-body");
     expect((await env.list({ state: "blocked" })).plans).toHaveLength(3);
     expect(() => previousHost.retireBuiltin(id, first)).toThrow();
@@ -262,7 +346,11 @@ describe("scoped builtin plans", () => {
   test("upgrades preserve overrides, pause, history and object isolation through retirement", async () => {
     const { env, id, one, paused, user } = fixture;
     const historical = addOccurrence(env.plans, paused, "acknowledged", "completed");
-    const limited: ActionDefinition = { ...action, version: "2", fields: action.fields.map((field) => ({ ...field, ...(field.path === "trigger.every" && { max: 30 }) })) };
+    const limited: ActionDefinition = {
+      ...action,
+      version: "2",
+      fields: action.fields.map((field) => ({ ...field, ...(field.path === "trigger.every" && { max: 30 }) })),
+    };
     const next: BuiltinPlanDefinition = {
       ...baseline,
       version: "2",
@@ -275,21 +363,37 @@ describe("scoped builtin plans", () => {
     expect(upgraded.planId).toBe(one.planId);
     expect(upgraded.revision).not.toBe(paused.revision);
     const invalid = await env.read(one.planId);
-    expect(invalid).toMatchObject({ state: "blocked", availability: { reason: "needs-adjustment" }, intent: "paused", nextAt: null });
+    expect(invalid).toMatchObject({
+      state: "blocked",
+      availability: { reason: "needs-adjustment" },
+      intent: "paused",
+      nextAt: null,
+    });
     expect(invalid.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 40, source: "override" });
-    expect(invalid.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "overridden" });
+    expect(invalid.policy.fixedFields).toContainEqual({
+      path: "params.safeText",
+      reason: "Fixed in version 2",
+      safeValue: "overridden",
+    });
     const restored = completed(await env.mutate("restoreDefaults", request(upgraded)));
     const restoredView = await env.read(one.planId);
     expect(restoredView).toMatchObject({ state: "paused", intent: "paused", revision: restored.revision });
     expect(restoredView.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 25, source: "default" });
-    expect(restoredView.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "new fixed" });
+    expect(restoredView.policy.fixedFields).toContainEqual({
+      path: "params.safeText",
+      reason: "Fixed in version 2",
+      safeValue: "new fixed",
+    });
 
     const updatedTwo = await env.host.ensureBuiltin(id, second);
     const retired = env.host.retireBuiltin(id, first);
     expect(env.host.retireBuiltin(id, first)).toEqual(retired);
     expect(await env.read(one.planId)).toMatchObject({ state: "retired", nextAt: null });
     expect(await env.call("readOccurrence", { occurrenceId: historical.occurrence.occurrenceId })).toEqual(historical);
-    expect(await env.read(user.planId)).toMatchObject({ state: "blocked", availability: { reason: "target-unavailable" } });
+    expect(await env.read(user.planId)).toMatchObject({
+      state: "blocked",
+      availability: { reason: "target-unavailable" },
+    });
     expect((await env.list({ state: "scheduled" })).plans.map(({ planId }) => planId)).toEqual([updatedTwo.planId]);
     expect((await env.list({ state: "retired" })).plans.map(({ planId }) => planId)).toEqual([one.planId]);
   });
@@ -304,17 +408,32 @@ test("Dispatcher validates atomic CAS, exact intent replay, target ownership and
   expect(env.callbacks.preflight).toHaveBeenCalledTimes(1);
   expect(env.callbacks.execute).not.toHaveBeenCalled();
   expect(existsSync(path.join(root, AUTOMATION_DATABASE_PATH))).toBe(false);
-  expect(await env.invoke("createUser", { ...draft, intentId, managementKind: "builtin" })).toMatchObject({ ok: false });
+  expect(await env.invoke("createUser", { ...draft, intentId, managementKind: "builtin" })).toMatchObject({
+    ok: false,
+  });
   const alpha = completed(await env.mutate("createUser", { ...draft, intentId }, "web:alpha", "key-a"));
   const repeat = completed(await env.mutate("createUser", { ...draft, intentId }, "web:beta", "key-a"));
   expect(repeat).toEqual(alpha);
   const beta = completed(await env.mutate("createUser", { ...draft, intentId }, "web:beta", "key-b"));
   expect(beta.planId).not.toEqual(alpha.planId);
-  expect(await env.mutate("createUser", { ...draft, target: second, intentId }, "web:new-session", "key-a")).toMatchObject({ error: { kind: "intent-conflict" } });
+  expect(
+    await env.mutate("createUser", { ...draft, target: second, intentId }, "web:new-session", "key-a"),
+  ).toMatchObject({ error: { kind: "intent-conflict" } });
   const saved = await env.read(alpha.planId);
   expect(JSON.stringify(saved)).not.toContain("user-sensitive");
-  expect(await env.mutate("update", { ...request(alpha), patch: { "trigger.every": 9, "source.object": second, "params.reference": { ...first, id: "foreign" } } })).toMatchObject({
-    error: { kind: "field-validation", fields: expect.arrayContaining([expect.objectContaining({ path: "source.object", reason: "fixed" }), expect.objectContaining({ path: "params.reference", reason: "not-owned" })]) },
+  expect(
+    await env.mutate("update", {
+      ...request(alpha),
+      patch: { "trigger.every": 9, "source.object": second, "params.reference": { ...first, id: "foreign" } },
+    }),
+  ).toMatchObject({
+    error: {
+      kind: "field-validation",
+      fields: expect.arrayContaining([
+        expect.objectContaining({ path: "source.object", reason: "fixed" }),
+        expect.objectContaining({ path: "params.reference", reason: "not-owned" }),
+      ]),
+    },
   });
   expect(await env.read(alpha.planId)).toEqual(saved);
 
@@ -322,8 +441,15 @@ test("Dispatcher validates atomic CAS, exact intent replay, target ownership and
   const accepted = addOccurrence(env.plans, alpha, "dispatched", "running");
   const manualIntent = randomUUID();
   const principal = JSON.stringify([waiting.occurrence.createdBy[0], "desktop", "desktop"]);
-  env.plans.database.write((db) => saveIntent(db, principal, manualIntent, "manual-request-digest", { outcome: "admitted", occurrence: waiting.occurrence }));
-  expect(await env.mutate("update", { ...request(alpha, manualIntent), patch: { "trigger.every": 8 } })).toMatchObject({ error: { kind: "intent-conflict" } });
+  env.plans.database.write((db) =>
+    saveIntent(db, principal, manualIntent, "manual-request-digest", {
+      outcome: "admitted",
+      occurrence: waiting.occurrence,
+    }),
+  );
+  expect(await env.mutate("update", { ...request(alpha, manualIntent), patch: { "trigger.every": 8 } })).toMatchObject({
+    error: { kind: "intent-conflict" },
+  });
   const a = { ...request(alpha), patch: { "trigger.every": 8 } };
   const b = { ...request(alpha), patch: { "trigger.every": 9 } };
   const [one, two] = await Promise.all([env.mutate("update", a), env.mutate("update", b)]);
@@ -333,16 +459,38 @@ test("Dispatcher validates atomic CAS, exact intent replay, target ownership and
   const changed = completed(applied);
   expect(conflict).toMatchObject({ error: { kind: "revision-conflict", currentRevision: changed.revision } });
   expect(await env.mutate("update", appliedRequest)).toEqual(applied);
-  expect(await env.mutate("update", { ...appliedRequest, patch: b.patch === appliedRequest.patch ? a.patch : b.patch })).toMatchObject({ error: { kind: "intent-conflict" } });
-  expect(await env.call("readOccurrence", { occurrenceId: waiting.occurrence.occurrenceId })).toMatchObject({ occurrence: { state: "cancelled" } });
+  expect(
+    await env.mutate("update", { ...appliedRequest, patch: b.patch === appliedRequest.patch ? a.patch : b.patch }),
+  ).toMatchObject({ error: { kind: "intent-conflict" } });
+  expect(await env.call("readOccurrence", { occurrenceId: waiting.occurrence.occurrenceId })).toMatchObject({
+    occurrence: { state: "cancelled" },
+  });
   expect(await env.call("readOccurrence", { occurrenceId: accepted.occurrence.occurrenceId })).toEqual(accepted);
-  expect(await env.invoke("delete", request(changed), "plugin:other")).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  expect(await env.plans.mutate({ caller: "plugin:other", signal: new AbortController().signal }, "delete", request(changed))).toMatchObject({ error: { kind: "not-found" } });
+  expect(await env.invoke("delete", request(changed), "plugin:other")).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
+  expect(
+    await env.plans.mutate(
+      { caller: "plugin:other", signal: new AbortController().signal },
+      "delete",
+      request(changed),
+    ),
+  ).toMatchObject({ error: { kind: "not-found" } });
   const paused = completed(await env.mutate("pause", request(changed)));
   env.time("2026-12-06T03:00:00.000Z");
-  expect(completed(await env.mutate("resume", request(paused))).nextAt).toBe(`2026-12-06T03:${String(appliedRequest.patch["trigger.every"] - (180 % appliedRequest.patch["trigger.every"])).padStart(2, "0")}:00.000Z`);
+  expect(completed(await env.mutate("resume", request(paused))).nextAt).toBe(
+    `2026-12-06T03:${String(appliedRequest.patch["trigger.every"] - (180 % appliedRequest.patch["trigger.every"])).padStart(2, "0")}:00.000Z`,
+  );
 
-  const filter = { limit: 1, sourcePlugin: "fixture", sourceObject: first, query: "FIRST", managementKind: "user", state: "scheduled" };
+  const filter = {
+    limit: 1,
+    sourcePlugin: "fixture",
+    sourceObject: first,
+    query: "FIRST",
+    managementKind: "user",
+    state: "scheduled",
+  };
   const page = await env.list(filter);
   expect(page.plans).toHaveLength(1);
   expect(page.nextCursor).toBeTruthy();
@@ -350,7 +498,9 @@ test("Dispatcher validates atomic CAS, exact intent replay, target ownership and
   expect(tail.plans).toHaveLength(1);
   expect(tail.plans[0]?.planId).not.toBe(page.plans[0]?.planId);
   expect(tail.nextCursor).toBeNull();
-  await expect(env.list({ ...filter, state: "paused", cursor: page.nextCursor })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(env.list({ ...filter, state: "paused", cursor: page.nextCursor })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
   await env.close();
   const reopened = await setup(root);
   expect(await reopened.mutate("update", appliedRequest)).toEqual(applied);
@@ -361,9 +511,15 @@ test("source confirmations require the original action, expected object and an e
   const plan = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
   const caller = { caller: "desktop" as const, signal: new AbortController().signal };
   const update = { ...request(plan), patch: { "trigger.every": 9 } };
-  await expect(env.other.updateUser(update, caller, { expectedTarget: first })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-  await expect(env.host.updateUser(update, caller, { expectedTarget: second })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-  await expect(env.host.updateUser(update, caller, { expectedTarget: first, confirmedFields: ["trigger.every"] })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(env.other.updateUser(update, caller, { expectedTarget: first })).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
+  await expect(env.host.updateUser(update, caller, { expectedTarget: second })).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
+  await expect(
+    env.host.updateUser(update, caller, { expectedTarget: first, confirmedFields: ["trigger.every"] }),
+  ).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   expect(await env.invoke("update", { ...update, confirmedFields: ["trigger.every"] })).toMatchObject({ ok: false });
   expect((await env.read(plan.planId)).revision).toBe(plan.revision);
 });
@@ -395,8 +551,12 @@ test("an aborted asynchronous object check and a foreign owner never commit a pl
   expect((await env.list()).plans).toEqual([]);
   expect(existsSync(path.join(env.vault.root, AUTOMATION_DATABASE_PATH))).toBe(false);
 
-  const foreign = await setup(temporaryVault(), false, { userOwner: () => ({ scope: "device", vaultId: "another-vault", machineId: "another-device" }) });
-  expect(await foreign.mutate("createUser", { ...draft, intentId: randomUUID() })).toMatchObject({ error: { kind: "unavailable" } });
+  const foreign = await setup(temporaryVault(), false, {
+    userOwner: () => ({ scope: "device", vaultId: "another-vault", machineId: "another-device" }),
+  });
+  expect(await foreign.mutate("createUser", { ...draft, intentId: randomUUID() })).toMatchObject({
+    error: { kind: "unavailable" },
+  });
   expect(existsSync(path.join(foreign.vault.root, AUTOMATION_DATABASE_PATH))).toBe(false);
 });
 
@@ -425,10 +585,18 @@ test("a chmod read-only Vault reads the original DELETE database and leaves main
   expect(viewer.vault.files.readOnly).toBe(true);
   expect(viewer.vault.stateDir).not.toBe(metadata);
   const scratch = readdirSync(viewer.vault.stateDir);
-  expect(await viewer.read(plan.planId)).toMatchObject({ revision: plan.revision, availability: { state: "blocked", reason: "read-only" } });
+  expect(await viewer.read(plan.planId)).toMatchObject({
+    revision: plan.revision,
+    availability: { state: "blocked", reason: "read-only" },
+  });
   expect(await viewer.call("readOccurrence", { occurrenceId: history.occurrence.occurrenceId })).toEqual(history);
-  await expect(viewer.host.ensureBuiltin(baseline.definitionId, first)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
-  expect(await viewer.mutate("createUser", { ...draft, intentId: randomUUID() })).toMatchObject({ outcome: "not-accepted", error: { kind: "read-only" } });
+  await expect(viewer.host.ensureBuiltin(baseline.definitionId, first)).rejects.toMatchObject({
+    code: "READ_ONLY_VAULT",
+  });
+  expect(await viewer.mutate("createUser", { ...draft, intentId: randomUUID() })).toMatchObject({
+    outcome: "not-accepted",
+    error: { kind: "read-only" },
+  });
   expect(viewer.callbacks.execute).not.toHaveBeenCalled();
   expect(readdirSync(viewer.vault.stateDir)).toEqual(scratch);
   expect(readdirSync(directory)).toEqual(["automations.sqlite"]);
@@ -443,7 +611,8 @@ test("readonly diagnostics return an empty list for a missing database and prese
   const root = temporaryVault();
   const writer = await setup(root);
   const plan = completed(await writer.mutate("createUser", { ...draft, intentId: randomUUID() }));
-  const searchText = (db: DatabaseSync) => db.prepare("SELECT search_text FROM plans WHERE plan_id = ?").get(plan.planId)?.["search_text"];
+  const searchText = (db: DatabaseSync) =>
+    db.prepare("SELECT search_text FROM plans WHERE plan_id = ?").get(plan.planId)?.["search_text"];
   const original = writer.plans.database.read(searchText);
   expect(original).toBeTypeOf("string");
   await writer.close();
@@ -479,7 +648,10 @@ test("readonly diagnostics return an empty list for a missing database and prese
   const mainBefore = readFileSync(file);
   const journalBefore = readFileSync(file + "-journal");
   const hot = await setup(root, true);
-  expect(await hot.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "hot-journal" } } });
+  expect(await hot.invoke("list", { limit: 10 })).toMatchObject({
+    ok: false,
+    error: { details: { reason: "hot-journal" } },
+  });
   await hot.close();
   expect(readdirSync(directory).sort()).toEqual(["automations.sqlite", "automations.sqlite-journal"]);
   expect(readFileSync(file).equals(mainBefore)).toBe(true);
@@ -505,7 +677,10 @@ test("readonly diagnostics preserve WAL format, unreadable and corrupt files", a
   const walBefore = readFileSync(file);
   const walListing = readdirSync(directory);
   const unsupported = await setup(root, true);
-  expect(await unsupported.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "wal-format" } } });
+  expect(await unsupported.invoke("list", { limit: 10 })).toMatchObject({
+    ok: false,
+    error: { details: { reason: "wal-format" } },
+  });
   await unsupported.close();
   expect(readdirSync(directory)).toEqual(walListing);
   expect(readFileSync(file).equals(walBefore)).toBe(true);
@@ -513,14 +688,22 @@ test("readonly diagnostics preserve WAL format, unreadable and corrupt files", a
   const damaged = Buffer.from("damaged database image");
   writeFileSync(file, damaged);
   const corrupt = await setup(root, true);
-  expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "corrupt" } } });
+  expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({
+    ok: false,
+    error: { details: { reason: "corrupt" } },
+  });
   expect(readFileSync(file)).toEqual(damaged);
   // Windows chmod cannot revoke reads. Deny only file data reads on this temporary database.
   if (process.platform === "win32") execFileSync("icacls.exe", [file, "/deny", "*S-1-1-0:(RD)"]);
   else chmodSync(file, 0);
   try {
-    expect(() => readFileSync(file)).toThrow(expect.objectContaining({ code: expect.stringMatching(/^(EACCES|EPERM)$/) }));
-    expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "unreadable" } } });
+    expect(() => readFileSync(file)).toThrow(
+      expect.objectContaining({ code: expect.stringMatching(/^(EACCES|EPERM)$/) }),
+    );
+    expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({
+      ok: false,
+      error: { details: { reason: "unreadable" } },
+    });
   } finally {
     if (process.platform === "win32") execFileSync("icacls.exe", [file, "/remove:d", "*S-1-1-0"]);
     else chmodSync(file, 0o600);
@@ -533,12 +716,20 @@ test("工作台目录反映已启用动作、桌面限定创建与当前来源�
   const env = await setup(temporaryVault());
   const desktopOnly = { ...action, actionId: "other.desktop", workbenchUse: "desktop" as const };
   env.other.registerAction(desktopOnly, env.callbacks);
-  const directory = async (caller: Caller) => ActionDirectorySchema.parse(await env.call("actions", {}, caller)).actions;
-  expect(await directory("desktop")).toContainEqual(expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: true }));
-  expect(await directory("web:local")).toContainEqual(expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: false }));
-  expect((await directory("web:local")).find((item) => item.actionId === action.actionId)?.userCreationAllowed).toBe(true);
+  const directory = async (caller: Caller) =>
+    ActionDirectorySchema.parse(await env.call("actions", {}, caller)).actions;
+  expect(await directory("desktop")).toContainEqual(
+    expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: true }),
+  );
+  expect(await directory("web:local")).toContainEqual(
+    expect.objectContaining({ actionId: desktopOnly.actionId, userCreationAllowed: false }),
+  );
+  expect((await directory("web:local")).find((item) => item.actionId === action.actionId)?.userCreationAllowed).toBe(
+    true,
+  );
   expect(planManagementDescriptors.actions.exposable).toBe(false);
-  for (const caller of ["cli", "mcp", "http"] as const) expect((await env.invoke("actions", {}, caller)).ok).toBe(false);
+  for (const caller of ["cli", "mcp", "http"] as const)
+    expect((await env.invoke("actions", {}, caller)).ok).toBe(false);
   await env.manager.disable("other");
   expect((await directory("desktop")).map((item) => item.actionId)).toEqual([action.actionId]);
   env.source("plugin-disabled");
@@ -552,8 +743,10 @@ test("commits notify both workbench sessions once per projection, while replay, 
     const off = env.events.subscribe((event) => {
       if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
       const payload = event.payload;
-      if (payload.kind === "automation-plan") updates.push({ payload, projection: env.call("read", { planId: payload.id }, caller) });
-      if (payload.kind === "automation-occurrence") updates.push({ payload, projection: env.call("readOccurrence", { occurrenceId: payload.id }, caller) });
+      if (payload.kind === "automation-plan")
+        updates.push({ payload, projection: env.call("read", { planId: payload.id }, caller) });
+      if (payload.kind === "automation-occurrence")
+        updates.push({ payload, projection: env.call("readOccurrence", { occurrenceId: payload.id }, caller) });
     });
     cleanups.push(off);
     return updates;
@@ -568,12 +761,20 @@ test("commits notify both workbench sessions once per projection, while replay, 
       throw new Error("rollback");
     }),
   ).toThrow();
-  env.plans.database.write((db) => db.prepare("UPDATE plans SET suspended = suspended WHERE plan_id = ?").run(saved.planId));
+  env.plans.database.write((db) =>
+    db.prepare("UPDATE plans SET suspended = suspended WHERE plan_id = ?").run(saved.planId),
+  );
   expect(env.pluginChanges).toEqual({ fixture: [saved.planId, saved.planId], other: [] });
   for (const updates of sessions) {
     expect(updates.map(({ payload }) => payload)).toEqual([
       { kind: "automation-plan", planId: saved.planId, id: saved.planId, sourcePlugin: "fixture", op: "updated" },
-      { kind: "automation-occurrence", planId: saved.planId, id: original.occurrence.occurrenceId, sourcePlugin: "fixture", op: "updated" },
+      {
+        kind: "automation-occurrence",
+        planId: saved.planId,
+        id: original.occurrence.occurrenceId,
+        sourcePlugin: "fixture",
+        op: "updated",
+      },
     ]);
     await expect(updates[0]!.projection).resolves.toMatchObject({ revision: saved.revision });
     await expect(updates[1]!.projection).resolves.toEqual(original);
@@ -587,8 +788,18 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
   expect(await summary()).toEqual({ enabled: 0, blocked: 0, next: null });
   let reachable = true;
   const other = { ...action, actionId: "other.dynamic" };
-  env.other.registerAction(other, { ...env.callbacks, availability: () => (reachable ? { state: "ready" } : { state: "blocked", reason: "connection-unavailable" }) });
-  const firstDue = completed(await env.mutate("createUser", { ...draft, actionId: other.actionId, trigger: { ...draft.trigger, every: 1 }, intentId: randomUUID() }));
+  env.other.registerAction(other, {
+    ...env.callbacks,
+    availability: () => (reachable ? { state: "ready" } : { state: "blocked", reason: "connection-unavailable" }),
+  });
+  const firstDue = completed(
+    await env.mutate("createUser", {
+      ...draft,
+      actionId: other.actionId,
+      trigger: { ...draft.trigger, every: 1 },
+      intentId: randomUUID(),
+    }),
+  );
   const later = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
   const retired = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
   completed(await env.mutate("delete", request(retired)));
@@ -601,7 +812,9 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
   const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
   try {
     expect(await summary()).toEqual({ enabled: 1000, blocked: 0, next: expected });
-    expect(prepare.mock.calls.map(([sql]) => sql).filter((sql) => /FROM occurrences/i.test(sql))).toEqual([expect.stringMatching(/LIMIT 1/)]);
+    expect(prepare.mock.calls.map(([sql]) => sql).filter((sql) => /FROM occurrences/i.test(sql))).toEqual([
+      expect.stringMatching(/LIMIT 1/),
+    ]);
   } finally {
     prepare.mockRestore();
   }
@@ -609,11 +822,21 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
     caller: "desktop",
     subject: "desktop",
     signal: new AbortController().signal,
-    delegatedBy: { caller: "desktop", subject: "desktop", command: "fixture", pluginId: "other", vaultInstance: env.plans.executionScope().instance },
+    delegatedBy: {
+      caller: "desktop",
+      subject: "desktop",
+      command: "fixture",
+      pluginId: "other",
+      vaultInstance: env.plans.executionScope().instance,
+    },
   });
   expect(delegated).toEqual({ enabled: 1, blocked: 0, next: expected });
   reachable = false;
-  expect(await summary()).toMatchObject({ enabled: 1000, blocked: 1, next: { actionId: action.actionId, revision: later.revision } });
+  expect(await summary()).toMatchObject({
+    enabled: 1000,
+    blocked: 1,
+    next: { actionId: action.actionId, revision: later.revision },
+  });
   paused = true;
   expect(await summary()).toEqual({ enabled: 1000, blocked: 1, next: null });
   expect(await env.invoke("summary", {}, "http")).toMatchObject({ ok: false });
@@ -653,14 +876,26 @@ test("AW6 Web can pause the same user revision while its source is explicitly di
   env.source("plugin-disabled");
   expect((await env.read(saved.planId)).policy.allowedOperations).toContain("pause");
   expect((await env.read(builtin.planId)).policy.allowedOperations).not.toContain("pause");
-  for (const operation of ["resume", "runNow"]) expect(await env.mutate(operation, request(saved), "web:reader")).toMatchObject({ outcome: "not-accepted" });
-  expect(await env.mutate("pause", { ...command, expectedRevision: "stale" }, "web:reader")).toMatchObject({ error: { kind: "revision-conflict" } });
+  for (const operation of ["resume", "runNow"])
+    expect(await env.mutate(operation, request(saved), "web:reader")).toMatchObject({ outcome: "not-accepted" });
+  expect(await env.mutate("pause", { ...command, expectedRevision: "stale" }, "web:reader")).toMatchObject({
+    error: { kind: "revision-conflict" },
+  });
   const result = completed(await env.mutate("pause", command, "web:reader"));
   expect(result).toMatchObject({ planId: saved.planId, intent: "paused", nextAt: null });
   expect(result.revision).not.toBe(saved.revision);
   expect(completed(await env.mutate("pause", command, "web:reader"))).toEqual(result);
-  expect(await env.mutate("pause", { ...command, expectedRevision: result.revision }, "web:reader")).toMatchObject({ error: { kind: "intent-conflict" } });
+  expect(await env.mutate("pause", { ...command, expectedRevision: result.revision }, "web:reader")).toMatchObject({
+    error: { kind: "intent-conflict" },
+  });
   env.source(undefined);
   await env.manager.enable("fixture");
-  await vi.waitFor(async () => expect(await env.read(saved.planId)).toMatchObject({ revision: result.revision, state: "paused", intent: "paused", nextAt: null }));
+  await vi.waitFor(async () =>
+    expect(await env.read(saved.planId)).toMatchObject({
+      revision: result.revision,
+      state: "paused",
+      intent: "paused",
+      nextAt: null,
+    }),
+  );
 });

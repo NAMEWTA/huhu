@@ -30,10 +30,18 @@ const tmp = () => {
   return d;
 };
 
-function setup(password = "pw", unavailable: boolean | "missing-identity" = false, deviceProxy = false, shareConnections = true, reconnect?: ReconnectPreferences) {
+function setup(
+  password = "pw",
+  unavailable: boolean | "missing-identity" = false,
+  deviceProxy = false,
+  shareConnections = true,
+  reconnect?: ReconnectPreferences,
+) {
   const root = tmp();
   const hosts = ownedHosts();
-  const commands = deviceProxy ? new DeviceProxies({ localRoot: root, localVaultInstanceId: "fixture-vault" }) : undefined;
+  const commands = deviceProxy
+    ? new DeviceProxies({ localRoot: root, localVaultInstanceId: "fixture-vault" })
+    : undefined;
   const prompts: { hop: number; reason: string; attemptId: string; fingerprint: string }[] = [];
   let mgr!: SshManager;
   const changes = vi.fn();
@@ -45,7 +53,10 @@ function setup(password = "pw", unavailable: boolean | "missing-identity" = fals
     now: () => new Date("2026-11-11T00:00:00Z"),
     withManagedAuth: async (host, connect) => {
       secretCalls.push(host.id);
-      if (unavailable === "missing-identity") throw new HuhuError("SSH_AUTH_FAILED", "本机身份文件不可用", { details: { reason: "identity-file-unavailable" } });
+      if (unavailable === "missing-identity")
+        throw new HuhuError("SSH_AUTH_FAILED", "本机身份文件不可用", {
+          details: { reason: "identity-file-unavailable" },
+        });
       if (unavailable) throw new HuhuError("SSH_AUTH_FAILED", "SSH 本机认证不可用");
       await connect({ password });
     },
@@ -57,14 +68,34 @@ function setup(password = "pw", unavailable: boolean | "missing-identity" = fals
       }
     },
     decisionTimeoutMs: 1000,
-    connectionPreferences: () => ({ ...defaultVaultPreferences.connection, shareConnections, ...(reconnect && { autoReconnect: true, reconnect }) }),
-    ...(commands && { deviceProxy: { commands, currentRoute: (id: string) => connectionIdentity(routeForHost(new Map(hosts.list().map((host) => [host.id, host])), id)) } }),
+    connectionPreferences: () => ({
+      ...defaultVaultPreferences.connection,
+      shareConnections,
+      ...(reconnect && { autoReconnect: true, reconnect }),
+    }),
+    ...(commands && {
+      deviceProxy: {
+        commands,
+        currentRoute: (id: string) =>
+          connectionIdentity(routeForHost(new Map(hosts.list().map((host) => [host.id, host])), id)),
+      },
+    }),
   });
   closers.push(() => {
     commands?.dispose();
     mgr.disposeAll();
   });
-  const add = (port: number, over: Partial<SshHostProfile> = {}) => hosts.save({ name: `h${port}`, host: "127.0.0.1", port, user: "u", jumpHostIds: [], tags: [], connectTimeoutSec: 5, ...over });
+  const add = (port: number, over: Partial<SshHostProfile> = {}) =>
+    hosts.save({
+      name: `h${port}`,
+      host: "127.0.0.1",
+      port,
+      user: "u",
+      jumpHostIds: [],
+      tags: [],
+      connectTimeoutSec: 5,
+      ...over,
+    });
   return { root, hosts, mgr, prompts, add, secretCalls, commands, changes };
 }
 const until = async (c: () => boolean, ms = 3000) => {
@@ -168,7 +199,9 @@ describe("连接与主机密钥", () => {
     const session = await opening;
     expect(mgr.isConnected(host.id)).toBe(false);
     expect(mgr.listShells(host.id)).toEqual([]);
-    await expect(mgr.sftpList(files.source({ fileSessionId: session.fileSessionId }), "")).resolves.toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ name: "isolated.txt" })]) });
+    await expect(mgr.sftpList(files.source({ fileSessionId: session.fileSessionId }), "")).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ name: "isolated.txt" })]),
+    });
     await mgr.connect(host.id);
     expect(server.conns).toHaveLength(2);
     files.close(session.fileSessionId);
@@ -266,7 +299,10 @@ describe("连接与主机密钥", () => {
     expect(mgr.auditList()).toEqual([]);
     expect(() => readFileSync(path.join(root, "known_hosts"))).toThrow();
     const output: string[] = [];
-    const terminal = mgr.attachShell(shell, { onData: (bytes) => output.push(bytes.toString()), onEnd: () => undefined });
+    const terminal = mgr.attachShell(shell, {
+      onData: (bytes) => output.push(bytes.toString()),
+      onEnd: () => undefined,
+    });
     await expect.poll(() => output.join("")).toContain("welcome");
     terminal?.write(Buffer.from("exit\n"));
     await expect.poll(() => mgr.quickStatus(id)).toBeNull();
@@ -293,14 +329,19 @@ describe("连接与主机密钥", () => {
   test("quick targets accept hostnames and bracketed IPv6, and reject URL decorations", () => {
     expect(parseQuickEndpoint("alice@ssh.example.com")).toEqual({ user: "alice", host: "ssh.example.com", port: 22 });
     expect(parseQuickEndpoint("alice@[::1]:2222")).toEqual({ user: "alice", host: "::1", port: 2222 });
-    for (const bad of ["ssh://alice@host", "alice@host/path", "alice@host:0", "alice@host:70000", "alice@::1"]) expect(parseQuickEndpoint(bad)).toBeUndefined();
+    for (const bad of ["ssh://alice@host", "alice@host/path", "alice@host:0", "alice@host:70000", "alice@::1"])
+      expect(parseQuickEndpoint(bad)).toBeUndefined();
   });
 
   test("ViaShell authenticates both hops and closes its dedicated shell", async () => {
     const target = await startFakeSsh();
     const direct = vi.fn(() => true);
     const closed = vi.fn();
-    const jump = await startFakeSsh({ onInteractiveShell: relayToLoopback(target.port), denyDirectTcp: direct, onShellClose: closed });
+    const jump = await startFakeSsh({
+      onInteractiveShell: relayToLoopback(target.port),
+      denyDirectTcp: direct,
+      onShellClose: closed,
+    });
     const { mgr, prompts, add } = setup();
     closers.push(jump.close, target.close);
     const first = add(jump.port);
@@ -335,17 +376,19 @@ describe("连接与主机密钥", () => {
     await expect.poll(() => jump.closed()).toBe(1);
   });
 
-  test.skipIf(process.platform !== "linux")("approved ProxyCommand uses the first hop, rejects a stale route and closes on revocation", async () => {
-    const jump = await startFakeSsh();
-    const target = await startFakeSsh();
-    const { root, hosts, mgr, add, commands, prompts } = setup("pw", false, true);
-    closers.push(jump.close, target.close);
-    const first = add(jump.port);
-    const last = add(target.port, { jumpHostIds: [first.id] });
-    const script = path.join(root, "proxy.cjs");
-    writeFileSync(
-      script,
-      `
+  test.skipIf(process.platform !== "linux")(
+    "approved ProxyCommand uses the first hop, rejects a stale route and closes on revocation",
+    async () => {
+      const jump = await startFakeSsh();
+      const target = await startFakeSsh();
+      const { root, hosts, mgr, add, commands, prompts } = setup("pw", false, true);
+      closers.push(jump.close, target.close);
+      const first = add(jump.port);
+      const last = add(target.port, { jumpHostIds: [first.id] });
+      const script = path.join(root, "proxy.cjs");
+      writeFileSync(
+        script,
+        `
       const [host, port, user] = process.argv.slice(2);
       if (host !== "127.0.0.1" || port !== "${jump.port}" || user !== "u") process.exit(1);
       const peer = require("node:net").connect(Number(port), host);
@@ -353,38 +396,42 @@ describe("连接与主机密钥", () => {
       process.stdin.pipe(peer).pipe(process.stdout);
       peer.once("close", () => process.exit(0));
     `,
-    );
-    const approval = commands!.approve([first, last], null, { executable: process.execPath, arguments: [script, "%h", "%p", "%r"] });
-    const external = mgr.openExternalConnection(
-      [first, last],
-      new AbortController().signal,
-      () => undefined,
-      () => undefined,
-      () => undefined,
-    );
-    await expect(external.ready).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-    expect(jump.conns).toHaveLength(0);
-    const pending = mgr.connect(last.id);
-    for (const hop of [0, 1]) {
-      await expect.poll(() => prompts[hop]?.hop).toBe(hop);
-      expect(mgr.decide(prompts[hop]!.attemptId, hop, true)).toBe(true);
-    }
-    await pending;
-    expect(mgr.connectionStatuses()[0]?.route?.[0]?.outboundProxy).toEqual({ source: "command" });
-    await expect(mgr.exec(last.id, "echo proxy-ok")).resolves.toMatchObject({ stdout: { text: "proxy-ok\n" } });
-    const { id, name, host, port, user, jumpHostIds, tags } = first;
-    hosts.save({ id, name: name + " updated", host, port, user, jumpHostIds, tags });
-    mgr.disconnect(last.id);
-    await expect(mgr.connect(last.id)).rejects.toMatchObject({ message: expect.stringContaining("重新批准") });
-    await expect.poll(() => jump.closed()).toBe(1);
-    const current = hosts.list().find((candidate) => candidate.id === first.id)!;
-    const refreshed = commands!.approve([current, last], approval.revision, approval.command);
-    await mgr.connect(last.id);
-    commands!.revoke(last.id, refreshed.revision);
-    await expect.poll(() => mgr.isConnected(last.id)).toBe(false);
-    await expect.poll(() => [jump.closed(), target.closed()]).toEqual([2, 2]);
-    expect(commands!.read(last.id)).toBeUndefined();
-  });
+      );
+      const approval = commands!.approve([first, last], null, {
+        executable: process.execPath,
+        arguments: [script, "%h", "%p", "%r"],
+      });
+      const external = mgr.openExternalConnection(
+        [first, last],
+        new AbortController().signal,
+        () => undefined,
+        () => undefined,
+        () => undefined,
+      );
+      await expect(external.ready).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+      expect(jump.conns).toHaveLength(0);
+      const pending = mgr.connect(last.id);
+      for (const hop of [0, 1]) {
+        await expect.poll(() => prompts[hop]?.hop).toBe(hop);
+        expect(mgr.decide(prompts[hop]!.attemptId, hop, true)).toBe(true);
+      }
+      await pending;
+      expect(mgr.connectionStatuses()[0]?.route?.[0]?.outboundProxy).toEqual({ source: "command" });
+      await expect(mgr.exec(last.id, "echo proxy-ok")).resolves.toMatchObject({ stdout: { text: "proxy-ok\n" } });
+      const { id, name, host, port, user, jumpHostIds, tags } = first;
+      hosts.save({ id, name: name + " updated", host, port, user, jumpHostIds, tags });
+      mgr.disconnect(last.id);
+      await expect(mgr.connect(last.id)).rejects.toMatchObject({ message: expect.stringContaining("重新批准") });
+      await expect.poll(() => jump.closed()).toBe(1);
+      const current = hosts.list().find((candidate) => candidate.id === first.id)!;
+      const refreshed = commands!.approve([current, last], approval.revision, approval.command);
+      await mgr.connect(last.id);
+      commands!.revoke(last.id, refreshed.revision);
+      await expect.poll(() => mgr.isConnected(last.id)).toBe(false);
+      await expect.poll(() => [jump.closed(), target.closed()]).toEqual([2, 2]);
+      expect(commands!.read(last.id)).toBeUndefined();
+    },
+  );
 
   test("关闭最后一个工作区等待后旧指纹不能再授权，共享拨号保留给未关闭的工作区", async () => {
     const srv = await startFakeSsh();
@@ -463,7 +510,9 @@ describe("连接与主机密钥", () => {
     expect(mgr.decide(offered.attemptId, 0, true, "old-prompt")).toBe(false);
     expect(mgr.decide(offered.attemptId, 0, true, offered.prompt.promptId)).toBe(true);
     expect(await result).toMatchObject({ code: "SSH_HOST_KEY_MISMATCH", details: { hop: 0 } });
-    expect(mgr.connectionStatuses()).toMatchObject([{ hostId: h.id, state: "key-changed", prompt: { fingerprint: srv.fingerprint } }]);
+    expect(mgr.connectionStatuses()).toMatchObject([
+      { hostId: h.id, state: "key-changed", prompt: { fingerprint: srv.fingerprint } },
+    ]);
     expect(readFileSync(file, "utf8")).toBe(original);
     expect(auth).toEqual([]);
   });
@@ -474,7 +523,10 @@ describe("连接与主机密钥", () => {
     const { mgr, add, root } = setup();
     const other = utils.parseKey(genHostKey());
     const blob = (Array.isArray(other) ? other[0] : other) as { getPublicSSH(): Buffer };
-    writeFileSync(path.join(root, "known_hosts"), `[127.0.0.1]:${srv.port} ssh-ed25519 ${blob.getPublicSSH().toString("base64")}\n`);
+    writeFileSync(
+      path.join(root, "known_hosts"),
+      `[127.0.0.1]:${srv.port} ssh-ed25519 ${blob.getPublicSSH().toString("base64")}\n`,
+    );
     const h = add(srv.port);
     await expect(mgr.connect(h.id)).rejects.toMatchObject({ code: "SSH_HOST_KEY_MISMATCH" });
     expect(auth).toEqual([]);
@@ -556,7 +608,12 @@ describe("Exec", () => {
   test("stdout/stderr 分离、退出码、耗时；未连接 → SSH_DISCONNECTED；空命令拒绝", async () => {
     const { mgr, h } = await connected();
     const ok = await mgr.exec(h.id, "echo hi");
-    expect(ok).toMatchObject({ stdout: { text: "hi\n", endCursor: 3 }, state: "exited", exitCode: 0, stopRequested: null });
+    expect(ok).toMatchObject({
+      stdout: { text: "hi\n", endCursor: 3 },
+      state: "exited",
+      exitCode: 0,
+      stopRequested: null,
+    });
     const bad = await mgr.exec(h.id, "fail now");
     expect(bad).toMatchObject({ stderr: { text: "boom\n", endCursor: 5 }, state: "exited", exitCode: 3 });
     await expect(mgr.exec("host-none", "echo")).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
@@ -588,7 +645,9 @@ describe("Exec", () => {
       onInteractiveExec: (_command, channel) => {
         async function write() {
           for (let index = 0; index < count; index++) {
-            await new Promise<void>((resolve, reject) => channel.write(piece, (error) => (error ? reject(error) : resolve())));
+            await new Promise<void>((resolve, reject) =>
+              channel.write(piece, (error) => (error ? reject(error) : resolve())),
+            );
           }
           channel.write("!");
           channel.stderr.write(error.subarray(0, 2));
@@ -606,8 +665,22 @@ describe("Exec", () => {
       state: "exited",
       reason: "exit-code",
       exitCode: 7,
-      stdout: { fromCursor: endCursor - 65_536, nextCursor: endCursor, endCursor, skippedBytes: endCursor - 65_536, truncated: true, text: "界".repeat(21_845) + "!" },
-      stderr: { fromCursor: 0, nextCursor: error.length, endCursor: error.length, skippedBytes: 0, truncated: false, text: "错误🙂" },
+      stdout: {
+        fromCursor: endCursor - 65_536,
+        nextCursor: endCursor,
+        endCursor,
+        skippedBytes: endCursor - 65_536,
+        truncated: true,
+        text: "界".repeat(21_845) + "!",
+      },
+      stderr: {
+        fromCursor: 0,
+        nextCursor: error.length,
+        endCursor: error.length,
+        skippedBytes: 0,
+        truncated: false,
+        text: "错误🙂",
+      },
     });
   });
   test("无可信退出回执保持未知，取消请求也不能代替退出", async () => {
@@ -620,42 +693,62 @@ describe("Exec", () => {
         return true;
       },
     });
-    expect(await mgr.exec(h.id, "fixture-close")).toMatchObject({ state: "unknown", reason: "exit-unreported", exitCode: null, stopRequested: null });
+    expect(await mgr.exec(h.id, "fixture-close")).toMatchObject({
+      state: "unknown",
+      reason: "exit-unreported",
+      exitCode: null,
+      stopRequested: null,
+    });
     expect(mgr.auditList(h.id)[0]).toMatchObject({ action: "exec", result: "unknown" });
     received = false;
     const run = mgr.exec(h.id, "fixture-hold", { execId: "request-cancel" });
     await expect.poll(() => received).toBe(true);
     expect(mgr.cancel("request-cancel")).toBe(true);
     expect(mgr.cancel("request-cancel")).toBe(false);
-    expect(await run).toMatchObject({ state: "unknown", reason: "cancel-unconfirmed", exitCode: null, stopRequested: "cancel" });
+    expect(await run).toMatchObject({
+      state: "unknown",
+      reason: "cancel-unconfirmed",
+      exitCode: null,
+      stopRequested: "cancel",
+    });
   });
 });
 
 describe("并发连接与审计", () => {
-  test("unexpected loss retries with backoff, succeeds on the next attempt, and allows cancellation", { timeout: 9000 }, async () => {
-    const hostKey = genHostKey();
-    const first = await startFakeSsh({ hostKey });
-    const { mgr, prompts, add } = setup("pw", false, false, true, { attempts: 3, intervalSec: 1, maxDelaySec: 2 });
-    const host = add(first.port);
-    const connected = mgr.connect(host.id);
-    await until(() => prompts.length > 0);
-    expect(mgr.decide(prompts[0]!.attemptId, 0, true)).toBe(true);
-    await connected;
-    await first.close();
-    await expect.poll(() => mgr.reconnectStatus(host.id), { timeout: 1500 }).toEqual({ attempt: 1, total: 3, nextAt: "2026-11-11T00:00:01.000Z" });
-    await expect.poll(() => mgr.reconnectStatus(host.id), { timeout: 2500 }).toEqual({ attempt: 2, total: 3, nextAt: "2026-11-11T00:00:02.000Z" });
-    const restored = await startFakeSsh({ hostKey, port: first.port });
-    closers.push(restored.close);
-    await expect.poll(() => mgr.isConnected(host.id) && mgr.reconnectStatus(host.id) === undefined, { timeout: 3500 }).toBe(true);
-    expect(restored.conns).toHaveLength(1);
-    await mgr.connect(host.id);
-    restored.conns[0]!.end();
-    await expect.poll(() => mgr.reconnectStatus(host.id)).toMatchObject({ attempt: 1 });
-    mgr.disconnect(host.id);
-    expect(mgr.reconnectStatus(host.id)).toBeUndefined();
-    await new Promise((resolve) => setTimeout(resolve, 1050));
-    expect(restored.conns).toHaveLength(1);
-  });
+  test(
+    "unexpected loss retries with backoff, succeeds on the next attempt, and allows cancellation",
+    { timeout: 9000 },
+    async () => {
+      const hostKey = genHostKey();
+      const first = await startFakeSsh({ hostKey });
+      const { mgr, prompts, add } = setup("pw", false, false, true, { attempts: 3, intervalSec: 1, maxDelaySec: 2 });
+      const host = add(first.port);
+      const connected = mgr.connect(host.id);
+      await until(() => prompts.length > 0);
+      expect(mgr.decide(prompts[0]!.attemptId, 0, true)).toBe(true);
+      await connected;
+      await first.close();
+      await expect
+        .poll(() => mgr.reconnectStatus(host.id), { timeout: 1500 })
+        .toEqual({ attempt: 1, total: 3, nextAt: "2026-11-11T00:00:01.000Z" });
+      await expect
+        .poll(() => mgr.reconnectStatus(host.id), { timeout: 2500 })
+        .toEqual({ attempt: 2, total: 3, nextAt: "2026-11-11T00:00:02.000Z" });
+      const restored = await startFakeSsh({ hostKey, port: first.port });
+      closers.push(restored.close);
+      await expect
+        .poll(() => mgr.isConnected(host.id) && mgr.reconnectStatus(host.id) === undefined, { timeout: 3500 })
+        .toBe(true);
+      expect(restored.conns).toHaveLength(1);
+      await mgr.connect(host.id);
+      restored.conns[0]!.end();
+      await expect.poll(() => mgr.reconnectStatus(host.id)).toMatchObject({ attempt: 1 });
+      mgr.disconnect(host.id);
+      expect(mgr.reconnectStatus(host.id)).toBeUndefined();
+      await new Promise((resolve) => setTimeout(resolve, 1050));
+      expect(restored.conns).toHaveLength(1);
+    },
+  );
 
   test("同一主机并发 connect 合并为一次（只提示一次、只建一个连接）", async () => {
     const srv = await startFakeSsh();
@@ -776,7 +869,9 @@ test("交互认证按当前尝试、跳点和轮次消费，多问 OTP 不写审
         ],
         (first) => {
           if (first.join("/") !== "fixture/only-for-this-round") return ctx.reject();
-          ctx.prompt([{ prompt: "OTP", echo: false }], (second) => (second[0] === "042913" ? ctx.accept() : ctx.reject()));
+          ctx.prompt([{ prompt: "OTP", echo: false }], (second) =>
+            second[0] === "042913" ? ctx.accept() : ctx.reject(),
+          );
         },
       );
     });
@@ -797,9 +892,13 @@ test("交互认证按当前尝试、跳点和轮次消费，多问 OTP 不写审
   const first = read();
   if (first?.state !== "auth-waiting") throw new Error("Missing authentication prompt");
   expect(first.authPrompt.questions.map(({ echo }) => echo)).toEqual([true, false]);
-  expect(mgr.decideAuthentication(attemptId, 1, first.authPrompt.promptId, ["fixture", "only-for-this-round"])).toBe(false);
+  expect(mgr.decideAuthentication(attemptId, 1, first.authPrompt.promptId, ["fixture", "only-for-this-round"])).toBe(
+    false,
+  );
   expect(mgr.decideAuthentication(attemptId, 0, first.authPrompt.promptId, ["fixture"])).toBe(false);
-  expect(mgr.decideAuthentication(attemptId, 0, first.authPrompt.promptId, ["fixture", "only-for-this-round"])).toBe(true);
+  expect(mgr.decideAuthentication(attemptId, 0, first.authPrompt.promptId, ["fixture", "only-for-this-round"])).toBe(
+    true,
+  );
   await expect
     .poll(() => {
       const status = read();
@@ -930,14 +1029,22 @@ test("录制保存失败后维持原记录和停止点，可以重试保存", ()
   mkdirSync(file);
   expect(() => records.stop(shellId)).toThrow();
   expect(records.list(shellId)).toEqual([expect.objectContaining({ id, savePending: true })]);
-  expect(records.read(id)).toMatchObject({ text: "保存前的输出", summary: { savePending: true }, timeline: { durationMs: 40 } });
+  expect(records.read(id)).toMatchObject({
+    text: "保存前的输出",
+    summary: { savePending: true },
+    timeline: { durationMs: 40 },
+  });
   expect(records.start(shellId)).toMatchObject({ id, savePending: true });
   emit(Buffer.from("停止后的输出"));
   vi.advanceTimersByTime(100);
   rmSync(file, { recursive: true });
   expect(records.stop(shellId)).not.toHaveProperty("savePending");
   const saved = reopen().read(id);
-  expect(saved).toMatchObject({ text: "保存前的输出", summary: { id, reason: "stopped" }, timeline: { durationMs: 40 } });
+  expect(saved).toMatchObject({
+    text: "保存前的输出",
+    summary: { id, reason: "stopped" },
+    timeline: { durationMs: 40 },
+  });
   expect(saved.summary).not.toHaveProperty("savePending");
 });
 

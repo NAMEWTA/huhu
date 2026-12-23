@@ -4,13 +4,26 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { percentile, summarizeUxMotionActions, uxMotionActionPairs, uxMotionBudget, uxMotionRepetitions } from "../tests/e2e/helpers/ux-motion-trace.ts";
+import {
+  percentile,
+  summarizeUxMotionActions,
+  uxMotionActionPairs,
+  uxMotionBudget,
+  uxMotionRepetitions,
+} from "../tests/e2e/helpers/ux-motion-trace.ts";
 
 const [before, after, supplement] = process.argv.slice(2);
-if (!before || !after || (before === "--recompute" && supplement)) throw new Error("node scripts/ux-motion-compare.mjs --recompute <原件目录> 或 <对照目录> <候选目录> [同版对照补录目录]");
+if (!before || !after || (before === "--recompute" && supplement))
+  throw new Error(
+    "node scripts/ux-motion-compare.mjs --recompute <原件目录> 或 <对照目录> <候选目录> [同版对照补录目录]",
+  );
 
 function distribution(values) {
-  return { totalMs: values.reduce((sum, ms) => sum + Math.round(ms * 1000), 0) / 1000, medianMs: percentile(values, 0.5), p95Ms: percentile(values, 0.95) };
+  return {
+    totalMs: values.reduce((sum, ms) => sum + Math.round(ms * 1000), 0) / 1000,
+    medianMs: percentile(values, 0.5),
+    p95Ms: percentile(values, 0.95),
+  };
 }
 
 function readRuns(directory) {
@@ -31,7 +44,13 @@ function readRuns(directory) {
     const metrics = JSON.parse(readFileSync(path.join(dir, "metrics.json"), "utf8"));
     const { stages, platform, cpu, runtime, fixtures, repetitions, harnessCommit } = metrics;
     const commit = runtime.build?.commit;
-    if (!commit || metrics.failure || repetitions !== uxMotionRepetitions || !["tasks", "ledger"].every((key) => fixtures[key] === 1000) || !isDeepStrictEqual(stages.map((stage) => stage.theme).sort(), ["dark", "light"]))
+    if (
+      !commit ||
+      metrics.failure ||
+      repetitions !== uxMotionRepetitions ||
+      !["tasks", "ledger"].every((key) => fixtures[key] === 1000) ||
+      !isDeepStrictEqual(stages.map((stage) => stage.theme).sort(), ["dark", "light"])
+    )
       throw new Error(`不完整的测量 ${dir}`);
     commits.add(commit);
     if (metrics.assertionFailures?.length) sourceFailures.push({ dir, assertionFailures: metrics.assertionFailures });
@@ -41,12 +60,31 @@ function readRuns(directory) {
         const trace = path.join(dir, `${theme}-${journey.name}.trace.json`);
         const hz = journey.summary.cadence.band;
         if (![60, 120].includes(hz)) throw new Error(`刷新率未知 ${trace}`);
-        const steps = journey.samples.map(({ trial, step }) => ({ trial, ...step, inputType: step.inputType ?? (journey.name === "image-cover-wheel" ? "wheel" : input) }));
+        const steps = journey.samples.map(({ trial, step }) => ({
+          trial,
+          ...step,
+          inputType: step.inputType ?? (journey.name === "image-cover-wheel" ? "wheel" : input),
+        }));
         const actions = summarizeUxMotionActions(trace, steps, hz);
         for (const action of actions) {
           const { samples, label, exit, ...entry } = action;
           const inputType = samples[0].inputType;
-          const conditions = { platform, cpu, electron: runtime.electron, chromium: runtime.chromium, web: runtime.web, width, height, dpr, appearance, mode, effectiveMotion, inputType, hz, fixtures };
+          const conditions = {
+            platform,
+            cpu,
+            electron: runtime.electron,
+            chromium: runtime.chromium,
+            web: runtime.web,
+            width,
+            height,
+            dpr,
+            appearance,
+            mode,
+            effectiveMotion,
+            inputType,
+            hz,
+            fixtures,
+          };
           for (const phase of action.exit ? ["entry", "exit"] : ["entry"]) {
             const key = [scenario, theme, journey.name, label, phase].join("/");
             if (groups.has(key)) throw new Error(`重复测量，请选择单一批次 ${key}`);
@@ -91,7 +129,10 @@ function readRuns(directory) {
                 .map((row) => row.trial)
                 .sort((a, b) => a - b)
                 .every((trial, index) => trial === index + 1);
-            const complete = bounded && (phase === "exit" || (action.presentation.observed === repetitions && !action.motionProofFailures.length));
+            const complete =
+              bounded &&
+              (phase === "exit" ||
+                (action.presentation.observed === repetitions && !action.motionProofFailures.length));
             const detail = {
               commit,
               harnessCommit,
@@ -104,7 +145,11 @@ function readRuns(directory) {
             };
             // Retain diagnostic costs for interrupted originals without treating
             // them as a comparable baseline for a normally completed opening.
-            groups.set(key, { ...detail, layout: bounded ? distribution(costs.map((row) => row.traceWork.layoutMs)) : null, recalculateStyle: bounded ? distribution(costs.map((row) => row.traceWork.styleMs)) : null });
+            groups.set(key, {
+              ...detail,
+              layout: bounded ? distribution(costs.map((row) => row.traceWork.layoutMs)) : null,
+              recalculateStyle: bounded ? distribution(costs.map((row) => row.traceWork.styleMs)) : null,
+            });
           }
         }
       }
@@ -145,7 +190,13 @@ if (before === "--recompute") {
     )
       failures.push(key);
   }
-  console.log(JSON.stringify({ commit, budget: uxMotionBudget, incomplete, failures, sourceFailures, groups: Object.fromEntries(groups) }, null, 2));
+  console.log(
+    JSON.stringify(
+      { commit, budget: uxMotionBudget, incomplete, failures, sourceFailures, groups: Object.fromEntries(groups) },
+      null,
+      2,
+    ),
+  );
   if (incomplete.length || failures.length || sourceFailures.length) process.exitCode = 1;
 } else {
   compare();
@@ -160,11 +211,27 @@ function compare() {
     for (const [key, group] of extra.groups) if (!reference.groups.get(key)?.complete) reference.groups.set(key, group);
   }
   const comparisons = [];
-  for (const key of new Set([...reference.groups.keys(), ...candidate.groups.keys(), ...reference.missing, ...candidate.missing])) {
+  for (const key of new Set([
+    ...reference.groups.keys(),
+    ...candidate.groups.keys(),
+    ...reference.missing,
+    ...candidate.missing,
+  ])) {
     const baseline = reference.groups.get(key);
     const current = candidate.groups.get(key);
-    const reason = !baseline?.complete ? "reference-missing-or-incomplete" : !current?.complete ? "candidate-missing-or-incomplete" : !isDeepStrictEqual(baseline.conditions, current.conditions) ? "conditions-mismatch" : null;
-    const difference = reason ? null : { layout: delta(baseline.layout, current.layout), recalculateStyle: delta(baseline.recalculateStyle, current.recalculateStyle) };
+    const reason = !baseline?.complete
+      ? "reference-missing-or-incomplete"
+      : !current?.complete
+        ? "candidate-missing-or-incomplete"
+        : !isDeepStrictEqual(baseline.conditions, current.conditions)
+          ? "conditions-mismatch"
+          : null;
+    const difference = reason
+      ? null
+      : {
+          layout: delta(baseline.layout, current.layout),
+          recalculateStyle: delta(baseline.recalculateStyle, current.recalculateStyle),
+        };
     const increases = difference
       ? Object.entries(difference).flatMap(([metric, values]) =>
           Object.keys(values)
@@ -177,7 +244,13 @@ function compare() {
   const incomplete = comparisons.filter((row) => row.reason).map((row) => row.key);
   const review = comparisons.filter((row) => row.increases?.length).map((row) => row.key);
   const layoutStatus = incomplete.length ? "incomplete" : review.length ? "review-increases" : "no-increase";
-  console.log(JSON.stringify({ baseline: reference.commit, candidate: candidate.commit, layoutStatus, incomplete, review, comparisons }, null, 2));
+  console.log(
+    JSON.stringify(
+      { baseline: reference.commit, candidate: candidate.commit, layoutStatus, incomplete, review, comparisons },
+      null,
+      2,
+    ),
+  );
   if (incomplete.length) process.exitCode = 1;
   else if (review.length) process.exitCode = 2;
 }

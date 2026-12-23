@@ -1,4 +1,14 @@
-import React, { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactElement, type ReactNode } from "react";
+import React, {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ElementType,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Plus, SquareCheck } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
@@ -19,14 +29,25 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Hint({ label, children, side = "bottom", dismiss }: { label: ReactNode; children: ReactElement; side?: "top" | "right" | "bottom" | "left"; dismiss?: "instant" }) {
+export function Hint({
+  label,
+  children,
+  side = "bottom",
+  dismiss,
+}: {
+  label: ReactNode;
+  children: ReactElement;
+  side?: "top" | "right" | "bottom" | "left";
+  dismiss?: "instant";
+}) {
   const provided = useContext(HasTooltipProvider);
   const trigger = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const content = (
     <Tooltip.Root
       onOpenChange={(open) => {
-        if (open && trigger.current) setContainer(overlayContainer(trigger.current.ownerDocument.body, trigger.current));
+        if (open && trigger.current)
+          setContainer(overlayContainer(trigger.current.ownerDocument.body, trigger.current));
       }}
     >
       <Tooltip.Trigger asChild ref={trigger}>
@@ -41,7 +62,12 @@ export function Hint({ label, children, side = "bottom", dismiss }: { label: Rea
             sideOffset={7}
             collisionPadding={10}
             onEscapeKeyDown={(event) => {
-              if (event.defaultPrevented || !(container instanceof HTMLDialogElement) || !container.matches('dialog[open][data-variant="navigation"]')) return;
+              if (
+                event.defaultPrevented ||
+                !(container instanceof HTMLDialogElement) ||
+                !container.matches('dialog[open][data-variant="navigation"]')
+              )
+                return;
               if (!(event.target instanceof Element) || event.target.closest("dialog[open]") !== container) return;
               // The focused navigation item can open a hint. Route its Escape through the drawer's cancel handler.
               event.preventDefault();
@@ -66,7 +92,19 @@ export interface SegmentedItem {
 }
 
 /** Radix owns arrow/Home/End roving focus; Enter/Space activates the focused option. */
-export function ChoiceSegmented({ items, value, onChange, label = "视图选项", appearance }: { items: SegmentedItem[]; value: string; onChange: (id: string) => void; label?: string; appearance?: "underline" | "navigation" | "stretch" }) {
+export function ChoiceSegmented({
+  items,
+  value,
+  onChange,
+  label = "视图选项",
+  appearance,
+}: {
+  items: SegmentedItem[];
+  value: string;
+  onChange: (id: string) => void;
+  label?: string;
+  appearance?: "underline" | "navigation" | "stretch";
+}) {
   const root = useRef<HTMLDivElement>(null);
   const paneActive = useCrossfadePaneActive();
   const [ready, setReady] = useState(false);
@@ -90,7 +128,9 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
       const x = active.offsetLeft;
       const width = active.offsetWidth;
       if (!width) return;
-      setIndicator((last) => (last?.x === x && last.width === width ? last : { x, width, baseWidth: last?.baseWidth ?? width }));
+      setIndicator((last) =>
+        last?.x === x && last.width === width ? last : { x, width, baseWidth: last?.baseWidth ?? width },
+      );
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
@@ -111,7 +151,12 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
     return () => cancelAnimationFrame(frame);
   }, [measured, paneActive]);
 
-  const style: CSSProperties | undefined = indicator ? { width: indicator.baseWidth, transform: `translateX(${indicator.x}px) scaleX(${indicator.width / indicator.baseWidth})` } : undefined;
+  const style: CSSProperties | undefined = indicator
+    ? {
+        width: indicator.baseWidth,
+        transform: `translateX(${indicator.x}px) scaleX(${indicator.width / indicator.baseWidth})`,
+      }
+    : undefined;
   return (
     <RovingFocus.Root orientation="horizontal" loop asChild>
       <div
@@ -129,7 +174,14 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
           const selected = value === item.id;
           return (
             <RovingFocus.Item key={item.id} focusable={!item.disabled} active={selected} asChild>
-              <button type="button" role="tab" aria-selected={selected} className={selected ? "active" : ""} disabled={item.disabled} onClick={() => onChange(item.id)}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={selected ? "active" : ""}
+                disabled={item.disabled}
+                onClick={() => onChange(item.id)}
+              >
                 {Icon && <Icon className="hu-control-icon" aria-hidden />} {item.label}
               </button>
             </RovingFocus.Item>
@@ -140,7 +192,17 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
   );
 }
 
-export function ChoiceSwitch({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: (checked: boolean, trigger: HTMLButtonElement) => void; label: string; disabled?: boolean }) {
+export function ChoiceSwitch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean, trigger: HTMLButtonElement) => void;
+  label: string;
+  disabled?: boolean;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Switch.Root
@@ -183,17 +245,52 @@ export function RadioChoice({
 }) {
   return (
     <label {...data} className="hu-radio-choice" data-choice={variant}>
-      <input type="radio" disabled={disabled} name={name} value={value} checked={value === selected} onChange={() => onSelect(value)} />
+      <input
+        type="radio"
+        disabled={disabled}
+        name={name}
+        value={value}
+        checked={value === selected}
+        onChange={() => onSelect(value)}
+      />
       <span>{label}</span>
     </label>
   );
 }
 
-export function SelectionCheckbox({ label, checked, disabled, onChange, variant }: { label: string; checked: boolean; disabled?: boolean; onChange(checked: boolean): void; variant?: "native" }) {
-  if (variant === "native") return <input className="hu-native-selection" type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} />;
+export function SelectionCheckbox({
+  label,
+  checked,
+  disabled,
+  onChange,
+  variant,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange(checked: boolean): void;
+  variant?: "native";
+}) {
+  if (variant === "native")
+    return (
+      <input
+        className="hu-native-selection"
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+    );
   return (
     <label className="hu-selection-checkbox">
-      <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} />
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
       {checked ? <SquareCheck size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
     </label>
   );

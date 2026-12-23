@@ -21,7 +21,13 @@ test("中心新建提醒保留一次性时刻，日历提醒按资料库当地�
   expect(reminderSchedule(at, "once", "Asia/Taipei")).toEqual({ kind: "once", at });
   expect(reminderSchedule(at, "daily", "Asia/Taipei")).toEqual(daily);
   expect(reminderSchedule(at, "weekly", "Asia/Taipei")).toEqual({ ...daily, frequency: "weekly", weekdays: [4] });
-  expect(reminderSchedule(at, "weekly", "America/New_York")).toEqual({ kind: "calendar", startOn: "2098-12-31", time: "11:30", frequency: "weekly", weekdays: [3] });
+  expect(reminderSchedule(at, "weekly", "America/New_York")).toEqual({
+    kind: "calendar",
+    startOn: "2098-12-31",
+    time: "11:30",
+    frequency: "weekly",
+    weekdays: [3],
+  });
 });
 
 function plan(planId: string, fields: Partial<PlanSummary> = {}): PlanSummary {
@@ -48,7 +54,10 @@ function plan(planId: string, fields: Partial<PlanSummary> = {}): PlanSummary {
 test("combines text, source, action and occurrence filters without hiding blocked enabled plans", () => {
   const failed = { occurrenceId: "failed-occurrence", state: "failed", at: "2026-11-25T10:00:00Z" } as const;
   const ready = plan("ready");
-  const blocked = plan("blocked", { availability: { state: "blocked", reason: "target-unavailable" }, lastOccurrence: failed });
+  const blocked = plan("blocked", {
+    availability: { state: "blocked", reason: "target-unavailable" },
+    lastOccurrence: failed,
+  });
   const deleted = plan("deleted", { intent: "deleted", lastOccurrence: failed });
   const filter = { plugin: "tasks", action: "notifications.create", query: "alpha", limit: 10 };
   expect(filterPlanPage([ready, blocked, deleted], { ...filter, state: "attention" }).plans).toEqual([blocked]);
@@ -64,7 +73,10 @@ test("continues the selected order after the preceding page's last plan disappea
   const input = { order: "title", limit: 2 } as const;
   const page = filterPlanPage([third, second, first], input);
   expect(page.plans).toEqual([first, second]);
-  expect(filterPlanPage([first, third], { ...input, cursor: page.nextCursor! })).toEqual({ plans: [third], nextCursor: null });
+  expect(filterPlanPage([first, third], { ...input, cursor: page.nextCursor! })).toEqual({
+    plans: [third],
+    nextCursor: null,
+  });
 });
 
 test("AW5 occurrence pages preserve a stable boundary and distinguish filterable unknown effects", () => {

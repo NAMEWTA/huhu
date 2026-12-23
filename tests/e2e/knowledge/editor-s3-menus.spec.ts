@@ -138,7 +138,13 @@ test("B05 一次撤销 H2 斜杠命令，外部更新不会产生历史项", asy
 
     const undoDepth = () =>
       rich.evaluate((element) => {
-        const root = element as HTMLElement & { editor?: { extensionManager: { extensions: { name: string; options: { yUndoOptions?: { undoManager: { undoStack: unknown[] } } } }[] } } };
+        const root = element as HTMLElement & {
+          editor?: {
+            extensionManager: {
+              extensions: { name: string; options: { yUndoOptions?: { undoManager: { undoStack: unknown[] } } } }[];
+            };
+          };
+        };
         const collaboration = root.editor?.extensionManager.extensions.find(({ name }) => name === "collaboration");
         return collaboration?.options.yUndoOptions?.undoManager.undoStack.length;
       });
@@ -205,7 +211,8 @@ test("B03 斜杠合法前缀、键盘循环、滚动重定位及切文档清理"
     await row.click();
     await page.keyboard.press("End");
     const paneRight = await scroller.evaluate((element) => element.getBoundingClientRect().right);
-    const caretRight = () => rich.evaluate(() => window.getSelection()?.getRangeAt(0).getBoundingClientRect().right ?? 0);
+    const caretRight = () =>
+      rich.evaluate(() => window.getSelection()?.getRangeAt(0).getBoundingClientRect().right ?? 0);
     await expect.poll(caretRight).toBeGreaterThan(paneRight - 45);
     await page.keyboard.insertText("　/");
     await expect(menu).toBeVisible();
@@ -243,8 +250,18 @@ test("B04 Electron 组合输入的斜杠触发、Enter、字面上下文和表�
       await cdp.send("Input.imeSetComposition", { text: `${trigger}h2`, selectionStart: 3, selectionEnd: 3 });
       await expect(rich).toContainText(`${trigger}h2`);
       await expect(menu).toBeHidden();
-      await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 229 });
-      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 229 });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "rawKeyDown",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 229,
+      });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 229,
+      });
       await expect(rich.locator("h2")).toHaveCount(0);
       await cdp.send("Input.insertText", { text: `${trigger}h2` });
       await expect(menu.locator('[data-slash-command="heading2"]')).toBeVisible();
@@ -260,7 +277,11 @@ test("B04 Electron 组合输入的斜杠触发、Enter、字面上下文和表�
     await page.keyboard.press("ControlOrMeta+z");
     await expect(rich.locator("h2")).toHaveCount(0);
     const commit = async (pinyin: string, text: string) => {
-      await cdp.send("Input.imeSetComposition", { text: pinyin, selectionStart: pinyin.length, selectionEnd: pinyin.length });
+      await cdp.send("Input.imeSetComposition", {
+        text: pinyin,
+        selectionStart: pinyin.length,
+        selectionEnd: pinyin.length,
+      });
       await expect(rich).toContainText(pinyin);
       expect(readFileSync(file, "utf8")).not.toContain(pinyin);
       await cdp.send("Input.insertText", { text });

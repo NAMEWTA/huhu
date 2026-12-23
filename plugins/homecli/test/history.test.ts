@@ -1,12 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { readTranscript } from "../src/engine/history/transcript.js";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { HistoryProjection, isPiHistoryFile, isValidNativeId, nativeHistorySourceMatches, readSelectedHistory, type ScanOptions } from "../src/engine/history/scanner.js";
+import {
+  HistoryProjection,
+  isPiHistoryFile,
+  isValidNativeId,
+  nativeHistorySourceMatches,
+  readSelectedHistory,
+  type ScanOptions,
+} from "../src/engine/history/scanner.js";
 
 const scanHistory = (options: ScanOptions) => new HistoryProjection().scan(options);
 const dirs: string[] = [];
@@ -37,7 +54,14 @@ function codexFile(home: string, day: string, id: string, rows: unknown[], at?: 
   if (at) utimesSync(f, at, at);
   return f;
 }
-const userRow = (cwd: string, text: unknown, over: Record<string, unknown> = {}) => ({ type: "user", cwd, sessionId: "x", isMeta: false, message: { role: "user", content: text }, ...over });
+const userRow = (cwd: string, text: unknown, over: Record<string, unknown> = {}) => ({
+  type: "user",
+  cwd,
+  sessionId: "x",
+  isMeta: false,
+  message: { role: "user", content: text },
+  ...over,
+});
 
 describe("历史扫描", async () => {
   const nativeId = "f5806e5c-1127-424b-966c-22087b88af27";
@@ -79,8 +103,24 @@ describe("历史扫描", async () => {
   test("claude：按 cwd 归属 Space，标题取第一条真实提问（跳过命令包装与 meta），按时间倒序", async () => {
     const home = tmp();
     const root = tmp();
-    claudeFile(home, root, "s-old", [{ type: "session-owner", sessionId: "s-old" }, userRow(root, "<command-name>/clear</command-name>"), userRow(root, "旧会话的提问", { sessionId: "s-old" })], new Date("2026-11-01T00:00:00Z"));
-    claudeFile(home, root, "s-new", [userRow(root, [{ type: "text", text: "新会话\n多行  提问" }], { sessionId: "ancestor" })], new Date("2026-11-05T00:00:00Z"));
+    claudeFile(
+      home,
+      root,
+      "s-old",
+      [
+        { type: "session-owner", sessionId: "s-old" },
+        userRow(root, "<command-name>/clear</command-name>"),
+        userRow(root, "旧会话的提问", { sessionId: "s-old" }),
+      ],
+      new Date("2026-11-01T00:00:00Z"),
+    );
+    claudeFile(
+      home,
+      root,
+      "s-new",
+      [userRow(root, [{ type: "text", text: "新会话\n多行  提问" }], { sessionId: "ancestor" })],
+      new Date("2026-11-05T00:00:00Z"),
+    );
     const r = await scanHistory({ roots: [root], home, env: {} });
     expect(r.entries.map((e) => [e.nativeSessionId, e.title])).toEqual([
       ["s-new", "新会话 多行 提问"],
@@ -101,7 +141,10 @@ describe("历史扫描", async () => {
     claudeFile(home, sub, "b", [userRow(sub, "子目录")]);
     claudeFile(home, sibling, "c", [userRow(sibling, "兄弟")]);
     claudeFile(home, outside, "d", [userRow(outside, "外部")]);
-    expect((await scanHistory({ roots: [root], home, env: {} })).entries.map((e) => e.nativeSessionId).sort()).toEqual(["a", "b"]);
+    expect((await scanHistory({ roots: [root], home, env: {} })).entries.map((e) => e.nativeSessionId).sort()).toEqual([
+      "a",
+      "b",
+    ]);
   });
 
   test("符号链接的 Space 根按真实路径归属", async () => {
@@ -118,8 +161,18 @@ describe("历史扫描", async () => {
     const root = tmp();
     codexFile(home, "2026-11-04", "019-aaa", [
       { type: "session_meta", payload: { id: "019-aaa", cwd: root } },
-      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "# AGENTS.md instructions for x" }] } },
-      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "帮我修复登录" }] } },
+      {
+        type: "response_item",
+        payload: {
+          type: "message",
+          role: "user",
+          content: [{ type: "input_text", text: "# AGENTS.md instructions for x" }],
+        },
+      },
+      {
+        type: "response_item",
+        payload: { type: "message", role: "user", content: [{ type: "input_text", text: "帮我修复登录" }] },
+      },
     ]);
     codexFile(home, "2026-11-05", "019-bbb", [{ type: "session_meta", payload: { id: "019-bbb", cwd: tmp() } }]); // 其他目录
     const r = await scanHistory({ roots: [root], home, env: {} });
@@ -136,7 +189,10 @@ describe("历史扫描", async () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "e.jsonl"), jl(userRow(root, "自定义位置")));
     mkdirSync(path.join(cx, "sessions"), { recursive: true });
-    writeFileSync(path.join(cx, "sessions", "rollout-2026-11-06T00-00-00-x.jsonl"), jl({ type: "session_meta", payload: { id: "cx-1", cwd: root } }));
+    writeFileSync(
+      path.join(cx, "sessions", "rollout-2026-11-06T00-00-00-x.jsonl"),
+      jl({ type: "session_meta", payload: { id: "cx-1", cwd: root } }),
+    );
     const r = await scanHistory({ roots: [root], home, env: { CLAUDE_CONFIG_DIR: cfg, CODEX_HOME: cx } });
     expect(r.entries.map((e) => e.nativeSessionId).sort()).toEqual(["cx-1", "e"]);
   });
@@ -174,7 +230,9 @@ describe("历史扫描", async () => {
     claudeFile(home, odd, "odd", [userRow(odd, "点点目录")]);
     claudeFile(home, gone, "gone", [userRow(gone, "已删除")]);
     rmSync(gone, { recursive: true });
-    expect((await scanHistory({ roots: [root], home, env: {} })).entries.map((e) => e.nativeSessionId)).toEqual(["odd"]);
+    expect((await scanHistory({ roots: [root], home, env: {} })).entries.map((e) => e.nativeSessionId)).toEqual([
+      "odd",
+    ]);
   });
 
   test("经符号链接路径启动的 claude 会话（bucket 按链接路径编码）也能归属", async () => {
@@ -183,7 +241,9 @@ describe("历史扫描", async () => {
     const link = path.join(tmp(), "link");
     symlinkSync(real, link, process.platform === "win32" ? "junction" : "dir");
     claudeFile(home, link, "via-link", [userRow(real, "经链接启动")]);
-    expect((await scanHistory({ roots: [link], home, env: {} })).entries.map((e) => e.nativeSessionId)).toEqual(["via-link"]);
+    expect((await scanHistory({ roots: [link], home, env: {} })).entries.map((e) => e.nativeSessionId)).toEqual([
+      "via-link",
+    ]);
   });
 
   test("projects 不是目录或目录不可读 → 不抛错", async () => {
@@ -206,7 +266,18 @@ describe("历史扫描", async () => {
       ["无效目录", "."],
     ] as const;
     for (const [title, cwd] of entries) {
-      writeFileSync(path.join(bucket, `${title}.jsonl`), jl({ type: "session", version: 3, id: "same-id", cwd }, { type: "message", id: "prompt", parentId: null, message: { role: "user", content: [{ type: "text", text: title }] } }));
+      writeFileSync(
+        path.join(bucket, `${title}.jsonl`),
+        jl(
+          { type: "session", version: 3, id: "same-id", cwd },
+          {
+            type: "message",
+            id: "prompt",
+            parentId: null,
+            message: { role: "user", content: [{ type: "text", text: title }] },
+          },
+        ),
+      );
     }
     const options = { roots: [root], home, env: { PI_CODING_AGENT_SESSION_DIR: override } };
     const result = await scanHistory(options);
@@ -224,7 +295,11 @@ describe("历史扫描", async () => {
   });
 
   test("没有任何历史目录 → 空结果", async () => {
-    expect(await scanHistory({ roots: [tmp()], home: tmp(), env: {} })).toMatchObject({ entries: [], skipped: 0, limitedProviders: [] });
+    expect(await scanHistory({ roots: [tmp()], home: tmp(), env: {} })).toMatchObject({
+      entries: [],
+      skipped: 0,
+      limitedProviders: [],
+    });
   });
 
   test("显式冷恢复候选能越过同一窗口内的空浏览快照", async () => {
@@ -262,7 +337,10 @@ describe("历史扫描", async () => {
       initial.nativeSessionId,
       initial.historyId,
       (fd) => {
-        appendFileSync(file, jl({ type: "message", id: "a", parentId: null, message: { role: "user", content: "后来追加" } }));
+        appendFileSync(
+          file,
+          jl({ type: "message", id: "a", parentId: null, message: { role: "user", content: "后来追加" } }),
+        );
         return readTranscript("pi", fd);
       },
       initial.revision,
@@ -294,20 +372,32 @@ describe("历史扫描", async () => {
     writeFileSync(piRecord, jl(piHeader));
     utimesSync(piRecord, old, old);
     for (let i = 0; i < 2001; i++) {
-      codexFile(home, "2026-11-01", randomUUID(), [{ type: "session_meta", payload: { id: `other-${i}`, cwd: other } }]);
+      codexFile(home, "2026-11-01", randomUUID(), [
+        { type: "session_meta", payload: { id: `other-${i}`, cwd: other } },
+      ]);
       writeFileSync(path.join(pi, `${i}.jsonl`), jl({ type: "session", id: `other-${i}`, cwd: other }));
     }
     let tick = 0;
     const projection = new HistoryProjection(undefined, () => tick);
     const options = { roots: [root], home, env: { PI_CODING_AGENT_SESSION_DIR: pi } };
     const page = await projection.scan(options);
-    expect(page.entries.map(({ nativeSessionId }) => nativeSessionId).sort()).toEqual(["new-in-space", nativeId, piHeader.id].sort());
+    expect(page.entries.map(({ nativeSessionId }) => nativeSessionId).sort()).toEqual(
+      ["new-in-space", nativeId, piHeader.id].sort(),
+    );
     expect(page.entries[0]?.nativeSessionId).toBe("new-in-space");
     const codex = page.entries.find(({ nativeSessionId }) => nativeSessionId === nativeId)!;
     const piEntry = page.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)!;
-    const reference = ({ provider, nativeSessionId, historyId }: typeof codex) => ({ provider, nativeSessionId, historyId });
+    const reference = ({ provider, nativeSessionId, historyId }: typeof codex) => ({
+      provider,
+      nativeSessionId,
+      historyId,
+    });
     expect(page.limitedProviders).toEqual([]);
-    expect((await projection.scan({ ...options, roots: [other, root] })).entries.find(({ historyId }) => historyId === codex.historyId)).toBe(codex);
+    expect(
+      (await projection.scan({ ...options, roots: [other, root] })).entries.find(
+        ({ historyId }) => historyId === codex.historyId,
+      ),
+    ).toBe(codex);
     expect((await projection.resolve(options, reference(codex))).selected).toEqual(codex);
 
     appendFileSync(piRecord, jl({ type: "message", message: { role: "user", content: "追加标题" } }));
@@ -317,7 +407,9 @@ describe("历史扫描", async () => {
     renameSync(selectedCodex, `${selectedCodex}.old`);
     writeFileSync(selectedCodex, jl(...codexRows));
     expect((await projection.resolve(options, reference(codex))).selected).toBeUndefined();
-    const replacement = (await projection.scan(options)).entries.find(({ nativeSessionId }) => nativeSessionId === nativeId)!;
+    const replacement = (await projection.scan(options)).entries.find(
+      ({ nativeSessionId }) => nativeSessionId === nativeId,
+    )!;
     expect(replacement.historyId).not.toBe(codex.historyId);
 
     const profile = path.join(home, ".codex");
@@ -338,14 +430,34 @@ test("Antigravity 优先读取 transcript_full.jsonl，仅有压缩日志或索�
   const second = path.join(home, "Space B");
   const worktree = path.join(first, "tree");
   const profile = path.join(home, "agy");
-  const fullTranscript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript_full.jsonl");
-  const compactTranscript = path.join(profile, "brain", "conversation-a", ".system_generated", "logs", "transcript.jsonl");
+  const fullTranscript = path.join(
+    profile,
+    "brain",
+    "conversation-a",
+    ".system_generated",
+    "logs",
+    "transcript_full.jsonl",
+  );
+  const compactTranscript = path.join(
+    profile,
+    "brain",
+    "conversation-a",
+    ".system_generated",
+    "logs",
+    "transcript.jsonl",
+  );
   const compactOnly = path.join(profile, "brain", "conversation-c", ".system_generated", "logs", "transcript.jsonl");
   mkdirSync(path.dirname(fullTranscript), { recursive: true });
   mkdirSync(path.dirname(compactOnly), { recursive: true });
   mkdirSync(worktree, { recursive: true });
   mkdirSync(second);
-  writeFileSync(fullTranscript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "测试开始" }, { type: "PLANNER_RESPONSE", created_at: "2026-12-01T01:01:00Z", content: "测试完成", model: "fixture" }));
+  writeFileSync(
+    fullTranscript,
+    jl(
+      { type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "测试开始" },
+      { type: "PLANNER_RESPONSE", created_at: "2026-12-01T01:01:00Z", content: "测试完成", model: "fixture" },
+    ),
+  );
   writeFileSync(compactTranscript, jl({ type: "USER_INPUT", created_at: "2026-12-01T01:00:00Z", content: "压缩占位" }));
   writeFileSync(compactOnly, jl({ type: "USER_INPUT", created_at: "2026-12-01T00:30:00Z", content: "仅有压缩日志" }));
   writeFileSync(
@@ -358,23 +470,60 @@ test("Antigravity 优先读取 transcript_full.jsonl，仅有压缩日志或索�
   );
   const dbPath = path.join(profile, "conversation_summaries.db");
   const db = new DatabaseSync(dbPath);
-  db.exec("CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, last_modified_time TEXT, last_user_input_time TEXT, workspace_uris TEXT)");
-  db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)").run("conversation-a", "SQLite 标题", "摘要", "2026-12-01T01:01:00Z", "2026-12-01T01:00:00Z", JSON.stringify([pathToFileURL(worktree).href]));
+  db.exec(
+    "CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, last_modified_time TEXT, last_user_input_time TEXT, workspace_uris TEXT)",
+  );
+  db.prepare("INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)").run(
+    "conversation-a",
+    "SQLite 标题",
+    "摘要",
+    "2026-12-01T01:01:00Z",
+    "2026-12-01T01:00:00Z",
+    JSON.stringify([pathToFileURL(worktree).href]),
+  );
   db.close();
-  const forSpace = (root: string) => scanHistory({ roots: [root], home, env: { ANTIGRAVITY_CLI_HOME: profile }, providers: ["agy"] });
+  const forSpace = (root: string) =>
+    scanHistory({ roots: [root], home, env: { ANTIGRAVITY_CLI_HOME: profile }, providers: ["agy"] });
   const a = await forSpace(first);
   const b = await forSpace(second);
   expect(a.entries).toHaveLength(2);
-  expect(a.entries[0]).toMatchObject({ nativeSessionId: "conversation-a", title: "SQLite 标题", cwd: worktree, partial: false, file: fullTranscript });
-  expect(a.entries[1]).toMatchObject({ nativeSessionId: "conversation-c", title: "压缩会话", cwd: worktree, partial: true, file: compactOnly });
+  expect(a.entries[0]).toMatchObject({
+    nativeSessionId: "conversation-a",
+    title: "SQLite 标题",
+    cwd: worktree,
+    partial: false,
+    file: fullTranscript,
+  });
+  expect(a.entries[1]).toMatchObject({
+    nativeSessionId: "conversation-c",
+    title: "压缩会话",
+    cwd: worktree,
+    partial: true,
+    file: compactOnly,
+  });
   expect(b.entries).toHaveLength(1);
   expect(b.entries[0]).toMatchObject({ nativeSessionId: "conversation-b", title: "另一 Space", partial: true });
   const original = a.entries[0]!;
   expect(nativeHistorySourceMatches(original, profile)).toBe(true);
-  expect(readSelectedHistory("agy", original.file, original.nativeSessionId, original.historyId, (fd) => readTranscript("agy", fd), original.revision, worktree)?.messages.map(({ role, text }) => [role, text])).toEqual([
+  expect(
+    readSelectedHistory(
+      "agy",
+      original.file,
+      original.nativeSessionId,
+      original.historyId,
+      (fd) => readTranscript("agy", fd),
+      original.revision,
+      worktree,
+    )?.messages.map(({ role, text }) => [role, text]),
+  ).toEqual([
     ["user", "测试开始"],
     ["assistant", "测试完成"],
   ]);
   writeFileSync(dbPath, "broken");
-  expect((await forSpace(first)).entries[0]).toMatchObject({ title: "索引标题", cwd: worktree, partial: false, file: fullTranscript });
+  expect((await forSpace(first)).entries[0]).toMatchObject({
+    title: "索引标题",
+    cwd: worktree,
+    partial: false,
+    file: fullTranscript,
+  });
 });

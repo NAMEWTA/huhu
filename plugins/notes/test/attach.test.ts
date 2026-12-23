@@ -4,7 +4,13 @@ import path from "node:path";
 import { OperationLog, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { NotesService } from "../src/engine/service.js";
-import { hasProtectedSegment, isAllowedAttachment, MAX_ATTACH_BYTES, sanitizeAttachmentName, uniqueName } from "../src/shared/attachments.js";
+import {
+  hasProtectedSegment,
+  isAllowedAttachment,
+  MAX_ATTACH_BYTES,
+  sanitizeAttachmentName,
+  uniqueName,
+} from "../src/shared/attachments.js";
 import { bytesToBase64, checkAttachable } from "../src/ui/attach.js";
 
 const dirs: string[] = [];
@@ -25,7 +31,15 @@ async function setup(files: Record<string, string> = {}) {
   const index = new VaultIndex(root);
   await index.build();
   const ops = new OperationLog(vf, path.join(d, "ops"));
-  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, deletion: new SystemDeletion(vf, async () => false), now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC" });
+  const svc = new NotesService({
+    files: vf,
+    stateDir: path.join(vf.root, ".huhu"),
+    ops,
+    index,
+    deletion: new SystemDeletion(vf, async () => false),
+    now: () => new Date("2026-11-10T12:00:00Z"),
+    zone: () => "UTC",
+  });
   return { svc, root, opsDir: path.join(d, "ops") };
 }
 
@@ -87,7 +101,9 @@ describe("notes.attach（NotesService.attach）", () => {
   test("拒绝：空文件、超限、未知类型、受保护目录、越界目录", async () => {
     const { svc } = await setup({ "n.md": "x" });
     await expect(svc.attach({ notePath: "n.md", name: "a.png", bytes: new Uint8Array(0) })).rejects.toThrow(/空/);
-    await expect(svc.attach({ notePath: "n.md", name: "a.png", bytes: new Uint8Array(MAX_ATTACH_BYTES + 1) })).rejects.toThrow(/上限/);
+    await expect(
+      svc.attach({ notePath: "n.md", name: "a.png", bytes: new Uint8Array(MAX_ATTACH_BYTES + 1) }),
+    ).rejects.toThrow(/上限/);
     await expect(svc.attach({ notePath: "n.md", name: "a.exe", bytes: PNG })).rejects.toThrow(/不支持/);
     await expect(svc.attach({ dir: ".git", name: "a.png", bytes: PNG })).rejects.toThrow(/受保护/);
     await expect(svc.attach({ dir: ".huhu/notes", name: "a.png", bytes: PNG })).rejects.toThrow(/受保护/);

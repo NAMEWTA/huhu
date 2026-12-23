@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { mkdirSync, renameSync } from "node:fs";
 import { DOMAIN_AUTOMATION_ACTIONS, PluginManifestSchema } from "@huhu/contracts";
-import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager } from "@huhu/kernel";
+import {
+  CapabilityRegistry,
+  createHuhuContext,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  IdempotencyStore,
+  PluginManager,
+} from "@huhu/kernel";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultFiles, VaultIndex } from "@huhu/vault";
 import { applyPlanRuntime } from "../../automations/src/engine/plan-runtime.js";
 import { planManagementDescriptors } from "../../automations/src/engine/plan-management.js";
@@ -12,7 +20,12 @@ import automationsManifest from "../../automations/huhu-plugin.json";
 import manifest from "../huhu-plugin.json";
 import { apply, ledgerCapabilityDescriptors } from "../src/engine/index.js";
 
-export async function ledgerEngine(directory: string, readOnly = false, clock?: { now(): number }, options?: { notes?: boolean; zone?: () => string }) {
+export async function ledgerEngine(
+  directory: string,
+  readOnly = false,
+  clock?: { now(): number },
+  options?: { notes?: boolean; zone?: () => string },
+) {
   const vault = await Vault.open(directory, { create: !readOnly, readOnly });
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => vault.id);
@@ -34,7 +47,8 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     },
   });
   const plugins = new PluginManager(lifecycle.root, lifecycle.facade, events, {
-    selection: (id) => (id === "ledger" || id === "automations" ? { source: "user", enabled: true } : { source: "default" }),
+    selection: (id) =>
+      id === "ledger" || id === "automations" ? { source: "user", enabled: true } : { source: "default" },
   });
   let runtime: PlanScheduler | undefined;
   const zone = options?.zone ?? (() => "Asia/Taipei");
@@ -56,7 +70,10 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     });
   }
   registry.declareDescriptors("ledger", ledgerCapabilityDescriptors);
-  plugins.register({ manifest: PluginManifestSchema.parse(manifest), apply: (ctx, api) => apply(ctx, api, () => dispatcher, zone) });
+  plugins.register({
+    manifest: PluginManifestSchema.parse(manifest),
+    apply: (ctx, api) => apply(ctx, api, () => dispatcher, zone),
+  });
   if (options?.notes) {
     await index.build();
     const notes = await import("../../notes/src/engine/index.js");
@@ -79,7 +96,8 @@ export async function ledgerEngine(directory: string, readOnly = false, clock?: 
     pluginOrigin: () => "builtin",
   });
   await plugins.reconcile();
-  const invoke = (capability: string, input: unknown = {}) => dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const invoke = (capability: string, input: unknown = {}) =>
+    dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   async function call<T>(capability: string, input: unknown = {}): Promise<T> {
     const result = await invoke(capability, input);
     if (!result.ok) throw new Error(JSON.stringify(result.error));

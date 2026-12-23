@@ -13,7 +13,25 @@ interface ControlProps extends AriaAttributes {
 }
 
 type SelectProps = ControlProps &
-  Pick<ComponentProps<"select">, "children" | "ref" | "id" | "name" | "title" | "autoFocus" | "disabled" | "required" | "form" | "value" | "defaultValue" | "onChange" | "onBlur" | "onFocus" | "onKeyDown" | "multiple"> & {
+  Pick<
+    ComponentProps<"select">,
+    | "children"
+    | "ref"
+    | "id"
+    | "name"
+    | "title"
+    | "autoFocus"
+    | "disabled"
+    | "required"
+    | "form"
+    | "value"
+    | "defaultValue"
+    | "onChange"
+    | "onBlur"
+    | "onFocus"
+    | "onKeyDown"
+    | "multiple"
+  > & {
     controlSize?: ControlSize;
   };
 
@@ -21,19 +39,52 @@ export function Select({ controlSize, style: _style, className: _className, ...p
   return <select {...props} className="hu-select" data-control-size={controlSize} />;
 }
 
-export function EntryForm({ variant = "inline", children, onSubmit, "data-testid": testId }: Pick<ComponentProps<"form">, "children" | "onSubmit"> & { variant?: "inline" | "pill"; "data-testid"?: string }) {
+export function EntryForm({
+  variant = "inline",
+  children,
+  onSubmit,
+  "data-testid": testId,
+}: Pick<ComponentProps<"form">, "children" | "onSubmit"> & { variant?: "inline" | "pill"; "data-testid"?: string }) {
   return (
-    <form className="hu-entry-form" data-entry={variant} data-control-hit-box="" data-testid={testId} onSubmit={onSubmit}>
+    <form
+      className="hu-entry-form"
+      data-entry={variant}
+      data-control-hit-box=""
+      data-testid={testId}
+      onSubmit={onSubmit}
+    >
       {children}
     </form>
   );
 }
 
 type EntryProps = ControlProps &
-  Pick<ComponentProps<"input">, "ref" | "id" | "name" | "type" | "value" | "disabled" | "enterKeyHint" | "maxLength" | "autoFocus" | "spellCheck" | "placeholder" | "onChange" | "onCompositionStart" | "onCompositionEnd" | "onKeyDown">;
+  Pick<
+    ComponentProps<"input">,
+    | "ref"
+    | "id"
+    | "name"
+    | "type"
+    | "value"
+    | "disabled"
+    | "enterKeyHint"
+    | "maxLength"
+    | "autoFocus"
+    | "spellCheck"
+    | "placeholder"
+    | "onChange"
+    | "onCompositionStart"
+    | "onCompositionEnd"
+    | "onKeyDown"
+  >;
 
 /** Inline text entry shares a focus ring and a hit target across capture forms. */
-export function EntryInput({ variant = "inline", style: _style, className: _className, ...props }: EntryProps & { variant?: "inline" | "pill" | "inset" }) {
+export function EntryInput({
+  variant = "inline",
+  style: _style,
+  className: _className,
+  ...props
+}: EntryProps & { variant?: "inline" | "pill" | "inset" }) {
   return <input {...props} className="hu-entry-input" data-entry={variant} />;
 }
 
@@ -72,7 +123,17 @@ type ActionProps = ControlProps &
 export interface ButtonProps extends ActionProps {
   children?: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger";
-  layout?: "item" | "choice" | "preview" | "history" | "disclosure" | "breadcrumb" | "edit-area" | "pill" | "chip" | "tab-overflow";
+  layout?:
+    | "item"
+    | "choice"
+    | "preview"
+    | "history"
+    | "disclosure"
+    | "breadcrumb"
+    | "edit-area"
+    | "pill"
+    | "chip"
+    | "tab-overflow";
   rowAppearance?: "inset" | "navigation-link" | "search";
   active?: boolean;
   loading?: boolean;
@@ -80,7 +141,21 @@ export interface ButtonProps extends ActionProps {
 }
 
 /** loading 期间禁止重复触发。 */
-export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, layout, rowAppearance, active, className: _className, style: _style, children, ...rest }: ButtonProps) {
+export function Button({
+  variant = "secondary",
+  loading = false,
+  icon,
+  controlSize,
+  disabled,
+  onClick,
+  layout,
+  rowAppearance,
+  active,
+  className: _className,
+  style: _style,
+  children,
+  ...rest
+}: ButtonProps) {
   const Icon = loading ? Loader2 : icon;
   const tone = variant === "primary" || variant === "ghost" || variant === "danger" ? ` hu-btn-${variant}` : "";
   return (
@@ -129,11 +204,41 @@ export interface IconButtonProps extends ActionProps {
 }
 
 /** 图标按钮的可操作名称独立于 glyph 和反馈状态。 */
-export function SecretVisibilityButton({ visible, onChange }: { visible: boolean; onChange(visible: boolean): void }) {
-  return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
+export function SecretVisibilityButton({
+  visible,
+  onChange,
+  subject = "密钥",
+  disabled,
+}: {
+  visible: boolean;
+  onChange(visible: boolean): void;
+  subject?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <IconButton
+      icon={visible ? EyeOff : Eye}
+      label={`${visible ? "隐藏" : "显示"}${subject}`}
+      disabled={disabled}
+      aria-pressed={visible}
+      onClick={() => onChange(!visible)}
+    />
+  );
 }
 
-export function IconButton({ icon: Icon, label, variant, active, disclosure, controlSize, className: _className, style: _style, rowAction, onClick, ...rest }: IconButtonProps) {
+export function IconButton({
+  icon: Icon,
+  label,
+  variant,
+  active,
+  disclosure,
+  controlSize,
+  className: _className,
+  style: _style,
+  rowAction,
+  onClick,
+  ...rest
+}: IconButtonProps) {
   return (
     <button
       type="button"
@@ -166,8 +271,26 @@ function FieldHelp({ label, help }: { label: string; help: string }) {
   const title = label + "帮助";
   return (
     <>
-      <IconButton ref={setAnchor} icon={CircleQuestionMark} label={title} controlSize="compact" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog" onClick={() => setOpen(!open)} />
-      <AnchoredPopover variant="field" role="dialog" aria-label={title} id={id} anchor={anchor} returnFocus={anchor} open={open} onOpenChange={setOpen}>
+      <IconButton
+        ref={setAnchor}
+        icon={CircleQuestionMark}
+        label={title}
+        controlSize="compact"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(!open)}
+      />
+      <AnchoredPopover
+        variant="field"
+        role="dialog"
+        aria-label={title}
+        id={id}
+        anchor={anchor}
+        returnFocus={anchor}
+        open={open}
+        onOpenChange={setOpen}
+      >
         <div className="hu-field-help" tabIndex={-1} data-popover-focus="">
           {help}
         </div>
@@ -225,7 +348,15 @@ export function Field({
 
 export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "blue" | "violet";
 
-export function Badge({ tone = "neutral", children, "data-testid": testId }: { tone?: BadgeTone; children: ReactNode; "data-testid"?: string }) {
+export function Badge({
+  tone = "neutral",
+  children,
+  "data-testid": testId,
+}: {
+  tone?: BadgeTone;
+  children: ReactNode;
+  "data-testid"?: string;
+}) {
   return (
     <span className={`hu-badge hu-badge-${tone}`} {...(testId ? { "data-testid": testId } : {})}>
       {children}
@@ -233,16 +364,42 @@ export function Badge({ tone = "neutral", children, "data-testid": testId }: { t
   );
 }
 
-export function Banner({ tone = "warning", children, action, "data-testid": testId }: { tone?: "warning" | "danger" | "blue"; children: ReactNode; action?: ReactNode; "data-testid"?: string }) {
+export function Banner({
+  tone = "warning",
+  children,
+  action,
+  "data-testid": testId,
+}: {
+  tone?: "warning" | "danger" | "blue";
+  children: ReactNode;
+  action?: ReactNode;
+  "data-testid"?: string;
+}) {
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={`hu-banner hu-banner-${tone}`} {...(testId ? { "data-testid": testId } : {})}>
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={`hu-banner hu-banner-${tone}`}
+      {...(testId ? { "data-testid": testId } : {})}
+    >
       <span>{children}</span>
       {action}
     </div>
   );
 }
 
-export function EmptyState({ title, hint, action, icon: Icon = Inbox, variant = "compact" }: { title: string; hint?: string | undefined; action?: ReactNode; icon?: LucideIcon; variant?: "compact" | "page" }) {
+export function EmptyState({
+  title,
+  hint,
+  action,
+  icon: Icon = Inbox,
+  variant = "compact",
+}: {
+  title: string;
+  hint?: string | undefined;
+  action?: ReactNode;
+  icon?: LucideIcon;
+  variant?: "compact" | "page";
+}) {
   return (
     <div className="hu-empty-state" data-variant={variant}>
       <div className="hu-empty-icon">
@@ -256,7 +413,19 @@ export function EmptyState({ title, hint, action, icon: Icon = Inbox, variant = 
 }
 
 /** 页头（原型 PageHead）：eyebrow / 标题 / 说明 + 右侧操作区。 */
-export function PageHead({ eyebrow, title, description, actions, children }: { eyebrow?: string; title: string; description?: string; actions?: ReactNode; children?: ReactNode }) {
+export function PageHead({
+  eyebrow,
+  title,
+  description,
+  actions,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="hu-page-head">
       <div className="hu-flex-fill">
@@ -299,7 +468,18 @@ export function SearchBox({
   return (
     <div className="hu-search-box" data-control-size={controlSize}>
       <Search className="hu-control-icon" aria-hidden />
-      <input ref={inputRef} id={id} type={type} required={required} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} data-testid={testId} />
+      <input
+        ref={inputRef}
+        id={id}
+        type={type}
+        required={required}
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        data-testid={testId}
+      />
       {value ? (
         <button
           type="button"

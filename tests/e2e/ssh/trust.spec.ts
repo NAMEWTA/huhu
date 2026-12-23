@@ -6,7 +6,12 @@ import type { ConnectionStatus, HostKeyPrompt, KnownHostKey } from "../../../plu
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
 import { relayToLoopback } from "../../../plugins/ssh/test/shell-relay-fixture.js";
-import { makeEncryptedOpenSshKey, makePuttyKey, startFixtureAgent, supportsFixtureAgent } from "../../../plugins/ssh/test/key-auth-fixture.js";
+import {
+  makeEncryptedOpenSshKey,
+  makePuttyKey,
+  startFixtureAgent,
+  supportsFixtureAgent,
+} from "../../../plugins/ssh/test/key-auth-fixture.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
 
@@ -36,7 +41,13 @@ async function openSsh(page: Page) {
   await expect(moduleView(page)).toBeVisible();
 }
 
-async function fixtureHost(page: Page, name: string, port: number, password: string, jumpHostIds: string[] = []): Promise<string> {
+async function fixtureHost(
+  page: Page,
+  name: string,
+  port: number,
+  password: string,
+  jumpHostIds: string[] = [],
+): Promise<string> {
   const saved = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
     expectedRevision: null,
     name,
@@ -69,9 +80,14 @@ test("H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复
         authKind: "identity-file",
         expectedRevision: null,
         vaultPassphrase: "ssh-fixture-wrap",
-        credentials: [{ purpose: "identityFile", action: "replace", value: path.join(vault, "missing-fixture-identity") }],
+        credentials: [
+          { purpose: "identityFile", action: "replace", value: path.join(vault, "missing-fixture-identity") },
+        ],
       });
-      const state = () => desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((statuses) => statuses.find(({ hostId }) => hostId === saved.hostId));
+      const state = () =>
+        desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((statuses) =>
+          statuses.find(({ hostId }) => hostId === saved.hostId),
+        );
       await selectHost(page, "缺失身份夹具");
       await connect(page);
       const recovery = page.getByRole("dialog", { name: "恢复本机 SSH 身份" });
@@ -91,8 +107,21 @@ test("H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复
       await page.getByRole("button", { name: "信任并连接", exact: true }).click();
       await expect.poll(async () => (await state())?.state).toBe("connected");
       const { attemptId, hop, promptId } = pending.authPrompt;
-      expect(await desktopCall(page, "ssh.authentication.answer", { attemptId, hop, promptId, answers: ["password", password] })).toEqual({ applied: false });
-      expect(await desktopCall(page, "ssh.hosts.list")).toContainEqual(expect.objectContaining({ id: saved.hostId, revision: saved.revision, auth: { kind: "identity-file", source: "ssh" } }));
+      expect(
+        await desktopCall(page, "ssh.authentication.answer", {
+          attemptId,
+          hop,
+          promptId,
+          answers: ["password", password],
+        }),
+      ).toEqual({ applied: false });
+      expect(await desktopCall(page, "ssh.hosts.list")).toContainEqual(
+        expect.objectContaining({
+          id: saved.hostId,
+          revision: saved.revision,
+          auth: { kind: "identity-file", source: "ssh" },
+        }),
+      );
       const runtime = path.join(vault, ".huhu", "runtime");
       for (const machine of readdirSync(runtime)) {
         const receipts = path.join(runtime, machine, "idempotency.ndjson");
@@ -138,7 +167,10 @@ test("A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop tr
         authKind: "key",
         expectedRevision: null,
         vaultPassphrase: "ssh-fixture-wrap",
-        credentials: [{ purpose: "privateKey", action: "replace", value: key.privateKey }, ...(passphrase ? [{ purpose: "passphrase", action: "replace", value: passphrase }] : [])],
+        credentials: [
+          { purpose: "privateKey", action: "replace", value: key.privateKey },
+          ...(passphrase ? [{ purpose: "passphrase", action: "replace", value: passphrase }] : []),
+        ],
       });
       await selectHost(page, name);
       await connect(page);
@@ -228,7 +260,13 @@ async function promptFor(page: Page, hostId: string): Promise<HostKeyPrompt> {
 }
 
 const known = (page: Page) => desktopCall<KnownHostKey[]>(page, "ssh.knownHosts.list");
-const approveOld = (page: Page, prompt: HostKeyPrompt) => desktopCall(page, "ssh.hostKey.decide", { attemptId: prompt.attemptId, hop: prompt.hop, promptId: prompt.promptId, accept: true });
+const approveOld = (page: Page, prompt: HostKeyPrompt) =>
+  desktopCall(page, "ssh.hostKey.decide", {
+    attemptId: prompt.attemptId,
+    hop: prompt.hop,
+    promptId: prompt.promptId,
+    accept: true,
+  });
 
 test("A03 desktop approves the first-hop ProxyCommand and revokes its live connection", async () => {
   test.skip(process.platform !== "linux", "ProxyCommand executor requires Linux");
@@ -312,7 +350,9 @@ test("A03 route editor selects ViaShell and authenticates the target over the de
     const targetId = await fixtureHost(page, "中继目标", target.port, password, [jumpId]);
     await openSsh(page);
     await sshSetting(page, "跳板路由");
-    const route = page.getByRole("article").filter({ has: page.getByRole("checkbox", { name: "中继目标", exact: true }) });
+    const route = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("checkbox", { name: "中继目标", exact: true }) });
     await route.getByLabel("中继方式").selectOption("shell");
     await route.getByRole("button", { name: "保存路由", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "已保存「中继目标」的路由" })).toBeVisible();
@@ -355,7 +395,8 @@ test("A03 快连空密码在核对指纹后询问，结束时回收临时终端�
     await expect(quick.getByLabel("密码（可选）")).toHaveValue("");
     let firstStatus = true;
     await page.route("**/api/v1/call", async (route) => {
-      if (!firstStatus || route.request().postDataJSON()?.capability !== "ssh.quickConnections.status") return route.continue();
+      if (!firstStatus || route.request().postDataJSON()?.capability !== "ssh.quickConnections.status")
+        return route.continue();
       firstStatus = false;
       let current: { status: { state: string; hostId: string; attemptId: string } } | undefined;
       await expect
@@ -435,9 +476,20 @@ test("B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开�
       await pending.getByLabel("OTP").fill("246810");
       await pending.getByRole("button", { name: "提交回答", exact: true }).click();
     }
-    await expect.poll(async () => (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(({ hostId }) => hostId === jumpHostId)?.state).toBe("connected");
+    await expect
+      .poll(
+        async () =>
+          (await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status")).find(
+            ({ hostId }) => hostId === jumpHostId,
+          )?.state,
+      )
+      .toBe("connected");
     expect(topology.nodes.map(({ server }) => server.port > 0)).toEqual([true, false, false, false]);
-    expect(topology.forwards).toEqual(topology.nodes.slice(1).map(({ host }, index) => ({ from: topology.nodes[index]!.name, host, port: 22, allowed: true })));
+    expect(topology.forwards).toEqual(
+      topology.nodes
+        .slice(1)
+        .map(({ host }, index) => ({ from: topology.nodes[index]!.name, host, port: 22, allowed: true })),
+    );
     await disconnect(page);
     await expect.poll(() => topology.nodes.map(({ server }) => server.closed())).toEqual([1, 1, 1, 1]);
   } finally {
@@ -464,8 +516,15 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     await expect(modal).toContainText(server.fingerprint);
     await expect(modal).toContainText("ssh-ed25519");
     const first = await promptFor(page, hostId);
-    expect(first).toMatchObject({ target: { id: hostId }, server: { id: hostId, port: server.port }, hop: 0, fingerprint: server.fingerprint });
-    expect(await desktopCall(page, "ssh.hostKey.decide", { attemptId: first.attemptId, hop: first.hop, accept: true })).toEqual({ applied: false });
+    expect(first).toMatchObject({
+      target: { id: hostId },
+      server: { id: hostId, port: server.port },
+      hop: 0,
+      fingerprint: server.fingerprint,
+    });
+    expect(
+      await desktopCall(page, "ssh.hostKey.decide", { attemptId: first.attemptId, hop: first.hop, accept: true }),
+    ).toEqual({ applied: false });
     expect(authentications).toEqual([]);
     await modal.screenshot({ path: test.info().outputPath("first-fingerprint.png") });
     await modal.getByRole("button", { name: "稍后核对", exact: true }).click();
@@ -544,7 +603,12 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
     await expect(modal).toContainText("第 2 跳");
     const second = await promptFor(page, targetId);
-    expect(second).toMatchObject({ attemptId: first.attemptId, target: { id: targetId }, server: { id: targetId }, fingerprint: target.fingerprint });
+    expect(second).toMatchObject({
+      attemptId: first.attemptId,
+      target: { id: targetId },
+      server: { id: targetId },
+      fingerprint: target.fingerprint,
+    });
     expect(second.promptId).not.toBe(first.promptId);
     expect(await approveOld(page, first)).toEqual({ applied: false });
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
@@ -647,7 +711,12 @@ test("SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌�
         const response = await fetch("/api/v1/call", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ capability: "ssh.knownHosts.forget", input, requestId: "ssh-web-forget", idempotencyKey: "ssh-web-forget" }),
+          body: JSON.stringify({
+            capability: "ssh.knownHosts.forget",
+            input,
+            requestId: "ssh-web-forget",
+            idempotencyKey: "ssh-web-forget",
+          }),
         });
         const data = await response.json();
         return data?.error?.code;

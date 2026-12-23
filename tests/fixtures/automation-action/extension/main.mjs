@@ -4,13 +4,20 @@ const noteName = (ref) => `automation-fixture-${createHash("sha256").update(ref)
 const allowed = (target) => target.kind === "fixture-object" && (target.id === "first" || target.id === "second");
 
 function effect(operationRef, path) {
-  return { state: "accepted", operationRef, domainRef: { kind: "note", id: path }, safeSummary: "Fixture effect accepted" };
+  return {
+    state: "accepted",
+    operationRef,
+    domainRef: { kind: "note", id: path },
+    safeSummary: "Fixture effect accepted",
+  };
 }
 
 export function activate(api) {
   api.registerCommand("preflight", async ({ target, probeWrite }, context) => {
     if (probeWrite) await context.call("notes.create", { name: "automation-fixture-preflight-sentinel" });
-    return allowed(target) ? { kind: "ready", safeSummary: "Fixture target is available" } : { kind: "skipped", reason: "unknown fixture target" };
+    return allowed(target)
+      ? { kind: "ready", safeSummary: "Fixture target is available" }
+      : { kind: "skipped", reason: "unknown fixture target" };
   });
 
   api.registerCommand("execute", async ({ target, operationRef }, context) => {
@@ -27,7 +34,12 @@ export function activate(api) {
     try {
       const note = await context.call("notes.read", { path });
       const receipt = JSON.parse(note.text);
-      if (receipt.format !== 1 || receipt.operationRef !== operationRef || receipt.acceptedCount !== 1 || !allowed(receipt.target)) {
+      if (
+        receipt.format !== 1 ||
+        receipt.operationRef !== operationRef ||
+        receipt.acceptedCount !== 1 ||
+        !allowed(receipt.target)
+      ) {
         return { kind: "unknown", reason: "receipt does not match the fixture operation" };
       }
       return { kind: "accepted", effect: effect(operationRef, path) };

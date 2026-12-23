@@ -3,7 +3,7 @@ import { Button, DataTable, Dialog, SearchBox, Select, SlideDrawer, useRetainedV
 import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 
@@ -16,7 +16,15 @@ interface OccurrenceHistoryProps {
   onNavigate: ModuleProps["onNavigate"];
   runs?: boolean;
 }
-export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onNavigate, runs = false }: OccurrenceHistoryProps) {
+export function OccurrenceHistory({
+  active,
+  planId,
+  showAll,
+  openPlan,
+  back,
+  onNavigate,
+  runs = false,
+}: OccurrenceHistoryProps) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<Occurrence | null>(null);
   const shown = useRetainedValue(selected);
@@ -40,13 +48,25 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
   useEffect(() => {
     if (active && planId) heading.current?.focus({ preventScroll: true });
   }, [active, planId]);
-  const page = useCapability<z.infer<typeof PlanHistoryPageSchema>>("automations.plans.history", { limit: 30, ...(planId && { planId }), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: active });
+  const page = useCapability<z.infer<typeof PlanHistoryPageSchema>>(
+    "automations.plans.history",
+    { limit: 30, ...(planId && { planId }), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) },
+    { enabled: active },
+  );
   const title = runs ? "计划运行回执" : "触发记录";
   const needle = search.trim().toLocaleLowerCase();
-  const rows = (page.error ? [] : (page.data?.occurrences ?? [])).filter((row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"));
+  const rows = (page.error ? [] : (page.data?.occurrences ?? [])).filter(
+    (row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"),
+  );
   const sources = new Set(rows.map((row) => row.plan.planId));
   if (source) sources.add(source);
-  const matched = rows.filter((row) => (!source || row.plan.planId === source) && [when(row, zone), occurrenceStateLabel[row.state], trigger(row)].some((part) => part.toLocaleLowerCase().includes(needle)));
+  const matched = rows.filter(
+    (row) =>
+      (!source || row.plan.planId === source) &&
+      [when(row, zone), occurrenceStateLabel[row.state], trigger(row)].some((part) =>
+        part.toLocaleLowerCase().includes(needle),
+      ),
+  );
   if (order === "earliest") matched.reverse();
 
   const detail = shown && (
@@ -66,7 +86,15 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
       className="automations-plan-history"
       data-testid="automation-occurrence-history"
       onKeyDown={(event) => {
-        if (active && planId && !selected && event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !(event.target as HTMLElement).closest("dialog")) {
+        if (
+          active &&
+          planId &&
+          !selected &&
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          !(event.target as HTMLElement).closest("dialog")
+        ) {
           event.preventDefault();
           event.stopPropagation();
           back();
@@ -96,7 +124,11 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
       <div className="automations-history-search" data-control-toolbar>
         <SearchBox label={`筛选本页${title}`} placeholder="时间、触发方式或状态" value={search} onChange={setSearch} />
         {!planId && (
-          <Select aria-label="筛选本页来源计划" value={source} onChange={(event) => setSource(event.currentTarget.value)}>
+          <Select
+            aria-label="筛选本页来源计划"
+            value={source}
+            onChange={(event) => setSource(event.currentTarget.value)}
+          >
             <option value="">本页全部计划</option>
             {[...sources].map((id) => (
               <option key={id} value={id}>
@@ -145,11 +177,21 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
         columns={[
           { id: "plan", header: "计划", cell: (row) => <OccurrencePlanName planId={row.plan.planId} /> },
           { id: "trigger", header: "触发方式", cell: trigger },
-          { id: "at", header: "时间", cell: (row) => <time dateTime={occurredAt(row) ?? undefined}>{when(row, zone)}</time> },
+          {
+            id: "at",
+            header: "时间",
+            cell: (row) => <time dateTime={occurredAt(row) ?? undefined}>{when(row, zone)}</time>,
+          },
           { id: "state", header: "结果", cell: (row) => <OccurrenceResult row={row} active={active} /> },
         ]}
         rowActions={(row) => (
-          <Button variant="ghost" controlSize="compact" aria-haspopup="dialog" aria-label={`查看${title} ${when(row, zone)}`} onClick={() => inspect(row)}>
+          <Button
+            variant="ghost"
+            controlSize="compact"
+            aria-haspopup="dialog"
+            aria-label={`查看${title} ${when(row, zone)}`}
+            onClick={() => inspect(row)}
+          >
             查看
           </Button>
         )}
@@ -181,11 +223,26 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
         </Button>
       </nav>
       {runs ? (
-        <Dialog open={selected !== null && active} wide title="运行结果" onClosed={closed} onClose={() => setSelected(null)}>
+        <Dialog
+          open={selected !== null && active}
+          wide
+          title="运行结果"
+          onClosed={closed}
+          onClose={() => setSelected(null)}
+        >
           {detail}
         </Dialog>
       ) : (
-        <SlideDrawer variant="panel" side="right" panelWidth={420} title="触发记录详情" returnFocusRef={invoker} onClosed={closed} open={selected !== null && active} onClose={() => setSelected(null)}>
+        <SlideDrawer
+          variant="panel"
+          side="right"
+          panelWidth={420}
+          title="触发记录详情"
+          returnFocusRef={invoker}
+          onClosed={closed}
+          open={selected !== null && active}
+          onClose={() => setSelected(null)}
+        >
           <section className="automations-plan-inspector">{detail}</section>
         </SlideDrawer>
       )}
@@ -195,7 +252,11 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
 
 function OccurrenceResult({ row, active }: { row: Occurrence; active: boolean }) {
   const { planId } = row.plan;
-  const plan = useCapability<z.infer<typeof AutomationPlanSummarySchema> | null>("automations.plans.read", { planId }, { enabled: active });
+  const plan = useCapability<z.infer<typeof AutomationPlanSummarySchema> | null>(
+    "automations.plans.read",
+    { planId },
+    { enabled: active },
+  );
   if (active && !plan.error && plan.data?.planId === planId && isConsolidation(plan.data)) {
     return <KnowledgeReceipt compact planId={planId} occurrenceId={row.occurrenceId} state={row.state} />;
   }
@@ -204,10 +265,19 @@ function OccurrenceResult({ row, active }: { row: Occurrence; active: boolean })
 
 function OccurrencePlanName({ planId }: { planId: string }) {
   const plan = useCapability<{ planId: string; title: string } | null>("automations.plans.read", { planId });
-  return <>{!plan.error && plan.data?.planId === planId ? plan.data.title : plan.isPending ? "正在读取计划…" : "原计划不可访问"}</>;
+  return (
+    <>
+      {!plan.error && plan.data?.planId === planId
+        ? plan.data.title
+        : plan.isPending
+          ? "正在读取计划…"
+          : "原计划不可访问"}
+    </>
+  );
 }
 
-const occurredAt = (row: Occurrence) => row.actualAt ?? (row.timing.trigger === "scheduled" ? row.timing.scheduledFor : null);
+const occurredAt = (row: Occurrence) =>
+  row.actualAt ?? (row.timing.trigger === "scheduled" ? row.timing.scheduledFor : null);
 const trigger = (row: Occurrence) => (row.timing.trigger === "manual" ? "手动运行" : "按排期触发");
 
 function when(row: Occurrence, zone: string | null) {

@@ -54,7 +54,13 @@ function ParagraphView({ paragraphs, className }: { paragraphs: readonly string[
       <div className="editor-ok-compact-scroll">
         <div className="editor-ok-compact-grid">
           <div className="editor-ok-compact-column">
-            <div ref={root} className="editor-ok-compact-paragraphs" data-compact-paragraphs translate="no" contentEditable={false}>
+            <div
+              ref={root}
+              className="editor-ok-compact-paragraphs"
+              data-compact-paragraphs
+              translate="no"
+              contentEditable={false}
+            >
               {paragraphs.map((text, index) => (
                 <p key={index}>{text}</p>
               ))}
@@ -73,5 +79,7 @@ export function CompactMarkdownReader({ variant, renderFallback, ...props }: Com
   // Key both render paths to the record so selection and suspended work cannot be reused across records.
   if (paragraphs) return <ParagraphView key={props.id} paragraphs={paragraphs} className={className} />;
   const view = { ...props, className };
-  return <Suspense fallback={null}>{renderFallback ? renderFallback(view) : <FullView key={props.id} {...view} />}</Suspense>;
+  return (
+    <Suspense fallback={null}>{renderFallback ? renderFallback(view) : <FullView key={props.id} {...view} />}</Suspense>
+  );
 }

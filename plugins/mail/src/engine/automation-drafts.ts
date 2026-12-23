@@ -25,7 +25,11 @@ const draftKind = "mail-draft";
 const actionId = "mail.draft.send";
 const windowMinutes = z.int().min(1).max(1440);
 const confirmedInput = z.strictObject({ draftId: uuid, confirmedRevision: uuid, sendWindowMinutes: windowMinutes });
-const sendWindow = (minutes: number): PlanMissedPolicy => ({ kind: "bounded-window", windowMinutes: minutes, limit: 1 });
+const sendWindow = (minutes: number): PlanMissedPolicy => ({
+  kind: "bounded-window",
+  windowMinutes: minutes,
+  limit: 1,
+});
 const maximumWindow = sendWindow(1440);
 const required = { required: true, nullable: false };
 
@@ -36,9 +40,31 @@ const sendAction: ActionDefinition = {
   description: "在有效窗口内发送用户已确认的草稿版本。",
   triggers: ["once"],
   fields: [
-    { ...required, path: "params.draftId", kind: "text", label: "草稿 ID", fixedReason: "草稿由创建计划时选择", inputOnCreate: true },
-    { ...required, path: "params.confirmedRevision", kind: "text", label: "已确认的草稿版本", fixedReason: "修改草稿后须从草稿页重新确认", inputOnCreate: true },
-    { ...required, path: "params.sendWindowMinutes", kind: "number", label: "有效发送窗口（分钟）", min: 1, max: 1440, step: 1 },
+    {
+      ...required,
+      path: "params.draftId",
+      kind: "text",
+      label: "草稿 ID",
+      fixedReason: "草稿由创建计划时选择",
+      inputOnCreate: true,
+    },
+    {
+      ...required,
+      path: "params.confirmedRevision",
+      kind: "text",
+      label: "已确认的草稿版本",
+      fixedReason: "修改草稿后须从草稿页重新确认",
+      inputOnCreate: true,
+    },
+    {
+      ...required,
+      path: "params.sendWindowMinutes",
+      kind: "number",
+      label: "有效发送窗口（分钟）",
+      min: 1,
+      max: 1440,
+      step: 1,
+    },
   ],
   selectors: [{ selectorId: draftKind, kind: draftKind, label: "邮件草稿" }],
   targetSelectorId: draftKind,
@@ -82,7 +108,11 @@ export const draftAutomationDescriptors = {
     idempotency: "handler",
     title: "重新确认定时发送的草稿版本",
     description: "同一草稿更新后，按原计划修订明确确认新版，并可调整计划时间。",
-    input: PlanOperationInputSchema.extend({ draftId: uuid, confirmedRevision: uuid, scheduledFor: z.iso.datetime().optional() }),
+    input: PlanOperationInputSchema.extend({
+      draftId: uuid,
+      confirmedRevision: uuid,
+      scheduledFor: z.iso.datetime().optional(),
+    }),
     output: PlanMutationResultSchema,
   }),
 };
@@ -106,7 +136,12 @@ function choiceFor(draft: Draft, sender: string): z.infer<typeof draftChoice> {
   };
 }
 
-export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, drafts: MailDrafts, outbox: MailOutbox) {
+export function registerMailDraftAutomation(
+  api: HuhuApi,
+  accounts: ReturnType<typeof openMailAccounts> | undefined,
+  drafts: MailDrafts,
+  outbox: MailOutbox,
+) {
   let host: AutomationPlanHost | undefined;
   const draftObject = (id: string): AutomationObjectRef => ({ kind: draftKind, id });
   const draftWithSender = (draft: Draft | null) => {
@@ -125,27 +160,36 @@ export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<t
         message: "定时发送需要草稿、确认版本及 1–1440 分钟的有效窗口。",
       }));
     }
-    if (target.kind !== draftKind || target.id !== confirmed.data.draftId) return [{ path: "params.draftId", reason: "not-owned", message: "计划必须绑定同一封草稿。" }];
+    if (target.kind !== draftKind || target.id !== confirmed.data.draftId)
+      return [{ path: "params.draftId", reason: "not-owned", message: "计划必须绑定同一封草稿。" }];
     const draft = drafts.get(target.id);
     if (!draft) return [{ path: "target", reason: "invalid", message: "草稿已删除或不可用。" }];
     if (draft.revision !== confirmed.data.confirmedRevision) {
       return [{ path: "params.confirmedRevision", reason: "invalid", message: "草稿版本已变化，请确认当前版本。" }];
     }
-    return draftWithSender(draft) ? [] : [{ path: "target", reason: "invalid", message: "请选择可用的发件账户并添加收件人。" }];
+    return draftWithSender(draft)
+      ? []
+      : [{ path: "target", reason: "invalid", message: "请选择可用的发件账户并添加收件人。" }];
   }
 
   async function preflight(target: AutomationObjectRef, params: PlanParams, signal: AbortSignal) {
     const confirmed = confirmedInput.parse(params);
     const draft = drafts.get(target.id);
-    if (!draft || target.kind !== draftKind || target.id !== confirmed.draftId) return { kind: "skipped" as const, reason: "draft-unavailable" };
-    if (draft.revision !== confirmed.confirmedRevision) return { kind: "skipped" as const, reason: "draft-revision-changed" };
+    if (!draft || target.kind !== draftKind || target.id !== confirmed.draftId)
+      return { kind: "skipped" as const, reason: "draft-unavailable" };
+    if (draft.revision !== confirmed.confirmedRevision)
+      return { kind: "skipped" as const, reason: "draft-revision-changed" };
     const selection = draftWithSender(draft);
     if (!selection) return { kind: "skipped" as const, reason: "sender-or-recipients-unavailable" };
     const account = (await accounts?.list())?.find(({ accountId }) => accountId === draft.accountId);
     signal.throwIfAborted();
-    if (!account || account.authState["account-password"] !== "configured") return { kind: "skipped" as const, reason: "credentials-unavailable" };
+    if (!account || account.authState["account-password"] !== "configured")
+      return { kind: "skipped" as const, reason: "credentials-unavailable" };
     const confirmation = choiceFor(draft, selection.sender.settings.email);
-    return { kind: "ready" as const, safeSummary: `发件账户 ${confirmation.sender}，主题 ${confirmation.subject || "（无主题）"}，收件人 ${confirmation.recipientSummary}` };
+    return {
+      kind: "ready" as const,
+      safeSummary: `发件账户 ${confirmation.sender}，主题 ${confirmation.subject || "（无主题）"}，收件人 ${confirmation.recipientSummary}`,
+    };
   }
 
   const submissionReceipt = (operationId: string): AutomationActionReceipt => ({
@@ -157,7 +201,8 @@ export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<t
 
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (service, binding) => {
     service.registerAction(sendAction, {
-      verifyObject: (selector, target) => (selector.kind === draftKind && target.kind === draftKind && !!drafts.get(target.id) ? "allowed" : "invalid"),
+      verifyObject: (selector, target) =>
+        selector.kind === draftKind && target.kind === draftKind && !!drafts.get(target.id) ? "allowed" : "invalid",
       validatePlan,
       operationRef: ({ params }) => {
         const { draftId, confirmedRevision } = confirmedInput.parse(params);
@@ -181,7 +226,11 @@ export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<t
         if (eligible.kind === "skipped") return skipped(eligible.reason);
         try {
           assertAdmissible();
-          const submitted = await outbox.submit({ draftId, expectedRevision: confirmedRevision }, signal, assertAdmissible);
+          const submitted = await outbox.submit(
+            { draftId, expectedRevision: confirmedRevision },
+            signal,
+            assertAdmissible,
+          );
           return submissionReceipt(submitted.operationId);
         } catch (error) {
           signal.throwIfAborted();
@@ -210,7 +259,14 @@ export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<t
             kind: "accepted",
             effect: {
               ...effect,
-              state: delivery.state === "accepted" ? "completed" : delivery.state === "partially-accepted" ? "partial" : delivery.state === "not-delivered" ? "failed" : "unknown",
+              state:
+                delivery.state === "accepted"
+                  ? "completed"
+                  : delivery.state === "partially-accepted"
+                    ? "partial"
+                    : delivery.state === "not-delivered"
+                      ? "failed"
+                      : "unknown",
               safeSummary: `已投递 ${counts.accepted} 位，确认未投递 ${counts["not-delivered"]} 位，待核实 ${counts.unknown} 位`,
             },
           };
@@ -242,17 +298,24 @@ export function registerMailDraftAutomation(api: HuhuApi, accounts: ReturnType<t
     }),
   );
   api.defineCapability(
-    bindCapability(draftAutomationDescriptors.reconfirm, async (context, { draftId, confirmedRevision, scheduledFor, ...operation }) => {
-      if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied(draftAutomationDescriptors.reconfirm.name);
-      if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } } as const;
-      return host.updateUser(
-        {
-          ...operation,
-          patch: { "params.confirmedRevision": confirmedRevision, ...(scheduledFor !== undefined && { "trigger.at": scheduledFor }) },
-        },
-        { ...context, caller: context.caller },
-        { confirmedFields: ["params.confirmedRevision"], expectedTarget: draftObject(draftId) },
-      );
-    }),
+    bindCapability(
+      draftAutomationDescriptors.reconfirm,
+      async (context, { draftId, confirmedRevision, scheduledFor, ...operation }) => {
+        if (!isWorkbenchCaller(context.caller))
+          throw errors.permissionDenied(draftAutomationDescriptors.reconfirm.name);
+        if (!host) return { outcome: "not-accepted", error: { kind: "unavailable" } } as const;
+        return host.updateUser(
+          {
+            ...operation,
+            patch: {
+              "params.confirmedRevision": confirmedRevision,
+              ...(scheduledFor !== undefined && { "trigger.at": scheduledFor }),
+            },
+          },
+          { ...context, caller: context.caller },
+          { confirmedFields: ["params.confirmedRevision"], expectedTarget: draftObject(draftId) },
+        );
+      },
+    ),
   );
 }

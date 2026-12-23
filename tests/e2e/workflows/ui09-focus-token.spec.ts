@@ -51,15 +51,26 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
       const value = await measureFocus(button, previous, key);
       measurements.push({ phase, module, value });
       expect(contrast(value.outlineColor, value.panel), module).toBeGreaterThanOrEqual(3);
-      expect(value).toMatchObject({ keyboardFocus: true, token: width, outlineWidth: width, outlineStyle: "solid", density: "default" });
-      if (process.env["HUHU_A09_ROOT"] && phase === "更改") await screen(page, `ui-focus-${host}-${module}.product.png`);
+      expect(value).toMatchObject({
+        keyboardFocus: true,
+        token: width,
+        outlineWidth: width,
+        outlineStyle: "solid",
+        density: "default",
+      });
+      if (process.env["HUHU_A09_ROOT"] && phase === "更改")
+        await screen(page, `ui-focus-${host}-${module}.product.png`);
       return value;
     }
     await enter("设置");
     await page.getByTestId("settings-nav-appearance").click();
     const settingsValue = await record("Settings", reset, navWidth);
     await enter("邮件");
-    const mailValue = await record("Mail", mail.getByRole("button", { name: "邮件设置", exact: true }), mail.getByRole("button", { name: "发件箱", exact: true }));
+    const mailValue = await record(
+      "Mail",
+      mail.getByRole("button", { name: "邮件设置", exact: true }),
+      mail.getByRole("button", { name: "发件箱", exact: true }),
+    );
     await enter("任务");
     if (phase === "原始") await expect(submit).toBeDisabled();
     await title.fill(taskName);
@@ -109,7 +120,14 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
       await expect(reset).toBeEnabled();
       const changed = await sample("更改", "4px");
       expect(original.find((value) => value.name === "添加任务标题")?.outlineOffset).toBe("-2px");
-      expect(changed).toEqual(original.map((value) => ({ ...value, token: "4px", outlineWidth: "4px", outlineOffset: value.name === "添加任务标题" ? "-4px" : value.outlineOffset })));
+      expect(changed).toEqual(
+        original.map((value) => ({
+          ...value,
+          token: "4px",
+          outlineWidth: "4px",
+          outlineOffset: value.name === "添加任务标题" ? "-4px" : value.outlineOffset,
+        })),
+      );
     } finally {
       await override.evaluate((style) => style.remove());
     }

@@ -1,6 +1,12 @@
 import { Cron } from "croner";
 
-export const PRESETS: Record<string, string> = { every5: "*/5 * * * *", every15: "*/15 * * * *", hourly: "0 * * * *", daily9: "0 9 * * *", weekdays9: "0 9 * * 1-5" };
+export const PRESETS: Record<string, string> = {
+  every5: "*/5 * * * *",
+  every15: "*/15 * * * *",
+  hourly: "0 * * * *",
+  daily9: "0 9 * * *",
+  weekdays9: "0 9 * * 1-5",
+};
 export const maxIntervalMinutes = 1440;
 
 export function isIntervalMinutes(minutes: number): boolean {
@@ -53,7 +59,13 @@ export function nextRuns(cron: string, zone: string, n: number, from: Date = new
  * 错过激活：在 (lastActivatedFor, now] 内最近的一次计划时间，且距今不超过宽限分钟；更早的不补。
  * lastActivatedFor 为空（从未激活）时不补。
  */
-export function missedRun(cron: string, zone: string, lastActivatedFor: Date | null, now: Date, graceMinutes: number): Date | null {
+export function missedRun(
+  cron: string,
+  zone: string,
+  lastActivatedFor: Date | null,
+  now: Date,
+  graceMinutes: number,
+): Date | null {
   if (!lastActivatedFor) return null;
   const end = now.getTime();
   const minutes = intervalMinutes(cron);
@@ -71,5 +83,7 @@ export function missedRun(cron: string, zone: string, lastActivatedFor: Date | n
       job.stop();
     }
   }
-  return latest && latest > lastActivatedFor && latest <= now && end - latest.getTime() <= graceMinutes * 60_000 ? latest : null;
+  return latest && latest > lastActivatedFor && latest <= now && end - latest.getTime() <= graceMinutes * 60_000
+    ? latest
+    : null;
 }

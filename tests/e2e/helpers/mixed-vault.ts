@@ -5,7 +5,21 @@ import { expect, type Page } from "@playwright/test";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { mcpRequest, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { buildTaskBody, OperationLog, SemanticRepository, VaultFiles } from "../../../packages/vault/src/index.js";
-import { attachmentPath, hidden, query, scopedPath, sha256, shared, subjects, taskId, taskTitle, verifyMcpRead, verifySearch, type Subject, type ToolResult } from "../../perf/mixed-protocol.js";
+import {
+  attachmentPath,
+  hidden,
+  query,
+  scopedPath,
+  sha256,
+  shared,
+  subjects,
+  taskId,
+  taskTitle,
+  verifyMcpRead,
+  verifySearch,
+  type Subject,
+  type ToolResult,
+} from "../../perf/mixed-protocol.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 
 export type RecordData = (name: string, data: unknown) => void;
@@ -27,7 +41,16 @@ export function seedMixedVault(vault: string, save: RecordData) {
   const stamp = "2026-01-01T00:00:00.000Z";
   const tasks = Array.from({ length: 1_000 }, (_, i) => {
     const title = taskTitle(i);
-    const header = { title, type: "human", status: "open", completedAt: null, order: i, origin: { kind: "desktop" }, createdAt: stamp, updatedAt: stamp };
+    const header = {
+      title,
+      type: "human",
+      status: "open",
+      completedAt: null,
+      order: i,
+      origin: { kind: "desktop" },
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
     const { step, entity } = repository.prepareCreate("task", header, buildTaskBody("original"), taskId(i));
     assert.equal(step.path, `.huhu/tasks/items/${title}--${taskId(i)}.md`);
     put(step.path, step.bytes);
@@ -50,7 +73,10 @@ export async function checkSeed(page: Page, tasks: Task[]) {
   await expect
     .poll(
       async () => {
-        const result = await call<{ indexing: boolean; hits: { path: string }[] }>(page, "vault.search", { query: "withheld", limit: 1 });
+        const result = await call<{ indexing: boolean; hits: { path: string }[] }>(page, "vault.search", {
+          query: "withheld",
+          limit: 1,
+        });
         return !result.indexing && result.hits.length === 1 && hidden.includes(result.hits[0]!.path);
       },
       { timeout: 90_000 },
@@ -106,7 +132,10 @@ const paths = (entries: Entry[]) =>
 export async function openSearch(page: Page, tasks: Task[], save: RecordData) {
   const keys = [];
   for (const subject of subjects) {
-    const key = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "mixed " + subject });
+    const key = await call<{ id: string; token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "mixed " + subject,
+    });
     const scope = { scopeId: "scope-" + subject };
     await call(
       page,
@@ -125,19 +154,35 @@ export async function openSearch(page: Page, tasks: Task[], save: RecordData) {
   const policy = await call<{ revision: string }>(page, "knowledge.policy.read", {});
   const grants = keys.map(({ key, scope }) => ({ subject: "mcp:" + key.id, scope, purposes: ["recall"] }));
   const vaultRule = { path: "Restricted", permissions: { recall: false } };
-  const applied = await call<{ grants: typeof grants; vaultRules: (typeof vaultRule)[] }>(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants, vaultRule });
+  const applied = await call<{ grants: typeof grants; vaultRules: (typeof vaultRule)[] }>(
+    page,
+    "knowledge.policy.update",
+    { expectedRevision: policy.revision, grants, vaultRule },
+  );
   assert.deepEqual(applied.grants, grants);
   assert.deepEqual(applied.vaultRules, [vaultRule]);
   const resources = { "knowledge.scopes": keys.map(({ scope }) => scope.scopeId) };
-  const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-  await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
-  for (const capability of ["vault.search", "vault.indexEntries"]) await call(page, "gateway.update", { capability, exposed: true });
+  const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+    resources,
+  });
+  await call(page, "gateway.policy.update", {
+    resources,
+    expectedRevision: preview.revision,
+    catalogRevision: preview.catalogRevision,
+  });
+  for (const capability of ["vault.search", "vault.indexEntries"])
+    await call(page, "gateway.update", { capability, exposed: true });
   const listener = await call<{ enabled: boolean; url: string }>(page, "gateway.mcp.update", { enabled: true });
   const endpoint = await page.evaluate(async () => (await window.huhuHost.engine()).baseUrl + "/mcp");
   assert(listener.enabled && listener.url === endpoint);
   const clients = new Map<Subject, Awaited<ReturnType<typeof connect>>>();
   for (const { subject, key } of keys) clients.set(subject, await connect(endpoint, key.token));
-  save("access", { grants, resources, vaultRule, tools: keys.map(({ subject, key }) => ({ subject, credentialId: key.id, names: clients.get(subject)!.names })) });
+  save("access", {
+    grants,
+    resources,
+    vaultRule,
+    tools: keys.map(({ subject, key }) => ({ subject, credentialId: key.id, names: clients.get(subject)!.names })),
+  });
 
   async function inventory(phase: "before" | "after", groups: number) {
     const taskPaths = tasks.map((task) => task.path);
@@ -148,18 +193,27 @@ export async function openSearch(page: Page, tasks: Task[], save: RecordData) {
     for (const subject of subjects) {
       const visible = paths(await clients.get(subject)!.index(phase));
       const corpus = visible.filter((p) => !p.startsWith(".huhu/tasks/items/") && p.endsWith(".md"));
-      save(phase + "-" + subject, { corpus, paths: visible, total: all.length, visible: visible.length, fraction: visible.length / all.length });
+      save(phase + "-" + subject, {
+        corpus,
+        paths: visible,
+        total: all.length,
+        visible: visible.length,
+        fraction: visible.length / all.length,
+      });
       assert.deepEqual(visible, [...shared, scopedPath(subject), ...taskPaths].sort());
       assert.equal(corpus.length, 5_000);
     }
   }
   await inventory("before", 0);
-  const search = (ordinal: number, id: string, mark?: Mark) => clients.get(query(ordinal).subject)!.search(ordinal, id, mark);
+  const search = (ordinal: number, id: string, mark?: Mark) =>
+    clients.get(query(ordinal).subject)!.search(ordinal, id, mark);
   for (let ordinal = 0; ordinal < 6; ordinal++) {
     const probe: unknown[] = [];
     const start = performance.now();
     try {
-      await search(ordinal, "probe-" + ordinal, (stage, data) => probe.push({ stage, msSinceStart: performance.now() - start, data }));
+      await search(ordinal, "probe-" + ordinal, (stage, data) =>
+        probe.push({ stage, msSinceStart: performance.now() - start, data }),
+      );
     } finally {
       save("probe-" + ordinal, probe);
     }

@@ -47,8 +47,16 @@ for (const entry of readdirSync(store)) {
   const dir = path.join(store, entry, "node_modules", name);
   if (!existsSync(path.join(dir, "package.json"))) continue;
   const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
-  const license = typeof pkg.license === "string" ? pkg.license : (pkg.license?.type ?? pkg.licenses?.map((l) => l.type).join(" OR ") ?? "UNKNOWN");
-  seen.set(`${name}@${m[2]}`, { name, version: m[2], license: MANUAL[`${name}@${m[2]}`] ?? license, homepage: typeof pkg.homepage === "string" ? pkg.homepage : "" });
+  const license =
+    typeof pkg.license === "string"
+      ? pkg.license
+      : (pkg.license?.type ?? pkg.licenses?.map((l) => l.type).join(" OR ") ?? "UNKNOWN");
+  seen.set(`${name}@${m[2]}`, {
+    name,
+    version: m[2],
+    license: MANUAL[`${name}@${m[2]}`] ?? license,
+    homepage: typeof pkg.homepage === "string" ? pkg.homepage : "",
+  });
 }
 const rows = [...seen.values()];
 rows.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
@@ -80,11 +88,17 @@ const mcpSdkLicense = readFileSync(path.join(mcpSdk, "LICENSE"), "utf8").trim();
 
 const ledgerModules = path.join(root, "plugins", "ledger", "node_modules");
 const echarts = path.join(ledgerModules, "echarts");
-const zrender = path.dirname(createRequire(path.join(realpathSync(echarts), "package.json")).resolve("zrender/package.json"));
+const zrender = path.dirname(
+  createRequire(path.join(realpathSync(echarts), "package.json")).resolve("zrender/package.json"),
+);
 const chartLicenses = [echarts, zrender, path.join(ledgerModules, "echarts-for-react")].flatMap((dir) => {
   const { name, version } = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
   const files = ["LICENSE", "NOTICE"].filter((name) => existsSync(path.join(dir, name)));
-  return [`### ${name} ${version}`, "", ...files.flatMap((name) => ["```text", readFileSync(path.join(dir, name), "utf8").trim(), "```", ""])];
+  return [
+    `### ${name} ${version}`,
+    "",
+    ...files.flatMap((name) => ["```text", readFileSync(path.join(dir, name), "utf8").trim(), "```", ""]),
+  ];
 });
 
 const ledger = readFileSync(path.join(root, "docs/upstream/ledger.md"), "utf8");
@@ -138,6 +152,9 @@ const lines = [
 writeFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), lines.join("\n"));
 console.log(`THIRD_PARTY_NOTICES.md：${rows.length} 个运行时依赖`);
 if (bad.length) {
-  console.error("以下依赖的许可证不在允许列表内，请人工确认：\n" + bad.map((r) => `  ${r.name}@${r.version}  ${r.license}`).join("\n"));
+  console.error(
+    "以下依赖的许可证不在允许列表内，请人工确认：\n" +
+      bad.map((r) => `  ${r.name}@${r.version}  ${r.license}`).join("\n"),
+  );
   process.exit(1);
 }

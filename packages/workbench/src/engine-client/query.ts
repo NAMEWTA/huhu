@@ -1,15 +1,33 @@
 import type { Query, QueryClient, QueryFilters } from "@tanstack/react-query";
-import { ARCHIVE_ROOT, KINDS, NoteIndexDeltaSchema, type HuhuEvent, type NoteIndexDelta, type VaultIndexSnapshot } from "@huhu/contracts";
+import {
+  ARCHIVE_ROOT,
+  KINDS,
+  NoteIndexDeltaSchema,
+  type HuhuEvent,
+  type NoteIndexDelta,
+  type VaultIndexSnapshot,
+} from "@huhu/contracts";
 
 /** 查询键 `[vaultId, capability, input]`。 */
-export const queryKey = (vaultId: string, capability: string, input: unknown = {}): readonly unknown[] => [vaultId, capability, input];
+export const queryKey = (vaultId: string, capability: string, input: unknown = {}): readonly unknown[] => [
+  vaultId,
+  capability,
+  input,
+];
 
 const ENTITY_CAPS: Record<string, string[]> = {
   task: ["tasks.", "automations.plans."],
   "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
   "automation-state": ["automations.plans."],
-  "homecli-catalog": ["homecli.runtime.catalog.detect", "homecli.runtime.settings.get", "automations.plans.list", "automations.plans.read", "automations.plans.actions", "automations.plans.summary"],
+  "homecli-catalog": [
+    "homecli.runtime.catalog.detect",
+    "homecli.runtime.settings.get",
+    "automations.plans.list",
+    "automations.plans.read",
+    "automations.plans.actions",
+    "automations.plans.summary",
+  ],
   "homecli-session": ["homecli.sessions.list", "homecli.history.local.list"],
   "homecli-workspace": ["homecli.layout.local.get"],
   note: ["notes.", "vault.", "archives.", "ledger.references."], // 档案的 index.md 就是笔记：笔记变了，档案视图也要刷新
@@ -72,7 +90,8 @@ function refreshAfterFetch(qc: QueryClient, query: Query, fetch: Promise<unknown
   const refresh = () => {
     pendingRefreshes.delete(query);
     // An evicted entry must not refresh a replacement with the same key.
-    if (qc.getQueryCache().get(query.queryHash) === query) return refreshQueries(qc, { predicate: (candidate) => candidate === query }, [...scopes]);
+    if (qc.getQueryCache().get(query.queryHash) === query)
+      return refreshQueries(qc, { predicate: (candidate) => candidate === query }, [...scopes]);
   };
   const pending = { scopes, promise: fetch.then(refresh, refresh) };
   pendingRefreshes.set(query, pending);
@@ -97,7 +116,10 @@ function refreshQueries(qc: QueryClient, filters: QueryFilters, scopes: readonly
       if (active && query.state.fetchStatus !== "paused") refreshes.push(pending.promise);
     } else if (active) idle.add(query);
   }
-  if (idle.size > 0) refreshes.push(qc.refetchQueries({ type: "active", predicate: (query) => idle.has(query) }, { cancelRefetch: false }));
+  if (idle.size > 0)
+    refreshes.push(
+      qc.refetchQueries({ type: "active", predicate: (query) => idle.has(query) }, { cancelRefetch: false }),
+    );
   return refreshes.length > 1 ? Promise.all(refreshes).then(() => {}) : (refreshes[0] ?? Promise.resolve());
 }
 
@@ -114,11 +136,19 @@ function patchIndexSnapshot(qc: QueryClient, vaultId: string, delta: NoteIndexDe
   if (current.revision !== delta.before || delta.revision !== delta.before + 1) return false;
   const index = current.entries.findIndex(({ path, type }) => path === delta.entry.path && type === delta.entry.type);
   if (index < 0) return false;
-  qc.setQueryData<VaultIndexSnapshot>(key, { revision: delta.revision, entries: current.entries.with(index, delta.entry) });
+  qc.setQueryData<VaultIndexSnapshot>(key, {
+    revision: delta.revision,
+    entries: current.entries.with(index, delta.entry),
+  });
   return true;
 }
 
-function refreshNoteCommit(qc: QueryClient, vaultId: string, delta: NoteIndexDelta, signal: RefreshScope): Promise<void> {
+function refreshNoteCommit(
+  qc: QueryClient,
+  vaultId: string,
+  delta: NoteIndexDelta,
+  signal: RefreshScope,
+): Promise<void> {
   const patched = patchIndexSnapshot(qc, vaultId, delta);
   const { path } = delta.entry;
   const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -136,13 +166,20 @@ function refreshNoteCommit(qc: QueryClient, vaultId: string, delta: NoteIndexDel
           }
           if (capability === "vault.list") return (parameters?.dir ?? "") === parent;
           if (capability === "notes.list" || capability === "notes.tags") return delta.tagsChanged;
-          if (["notes.read", "notes.textEncoding", "notes.previewEncoding", "vault.readFile", "vault.readRange"].includes(capability)) return parameters?.path === path;
+          if (
+            ["notes.read", "notes.textEncoding", "notes.previewEncoding", "vault.readFile", "vault.readRange"].includes(
+              capability,
+            )
+          )
+            return parameters?.path === path;
           if (capability.startsWith("tasks.")) return path.startsWith(KINDS.task.dir + "/");
           if (capability.startsWith("automations.")) return path.startsWith("Automations/");
           // A note outside Archives can add or remove a backlink to a record or attachment.
           if (capability === "archives.read" && /\.md$/i.test(path)) return true;
           if (capability.startsWith("archives.")) return path.startsWith(ARCHIVE_ROOT + "/");
-          return ["notes.backlinks", "vault.search", "home.notes.recent", "home.summary", "health.run"].includes(capability);
+          return ["notes.backlinks", "vault.search", "home.notes.recent", "home.summary", "health.run"].includes(
+            capability,
+          );
         },
       },
       [signal],
@@ -152,10 +189,18 @@ function refreshNoteCommit(qc: QueryClient, vaultId: string, delta: NoteIndexDel
 }
 
 /** 事件到达时让相关查询失效。 */
-export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<HuhuEvent, "type" | "payload">, signal?: AbortSignal): Promise<void> {
+export function invalidateForEvent(
+  qc: QueryClient,
+  vaultId: string,
+  e: Pick<HuhuEvent, "type" | "payload">,
+  signal?: AbortSignal,
+): Promise<void> {
   if (e.type === "safe.locked") {
     qc.removeQueries({
-      predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && ["safe.entries.", "safe.accounts.", "safe.tags."].some((prefix) => capability.startsWith(prefix)),
+      predicate: ({ queryKey: [id, capability] }) =>
+        id === vaultId &&
+        typeof capability === "string" &&
+        ["safe.entries.", "safe.accounts.", "safe.tags."].some((prefix) => capability.startsWith(prefix)),
     });
   }
   if (signal?.aborted) return Promise.resolve();
@@ -166,7 +211,8 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
   const p = e.payload as Record<string, unknown>;
   if (e.type === "vault.fileChanged" && p["change"] === "modified") {
     const parsed = NoteIndexDeltaSchema.safeParse(p["noteIndex"]);
-    if (parsed.success && parsed.data.entry.path === p["path"] && parsed.data.entry.type === "file") return refreshNoteCommit(qc, vaultId, parsed.data, signal);
+    if (parsed.success && parsed.data.entry.path === p["path"] && parsed.data.entry.type === "file")
+      return refreshNoteCommit(qc, vaultId, parsed.data, signal);
   }
   const entityKind = e.type === "entity.changed" ? String(p["kind"]) : "";
   if (entityKind === "ssh-workspace-run") {
@@ -174,9 +220,13 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId, "ssh.workspace.runs.list"] }, [signal]), signal);
   }
   if (entityKind === "settings") {
-    const prefixes = p["id"] === "date-time-zone" ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes."] : ["settings.get"];
+    const prefixes =
+      p["id"] === "date-time-zone"
+        ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes."]
+        : ["settings.get"];
     const filters: QueryFilters = {
-      predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && prefixes.some((prefix) => capability.startsWith(prefix)),
+      predicate: ({ queryKey: [id, capability] }) =>
+        id === vaultId && typeof capability === "string" && prefixes.some((prefix) => capability.startsWith(prefix)),
     };
     // A pre-change response must not replace results derived from the current zone.
     const refresh = qc.cancelQueries(filters).then(() => {
@@ -193,7 +243,8 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     }
   } else if (e.type === "vault.dirChanged") prefixes.push("vault.", "notes.", "ledger.references.");
   else if (e.type === "task.statusChanged" || e.type === "task.inputChanged") prefixes.push(...ENTITY_CAPS.task!);
-  else if (e.type === "vault.fileChanged") prefixes.push("vault.", "notes.", "tasks.", "automations.", "archives.", "ledger.references.");
+  else if (e.type === "vault.fileChanged")
+    prefixes.push("vault.", "notes.", "tasks.", "automations.", "archives.", "ledger.references.");
   else if (e.type === "plugin.stateChanged") {
     prefixes.push("plugins.", "capabilities.");
     if (p["id"] === "tasks") prefixes.push("tasks.", "automations.plans.");
@@ -213,19 +264,31 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
   // 插件启停同样会改变首页卡片（停用插件的卡片隐藏）和健康检查
   const matches = (prefixes: readonly string[]): QueryFilters => ({
     predicate: ({ queryKey: [id, capability, input] }) => {
-      if (id !== vaultId || typeof capability !== "string" || !prefixes.some((prefix) => capability.startsWith(prefix))) return false;
+      if (id !== vaultId || typeof capability !== "string" || !prefixes.some((prefix) => capability.startsWith(prefix)))
+        return false;
       if (!planEvent) return true;
       const parameters = input as { planId?: string; occurrenceId?: string; sourcePlugin?: string } | undefined;
       const changedPlan = p["planId"] ?? (entityKind === "automation-plan" ? p["id"] : undefined);
-      if (capability === "automations.plans.readOccurrence") return entityKind === "automation-occurrence" && parameters?.occurrenceId === p["id"];
-      if (capability === "automations.terminal.approval.review") return !!parameters?.planId && parameters.planId === changedPlan;
-      if ((capability === "automations.plans.read" || capability === "automations.plans.history") && parameters?.planId && changedPlan) return parameters.planId === changedPlan;
-      if (capability === "automations.plans.list" && parameters?.sourcePlugin && p["sourcePlugin"]) return parameters.sourcePlugin === p["sourcePlugin"];
+      if (capability === "automations.plans.readOccurrence")
+        return entityKind === "automation-occurrence" && parameters?.occurrenceId === p["id"];
+      if (capability === "automations.terminal.approval.review")
+        return !!parameters?.planId && parameters.planId === changedPlan;
+      if (
+        (capability === "automations.plans.read" || capability === "automations.plans.history") &&
+        parameters?.planId &&
+        changedPlan
+      )
+        return parameters.planId === changedPlan;
+      if (capability === "automations.plans.list" && parameters?.sourcePlugin && p["sourcePlugin"])
+        return parameters.sourcePlugin === p["sourcePlugin"];
       return capability !== "automations.plans.actions";
     },
   });
   const summaries = ["home.", "health."];
-  if (e.type === "plugin.stateChanged" || (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))) {
+  if (
+    e.type === "plugin.stateChanged" ||
+    (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))
+  ) {
     const permissions = qc.invalidateQueries(matches(prefixes));
     const derived = refreshQueries(qc, matches(summaries), [signal]);
     return waitForRefresh(
@@ -233,5 +296,8 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
       signal,
     );
   }
-  return waitForRefresh(refreshQueries(qc, matches(planEvent ? prefixes : [...prefixes, ...summaries]), [signal]), signal);
+  return waitForRefresh(
+    refreshQueries(qc, matches(planEvent ? prefixes : [...prefixes, ...summaries]), [signal]),
+    signal,
+  );
 }

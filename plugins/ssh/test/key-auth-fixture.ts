@@ -33,8 +33,12 @@ export function makePuttyKey(version: 2 | 3, passphrase?: string, format: "ed255
   const key = format === "rsa" ? generateKeyPairSync("rsa", { modulusLength: 2048 }) : generateKeyPairSync("ed25519");
   const jwk = key.privateKey.export({ format: "jwk" });
   const algorithm = format === "rsa" ? "ssh-rsa" : "ssh-ed25519";
-  const publicBlob = Buffer.concat([field(algorithm), ...(format === "rsa" ? [number(jwk.e), number(jwk.n)] : [field(raw(jwk.x))])]);
-  let privateBlob = format === "rsa" ? Buffer.concat([number(jwk.d), number(jwk.p), number(jwk.q), number(jwk.qi)]) : raw(jwk.d);
+  const publicBlob = Buffer.concat([
+    field(algorithm),
+    ...(format === "rsa" ? [number(jwk.e), number(jwk.n)] : [field(raw(jwk.x))]),
+  ]);
+  let privateBlob =
+    format === "rsa" ? Buffer.concat([number(jwk.d), number(jwk.p), number(jwk.q), number(jwk.qi)]) : raw(jwk.d);
   const encrypted = passphrase !== undefined;
   const encryption = encrypted ? "aes256-cbc" : "none";
   const comment = "huhu fixture with trailing space ";
@@ -51,8 +55,21 @@ export function makePuttyKey(version: 2 | 3, passphrase?: string, format: "ed255
     let keyAndIv: Buffer;
     if (version === 3) {
       const salt = randomBytes(16);
-      keyAndIv = argon2Sync("argon2id", { message: passphrase, nonce: salt, memory: 64, passes: 2, parallelism: 1, tagLength: 80 });
-      transferHeaders.push("Key-Derivation: Argon2id", "Argon2-Memory: 64", "Argon2-Passes: 2", "Argon2-Parallelism: 1", `Argon2-Salt: ${salt.toString("hex")}`);
+      keyAndIv = argon2Sync("argon2id", {
+        message: passphrase,
+        nonce: salt,
+        memory: 64,
+        passes: 2,
+        parallelism: 1,
+        tagLength: 80,
+      });
+      transferHeaders.push(
+        "Key-Derivation: Argon2id",
+        "Argon2-Memory: 64",
+        "Argon2-Passes: 2",
+        "Argon2-Parallelism: 1",
+        `Argon2-Salt: ${salt.toString("hex")}`,
+      );
       macKey = keyAndIv.subarray(48);
     } else {
       const one = createHash("sha1")
@@ -80,20 +97,30 @@ export function makePuttyKey(version: 2 | 3, passphrase?: string, format: "ed255
   }
   return {
     publicKey: `${algorithm} ${publicBlob.toString("base64")}`,
-    privateKey: [`PuTTY-User-Key-File-${version}: ${algorithm}`, `Encryption: ${encryption}`, `Comment: ${comment}`, ...lines("Public", publicBlob), ...transferHeaders, ...lines("Private", ciphertext), `Private-MAC: ${digest}`, ""].join(
-      "\n",
-    ),
+    privateKey: [
+      `PuTTY-User-Key-File-${version}: ${algorithm}`,
+      `Encryption: ${encryption}`,
+      `Comment: ${comment}`,
+      ...lines("Public", publicBlob),
+      ...transferHeaders,
+      ...lines("Private", ciphertext),
+      `Private-MAC: ${digest}`,
+      "",
+    ].join("\n"),
   };
 }
 
 export function supportsFixtureAgent() {
-  return process.platform === "linux" && ["/usr/bin/ssh-keygen", "/usr/bin/ssh-agent", "/usr/bin/ssh-add"].every(existsSync);
+  return (
+    process.platform === "linux" && ["/usr/bin/ssh-keygen", "/usr/bin/ssh-agent", "/usr/bin/ssh-add"].every(existsSync)
+  );
 }
 
 export function makeEncryptedOpenSshKey(passphrase: string) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const key = utils.generateKeyPairSync("ed25519", { passphrase, cipher: "aes256-ctr", rounds: 16 });
-    if (!(utils.parseKey(key.private, passphrase) instanceof Error)) return { privateKey: key.private, publicKey: key.public };
+    if (!(utils.parseKey(key.private, passphrase) instanceof Error))
+      return { privateKey: key.private, publicKey: key.public };
   }
   throw new Error("Could not generate an encrypted OpenSSH fixture");
 }

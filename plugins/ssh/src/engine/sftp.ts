@@ -1,11 +1,24 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createReadStream as localRead, createWriteStream as localWrite, lstatSync, existsSync, renameSync, rmSync } from "node:fs";
+import {
+  createReadStream as localRead,
+  createWriteStream as localWrite,
+  lstatSync,
+  existsSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform, Writable } from "node:stream";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { InputAttributes, SFTPWrapper, Stats } from "ssh2";
-import { EDIT_MAX_BYTES, type FileAttributes, type FileDocument, type FileProperties, type FileSearch } from "../shared/files.js";
+import {
+  EDIT_MAX_BYTES,
+  type FileAttributes,
+  type FileDocument,
+  type FileProperties,
+  type FileSearch,
+} from "../shared/files.js";
 
 /** 文本预览上限（规格：< 2 MiB）。 */
 export const SFTP_PREVIEW_MAX = 2 * 1024 * 1024;
@@ -29,8 +42,13 @@ export function mapSftpError(e: unknown, what: string): HuhuError {
   if (err.code === SSH_FX.NO_SUCH_FILE) return errors.notFound(`远端不存在：${what}`);
   if (err.code === SSH_FX.PERMISSION_DENIED) return new HuhuError("PERMISSION_DENIED", `远端没有权限：${what}`);
   if (err.code === SSH_FX.OP_UNSUPPORTED) return errors.invalidInput("此 SFTP 服务端不支持该操作");
-  if (/Unable to start subsystem|subsystem request failed/i.test(err.message ?? "")) return new HuhuError("INTERNAL", "该服务器没有开启 SFTP 子系统。", { retryable: false, details: { reason: "sftp-unavailable" } });
-  if (/not connected|No response from server|channel|ECONNRESET|socket/i.test(err.message ?? "")) return new HuhuError("SSH_DISCONNECTED", `连接已中断：${err.message ?? ""}`);
+  if (/Unable to start subsystem|subsystem request failed/i.test(err.message ?? ""))
+    return new HuhuError("INTERNAL", "该服务器没有开启 SFTP 子系统。", {
+      retryable: false,
+      details: { reason: "sftp-unavailable" },
+    });
+  if (/not connected|No response from server|channel|ECONNRESET|socket/i.test(err.message ?? ""))
+    return new HuhuError("SSH_DISCONNECTED", `连接已中断：${err.message ?? ""}`);
   return new HuhuError("INTERNAL", `SFTP 操作失败（${what}）：${err.message ?? String(e)}`, { retryable: false });
 }
 
@@ -42,8 +60,10 @@ export function normalizeRemote(p: string): string {
   return path.posix.normalize(p);
 }
 
-const call = <T>(fn: (cb: (err: Error | null | undefined, v: T) => void) => void): Promise<T> => new Promise((resolve, reject) => fn((err, v) => (err ? reject(err) : resolve(v))));
-const callv = (fn: (cb: (err?: Error | null) => void) => void): Promise<void> => new Promise((resolve, reject) => fn((err) => (err ? reject(err) : resolve())));
+const call = <T>(fn: (cb: (err: Error | null | undefined, v: T) => void) => void): Promise<T> =>
+  new Promise((resolve, reject) => fn((err, v) => (err ? reject(err) : resolve(v))));
+const callv = (fn: (cb: (err?: Error | null) => void) => void): Promise<void> =>
+  new Promise((resolve, reject) => fn((err) => (err ? reject(err) : resolve())));
 
 const typeOf = (mode: number): SftpEntry["type"] => {
   const t = mode & 0o170000;
@@ -93,10 +113,18 @@ export async function uploadTargetRevision(s: SFTPWrapper, input: string): Promi
   return attributesView(abs, st, null).revision;
 }
 
-export async function changeProperties(s: SFTPWrapper, input: string, revision: string, change: FileAttributes, signal: AbortSignal, beforeWrite?: () => void): Promise<FileProperties> {
+export async function changeProperties(
+  s: SFTPWrapper,
+  input: string,
+  revision: string,
+  change: FileAttributes,
+  signal: AbortSignal,
+  beforeWrite?: () => void,
+): Promise<FileProperties> {
   const selected = await properties(s, input);
   if (selected.revision !== revision) throw errors.versionConflict(selected.revision);
-  if (selected.type !== "file" && selected.type !== "dir") throw errors.invalidInput("仅能修改普通文件或真实目录的权限和属主");
+  if (selected.type !== "file" && selected.type !== "dir")
+    throw errors.invalidInput("仅能修改普通文件或真实目录的权限和属主");
   // OpenSSH associates FSTAT/FSETSTAT with OPEN descriptors, including
   // read-only directory descriptors on systems that support them.
   const handle = await call<Buffer>((cb) => s.open(selected.path, "r", cb));
@@ -104,8 +132,10 @@ export async function changeProperties(s: SFTPWrapper, input: string, revision: 
     const st = await call<Stats>((cb) => s.fstat(handle, cb));
     const fromHandle = attributesView(selected.path, st, null);
     const current = await properties(s, selected.path);
-    if (current.revision !== revision || fromHandle.revision !== revision) throw errors.versionConflict(current.revision);
-    const attrs: InputAttributes = "owner" in change ? change.owner : { mode: (st.mode & 0o7000) | Number.parseInt(change.mode, 8) };
+    if (current.revision !== revision || fromHandle.revision !== revision)
+      throw errors.versionConflict(current.revision);
+    const attrs: InputAttributes =
+      "owner" in change ? change.owner : { mode: (st.mode & 0o7000) | Number.parseInt(change.mode, 8) };
     signal.throwIfAborted();
     beforeWrite?.();
     await callv((cb) => s.fsetstat(handle, attrs, cb));
@@ -115,7 +145,13 @@ export async function changeProperties(s: SFTPWrapper, input: string, revision: 
   }
 }
 
-export async function createEntry(s: SFTPWrapper, input: string, entry: { kind: "file" } | { kind: "link"; target: string }, signal: AbortSignal, beforeWrite?: () => void) {
+export async function createEntry(
+  s: SFTPWrapper,
+  input: string,
+  entry: { kind: "file" } | { kind: "link"; target: string },
+  signal: AbortSignal,
+  beforeWrite?: () => void,
+) {
   const abs = await canonicalEntry(s, input);
   if (await statOrNull(s, abs)) throw errors.nameConflict(abs);
   signal.throwIfAborted();
@@ -130,7 +166,14 @@ export async function createEntry(s: SFTPWrapper, input: string, entry: { kind: 
   }
 }
 
-export async function moveEntry(s: SFTPWrapper, input: string, revision: string, destination: string, signal: AbortSignal, beforeWrite?: () => void) {
+export async function moveEntry(
+  s: SFTPWrapper,
+  input: string,
+  revision: string,
+  destination: string,
+  signal: AbortSignal,
+  beforeWrite?: () => void,
+) {
   const to = await canonicalEntry(s, destination);
   if (await statOrNull(s, to)) throw errors.nameConflict(to);
   const from = await properties(s, input);
@@ -146,13 +189,28 @@ export async function realpath(s: SFTPWrapper, p: string): Promise<string> {
 
 export async function list(s: SFTPWrapper, dir: string): Promise<{ path: string; entries: SftpEntry[] }> {
   const abs = await realpath(s, normalizeRemote(dir));
-  const items = await call<{ filename: string; attrs: { mode: number; size: number; mtime: number } }[]>((cb) => s.readdir(abs, cb));
-  const entries = items.filter((i) => i.filename !== "." && i.filename !== "..").map((i): SftpEntry => ({ name: i.filename, type: typeOf(i.attrs.mode), size: i.attrs.size, mtime: i.attrs.mtime * 1000, mode: modeStr(i.attrs.mode) }));
+  const items = await call<{ filename: string; attrs: { mode: number; size: number; mtime: number } }[]>((cb) =>
+    s.readdir(abs, cb),
+  );
+  const entries = items
+    .filter((i) => i.filename !== "." && i.filename !== "..")
+    .map((i): SftpEntry => ({
+      name: i.filename,
+      type: typeOf(i.attrs.mode),
+      size: i.attrs.size,
+      mtime: i.attrs.mtime * 1000,
+      mode: modeStr(i.attrs.mode),
+    }));
   entries.sort((a, b) => (a.type === "dir" ? 0 : 1) - (b.type === "dir" ? 0 : 1) || a.name.localeCompare(b.name));
   return { path: abs, entries };
 }
 
-export async function searchNames(s: SFTPWrapper, dir: string, query: string, signal: AbortSignal): Promise<FileSearch> {
+export async function searchNames(
+  s: SFTPWrapper,
+  dir: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<FileSearch> {
   const normalized = normalizeRemote(dir);
   const root = await realpath(s, normalized);
   if (normalized !== "." && root !== normalized) throw errors.invalidInput("搜索根目录不能经过符号链接");
@@ -167,7 +225,10 @@ export async function searchNames(s: SFTPWrapper, dir: string, query: string, si
     signal.throwIfAborted();
     if (++visited > 128) return { hits, limited: true, skipped };
     try {
-      if ((await realpath(s, folder.path)) !== folder.path || typeOf((await statOrNull(s, folder.path))?.mode ?? 0) !== "dir") {
+      if (
+        (await realpath(s, folder.path)) !== folder.path ||
+        typeOf((await statOrNull(s, folder.path))?.mode ?? 0) !== "dir"
+      ) {
         skipped++;
         continue;
       }
@@ -175,12 +236,23 @@ export async function searchNames(s: SFTPWrapper, dir: string, query: string, si
       try {
         for (;;) {
           signal.throwIfAborted();
-          const batch = await call<import("ssh2").FileEntryWithStats[]>((cb) => s.readdir(handle, (error, items) => ((error as { code?: number } | undefined)?.code === SSH_FX.EOF ? cb(undefined, []) : cb(error, items))));
+          const batch = await call<import("ssh2").FileEntryWithStats[]>((cb) =>
+            s.readdir(handle, (error, items) =>
+              (error as { code?: number } | undefined)?.code === SSH_FX.EOF ? cb(undefined, []) : cb(error, items),
+            ),
+          );
           if (!batch.length) break;
           for (const { filename, attrs } of batch) {
-            if (!filename || filename === "." || filename === ".." || filename.includes("/") || filename.includes("\0")) continue;
+            if (!filename || filename === "." || filename === ".." || filename.includes("/") || filename.includes("\0"))
+              continue;
             if (++entries > 2000) return { hits, limited: true, skipped };
-            const entry: SftpEntry = { name: filename, type: typeOf(attrs.mode), size: attrs.size, mtime: attrs.mtime * 1000, mode: modeStr(attrs.mode) };
+            const entry: SftpEntry = {
+              name: filename,
+              type: typeOf(attrs.mode),
+              size: attrs.size,
+              mtime: attrs.mtime * 1000,
+              mode: modeStr(attrs.mode),
+            };
             if (filename.toLowerCase().includes(needle)) {
               hits.push({ folder: folder.path, entry });
               if (hits.length >= 100) return { hits, limited: true, skipped };
@@ -212,11 +284,16 @@ async function statOrNull(s: SFTPWrapper, p: string): Promise<Stats | null> {
   }
 }
 
-export async function readText(s: SFTPWrapper, p: string, signal?: AbortSignal): Promise<{ text: string; size: number }> {
+export async function readText(
+  s: SFTPWrapper,
+  p: string,
+  signal?: AbortSignal,
+): Promise<{ text: string; size: number }> {
   const abs = normalizeRemote(p);
   const st = await call<{ mode: number; size: number }>((cb) => s.stat(abs, cb)); // 跟随符号链接预览
   if (typeOf(st.mode) !== "file") throw errors.invalidInput("只能预览普通文件");
-  if (st.size > SFTP_PREVIEW_MAX) throw errors.invalidInput(`文件超过 ${SFTP_PREVIEW_MAX / 1024 / 1024} MiB，不能预览，请下载`);
+  if (st.size > SFTP_PREVIEW_MAX)
+    throw errors.invalidInput(`文件超过 ${SFTP_PREVIEW_MAX / 1024 / 1024} MiB，不能预览，请下载`);
   const buf = await readBounded(s, abs, SFTP_PREVIEW_MAX, "文件超过预览上限（读取期间变大了），请下载", signal);
   if (buf.subarray(0, 8000).includes(0)) throw errors.invalidInput("这是二进制文件，不能预览");
   try {
@@ -226,14 +303,23 @@ export async function readText(s: SFTPWrapper, p: string, signal?: AbortSignal):
   }
 }
 
-export async function downloadChunk(s: SFTPWrapper, input: string, offset: number, limit: number, signal: AbortSignal, expectedRevision?: string) {
+export async function downloadChunk(
+  s: SFTPWrapper,
+  input: string,
+  offset: number,
+  limit: number,
+  signal: AbortSignal,
+  expectedRevision?: string,
+) {
   if (offset > 0 && !expectedRevision) throw errors.invalidInput("续读需要第一页的远端文件修订");
   const before = await properties(s, input);
   if (before.type !== "file" || before.size === null) throw errors.invalidInput("只能下载普通文件");
   if (expectedRevision && before.revision !== expectedRevision) throw errors.versionConflict(before.revision);
   if (offset > before.size) throw errors.invalidInput("下载偏移超过文件范围");
   const count = Math.min(limit, before.size - offset);
-  const bytes = count ? await readBounded(s, before.path, count, "下载块超过长度上限", signal, { start: offset, end: offset + count - 1 }) : Buffer.alloc(0);
+  const bytes = count
+    ? await readBounded(s, before.path, count, "下载块超过长度上限", signal, { start: offset, end: offset + count - 1 })
+    : Buffer.alloc(0);
   const nextOffset = offset + bytes.length;
   const eof = nextOffset === before.size;
   const sourceSize = before.size;
@@ -256,12 +342,26 @@ export async function downloadChunk(s: SFTPWrapper, input: string, offset: numbe
     );
   }
   const after = await properties(s, before.path);
-  if (after.revision !== before.revision || bytes.length !== count || (eof && hashed !== before.size)) throw errors.versionConflict(after.revision);
-  const page = { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset, revision: before.revision, sha256: createHash("sha256").update(bytes).digest("hex") };
+  if (after.revision !== before.revision || bytes.length !== count || (eof && hashed !== before.size))
+    throw errors.versionConflict(after.revision);
+  const page = {
+    dataBase64: bytes.toString("base64"),
+    size: bytes.length,
+    nextOffset,
+    revision: before.revision,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
   return hash ? { ...page, eof: true as const, fileSha256: hash.digest("hex") } : { ...page, eof: false as const };
 }
 
-async function readBounded(s: SFTPWrapper, abs: string, max: number, tooLarge: string, signal?: AbortSignal, range?: { start: number; end: number }): Promise<Buffer> {
+async function readBounded(
+  s: SFTPWrapper,
+  abs: string,
+  max: number,
+  tooLarge: string,
+  signal?: AbortSignal,
+  range?: { start: number; end: number },
+): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let got = 0;
   await pipeline(
@@ -322,16 +422,24 @@ export async function openDocument(s: SFTPWrapper, input: string, signal: AbortS
   } = await documentSnapshot(s, abs, signal);
   if (bytes.includes(0)) throw errors.invalidInput("文件含空字符，不能作为 UTF-8 文本编辑");
   try {
-    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bom ? bytes.subarray(BOM.length) : bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bom ? bytes.subarray(BOM.length) : bytes,
+    );
     return { path: abs, version, mode: mode.toString(8).padStart(3, "0"), text };
   } catch {
     throw errors.invalidInput("文件不是 UTF-8 文本，不能编辑");
   }
 }
 
-async function preserveDocumentPermissions(s: SFTPWrapper, file: string, { mode, uid, gid }: DocumentPermissions, signal: AbortSignal): Promise<DocumentPermissions> {
+async function preserveDocumentPermissions(
+  s: SFTPWrapper,
+  file: string,
+  { mode, uid, gid }: DocumentPermissions,
+  signal: AbortSignal,
+): Promise<DocumentPermissions> {
   const read = async () => documentPermissions(await call<Stats>((cb) => s.lstat(file, cb)));
-  const ownerMatches = (current: DocumentPermissions) => (uid === undefined || uid === current.uid) && (gid === undefined || gid === current.gid);
+  const ownerMatches = (current: DocumentPermissions) =>
+    (uid === undefined || uid === current.uid) && (gid === undefined || gid === current.gid);
   const unsupported = () => new HuhuError("PERMISSION_DENIED", "无法验证暂存文件保留了原权限和属主，原文件未修改");
   if (!ownerMatches(await read())) {
     if (uid === undefined || gid === undefined) throw unsupported();
@@ -346,8 +454,16 @@ async function preserveDocumentPermissions(s: SFTPWrapper, file: string, { mode,
   return current;
 }
 
-export async function saveDocument(s: SFTPWrapper, abs: string, text: string, version: string, signal: AbortSignal, beforeWrite?: () => void): Promise<Omit<FileDocument, "text">> {
-  if (text.includes("\0") || Buffer.from(text, "utf8").toString("utf8") !== text) throw errors.invalidInput("需要不含空字符的 UTF-8 文本");
+export async function saveDocument(
+  s: SFTPWrapper,
+  abs: string,
+  text: string,
+  version: string,
+  signal: AbortSignal,
+  beforeWrite?: () => void,
+): Promise<Omit<FileDocument, "text">> {
+  if (text.includes("\0") || Buffer.from(text, "utf8").toString("utf8") !== text)
+    throw errors.invalidInput("需要不含空字符的 UTF-8 文本");
   async function verify() {
     try {
       const current = await documentSnapshot(s, abs, signal);
@@ -360,7 +476,10 @@ export async function saveDocument(s: SFTPWrapper, abs: string, text: string, ve
   }
   const { permissions, bytes: current, bom } = await verify();
   const original = current.toString("utf8");
-  const body = original.includes("\r\n") && !original.replaceAll("\r\n", "").includes("\n") ? text.replace(/\r\n|\n/g, "\r\n") : text;
+  const body =
+    original.includes("\r\n") && !original.replaceAll("\r\n", "").includes("\n")
+      ? text.replace(/\r\n|\n/g, "\r\n")
+      : text;
   const bytes = Buffer.from((bom ? "\uFEFF" : "") + body, "utf8");
   if (bytes.length > EDIT_MAX_BYTES) throw errors.invalidInput(editTooLarge);
   let publishedPermissions = permissions;
@@ -376,7 +495,11 @@ export async function saveDocument(s: SFTPWrapper, abs: string, text: string, ve
     },
     ...(beforeWrite && { verifyTarget: async () => beforeWrite() }),
   });
-  return { path: abs, version: documentVersion(abs, publishedPermissions, bytes), mode: publishedPermissions.mode.toString(8).padStart(3, "0") };
+  return {
+    path: abs,
+    version: documentVersion(abs, publishedPermissions, bytes),
+    mode: publishedPermissions.mode.toString(8).padStart(3, "0"),
+  };
 }
 
 /** 先写 `<name>.huhu-upload-<rand>` 再 rename；已存在且未确认覆盖则不动远端；失败/取消/断线都清理临时文件。 */
@@ -434,7 +557,12 @@ export async function writeAtomic(
     },
   });
   try {
-    await pipeline(source, counter, s.createWriteStream(tmp, { flags: "wx", ...(opts.checkedReplace ? { mode: 0o600 } : {}) }), ...(opts.signal ? [{ signal: opts.signal }] : []));
+    await pipeline(
+      source,
+      counter,
+      s.createWriteStream(tmp, { flags: "wx", ...(opts.checkedReplace ? { mode: 0o600 } : {}) }),
+      ...(opts.signal ? [{ signal: opts.signal }] : []),
+    );
     await opts.checkedReplace?.prepare(tmp);
     await opts.verifyTarget?.();
     opts.signal?.throwIfAborted();
@@ -451,7 +579,12 @@ export async function writeAtomic(
   }
 }
 
-export async function uploadLocal(s: SFTPWrapper, localFile: string, remote: string, opts: { overwrite: boolean; signal?: AbortSignal }): Promise<{ size: number }> {
+export async function uploadLocal(
+  s: SFTPWrapper,
+  localFile: string,
+  remote: string,
+  opts: { overwrite: boolean; signal?: AbortSignal },
+): Promise<{ size: number }> {
   if (!path.isAbsolute(localFile) || localFile.includes("\0")) throw errors.invalidInput("本机路径必须是绝对路径");
   let st;
   try {
@@ -464,7 +597,12 @@ export async function uploadLocal(s: SFTPWrapper, localFile: string, remote: str
   return writeAtomic(s, remote, localRead(localFile), opts);
 }
 
-export async function downloadToLocal(s: SFTPWrapper, remote: string, localFile: string, opts: { overwrite: boolean; signal?: AbortSignal }): Promise<{ size: number }> {
+export async function downloadToLocal(
+  s: SFTPWrapper,
+  remote: string,
+  localFile: string,
+  opts: { overwrite: boolean; signal?: AbortSignal },
+): Promise<{ size: number }> {
   const abs = normalizeRemote(remote);
   if (!path.isAbsolute(localFile) || localFile.includes("\0")) throw errors.invalidInput("本机保存路径必须是绝对路径");
   const st = await call<{ mode: number; size: number }>((cb) => s.stat(abs, cb));
@@ -489,7 +627,12 @@ export async function downloadToLocal(s: SFTPWrapper, remote: string, localFile:
     },
   });
   try {
-    await pipeline(s.createReadStream(abs), counter, localWrite(tmp, { flags: "wx", mode: 0o600 }), ...(opts.signal ? [{ signal: opts.signal }] : []));
+    await pipeline(
+      s.createReadStream(abs),
+      counter,
+      localWrite(tmp, { flags: "wx", mode: 0o600 }),
+      ...(opts.signal ? [{ signal: opts.signal }] : []),
+    );
     renameSync(tmp, localFile);
     return { size };
   } catch (e) {
@@ -506,7 +649,13 @@ export async function mkdir(s: SFTPWrapper, p: string, beforeWrite?: () => void)
   await callv((cb) => s.mkdir(abs, cb));
 }
 
-export async function rename(s: SFTPWrapper, from: string, to: string, overwrite: boolean, beforeWrite?: () => void): Promise<void> {
+export async function rename(
+  s: SFTPWrapper,
+  from: string,
+  to: string,
+  overwrite: boolean,
+  beforeWrite?: () => void,
+): Promise<void> {
   const a = normalizeRemote(from);
   const b = normalizeRemote(to);
   const target = await statOrNull(s, b);

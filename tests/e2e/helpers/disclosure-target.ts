@@ -8,7 +8,14 @@ export async function checkDisclosure(target: Locator) {
     .poll(() =>
       target.evaluate((node) => {
         const { width, height, left, top } = node.getBoundingClientRect();
-        return matchMedia("(any-pointer: coarse)").matches && width >= 44 && height >= 44 && [1, width / 2, width - 1].every((x) => [1, height / 2, height - 1].every((y) => node.contains(document.elementFromPoint(left + x, top + y))));
+        return (
+          matchMedia("(any-pointer: coarse)").matches &&
+          width >= 44 &&
+          height >= 44 &&
+          [1, width / 2, width - 1].every((x) =>
+            [1, height / 2, height - 1].every((y) => node.contains(document.elementFromPoint(left + x, top + y))),
+          )
+        );
       }),
     )
     .toBe(true);

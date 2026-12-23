@@ -5,14 +5,18 @@ import { Hono } from "hono";
 import type { EventBus } from "../context.js";
 import type { Dispatcher } from "../dispatcher.js";
 import type { KnowledgeAccessGate } from "../knowledge-access.js";
-import { registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
+import { httpFailure, registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
 import { registerMailAttachmentHttp, type MailAttachmentUpload } from "./mail-attachment-http.js";
 import { bearerFrom } from "./ingress.js";
 import type { PublicHostStatus } from "./public-host-config.js";
 import { checkPublicIngress, type PublicIngressMatch } from "./public-ingress.js";
 import type { PublicWebSessionHttp } from "./public-web-session-http.js";
 import type { TokenTable } from "./tokens.js";
-import { attachWorkbenchStreams, type AuthenticatedTerminalBridge, type WorkbenchStreamPrincipal } from "./ws-workbench.js";
+import {
+  attachWorkbenchStreams,
+  type AuthenticatedTerminalBridge,
+  type WorkbenchStreamPrincipal,
+} from "./ws-workbench.js";
 
 type WebAuthentication = Pick<PublicWebSessionHttp, "hasSessionCookie" | "authenticate">;
 
@@ -33,10 +37,11 @@ export function createPublicCapabilityHttpHandler({
   registerCapabilityHttp(app, dispatcher, (c) => {
     const request = c.env.incoming;
     const ingress = matches.get(request);
-    const unauthorized = () => c.json({ error: "未授权" }, 401, { "cache-control": "no-store" });
+    const unauthorized = () => c.json(httpFailure(401, "未授权"), 401, { "cache-control": "no-store" });
     if (!ingress) return unauthorized();
     if (request.headers.authorization !== undefined) {
-      if (webSessions.hasSessionCookie(request.headers.cookie, ingress)) return c.json({ error: "ambiguous-credentials" }, 400, { "cache-control": "no-store" });
+      if (webSessions.hasSessionCookie(request.headers.cookie, ingress))
+        return c.json(httpFailure(400, "ambiguous-credentials"), 400, { "cache-control": "no-store" });
       if (request.headersDistinct.authorization?.length !== 1) return unauthorized();
       const principal = tokens.principal(bearerFrom(request.headers.authorization));
       return principal?.caller === "http" ? principal : unauthorized();
@@ -52,7 +57,10 @@ export function createPublicCapabilityHttpHandler({
 }
 
 export interface PublicTerminalAccess {
-  ownerOf(terminalId: string, viewer: WorkbenchStreamPrincipal): Pick<WorkbenchStreamPrincipal, "caller" | "subject"> | undefined;
+  ownerOf(
+    terminalId: string,
+    viewer: WorkbenchStreamPrincipal,
+  ): Pick<WorkbenchStreamPrincipal, "caller" | "subject"> | undefined;
   bridge: AuthenticatedTerminalBridge;
 }
 
@@ -67,7 +75,18 @@ interface PublicWorkbenchStreamsOptions {
 }
 
 /** Attach once per public listener generation, and close with that generation. */
-export function attachPublicWorkbenchStreams(server: Server, { events, generation, hostStatus, webSessions, knowledgeAccess, plansEnabled, terminal }: PublicWorkbenchStreamsOptions) {
+export function attachPublicWorkbenchStreams(
+  server: Server,
+  {
+    events,
+    generation,
+    hostStatus,
+    webSessions,
+    knowledgeAccess,
+    plansEnabled,
+    terminal,
+  }: PublicWorkbenchStreamsOptions,
+) {
   return attachWorkbenchStreams(server, {
     events,
     authorize(req, terminalRequest) {

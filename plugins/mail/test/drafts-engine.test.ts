@@ -9,7 +9,11 @@ import { ModuleCredentials } from "@huhu/kernel";
 import { exportPackage, importPackage } from "@huhu/vault";
 import { assert, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../src/engine/account-definition.js";
 import { openMailAccounts } from "../src/engine/accounts.js";
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -30,13 +34,20 @@ function credentials(engine: RunningEngine) {
   });
 }
 
-async function withFixture(run: (fixture: { root: string; vaultPath: string; open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine> }) => Promise<void>) {
+async function withFixture(
+  run: (fixture: {
+    root: string;
+    vaultPath: string;
+    open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine>;
+  }) => Promise<void>,
+) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-drafts-"));
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "app-data");
   const engines: RunningEngine[] = [];
   let source: RunningEngine | undefined;
-  const createKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] = [];
+  const createKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] =
+    [];
   try {
     mkdirSync(vaultPath);
     mkdirSync(desktopUserData);
@@ -97,7 +108,16 @@ const body = {
       type: "paragraph",
       content: [
         { type: "text", text: "原始格式", marks: [{ type: "bold" }] },
-        { type: "text", text: " 合成链接", marks: [{ type: "link", attrs: { href: "https://example.test/p?q=a%20b#section", target: "_blank", rel: "noopener" } }] },
+        {
+          type: "text",
+          text: " 合成链接",
+          marks: [
+            {
+              type: "link",
+              attrs: { href: "https://example.test/p?q=a%20b#section", target: "_blank", rel: "noopener" },
+            },
+          ],
+        },
       ],
     },
   ],
@@ -110,8 +130,13 @@ const content = {
   subject: "  合成邮件  ",
   body,
 };
-const saveInput = (draftId: string, expectedRevision: string | null, draft: typeof content = content) => ({ draftId, expectedRevision, draft });
-const save = (engine: RunningEngine, ...params: Parameters<typeof saveInput>) => call(engine, "mail.drafts.save", saveInput(...params));
+const saveInput = (draftId: string, expectedRevision: string | null, draft: typeof content = content) => ({
+  draftId,
+  expectedRevision,
+  draft,
+});
+const save = (engine: RunningEngine, ...params: Parameters<typeof saveInput>) =>
+  call(engine, "mail.drafts.save", saveInput(...params));
 const get = (engine: RunningEngine, draftId: string) => call(engine, "mail.drafts.get", { draftId });
 
 function result<T>(response: Awaited<ReturnType<typeof call>>): T {
@@ -136,7 +161,9 @@ engineTest(
         assert(address && typeof address !== "string");
         let engine = await open({ create: true });
         assert(engine.moduleCredentialHost);
-        const discover = vi.fn(async () => [{ path: "INBOX", name: "INBOX", delimiter: "/", flags: [], specialUse: null }]);
+        const discover = vi.fn(async () => [
+          { path: "INBOX", name: "INBOX", delimiter: "/", flags: [], specialUse: null },
+        ]);
         const accounts = openMailAccounts({ ...engine.moduleCredentialHost, vault: engine.vault }, discover);
         const passwords: string[] = [];
         const accountIds: string[] = [];
@@ -175,7 +202,10 @@ engineTest(
           body,
         });
         for (const accountId of [receiveOnly, randomUUID()]) {
-          expect(await save(engine, id, initial.revision, { ...content, accountId })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: { reason: "sender-not-available" } } });
+          expect(await save(engine, id, initial.revision, { ...content, accountId })).toMatchObject({
+            ok: false,
+            error: { code: "INVALID_INPUT", details: { reason: "sender-not-available" } },
+          });
           expect(await get(engine, id)).toEqual({ ok: true, data: { draft: initial } });
         }
         const switched = result<Draft>(
@@ -188,7 +218,9 @@ engineTest(
         );
         expect(switched).toMatchObject({ draftId: id, accountId: beta, body });
         expect(switched.revision).not.toBe(initial.revision);
-        const second = result<Draft>(await save(engine, randomUUID(), null, { ...content, accountId: alpha, subject: "alpha 草稿" }));
+        const second = result<Draft>(
+          await save(engine, randomUUID(), null, { ...content, accountId: alpha, subject: "alpha 草稿" }),
+        );
 
         await engine.shutdown();
         engine = await open();
@@ -198,33 +230,66 @@ engineTest(
           ok: true,
           data: {
             drafts: expect.arrayContaining([
-              { draftId: id, revision: switched.revision, accountId: beta, updatedAt: switched.updatedAt, subject: switched.subject },
-              { draftId: second.draftId, revision: second.revision, accountId: alpha, updatedAt: second.updatedAt, subject: second.subject },
+              {
+                draftId: id,
+                revision: switched.revision,
+                accountId: beta,
+                updatedAt: switched.updatedAt,
+                subject: switched.subject,
+              },
+              {
+                draftId: second.draftId,
+                revision: second.revision,
+                accountId: alpha,
+                updatedAt: second.updatedAt,
+                subject: second.subject,
+              },
             ]),
           },
         });
-        const routed = await engine.dispatcher.call("web:mail-draft-fixture", { capability: "mail.drafts.get", input: { draftId: id }, requestId: randomUUID() });
+        const routed = await engine.dispatcher.call("web:mail-draft-fixture", {
+          capability: "mail.drafts.get",
+          input: { draftId: id },
+          requestId: randomUUID(),
+        });
         expect(routed).toEqual({ ok: true, data: { draft: switched } });
         expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: true })).toMatchObject({ ok: true });
         expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
         const mcp = await openFixtureMcp(engine);
-        expect(await mcp.call("mail.drafts.get", { draftId: id })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-        expect(await call(engine, "mail.drafts.save", saveInput(id, switched.revision), engine.cliToken)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+        expect(await mcp.call("mail.drafts.get", { draftId: id })).toMatchObject({
+          ok: false,
+          error: { code: "CAPABILITY_NOT_EXPOSED" },
+        });
+        expect(await call(engine, "mail.drafts.save", saveInput(id, switched.revision), engine.cliToken)).toMatchObject(
+          { ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } },
+        );
         const privateRuntimeFile = path.join(engine.vault.runtimeDir, "idempotency.ndjson");
-        if (existsSync(privateRuntimeFile)) expect(readFileSync(privateRuntimeFile, "utf8")).not.toMatch(/mail\.drafts\.|blind@example\.test/);
+        if (existsSync(privateRuntimeFile))
+          expect(readFileSync(privateRuntimeFile, "utf8")).not.toMatch(/mail\.drafts\.|blind@example\.test/);
 
         const readOnly = await open({ readOnly: true });
         const bytes = readFileSync(path.join(vaultPath, draftsPath));
         expect(await get(readOnly, id)).toEqual({ ok: true, data: { draft: switched } });
-        expect(await save(readOnly, id, switched.revision)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
-        expect(await call(readOnly, "mail.drafts.discard", { draftId: id, expectedRevision: switched.revision })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+        expect(await save(readOnly, id, switched.revision)).toMatchObject({
+          ok: false,
+          error: { code: "READ_ONLY_VAULT" },
+        });
+        expect(
+          await call(readOnly, "mail.drafts.discard", { draftId: id, expectedRevision: switched.revision }),
+        ).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
         expect(readFileSync(path.join(vaultPath, draftsPath))).toEqual(bytes);
 
         const archive = path.join(root, "huhu-mail.zip");
         const destination = path.join(root, "restored");
         const manifest = await exportPackage(vaultPath, archive);
-        expect(manifest).toMatchObject({ format: "huhu-package", version: 1, files: expect.arrayContaining([expect.objectContaining({ path: draftsPath })]) });
-        expect(manifest.files.some(({ path: name }) => name.endsWith(".bin") || name.startsWith(".huhu/runtime/"))).toBe(false);
+        expect(manifest).toMatchObject({
+          format: "huhu-package",
+          version: 1,
+          files: expect.arrayContaining([expect.objectContaining({ path: draftsPath })]),
+        });
+        expect(
+          manifest.files.some(({ path: name }) => name.endsWith(".bin") || name.startsWith(".huhu/runtime/")),
+        ).toBe(false);
         expect(importPackage(archive, destination).vaultId).toBe(engine.vault.id);
         for (const { path: name } of manifest.files) {
           const file = readFileSync(path.join(destination, name));
@@ -235,10 +300,23 @@ engineTest(
         expect(await get(restored, second.draftId)).toEqual({ ok: true, data: { draft: second } });
         expect(await call(restored, "mail.accounts.list")).toMatchObject({
           ok: true,
-          data: { accounts: expect.arrayContaining([alpha, beta].map((accountId) => expect.objectContaining({ accountId, authState: { [accountPasswordPurpose]: "needs-reconfiguration" } }))) },
+          data: {
+            accounts: expect.arrayContaining(
+              [alpha, beta].map((accountId) =>
+                expect.objectContaining({
+                  accountId,
+                  authState: { [accountPasswordPurpose]: "needs-reconfiguration" },
+                }),
+              ),
+            ),
+          },
         });
-        await expect(credentials(restored).use(beta, [accountPasswordPurpose], async () => true)).rejects.toMatchObject({ code: "unbound" });
-        const edited = result<Draft>(await save(restored, id, switched.revision, { ...content, accountId: beta, subject: "恢复后继续编辑" }));
+        await expect(credentials(restored).use(beta, [accountPasswordPurpose], async () => true)).rejects.toMatchObject(
+          { code: "unbound" },
+        );
+        const edited = result<Draft>(
+          await save(restored, id, switched.revision, { ...content, accountId: beta, subject: "恢复后继续编辑" }),
+        );
         expect(edited).toMatchObject({ draftId: id, accountId: beta, subject: "恢复后继续编辑", body });
         expect(await get(engine, id)).toEqual({ ok: true, data: { draft: switched } });
         expect(transport).toHaveBeenCalledTimes(0);
@@ -271,7 +349,10 @@ engineTest(
       });
       const input = { ...content, subject: "replacement fixture" };
       try {
-        expect(await save(engine, id, initial.revision, input)).toMatchObject({ ok: false, error: { code: "INTERNAL", details: { reason: "draft-write-failed" } } });
+        expect(await save(engine, id, initial.revision, input)).toMatchObject({
+          ok: false,
+          error: { code: "INTERNAL", details: { reason: "draft-write-failed" } },
+        });
       } finally {
         fault.mockReset();
       }
@@ -280,24 +361,42 @@ engineTest(
       expect(readdirSync(path.dirname(file))).toEqual(["drafts.json"]);
       expect(await get(engine, id)).toEqual({ ok: true, data: { draft: initial } });
 
-      const contenders = await Promise.all([save(engine, id, initial.revision, input), save(engine, id, initial.revision, { ...content, subject: "another candidate" })]);
+      const contenders = await Promise.all([
+        save(engine, id, initial.revision, input),
+        save(engine, id, initial.revision, { ...content, subject: "another candidate" }),
+      ]);
       const success = contenders.filter((item) => item.ok);
       expect(success).toHaveLength(1);
       const winner = result<Draft>(success[0]!);
-      expect(contenders.filter((item) => !item.ok)).toMatchObject([{ ok: false, error: { code: "VERSION_CONFLICT", details: { currentVersion: winner.revision } } }]);
+      expect(contenders.filter((item) => !item.ok)).toMatchObject([
+        { ok: false, error: { code: "VERSION_CONFLICT", details: { currentVersion: winner.revision } } },
+      ]);
       expect(await get(engine, id)).toEqual({ ok: true, data: { draft: winner } });
-      expect(await save(engine, id, null)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT", details: { currentVersion: winner.revision } } });
+      expect(await save(engine, id, null)).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT", details: { currentVersion: winner.revision } },
+      });
 
       const otherId = randomUUID();
-      const [updated, other] = (await Promise.all([save(engine, id, winner.revision, input), save(engine, otherId, null)])).map((reply) => result<Draft>(reply));
+      const [updated, other] = (
+        await Promise.all([save(engine, id, winner.revision, input), save(engine, otherId, null)])
+      ).map((reply) => result<Draft>(reply));
       assert(updated && other);
       expect(await get(engine, id)).toEqual({ ok: true, data: { draft: updated } });
       expect(await get(engine, otherId)).toEqual({ ok: true, data: { draft: other } });
-      expect(await call(engine, "mail.drafts.discard", { draftId: id, expectedRevision: initial.revision })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(
+        await call(engine, "mail.drafts.discard", { draftId: id, expectedRevision: initial.revision }),
+      ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(await get(engine, id)).toEqual({ ok: true, data: { draft: updated } });
-      expect(await call(engine, "mail.drafts.discard", { draftId: id, expectedRevision: updated.revision })).toEqual({ ok: true, data: { draftId: id, discarded: true } });
+      expect(await call(engine, "mail.drafts.discard", { draftId: id, expectedRevision: updated.revision })).toEqual({
+        ok: true,
+        data: { draftId: id, discarded: true },
+      });
       expect(await get(engine, id)).toEqual({ ok: true, data: { draft: null } });
-      expect(await save(engine, id, updated.revision, input)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await save(engine, id, updated.revision, input)).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
+      });
       expect(await save(engine, id, null, input)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       expect(JSON.parse(readFileSync(file, "utf8")).drafts[id]).toMatchObject({ draft: null });
 

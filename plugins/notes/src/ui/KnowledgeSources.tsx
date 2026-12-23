@@ -1,5 +1,24 @@
-import { encodeKnowledgeRef, KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
+import {
+  encodeKnowledgeRef,
+  KnowledgePurpose,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeSource,
+} from "@huhu/contracts";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  Button,
+  ChoiceSwitch,
+  DataTable,
+  EmptyState,
+  Field,
+  FormDialog,
+  Select,
+  type BadgeTone,
+  type DataTableColumn,
+} from "@huhu/ui";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
@@ -29,12 +48,34 @@ function sourceLabel(source: Source) {
   return locator.producerId + " · " + locator.externalId;
 }
 
-const coverageTone: Record<KnowledgeSource["coverage"]["state"], BadgeTone> = { "raw-only": "neutral", "text-ready": "blue", "partially-parsed": "warning", extracted: "success", failed: "danger", unsupported: "neutral" };
+const coverageTone: Record<KnowledgeSource["coverage"]["state"], BadgeTone> = {
+  "raw-only": "neutral",
+  "text-ready": "blue",
+  "partially-parsed": "warning",
+  extracted: "success",
+  failed: "danger",
+  unsupported: "neutral",
+};
 const fileColumns: DataTableColumn<Source>[] = [
   { id: "name", header: "文件", cell: (source) => <code>{sourceLabel(source)}</code> },
-  { id: "coverage", header: "覆盖状态", width: 124, cell: (source) => <Badge tone={coverageTone[source.coverage.state]}>{coverage[source.coverage.state]}</Badge> },
-  { id: "detail", header: "说明", cell: (source) => source.coverage.missing[0]?.reason ?? (source.admittedHash !== source.contentHash ? "待核对与接纳" : "—") },
-  { id: "rev", header: "版本", width: 92, cell: (source) => <code title={source.sourceRevision}>{source.sourceRevision.slice(0, 10)}</code> },
+  {
+    id: "coverage",
+    header: "覆盖状态",
+    width: 124,
+    cell: (source) => <Badge tone={coverageTone[source.coverage.state]}>{coverage[source.coverage.state]}</Badge>,
+  },
+  {
+    id: "detail",
+    header: "说明",
+    cell: (source) =>
+      source.coverage.missing[0]?.reason ?? (source.admittedHash !== source.contentHash ? "待核对与接纳" : "—"),
+  },
+  {
+    id: "rev",
+    header: "版本",
+    width: 92,
+    cell: (source) => <code title={source.sourceRevision}>{source.sourceRevision.slice(0, 10)}</code>,
+  },
 ];
 const sessionPurposes = { evidence: "读取", retain: "留存", extract: "提取", wiki: "Wiki", model: "模型" } as const;
 type SessionPurpose = keyof typeof sessionPurposes;
@@ -51,8 +92,16 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const [sessionChange, setSessionChange] = useState<{ purpose: SessionPurpose; checked: boolean }>();
   const model = useCapability<{ configured: boolean }>("knowledge.model.read", {}, { enabled: canWrite && !path });
   const [reference, setReference] = useState<KnowledgeCapabilityOutput<"knowledge.read">["ref"]>();
-  const list = useCapability<SourceList>("knowledge.sources.list", { ...(path && { path }), ...(cursor && { cursor }), limit: path ? 1 : 20 });
-  const source = !list.error ? (path ? list.data?.sources[0] : list.data?.sources.find((row) => row.sourceId === selected)) : undefined;
+  const list = useCapability<SourceList>("knowledge.sources.list", {
+    ...(path && { path }),
+    ...(cursor && { cursor }),
+    limit: path ? 1 : 20,
+  });
+  const source = !list.error
+    ? path
+      ? list.data?.sources[0]
+      : list.data?.sources.find((row) => row.sourceId === selected)
+    : undefined;
 
   const wiki = useCapability<WikiPages>(
     "wiki.pages",
@@ -279,16 +328,34 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
                 {source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}
               </Button>
             )}
-            {source.locator.kind === "vault" && <Button onClick={() => setReference(encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }))}>读取准确原文</Button>}
+            {source.locator.kind === "vault" && (
+              <Button
+                onClick={() =>
+                  setReference(
+                    encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }),
+                  )
+                }
+              >
+                读取准确原文
+              </Button>
+            )}
           </div>
         </section>
       )}
-      {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
+      {path && canWrite && !source && !list.error && list.data && (
+        <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>
+      )}
       {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
       <DialogPresence>
         {(presentation) =>
           reference && (
-            <KnowledgeReference presentation={presentation} key={reference} reference={reference} historical={wikiLinks.some((page) => page.ref === reference && page.freshness.state !== "current")} close={() => setReference(undefined)} />
+            <KnowledgeReference
+              presentation={presentation}
+              key={reference}
+              reference={reference}
+              historical={wikiLinks.some((page) => page.ref === reference && page.freshness.state !== "current")}
+              close={() => setReference(undefined)}
+            />
           )
         }
       </DialogPresence>
@@ -320,7 +387,13 @@ function SourceForm({
   change,
   close,
   saved,
-}: { path?: string | undefined; source?: Source | undefined; change: { purpose: SessionPurpose; checked: boolean } | undefined; close(): void; saved(): void } & { presentation?: DialogPresentation }) {
+}: {
+  path?: string | undefined;
+  source?: Source | undefined;
+  change: { purpose: SessionPurpose; checked: boolean } | undefined;
+  close(): void;
+  saved(): void;
+} & { presentation?: DialogPresentation }) {
   const api = useEngine();
   const id = useId();
   const [file, setFile] = useState(path ?? "");
@@ -329,7 +402,9 @@ function SourceForm({
     return { ...source?.permissions, [change.purpose]: change.checked };
   });
   const model = useCapability<{ configured: boolean }>("knowledge.model.read");
-  const revoked = source ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose] && !permissions[purpose]) : [];
+  const revoked = source
+    ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose] && !permissions[purpose])
+    : [];
   const [admission, setAdmission] = useState(source?.admission ?? "explicit_only");
   const [retain, setRetain] = useState(change?.purpose === "retain" ? change.checked : (source?.retain ?? false));
   const [busy, setBusy] = useState(false);
@@ -343,7 +418,9 @@ function SourceForm({
       .call(
         "knowledge.sources.configure",
         {
-          ...(source ? { sourceId: source.sourceId, scope: source.scope } : { registration: { kind: "vault", path: file.trim() } }),
+          ...(source
+            ? { sourceId: source.sourceId, scope: source.scope }
+            : { registration: { kind: "vault", path: file.trim() } }),
           expectedRevision: source?.configurationRevision ?? "r0",
           permissions: next,
           admission,
@@ -389,7 +466,13 @@ function SourceForm({
             </p>
           ) : (
             <Field label="Vault 内文件路径" htmlFor={id + "-path"}>
-              <input id={id + "-path"} required className="hu-input" value={file} onChange={(event) => setFile(event.target.value)} />
+              <input
+                id={id + "-path"}
+                required
+                className="hu-input"
+                value={file}
+                onChange={(event) => setFile(event.target.value)}
+              />
             </Field>
           )}
           <fieldset className="notes-kn-stack">
@@ -409,14 +492,19 @@ function SourceForm({
             ))}
           </fieldset>
           <Field label="记忆准入" htmlFor={id + "-admission"}>
-            <Select id={id + "-admission"} value={admission} onChange={(event) => setAdmission(event.target.value === "auto" ? "auto" : "explicit_only")}>
+            <Select
+              id={id + "-admission"}
+              value={admission}
+              onChange={(event) => setAdmission(event.target.value === "auto" ? "auto" : "explicit_only")}
+            >
               <option value="explicit_only">仅显式保存</option>
               <option value="auto">已授权的后台候选</option>
             </Select>
           </Field>
           {source && (source.locator.kind === "session" || source.locator.kind === "external") && (
             <label className="notes-kn-switch-row">
-              <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} /> 留存获准片段
+              <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} />{" "}
+              留存获准片段
             </label>
           )}
         </>

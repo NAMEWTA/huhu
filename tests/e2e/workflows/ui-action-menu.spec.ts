@@ -11,8 +11,14 @@ function folderLink(page: Page, id: string) {
 
 async function seedFolders(page: Page) {
   await engineReady(page);
-  const { folder: parent } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "发布计划" });
-  const { folder } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: parent.id, name: "待编辑分类" });
+  const { folder: parent } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", {
+    parentId: null,
+    name: "发布计划",
+  });
+  const { folder } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", {
+    parentId: parent.id,
+    name: "待编辑分类",
+  });
   return { folder, parent };
 }
 
@@ -35,7 +41,12 @@ async function renameFolder(page: Page, name: string, submit: "press" | "tap") {
   const save = editor.getByRole("button", { name: "保存分类", exact: true });
   const writes: Request[] = [];
   const record = (request: Request) => {
-    if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.folders.update") writes.push(request);
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/call") &&
+      request.postDataJSON()?.capability === "tasks.folders.update"
+    )
+      writes.push(request);
   };
   page.on("request", record);
   try {

@@ -78,7 +78,11 @@ export function TaskFilterDialog({
         <>
           <Button onClick={() => onApply(NO_FILTER)}>{t.filter.clear}</Button>
           <Button onClick={onClose}>{t.cancel}</Button>
-          <Button variant="primary" data-testid="task-filter-apply" onClick={() => onApply({ folders: [...selected], type, tags: [...picked] })}>
+          <Button
+            variant="primary"
+            data-testid="task-filter-apply"
+            onClick={() => onApply({ folders: [...selected], type, tags: [...picked] })}
+          >
             {t.filter.apply}
           </Button>
         </>
@@ -88,7 +92,14 @@ export function TaskFilterDialog({
         <fieldset className="tasks-filter-group">
           <legend>{t.filter.folders}</legend>
           <label className="tasks-check-line">
-            <input ref={first} type="checkbox" name="folder" value="@root" checked={all} onChange={() => setSelected(new Set())} />
+            <input
+              ref={first}
+              type="checkbox"
+              name="folder"
+              value="@root"
+              checked={all}
+              onChange={() => setSelected(new Set())}
+            />
             <span>{t.filter.all}</span>
           </label>
           {tree.flatMap((node) => line(node, 0))}
@@ -97,7 +108,11 @@ export function TaskFilterDialog({
           <label className="hu-field-label" htmlFor={typeId}>
             {t.filter.type}
           </label>
-          <Select id={typeId} value={type} onChange={(event) => setType(event.currentTarget.value as TaskFilter["type"])}>
+          <Select
+            id={typeId}
+            value={type}
+            onChange={(event) => setType(event.currentTarget.value as TaskFilter["type"])}
+          >
             <option value="">{t.filter.anyType}</option>
             <option value="human">{t.manual}</option>
             <option value="agent">{t.agent}</option>

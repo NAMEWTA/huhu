@@ -12,7 +12,8 @@ const rail = (page: Page) => page.getByRole("navigation", { name: "功能图标�
 const toast = (page: Page, message: string) => page.locator("[data-sonner-toast]").filter({ hasText: message });
 
 async function openSettings(page: Page, section: string) {
-  if (!(await page.getByTestId("settings-module").isVisible())) await rail(page).getByRole("button", { name: "设置", exact: true }).click();
+  if (!(await page.getByTestId("settings-module").isVisible()))
+    await rail(page).getByRole("button", { name: "设置", exact: true }).click();
   await page.getByTestId(`settings-nav-${section}`).click();
 }
 
@@ -39,7 +40,11 @@ test("UX05 Electron 外观实时预览、保存回滚和撤销，数据包一次
           fontWrites += 1;
           if (rejectNext) {
             rejectNext = false;
-            await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, json: { ok: false, error: { code: "VALIDATION", message: "测试字号无法保存" } } });
+            await route.fulfill({
+              status: 200,
+              headers: { "access-control-allow-origin": "*" },
+              json: { ok: false, error: { code: "VALIDATION", message: "测试字号无法保存" } },
+            });
             return;
           }
         }
@@ -60,7 +65,9 @@ test("UX05 Electron 外观实时预览、保存回滚和撤销，数据包一次
       expect(fontWrites).toBe(0);
       await page.mouse.up();
       await expect.poll(() => fontWrites).toBe(1);
-      await expect.poll(async () => (await call<Settings>(page, "settings.get", {})).appearance.fontSize).toBe(Number(preview));
+      await expect
+        .poll(async () => (await call<Settings>(page, "settings.get", {})).appearance.fontSize)
+        .toBe(Number(preview));
 
       rejectNext = true;
       await slider.fill("12");
@@ -73,7 +80,9 @@ test("UX05 Electron 外观实时预览、保存回滚和撤销，数据包一次
       await expect(slider).toHaveValue("14");
       await toast(page, "已恢复默认外观").getByRole("button", { name: "撤销" }).click();
       await expect(slider).toHaveValue(preview);
-      await expect.poll(async () => (await call<Settings>(page, "settings.get", {})).appearance.fontSize).toBe(Number(preview));
+      await expect
+        .poll(async () => (await call<Settings>(page, "settings.get", {})).appearance.fontSize)
+        .toBe(Number(preview));
     } finally {
       await page.mouse.up();
       await page.unrouteAll({ behavior: "wait" });
@@ -119,12 +128,16 @@ test("UX05 Electron 网页访问字段、插件撤销和开发者测试台", asy
     await expect(origin).toBeVisible();
     await page.getByRole("button", { name: "应用设置" }).click();
     await expect(toast(page, "已更新网页访问设置")).toBeVisible();
-    await expect.poll(async () => (await call<HostAccessStatus>(page, "host.status", {})).listener.state).toBe("running");
+    await expect
+      .poll(async () => (await call<HostAccessStatus>(page, "host.status", {})).listener.state)
+      .toBe("running");
     await webAccess.click();
     await expect(address).toBeHidden();
     await page.getByRole("button", { name: "应用设置" }).click();
     await page.getByRole("dialog", { name: "停止网页访问？" }).getByRole("button", { name: "停止网页访问" }).click();
-    await expect.poll(async () => (await call<HostAccessStatus>(page, "host.status", {})).listener.state).toBe("stopped");
+    await expect
+      .poll(async () => (await call<HostAccessStatus>(page, "host.status", {})).listener.state)
+      .toBe("stopped");
 
     await rail(page).getByRole("button", { name: "插件中心", exact: true }).click();
     await page.getByTestId("plugin-row").filter({ hasText: "知识库" }).click();
@@ -198,7 +211,10 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
         return;
       }
       if (repeat === 2) {
-        return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { ok: false, error: { code: "INTERNAL", message: "检查暂时不可用" } } });
+        return route.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          json: { ok: false, error: { code: "INTERNAL", message: "检查暂时不可用" } },
+        });
       }
       return route.continue();
     });
@@ -241,7 +257,9 @@ test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系�
     await engineReady(page);
     await page.setViewportSize({ width: 1280, height: 850 });
     await call(page, "notes.create", { name: "核对通知", body: "事件来源筛选" });
-    await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("笔记");
+    await expect
+      .poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules)
+      .toContain("笔记");
     await rail(page).getByRole("button", { name: "健康中心", exact: true }).click();
     await page.getByTestId("health-nav-logs").click();
     const events = page.getByRole("textbox", { name: "搜索事件内容或来源…" });
@@ -281,7 +299,9 @@ test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系�
     await lookup.fill("版本与同步");
     await expect(page.getByRole("option", { name: /版本与同步.*插件/ })).toBeVisible();
     await lookup.press("Enter");
-    await expect(page.getByTestId("settings-module").getByRole("heading", { name: "版本与同步", exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByTestId("settings-module").getByRole("heading", { name: "版本与同步", exact: true }).first(),
+    ).toBeVisible();
     await lookup.fill("快捷键");
     await lookup.press("Enter");
     await expect(search).toHaveValue("F6");

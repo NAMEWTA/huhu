@@ -9,11 +9,18 @@ export const FIXED_VAULT = path.join(tmpdir(), "huhu-visual", "固定库");
 
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
-export async function openFixedApp(seed: (vault: string) => void, applicationRoot?: string): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
+export async function openFixedApp(
+  seed: (vault: string) => void,
+  applicationRoot?: string,
+): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
   rmSync(path.dirname(FIXED_VAULT), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   mkdirSync(FIXED_VAULT, { recursive: true });
   seed(FIXED_VAULT);
-  const env = { ...(applicationRoot ? testEnv() : process.env), HUHU_VAULT: FIXED_VAULT, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}) };
+  const env = {
+    ...(applicationRoot ? testEnv() : process.env),
+    HUHU_VAULT: FIXED_VAULT,
+    ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}),
+  };
   const app = await electron.launch({
     args: [
       applicationRoot ?? root,

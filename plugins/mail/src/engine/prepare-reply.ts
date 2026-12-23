@@ -41,7 +41,13 @@ function messageIds(header: string): string[] {
   return (header.match(/<[^<>]*>/g) ?? []).filter((value) => rfcMessageId.safeParse(value).success);
 }
 
-export async function prepareReply(source: Buffer, origin: Origin, subject: string, mode: z.infer<typeof replyMode>, ownAddresses: string[]): Promise<ReplySeed> {
+export async function prepareReply(
+  source: Buffer,
+  origin: Origin,
+  subject: string,
+  mode: z.infer<typeof replyMode>,
+  ownAddresses: string[],
+): Promise<ReplySeed> {
   const headers = await rootHeaders(source);
   const seen = new Set(ownAddresses.map((address) => address.trim().toLowerCase()));
   function take(values: string[]) {
@@ -68,7 +74,8 @@ export async function prepareReply(source: Buffer, origin: Origin, subject: stri
   const ancestors = earlier.length ? earlier : parent.length === 1 ? parent : [];
   const references = [...new Set(ancestors.filter((id) => id !== inReplyTo))];
   if (inReplyTo) references.push(inReplyTo);
-  const bounded = references.length > maxReferences ? [references[0]!, ...references.slice(1 - maxReferences)] : references;
+  const bounded =
+    references.length > maxReferences ? [references[0]!, ...references.slice(1 - maxReferences)] : references;
   const originalSubject = subject
     .replace(/[\r\n]+/g, " ")
     .trim()

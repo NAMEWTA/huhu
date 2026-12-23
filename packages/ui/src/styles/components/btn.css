@@ -75,18 +75,26 @@
     color var(--motion-opacity-fast) var(--ease-out);
 }
 @media (hover: hover) {
-  :is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])):hover {
+  :is(.hu-btn, .hu-icon-btn):where(
+      :not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])
+    ):hover {
     background: var(--hover);
     color: var(--text);
   }
-  :is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):not(:disabled, [aria-disabled="true"]):hover {
+  :is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover {
     background: var(--accent-hover);
   }
   .hu-btn-danger:not(:disabled, [aria-disabled="true"]):hover {
     background: color-mix(in oklab, var(--danger) 90%, var(--text));
   }
 }
-:is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"])):is([aria-pressed="true"], [aria-expanded="true"]) {
+:is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"])):is(
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+  ) {
   background: var(--selection);
   color: var(--accent-text);
 }
@@ -94,7 +102,12 @@
   opacity: 0.48;
   cursor: not-allowed;
 }
-:is(.hu-btn[data-button-layout="disclosure"], select.hu-select, .hu-search-box > button, .hu-control-action-row > button):focus-visible {
+:is(
+  .hu-btn[data-button-layout="disclosure"],
+  select.hu-select,
+  .hu-search-box > button,
+  .hu-control-action-row > button
+):focus-visible {
   outline-offset: -2px;
 }
 :is(h1, h2, h3, h4, h5, h6):where(:not([class~="ok-root"] *))[tabindex="-1"]:focus {
@@ -103,7 +116,10 @@
 :is(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]):active {
   background-color: var(--pressed);
 }
-:is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):active:not(:disabled, [aria-disabled="true"]) {
+:is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
   background-color: var(--accent-pressed);
 }
 .hu-btn-danger:active:not(:disabled, [aria-disabled="true"]) {
@@ -115,7 +131,9 @@
       scale var(--motion-peer) var(--ease-out),
       rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
   }
-  :where(:root:not([data-motion="reduced"])) :is(.hu-btn, .hu-icon-btn):active:not(:disabled, [aria-disabled="true"]) > .hu-control-icon:not(.hu-spin) {
+  :where(:root:not([data-motion="reduced"]))
+    :is(.hu-btn, .hu-icon-btn):active:not(:disabled, [aria-disabled="true"])
+    > .hu-control-icon:not(.hu-spin) {
     scale: 0.86;
   }
 }
@@ -150,7 +168,13 @@
   background: var(--muted-bg);
 }
 /* Row content is supplied by the caller. */
-.hu-btn:is([data-button-layout="item"], [data-button-layout="history"], [data-button-layout="disclosure"], [data-button-layout="preview"], [data-button-layout="choice"]) {
+.hu-btn:is(
+  [data-button-layout="item"],
+  [data-button-layout="history"],
+  [data-button-layout="disclosure"],
+  [data-button-layout="preview"],
+  [data-button-layout="choice"]
+) {
   inline-size: 100%;
   justify-content: flex-start;
   text-align: start;
@@ -249,7 +273,13 @@
 .hu-btn[data-button-layout="pill"] {
   border-radius: 999px;
 }
-.hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-current="location"], [aria-pressed="true"], [aria-expanded="true"]),
+.hu-btn[data-button-layout]:is(
+    [aria-current="true"],
+    [aria-current="page"],
+    [aria-current="location"],
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+  ),
 :is(.hu-btn, .hu-icon-btn)[data-highlighted] {
   background: var(--selection);
   color: var(--accent-text);
@@ -284,7 +314,8 @@
 }
 [data-tree-row] > .hu-btn[data-button-layout="item"] > .hu-motion-chevron {
   flex: none;
-  margin-inline: calc((var(--control-compact-h) - 14px) / 2) calc((var(--control-compact-h) - 14px) / 2 - var(--space-1));
+  margin-inline: calc((var(--control-compact-h) - 14px) / 2)
+    calc((var(--control-compact-h) - 14px) / 2 - var(--space-1));
 }
 [data-tree-row] > .hu-btn[data-button-layout="item"] > small {
   font-size: var(--fs-meta);

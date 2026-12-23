@@ -4,9 +4,20 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AppShell, ContributionRegistry, createUiStore, LaunchPage, WorkbenchTourDialog, type ModuleContribution, type ModuleProps, type VaultHostState } from "../src/index.js";
+import {
+  AppShell,
+  ContributionRegistry,
+  createUiStore,
+  LaunchPage,
+  WorkbenchTourDialog,
+  type ModuleContribution,
+  type ModuleProps,
+  type VaultHostState,
+} from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -55,7 +66,13 @@ test("启动页：工作台导览与打开/示例/新建/导入入口并存；�
   (globalThis as { huhuHost?: unknown }).huhuHost = {
     pickOpenPath: picks,
     vault: { open: vi.fn(), openDemo: vi.fn(), importPackage: vi.fn() },
-    appMenu: { button: false, onAction: () => () => undefined, update: async () => undefined, open: async () => undefined, document: async () => undefined },
+    appMenu: {
+      button: false,
+      onAction: () => () => undefined,
+      update: async () => undefined,
+      open: async () => undefined,
+      document: async () => undefined,
+    },
   };
   // Reduced motion settles each page at once, which jsdom (no layout) needs to finish the tour.
   await act(async () =>
@@ -65,7 +82,8 @@ test("启动页：工作台导览与打开/示例/新建/导入入口并存；�
       </MotionProvider>,
     ),
   );
-  for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import", "vault-tour"]) expect((q(id) as HTMLButtonElement).disabled).toBe(false);
+  for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import", "vault-tour"])
+    expect((q(id) as HTMLButtonElement).disabled).toBe(false);
   expect(q("window-titlebar").contains(q("vault-demo"))).toBe(true);
   expect(tour()).toBeNull();
 
@@ -117,7 +135,15 @@ test("同名资料库分别显示路径，连点只打开一次，选择器失�
 });
 
 const Page = ({ id }: ModuleProps & { id: string }) => <section data-testid={`module-${id}`}>{id}</section>;
-const module = (id: string, title: string, order: number): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order, icon: <i />, component: (props: ModuleProps) => <Page id={id} {...props} /> });
+const module = (id: string, title: string, order: number): ModuleContribution => ({
+  id,
+  plugin: "kernel",
+  title,
+  group: "primary",
+  order,
+  icon: <i />,
+  component: (props: ModuleProps) => <Page id={id} {...props} />,
+});
 
 function Workbench() {
   const [registry] = useState(() => {

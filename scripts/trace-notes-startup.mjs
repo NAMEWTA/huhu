@@ -53,13 +53,18 @@ try {
   `,
   );
 
-  const app = await electron.launch({ args: [root, "--no-sandbox", `--user-data-dir=${path.join(root, "profile")}`], env: { ...process.env, HUHU_VAULT: vault } });
+  const app = await electron.launch({
+    args: [root, "--no-sandbox", `--user-data-dir=${path.join(root, "profile")}`],
+    env: { ...process.env, HUHU_VAULT: vault },
+  });
   try {
     app.process().stderr?.on("data", (data) => process.stderr.write(data));
     const page = await app.firstWindow();
     const waitForHome = async () => {
       await page.getByTestId("home-module").waitFor();
-      await page.waitForFunction(() => document.querySelector('[data-testid="engine-state"]')?.textContent === "引擎就绪");
+      await page.waitForFunction(
+        () => document.querySelector('[data-testid="engine-state"]')?.textContent === "引擎就绪",
+      );
     };
     await waitForHome();
 
@@ -84,8 +89,17 @@ try {
       return [...parsed];
     };
     const homeAssets = await readParsed();
-    const styles = await page.evaluate(() => [...document.styleSheets].flatMap(({ href }) => (href?.includes("/assets/") ? [new URL(href).pathname.split("/").at(-1)] : [])));
-    const assetBytes = Object.fromEntries([...new Set([...homeAssets, ...styles])].map((name) => [name, statSync(path.join(output, "renderer/assets", name)).size]));
+    const styles = await page.evaluate(() =>
+      [...document.styleSheets].flatMap(({ href }) =>
+        href?.includes("/assets/") ? [new URL(href).pathname.split("/").at(-1)] : [],
+      ),
+    );
+    const assetBytes = Object.fromEntries(
+      [...new Set([...homeAssets, ...styles])].map((name) => [
+        name,
+        statSync(path.join(output, "renderer/assets", name)).size,
+      ]),
+    );
     const stopCpuProfile = async () => {
       const { profile } = await cdp.send("Profiler.stop");
       const urls = new Map(profile.nodes.map(({ id, callFrame }) => [id, callFrame.url]));

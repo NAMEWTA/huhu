@@ -55,14 +55,20 @@ function validateCredentials(protocol: OutboundProxy["protocol"], credentials: C
   const { username, password } = credentials;
   const userBytes = Buffer.byteLength(username);
   const passwordBytes = Buffer.byteLength(password);
-  const valid = protocol === "socks5" ? userBytes > 0 && userBytes <= 255 && passwordBytes > 0 && passwordBytes <= 255 : !username.includes(":") && userBytes + passwordBytes <= 4096;
+  const valid =
+    protocol === "socks5"
+      ? userBytes > 0 && userBytes <= 255 && passwordBytes > 0 && passwordBytes <= 255
+      : !username.includes(":") && userBytes + passwordBytes <= 4096;
   if (!valid) throw proxyError("invalid-configuration");
 }
 
 // The locked socks release emits an error with connection options attached.
 // Map its protocol outcomes here and retain neither the error nor its options.
 function socksFailure(message: string): FailureReason {
-  if (message === "Socks5 Authentication failed" || message === "Received invalid Socks5 initial handshake (no accepted authentication type)") {
+  if (
+    message === "Socks5 Authentication failed" ||
+    message === "Received invalid Socks5 initial handshake (no accepted authentication type)"
+  ) {
     return "authentication-failed";
   }
   if (message.startsWith("Socks5 proxy rejected connection - ")) return "refused";
@@ -139,7 +145,9 @@ export async function dialOutboundProxy(proxy: OutboundProxy, target: Endpoint, 
 
     try {
       if (proxy.protocol === "socks5") {
-        const auth = proxy.credentials ? { userId: proxy.credentials.username, password: proxy.credentials.password } : {};
+        const auth = proxy.credentials
+          ? { userId: proxy.credentials.username, password: proxy.credentials.password }
+          : {};
         const client = new SocksClient({
           command: "connect",
           proxy: { type: 5, host: proxyHost, port: proxy.port, ...auth },
@@ -186,7 +194,9 @@ export async function dialOutboundProxy(proxy: OutboundProxy, target: Endpoint, 
           // Supplying a socket directly keeps this request out of connection pools.
           createConnection: () => socket,
         });
-        httpRequest.on("error", (error: NodeJS.ErrnoException) => fail(error.code === "HPE_HEADER_OVERFLOW" ? "response-too-large" : "connect-failed"));
+        httpRequest.on("error", (error: NodeJS.ErrnoException) =>
+          fail(error.code === "HPE_HEADER_OVERFLOW" ? "response-too-large" : "connect-failed"),
+        );
         httpRequest.once("connect", (response, tunnel, head) => {
           if (settled) {
             tunnel.destroy();

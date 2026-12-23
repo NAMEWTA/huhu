@@ -83,18 +83,27 @@ try {
 const execute = promisify(execFile);
 const encoded = Buffer.from(script, "utf16le").toString("base64");
 
-export async function windowsZip(action: "probe" | "create" | "read", stage: string, signal?: AbortSignal): Promise<string> {
+export async function windowsZip(
+  action: "probe" | "create" | "read",
+  stage: string,
+  signal?: AbortSignal,
+): Promise<string> {
   const windows = process.env["SystemRoot"];
-  if (process.platform !== "win32" || !windows || !path.isAbsolute(windows)) throw errors.invalidInput("Windows 原生 ZIP 后端不可用");
+  if (process.platform !== "win32" || !windows || !path.isAbsolute(windows))
+    throw errors.invalidInput("Windows 原生 ZIP 后端不可用");
   try {
-    const { stdout } = await execute(path.join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], {
-      env: { ...process.env, HUHU_SSH_ZIP_STAGE: stage, HUHU_SSH_ZIP_ACTION: action },
-      windowsHide: true,
-      encoding: "utf8",
-      maxBuffer: 512 * 1024,
-      timeout: 60_000,
-      ...(signal ? { signal } : {}),
-    });
+    const { stdout } = await execute(
+      path.join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+      {
+        env: { ...process.env, HUHU_SSH_ZIP_STAGE: stage, HUHU_SSH_ZIP_ACTION: action },
+        windowsHide: true,
+        encoding: "utf8",
+        maxBuffer: 512 * 1024,
+        timeout: 60_000,
+        ...(signal ? { signal } : {}),
+      },
+    );
     return stdout;
   } catch (error) {
     signal?.throwIfAborted();

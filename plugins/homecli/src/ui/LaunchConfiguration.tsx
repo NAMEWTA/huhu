@@ -74,12 +74,26 @@ export function LaunchConfiguration({ entry, settings, drafts, programs, query, 
           <input type="hidden" name="model" value={current?.id ?? ""} />
           <label className="homecli-launch-menu-search">
             <Search size={14} aria-hidden />
-            <EntryInput type="search" aria-label="搜索模型" placeholder="搜索模型或程序…" data-testid="launch-menu-search" value={query} onChange={(event) => onQuery(event.target.value)} onKeyDown={searchKey} />
+            <EntryInput
+              type="search"
+              aria-label="搜索模型"
+              placeholder="搜索模型或程序…"
+              data-testid="launch-menu-search"
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+              onKeyDown={searchKey}
+            />
           </label>
           <div className="homecli-launch-models" ref={list} role="radiogroup" aria-label="模型">
             {matches.map((item) => (
               <label key={item.agent.id + "/" + item.model.id}>
-                <input type="radio" name="model-option" value={item.model.id} checked={entry.id === item.agent.id && current?.id === item.model.id} onChange={() => selectModel(item)} />
+                <input
+                  type="radio"
+                  name="model-option"
+                  value={item.model.id}
+                  checked={entry.id === item.agent.id && current?.id === item.model.id}
+                  onChange={() => selectModel(item)}
+                />
                 <span>{item.model.label}</span>
                 {item.agent.id !== entry.id && <small>{item.agent.displayName}</small>}
               </label>
@@ -95,7 +109,14 @@ export function LaunchConfiguration({ entry, settings, drafts, programs, query, 
       {entry.options.model && !models.length && (
         <label className="homecli-launch-field">
           模型
-          <input type="text" name="model" placeholder={user?.model || "使用默认模型"} maxLength={128} value={draft.model ?? ""} onChange={(event) => update({ model: event.target.value })} />
+          <input
+            type="text"
+            name="model"
+            placeholder={user?.model || "使用默认模型"}
+            maxLength={128}
+            value={draft.model ?? ""}
+            onChange={(event) => update({ model: event.target.value })}
+          />
         </label>
       )}
       {efforts.length > 0 && (
@@ -113,7 +134,12 @@ export function LaunchConfiguration({ entry, settings, drafts, programs, query, 
           </label>
           {canFast && (
             <label className="homecli-launch-fast">
-              <input type="checkbox" name="fast" checked={draft.fast ?? user?.fast ?? false} onChange={(event) => update({ fast: event.target.checked })} />
+              <input
+                type="checkbox"
+                name="fast"
+                checked={draft.fast ?? user?.fast ?? false}
+                onChange={(event) => update({ fast: event.target.checked })}
+              />
               快速模式
             </label>
           )}
@@ -122,7 +148,13 @@ export function LaunchConfiguration({ entry, settings, drafts, programs, query, 
       {entry.interactive.prompt !== "none" && (
         <label className="homecli-launch-field">
           附加提示词
-          <textarea rows={2} name="prompt" maxLength={16_384} value={draft.prompt ?? ""} onChange={(event) => update({ prompt: event.target.value })} />
+          <textarea
+            rows={2}
+            name="prompt"
+            maxLength={16_384}
+            value={draft.prompt ?? ""}
+            onChange={(event) => update({ prompt: event.target.value })}
+          />
         </label>
       )}
       <Disclosure
@@ -138,7 +170,14 @@ export function LaunchConfiguration({ entry, settings, drafts, programs, query, 
       >
         <label className="homecli-launch-field">
           每行一个参数
-          <textarea rows={2} name="args" aria-label="追加参数（可选）" maxLength={32_768} value={draft.argumentsText ?? ""} onChange={(event) => update({ argumentsText: event.target.value })} />
+          <textarea
+            rows={2}
+            name="args"
+            aria-label="追加参数（可选）"
+            maxLength={32_768}
+            value={draft.argumentsText ?? ""}
+            onChange={(event) => update({ argumentsText: event.target.value })}
+          />
         </label>
       </Disclosure>
     </>

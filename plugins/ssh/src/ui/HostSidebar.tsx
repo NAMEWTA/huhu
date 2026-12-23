@@ -21,7 +21,15 @@ export interface SessionLink {
 export type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: Host; route?: boolean };
 type HostActionItem = { label: string; run(): void; danger?: boolean; disabled?: boolean };
 
-export function ActionMenu({ label, actions, children }: { label: string; actions: readonly HostActionItem[]; children?(open: (trigger: HTMLElement, point?: { x: number; y: number }) => void): ReactNode }) {
+export function ActionMenu({
+  label,
+  actions,
+  children,
+}: {
+  label: string;
+  actions: readonly HostActionItem[];
+  children?(open: (trigger: HTMLElement, point?: { x: number; y: number }) => void): ReactNode;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [point, setPoint] = useState<{ x: number; y: number }>();
   const [open, setOpen] = useState(false);
@@ -58,7 +66,13 @@ export function ActionMenu({ label, actions, children }: { label: string; action
         onOpenChange={setOpen}
         align={point ? "start" : "end"}
         {...(point && { point })}
-        items={actions.map(({ label: item, run, danger, disabled }) => ({ id: item, label: item, run, disabled: disabled ?? false, ...(danger && { tone: "danger" }) }))}
+        items={actions.map(({ label: item, run, danger, disabled }) => ({
+          id: item,
+          label: item,
+          run,
+          disabled: disabled ?? false,
+          ...(danger && { tone: "danger" }),
+        }))}
       />
     </>
   );
@@ -82,7 +96,15 @@ export function connectionTone(state: ConnectionStatus["state"] | undefined) {
 
 export function ConnectionDot({ tone, label }: { tone: ReturnType<typeof connectionTone>; label?: string }) {
   const busy = tone === "busy";
-  return <span className={`ssh-dot${busy ? " hu-status-pulse" : ""}`} data-tone={tone} data-pulse={busy ? "brief" : undefined} role={label ? "img" : undefined} aria-label={label} />;
+  return (
+    <span
+      className={`ssh-dot${busy ? " hu-status-pulse" : ""}`}
+      data-tone={tone}
+      data-pulse={busy ? "brief" : undefined}
+      role={label ? "img" : undefined}
+      aria-label={label}
+    />
+  );
 }
 
 export function HostSidebar({
@@ -132,7 +154,9 @@ export function HostSidebar({
   const groups = new Map(directory?.groups.map((group) => [group.groupId, group]));
   const placements = new Map(directory?.hosts.map((host) => [host.hostId, host.groupId]));
   const order = new Map(directory?.hosts.map((host, index) => [host.hostId, index]));
-  const sorted = [...hosts].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.name.localeCompare(b.name));
+  const sorted = [...hosts].sort(
+    (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.name.localeCompare(b.name),
+  );
   const lists = new Map<string | null, Host[]>();
   for (const host of sorted) {
     const groupId = placements.get(host.id) ?? null;
@@ -142,12 +166,19 @@ export function HostSidebar({
     list.push(host);
     lists.set(groupId, list);
   }
-  const recentHosts = recent.map((id) => hosts.find((host) => host.id === id)).filter((host): host is Host => Boolean(host));
+  const recentHosts = recent
+    .map((id) => hosts.find((host) => host.id === id))
+    .filter((host): host is Host => Boolean(host));
   function hostRow(host: Host) {
     const tone = pending.has(host.id) ? "busy" : connectionTone(statuses.get(host.id)?.state);
     const state = { on: "已连接", busy: "连接中", off: "连接失败", idle: "未连接" }[tone];
     return (
-      <li key={host.id} className={`ssh-host-row ${controlMotion.highlight}`} data-row-actions="" data-selected={selected === host.id}>
+      <li
+        key={host.id}
+        className={`ssh-host-row ${controlMotion.highlight}`}
+        data-row-actions=""
+        data-selected={selected === host.id}
+      >
         <ActionMenu
           label={`${host.name}的操作`}
           actions={[
@@ -174,7 +205,10 @@ export function HostSidebar({
               onContextMenu={(event) => {
                 event.preventDefault();
                 event.currentTarget.focus();
-                open(event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
+                open(
+                  event.currentTarget,
+                  event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined,
+                );
               }}
             >
               <span className="ssh-host-select">
@@ -185,7 +219,12 @@ export function HostSidebar({
             </Button>
           )}
         </ActionMenu>
-        <IconButton icon={Play} rowAction="on-interaction" label={`连接 ${host.name}`} onClick={() => onConnect(host)} />
+        <IconButton
+          icon={Play}
+          rowAction="on-interaction"
+          label={`连接 ${host.name}`}
+          onClick={() => onConnect(host)}
+        />
       </li>
     );
   }
@@ -201,7 +240,17 @@ export function HostSidebar({
         <nav aria-label="已连接" className="ssh-connected">
           <h3 className="ssh-group-head">已连接 · {connected.length}</h3>
           {connected.map(({ id, name, detail, selected, activate }) => (
-            <Button key={id} variant="ghost" layout="item" rowAppearance="navigation-link" aria-current={selected} data-autofocus={selected || undefined} data-session-id={id} title={`${name} · ${detail}`} onClick={activate}>
+            <Button
+              key={id}
+              variant="ghost"
+              layout="item"
+              rowAppearance="navigation-link"
+              aria-current={selected}
+              data-autofocus={selected || undefined}
+              data-session-id={id}
+              title={`${name} · ${detail}`}
+              onClick={activate}
+            >
               <span className="ssh-host-select">
                 <ConnectionDot tone="on" />
                 <strong>{name}</strong>
@@ -258,7 +307,14 @@ export function HostSidebar({
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
-                  <Button variant="ghost" type="button" layout="item" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    layout="item"
+                    aria-current={selected}
+                    data-autofocus={selected || undefined}
+                    onClick={activate}
+                  >
                     <span className="ssh-host-select">
                       <ConnectionDot tone="idle" />
                       <strong>{name}</strong>
@@ -274,12 +330,23 @@ export function HostSidebar({
             variant="compact"
             icon={Server}
             title={terms.length ? "没有匹配的主机" : "还没有主机"}
-            action={terms.length > 0 ? <Button onClick={() => search("")}>清除搜索</Button> : <Button onClick={() => onAction({ kind: "create" })}>新建</Button>}
+            action={
+              terms.length > 0 ? (
+                <Button onClick={() => search("")}>清除搜索</Button>
+              ) : (
+                <Button onClick={() => onAction({ kind: "create" })}>新建</Button>
+              )
+            }
           />
         )}
       </nav>
       <div className="ssh-sidebar-foot">
-        <ContentButton variant="navigation" aria-current={settings ? "page" : undefined} data-autofocus={settings || undefined} onClick={onSettings}>
+        <ContentButton
+          variant="navigation"
+          aria-current={settings ? "page" : undefined}
+          data-autofocus={settings || undefined}
+          onClick={onSettings}
+        >
           <Settings2 className="hu-control-icon" aria-hidden /> 设置
         </ContentButton>
         <ContentButton ref={commandRef} variant="navigation" onClick={onCommands}>

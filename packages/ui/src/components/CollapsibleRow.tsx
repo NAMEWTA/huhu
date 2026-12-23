@@ -56,8 +56,16 @@ function playCollapses(parent: HTMLElement, requests: Set<Collapse>) {
       request.animation = animation;
       request.reflow = reflow;
       void animation.finished.then(request.done, () => undefined);
-    } else if (translate !== "0px 0px" && Math.max(box.bottom, end.bottom) > 0 && Math.min(box.top, end.top) < viewportHeight && typeof row.animate === "function") {
-      const animation = row.animate([{ translate }, { translate: "0px 0px" }], { duration: MOTION_TOKENS.exit, easing: springEasing("smooth") });
+    } else if (
+      translate !== "0px 0px" &&
+      Math.max(box.bottom, end.bottom) > 0 &&
+      Math.min(box.top, end.top) < viewportHeight &&
+      typeof row.animate === "function"
+    ) {
+      const animation = row.animate([{ translate }, { translate: "0px 0px" }], {
+        duration: MOTION_TOKENS.exit,
+        easing: springEasing("smooth"),
+      });
       reflow.push(animation);
       rowShifts.set(row, animation);
       void animation.finished
@@ -90,7 +98,14 @@ function scheduleCollapse(parent: HTMLElement, request: Collapse) {
 }
 
 /** Collapse a row after its owner accepts a removal receipt. The owner releases it in onCollapsed. */
-export function CollapsibleRow({ as: Tag = "div", collapsing = false, onCollapsed, className = "", inert, ...rest }: CollapsibleRowProps) {
+export function CollapsibleRow({
+  as: Tag = "div",
+  collapsing = false,
+  onCollapsed,
+  className = "",
+  inert,
+  ...rest
+}: CollapsibleRowProps) {
   const { reduced } = useMotionPolicy();
   const rowRef = React.useRef<HTMLElement | null>(null);
   const collapsed = React.useRef(false);

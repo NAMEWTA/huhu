@@ -1,7 +1,14 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { errors, ExecutionBindingSchema, ExecutionReceiptSchema, type ExecutionBinding, type ExecutionReceipt, type TaskFinalDispatchAdmission } from "@huhu/contracts";
+import {
+  errors,
+  ExecutionBindingSchema,
+  ExecutionReceiptSchema,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+  type TaskFinalDispatchAdmission,
+} from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import type { HerdrCore } from "@huhu/herdr-client";
 import type { HuhuApi } from "@huhu/kernel";
@@ -9,7 +16,13 @@ import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { CodexNativeCompletion, CodexNativeThread, nativeTerminalCodes, runArtifact } from "./codex-dispatch.js";
 import type { AgentDispatchResponseSchema, AgentDispatchTargetInfoSchema } from "./dispatch-capabilities.js";
-import { DispatchHost, DispatchLookup, LaunchOptions, ProviderAcceptance, type DispatchInput } from "./dispatch-store.js";
+import {
+  DispatchHost,
+  DispatchLookup,
+  LaunchOptions,
+  ProviderAcceptance,
+  type DispatchInput,
+} from "./dispatch-store.js";
 import type { HcMachines } from "./hc-machines.js";
 import { launchHash } from "./launch-binding.js";
 import { NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
@@ -58,17 +71,41 @@ const saved = z.array(entrySchema);
 const artifacts = z.array(z.object({ name: z.string(), envelope: z.object({ data: z.unknown(), mac: z.unknown() }) }));
 const remoteAnswer = z.object({ authenticated: z.literal(true), nonce: z.string(), response: z.string().nullable() });
 const codedReply = z.object({ status: z.unknown(), mac: z.string() });
-const report = z.object({ source: z.object({ kind: z.string(), threadId: z.string(), turnId: z.string() }), receipt: ExecutionReceiptSchema });
+const report = z.object({
+  source: z.object({ kind: z.string(), threadId: z.string(), turnId: z.string() }),
+  receipt: ExecutionReceiptSchema,
+});
 const same = (a: unknown, b: unknown) => launchHash(a) === launchHash(b);
-const inner = (execution: ExecutionBinding): ExecutionBinding => ({ ...execution, sessionBinding: { ...execution.sessionBinding, coreAddress: execution.sessionBinding.coreAddress.split("/").at(-1)! } });
-const scope = ({ vaultId, machineId, taskId, runId, attempt, dispatchId }: DispatchLookup) => ({ vaultId, machineId, taskId, runId, attempt, dispatchId });
+const inner = (execution: ExecutionBinding): ExecutionBinding => ({
+  ...execution,
+  sessionBinding: { ...execution.sessionBinding, coreAddress: execution.sessionBinding.coreAddress.split("/").at(-1)! },
+});
+const scope = ({ vaultId, machineId, taskId, runId, attempt, dispatchId }: DispatchLookup) => ({
+  vaultId,
+  machineId,
+  taskId,
+  runId,
+  attempt,
+  dispatchId,
+});
 
 export class RemoteTaskDispatch {
   private readonly file: string;
   private readonly active = new Map<string, Promise<Response>>();
   private draining = false;
 
-  constructor(private readonly deps: { files: VaultFiles; core: HerdrCore; spaces: SpaceStore; machines: HcMachines; vaultId: string; helper?: string; signal: AbortSignal; finalAdmission?: TaskFinalDispatchAdmission }) {
+  constructor(
+    private readonly deps: {
+      files: VaultFiles;
+      core: HerdrCore;
+      spaces: SpaceStore;
+      machines: HcMachines;
+      vaultId: string;
+      helper?: string;
+      signal: AbortSignal;
+      finalAdmission?: TaskFinalDispatchAdmission;
+    },
+  ) {
     this.file = `.huhu/runtime/${deps.spaces.machineId}/homecli-task-dispatches.json`;
   }
 
@@ -87,10 +124,16 @@ export class RemoteTaskDispatch {
   }
 
   private assertScope(input: { vaultId: string; machineId: string }) {
-    if (input.vaultId !== this.deps.vaultId || input.machineId !== this.deps.spaces.machineId) throw errors.permissionDenied("原派遣的 Vault 或 Engine 设备");
+    if (input.vaultId !== this.deps.vaultId || input.machineId !== this.deps.spaces.machineId)
+      throw errors.permissionDenied("原派遣的 Vault 或 Engine 设备");
   }
 
-  private info(entry: Entry | undefined, status: Response["status"], reason: string, proof?: z.infer<typeof ProviderAcceptance>): Response {
+  private info(
+    entry: Entry | undefined,
+    status: Response["status"],
+    reason: string,
+    proof?: z.infer<typeof ProviderAcceptance>,
+  ): Response {
     return {
       status,
       reason,
@@ -114,18 +157,42 @@ export class RemoteTaskDispatch {
   }
 
   private async proof(worker: Worker, machine: TargetMachine, names: string[], dispatchId?: string) {
-    const read = artifacts.safeParse(await remoteCodexCall(machine, worker.root, "read", worker.namespace, { names, dispatchId }));
-    return new Map(read.success ? read.data.flatMap(({ name, envelope }) => (validRemoteSignature(worker.secret, name, envelope.data, envelope.mac) ? [[name, envelope.data] as const] : [])) : []);
+    const read = artifacts.safeParse(
+      await remoteCodexCall(machine, worker.root, "read", worker.namespace, { names, dispatchId }),
+    );
+    return new Map(
+      read.success
+        ? read.data.flatMap(({ name, envelope }) =>
+            validRemoteSignature(worker.secret, name, envelope.data, envelope.mac)
+              ? [[name, envelope.data] as const]
+              : [],
+          )
+        : [],
+    );
   }
 
   private async bind(worker: Worker, machine: TargetMachine, signal?: AbortSignal) {
     const terminal = await this.deps.machines.terminal(worker.id, signal);
     const process = terminal.identity;
-    if (!process.controlled || process.coreId !== worker.host.coreId || process.machineId !== worker.host.machineId) return undefined;
+    if (!process.controlled || process.coreId !== worker.host.coreId || process.machineId !== worker.host.machineId)
+      return undefined;
     const thread = CodexNativeThread.safeParse((await this.proof(worker, machine, ["thread"])).get("thread"));
-    if (!thread.success || thread.data.attempt !== worker.namespace || thread.data.pid !== process.pid || thread.data.address !== terminal.view.address.split("/").at(-1)) return undefined;
+    if (
+      !thread.success ||
+      thread.data.attempt !== worker.namespace ||
+      thread.data.pid !== process.pid ||
+      thread.data.address !== terminal.view.address.split("/").at(-1)
+    )
+      return undefined;
     return {
-      binding: { ...worker.host, sessionId: worker.id, coreAddress: terminal.view.address, processGeneration: process.processGeneration, provider: "codex", nativeSessionId: thread.data.threadId },
+      binding: {
+        ...worker.host,
+        sessionId: worker.id,
+        coreAddress: terminal.view.address,
+        processGeneration: process.processGeneration,
+        provider: "codex",
+        nativeSessionId: thread.data.threadId,
+      },
       pid: process.pid,
       protocol: thread.data.protocol,
       state: terminal.state,
@@ -140,19 +207,41 @@ export class RemoteTaskDispatch {
   }
 
   workspaceStop(id: string, generation: string, spaceId: string) {
-    const entry = this.records().findLast((row) => row.worker.id === id && row.worker.spaceId === spaceId && !row.finalDelivered && row.sending && row.execution?.sessionBinding.processGeneration === generation);
+    const entry = this.records().findLast(
+      (row) =>
+        row.worker.id === id &&
+        row.worker.spaceId === spaceId &&
+        !row.finalDelivered &&
+        row.sending &&
+        row.execution?.sessionBinding.processGeneration === generation,
+    );
     if (!entry?.execution) return;
     const { taskId, dispatchId, runId } = entry.execution;
     return { taskId, dispatchId, runId, stopId: entry.stopId ?? launchHash([dispatchId, runId, generation]) };
   }
 
-  async targets(input: { vaultId: string; machineId: string; spaceId: string; options?: z.infer<typeof LaunchOptions> | undefined; taskMcp?: boolean | undefined }, request: AbortSignal): Promise<TargetInfo[]> {
+  async targets(
+    input: {
+      vaultId: string;
+      machineId: string;
+      spaceId: string;
+      options?: z.infer<typeof LaunchOptions> | undefined;
+      taskMcp?: boolean | undefined;
+    },
+    request: AbortSignal,
+  ): Promise<TargetInfo[]> {
     this.assertScope(input);
     const signal = AbortSignal.any([request, this.deps.signal]);
     signal.throwIfAborted();
     const found = this.deps.spaces.listRemote().find(({ id }) => id === input.spaceId);
     if (!found) return [];
-    let remote: { host: Worker["host"]; machine: TargetMachine; profile: NonNullable<Awaited<ReturnType<typeof remoteCodexProfile>>> } | undefined;
+    let remote:
+      | {
+          host: Worker["host"];
+          machine: TargetMachine;
+          profile: NonNullable<Awaited<ReturnType<typeof remoteCodexProfile>>>;
+        }
+      | undefined;
     let reason = this.deps.files.readOnly
       ? "read_only_vault"
       : input.options?.profile === "workspace-write"
@@ -162,7 +251,12 @@ export class RemoteTaskDispatch {
           : !this.deps.helper
             ? "controlled_helper_missing"
             : "remote_directory_unavailable";
-    if (this.deps.helper && !this.deps.files.readOnly && input.options?.profile !== "workspace-write" && !input.taskMcp) {
+    if (
+      this.deps.helper &&
+      !this.deps.files.readOnly &&
+      input.options?.profile !== "workspace-write" &&
+      !input.taskMcp
+    ) {
       try {
         const space = this.deps.spaces.remote(found.id, found.revision);
         const host = { machineId: space.machineId, coreId: space.coreId };
@@ -185,15 +279,27 @@ export class RemoteTaskDispatch {
         spaceRevision: found.revision,
         binding: null,
         available,
-        configurationId: available ? launchHash([host, found.root, found.revision, remote!.profile, modelOptions.parse(input.options ?? {})]) : null,
-        reason: available ? null : provider === "codex" || this.deps.files.readOnly ? reason : "remote_provider_unsupported",
+        configurationId: available
+          ? launchHash([host, found.root, found.revision, remote!.profile, modelOptions.parse(input.options ?? {})])
+          : null,
+        reason: available
+          ? null
+          : provider === "codex" || this.deps.files.readOnly
+            ? reason
+            : "remote_provider_unsupported",
         ...(host && { host }),
         profile: "read-only",
       };
     });
     if (!remote) return rows;
     const records = this.records();
-    const workers = [...new Map(records.filter(({ worker }) => worker.spaceId === found.id && worker.spaceRevision === found.revision).map(({ worker }) => [worker.id, worker])).values()].slice(-12);
+    const workers = [
+      ...new Map(
+        records
+          .filter(({ worker }) => worker.spaceId === found.id && worker.spaceRevision === found.revision)
+          .map(({ worker }) => [worker.id, worker]),
+      ).values(),
+    ].slice(-12);
     for (const worker of workers) {
       const live = await this.bind(worker, remote.machine, signal).catch(() => undefined);
       if (!live || live.state !== "live") continue;
@@ -243,25 +349,38 @@ export class RemoteTaskDispatch {
     return result;
   }
 
-  private async advance(input: DispatchInput, previous: Entry | undefined, hash: string, signal: AbortSignal): Promise<Response> {
+  private async advance(
+    input: DispatchInput,
+    previous: Entry | undefined,
+    hash: string,
+    signal: AbortSignal,
+  ): Promise<Response> {
     if (previous?.sending) return this.inspect(input, signal);
     const { target } = input;
-    if (target.mode === "resume" || !target.host || !target.spaceRevision) return this.info(previous, "unsupported", "native_resume_evidence_unavailable");
+    if (target.mode === "resume" || !target.host || !target.spaceRevision)
+      return this.info(previous, "unsupported", "native_resume_evidence_unavailable");
     const space = this.deps.spaces.remote(target.spaceId, target.spaceRevision);
     const host = { machineId: space.machineId, coreId: space.coreId };
     if (!same(host, target.host)) throw errors.permissionDenied("远端派遣目标已变化");
     if (target.mode === "new") {
       if (target.provider !== "codex") return this.info(previous, "unsupported", "remote_provider_unsupported");
-      if (target.profile === "workspace-write") return this.info(previous, "unsupported", "workspace_write_profile_unsupported");
-      if (target.cwd && target.cwd !== space.root) return this.info(previous, "unsupported", "remote_directory_unavailable");
+      if (target.profile === "workspace-write")
+        return this.info(previous, "unsupported", "workspace_write_profile_unsupported");
+      if (target.cwd && target.cwd !== space.root)
+        return this.info(previous, "unsupported", "remote_directory_unavailable");
     }
     const machine = await this.connect(host, signal);
     const profile = await remoteCodexProfile(machine, space.root);
     if (!profile) return this.info(previous, "unsupported", "remote_bridge_unverified");
-    const options = target.mode === "new" ? modelOptions.parse({ model: target.model, effort: target.effort, fast: target.fast }) : {};
+    const options =
+      target.mode === "new"
+        ? modelOptions.parse({ model: target.model, effort: target.effort, fast: target.fast })
+        : {};
     const configurationId = launchHash([host, space.root, space.revision, profile, options]);
-    if (target.mode === "new" && target.configurationId !== configurationId) throw errors.versionConflict(String(space.revision));
-    if (target.mode === "new" && (await machine.directory(space.os, space.root)) !== space.root) throw errors.versionConflict(String(space.revision));
+    if (target.mode === "new" && target.configurationId !== configurationId)
+      throw errors.versionConflict(String(space.revision));
+    if (target.mode === "new" && (await machine.directory(space.os, space.root)) !== space.root)
+      throw errors.versionConflict(String(space.revision));
     const namespace = launchHash([this.deps.vaultId, input.machineId, host, input.dispatchId]);
     const entry =
       previous ??
@@ -285,7 +404,13 @@ export class RemoteTaskDispatch {
                 configurationId,
                 options,
               };
-        if (!worker || worker.spaceId !== space.id || worker.spaceRevision !== space.revision || worker.root !== space.root) throw errors.permissionDenied("原远端 worker 与工作区不匹配");
+        if (
+          !worker ||
+          worker.spaceId !== space.id ||
+          worker.spaceRevision !== space.revision ||
+          worker.root !== space.root
+        )
+          throw errors.permissionDenied("原远端 worker 与工作区不匹配");
         const next: Entry = {
           worker,
           key: scope(input),
@@ -308,12 +433,24 @@ export class RemoteTaskDispatch {
         await remoteCodexCall(machine, worker.root, "setup", worker.namespace, {
           profile,
           helper: (await readFile(this.deps.helper!)).toString("base64"),
-          identity: { ...host, vaultId: input.vaultId, sessionId: worker.id, attempt: worker.namespace, secret: worker.secret },
+          identity: {
+            ...host,
+            vaultId: input.vaultId,
+            sessionId: worker.id,
+            attempt: worker.namespace,
+            secret: worker.secret,
+          },
           options: { ...options, fast: options.fast ?? false },
         }),
       );
       if (!program.success) return this.info(entry, "not_sent", "remote_native_setup_unavailable");
-      await this.deps.machines.launchProgram({ id: host.machineId, name: machine.binding.machine.name }, worker.root, worker.id, { argv: program.data.argv, controlled: true }, signal);
+      await this.deps.machines.launchProgram(
+        { id: host.machineId, name: machine.binding.machine.name },
+        worker.root,
+        worker.id,
+        { argv: program.data.argv, controlled: true },
+        signal,
+      );
     }
     let live: Awaited<ReturnType<RemoteTaskDispatch["bind"]>>;
     for (let attempt = 0; attempt < 10 && !live; attempt++) {
@@ -322,13 +459,20 @@ export class RemoteTaskDispatch {
       if (!live) await delay(300, undefined, { signal });
     }
     if (!live || live.state !== "live") return this.info(entry, "not_sent", "provider_generation_unavailable");
-    if (target.mode === "existing" && !same(live.binding, target.binding)) return this.info(entry, "not_sent", "binding_unverified");
+    if (target.mode === "existing" && !same(live.binding, target.binding))
+      return this.info(entry, "not_sent", "binding_unverified");
     const { machineId: _engine, ...key } = entry.key;
     const execution = { ...key, sessionBinding: live.binding };
     signal.throwIfAborted();
     const reserved = await this.update((records) => {
       const original = records.find(({ key: current }) => current.dispatchId === input.dispatchId);
-      if (!original || original.sending || original.admissionBlocker || records.some((other) => other.worker.id === worker.id && other.sending && !other.finalDelivered)) return undefined;
+      if (
+        !original ||
+        original.sending ||
+        original.admissionBlocker ||
+        records.some((other) => other.worker.id === worker.id && other.sending && !other.finalDelivered)
+      )
+        return undefined;
       original.execution = execution;
       original.sending = true;
       return original;
@@ -339,16 +483,22 @@ export class RemoteTaskDispatch {
       // No submission was attempted. Release this exact reservation even though its caller is gone.
       const released = await this.update((records) => {
         const current = records.find(({ key }) => key.dispatchId === input.dispatchId);
-        if (!current || !current.sending || current.finalDelivered || !same(current.execution, execution)) return undefined;
+        if (!current || !current.sending || current.finalDelivered || !same(current.execution, execution))
+          return undefined;
         current.execution = null;
         current.sending = false;
         if (blocked) current.admissionBlocker = blocked;
         return current;
       });
       if (!released) throw errors.versionConflict("远端输入预留已变化");
-      return released.admissionBlocker ? this.blocked(released) : this.info(released, "not_sent", "cancelled_before_submit");
+      return released.admissionBlocker
+        ? this.blocked(released)
+        : this.info(released, "not_sent", "cancelled_before_submit");
     }
-    await remoteCodexCall(machine, worker.root, "submit", worker.namespace, { pid: live.pid, data: { execution: inner(execution), input: input.input, resultMode: input.resultMode } }).catch(() => undefined);
+    await remoteCodexCall(machine, worker.root, "submit", worker.namespace, {
+      pid: live.pid,
+      data: { execution: inner(execution), input: input.input, resultMode: input.resultMode },
+    }).catch(() => undefined);
     return this.inspect(input, signal);
   }
 
@@ -367,8 +517,21 @@ export class RemoteTaskDispatch {
     const original = inner(entry.execution);
     const machine = await this.connect(entry.worker.host, signal);
     const originalTerminal = await this.deps.machines.terminal(entry.worker.id, signal);
-    if (!originalTerminal.identity.controlled || originalTerminal.identity.machineId !== entry.worker.host.machineId || originalTerminal.identity.processGeneration !== entry.execution.sessionBinding.processGeneration) return undefined;
-    const names = ["thread", runArtifact(original, "receipt", 2), runArtifact(original, "completed", 2), runArtifact(original, "stop-write", 2), "receipt", "completed", "stop-write"];
+    if (
+      !originalTerminal.identity.controlled ||
+      originalTerminal.identity.machineId !== entry.worker.host.machineId ||
+      originalTerminal.identity.processGeneration !== entry.execution.sessionBinding.processGeneration
+    )
+      return undefined;
+    const names = [
+      "thread",
+      runArtifact(original, "receipt", 2),
+      runArtifact(original, "completed", 2),
+      runArtifact(original, "stop-write", 2),
+      "receipt",
+      "completed",
+      "stop-write",
+    ];
     const data = await this.proof(entry.worker, machine, names, reports ? entry.key.dispatchId : undefined);
     const thread = CodexNativeThread.safeParse(data.get("thread"));
     if (
@@ -380,7 +543,13 @@ export class RemoteTaskDispatch {
     )
       return undefined;
     const proof = ProviderAcceptance.safeParse(data.get(runArtifact(original, "receipt", thread.data.protocol)));
-    if (!proof.success || !proof.data.nativeTurnId || proof.data.inputSha256 !== entry.inputSha256 || !same(proof.data.execution, original)) return undefined;
+    if (
+      !proof.success ||
+      !proof.data.nativeTurnId ||
+      proof.data.inputSha256 !== entry.inputSha256 ||
+      !same(proof.data.execution, original)
+    )
+      return undefined;
     return { machine, thread: thread.data, proof: { ...proof.data, execution: entry.execution }, data, original };
   }
 
@@ -392,14 +561,23 @@ export class RemoteTaskDispatch {
     if (entry && !same(scope(input), entry.key)) throw errors.idempotencyMismatch();
     if (entry?.admissionBlocker) return this.blocked(entry);
     const current = entry && (await this.observed(entry, signal).catch(() => undefined));
-    return current ? this.info(entry, "accepted", "provider_accepted", current.proof) : this.info(entry, entry && !entry.sending ? "not_sent" : "unknown", "remote_receipt_pending");
+    return current
+      ? this.info(entry, "accepted", "provider_accepted", current.proof)
+      : this.info(entry, entry && !entry.sending ? "not_sent" : "unknown", "remote_receipt_pending");
   }
 
   async control(input: NativeAnswer | NativeStop, action: "answer" | "stop", send: boolean, request: AbortSignal) {
     const signal = AbortSignal.any([request, this.deps.signal]);
     signal.throwIfAborted();
     const entry = this.records().find(({ key }) => key.dispatchId === input.execution.dispatchId);
-    if (!entry || !entry.execution || !same(entry.execution, input.execution) || entry.finalDelivered || (send && this.deps.files.readOnly)) return "stale" as const;
+    if (
+      !entry ||
+      !entry.execution ||
+      !same(entry.execution, input.execution) ||
+      entry.finalDelivered ||
+      (send && this.deps.files.readOnly)
+    )
+      return "stale" as const;
     const observed = await this.observed(entry, signal).catch(() => undefined);
     if (!observed) return "unknown" as const;
     let write = send;
@@ -423,7 +601,16 @@ export class RemoteTaskDispatch {
     );
     if (!reply.success || !reply.data.response) return "unknown" as const;
     const response = codedReply.safeParse(JSON.parse(reply.data.response));
-    if (!response.success || !validRemoteSignature(entry.worker.secret, `${action}-response`, [reply.data.nonce, response.data.status], response.data.mac)) return "unknown" as const;
+    if (
+      !response.success ||
+      !validRemoteSignature(
+        entry.worker.secret,
+        `${action}-response`,
+        [reply.data.nonce, response.data.status],
+        response.data.mac,
+      )
+    )
+      return "unknown" as const;
     return (action === "answer" ? NativeAnswerStatus : NativeStopStatus).parse(response.data.status);
   }
 
@@ -443,11 +630,19 @@ export class RemoteTaskDispatch {
             const row = report.safeParse(raw);
             if (!row.success) continue;
             const { source, receipt } = row.data;
-            if (name !== `report-${receipt.receiptId}` || !same(observed.original, receipt.execution) || source.kind !== receipt.kind || source.threadId !== observed.thread.threadId || source.turnId !== observed.proof.nativeTurnId)
+            if (
+              name !== `report-${receipt.receiptId}` ||
+              !same(observed.original, receipt.execution) ||
+              source.kind !== receipt.kind ||
+              source.threadId !== observed.thread.threadId ||
+              source.turnId !== observed.proof.nativeTurnId
+            )
               continue;
             receipts.push(ExecutionReceiptSchema.parse({ ...receipt, execution: entry.execution }));
           }
-          const completion = CodexNativeCompletion.safeParse(observed.data.get(runArtifact(observed.original, "completed", observed.thread.protocol)));
+          const completion = CodexNativeCompletion.safeParse(
+            observed.data.get(runArtifact(observed.original, "completed", observed.thread.protocol)),
+          );
           if (
             completion.success &&
             completion.data.threadId === observed.thread.threadId &&
@@ -455,9 +650,15 @@ export class RemoteTaskDispatch {
             !receipts.some(({ kind }) => kind === "result" || kind === "failed" || kind === "no_update")
           ) {
             const done = completion.data;
-            const base = { version: 1 as const, receiptId: `codex-${launchHash(["remote-terminal", entry.execution, done.turnId])}`, execution: entry.execution };
+            const base = {
+              version: 1 as const,
+              receiptId: `codex-${launchHash(["remote-terminal", entry.execution, done.turnId])}`,
+              execution: entry.execution,
+            };
             if (done.status === "failed" || done.status === "interrupted") {
-              const stop = z.object({ threadId: z.string(), turnId: z.string(), fingerprint: z.string() }).safeParse(observed.data.get(runArtifact(observed.original, "stop-write", observed.thread.protocol)));
+              const stop = z
+                .object({ threadId: z.string(), turnId: z.string(), fingerprint: z.string() })
+                .safeParse(observed.data.get(runArtifact(observed.original, "stop-write", observed.thread.protocol)));
               const stopped =
                 done.status === "interrupted" &&
                 entry.stopId &&
@@ -465,10 +666,25 @@ export class RemoteTaskDispatch {
                 stop.data.threadId === done.threadId &&
                 stop.data.turnId === done.turnId &&
                 stop.data.fingerprint === stopFingerprint({ execution: observed.original, stopId: entry.stopId });
-              const code = done.status === "failed" ? "codex_failed" : stopped ? nativeTerminalCodes.stopped : nativeTerminalCodes.interrupted;
-              receipts.push({ ...base, kind: "failed", payload: { code, message: done.error?.message ?? "目标机原生执行已结束" } });
-            } else if (done.withoutFinal === "allowed" && entry.resultMode === "allow_no_update") receipts.push({ ...base, kind: "no_update", payload: {} });
-            else if (done.withoutFinal === "unconfirmed") receipts.push({ ...base, kind: "failed", payload: { code: nativeTerminalCodes.unconfirmed, message: "目标机已结束，结果待核实" } });
+              const code =
+                done.status === "failed"
+                  ? "codex_failed"
+                  : stopped
+                    ? nativeTerminalCodes.stopped
+                    : nativeTerminalCodes.interrupted;
+              receipts.push({
+                ...base,
+                kind: "failed",
+                payload: { code, message: done.error?.message ?? "目标机原生执行已结束" },
+              });
+            } else if (done.withoutFinal === "allowed" && entry.resultMode === "allow_no_update")
+              receipts.push({ ...base, kind: "no_update", payload: {} });
+            else if (done.withoutFinal === "unconfirmed")
+              receipts.push({
+                ...base,
+                kind: "failed",
+                payload: { code: nativeTerminalCodes.unconfirmed, message: "目标机已结束，结果待核实" },
+              });
           }
           for (const receipt of receipts) {
             const ack = await api.call("tasks.receipts.consume", receipt, { idempotencyKey: randomUUID(), signal });

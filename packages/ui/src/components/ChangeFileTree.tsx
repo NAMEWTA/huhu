@@ -16,7 +16,17 @@ export interface ChangeFile {
 }
 
 const statusCodes: Record<string, string> = { added: "A", modified: "M", deleted: "D", renamed: "R", untracked: "?" };
-const statusNames: Record<string, string> = { A: "新增", M: "已修改", D: "已删除", R: "已重命名", "?": "未跟踪", "??": "未跟踪", C: "已复制", U: "冲突", T: "类型变更" };
+const statusNames: Record<string, string> = {
+  A: "新增",
+  M: "已修改",
+  D: "已删除",
+  R: "已重命名",
+  "?": "未跟踪",
+  "??": "未跟踪",
+  C: "已复制",
+  U: "冲突",
+  T: "类型变更",
+};
 const changeViews = [
   { value: "tree", label: "树形" },
   { value: "list", label: "列表" },
@@ -61,7 +71,9 @@ export function ChangeFileTree({
           path: file.path,
           kind: "file" as const,
           title: originalAndNewPath(file),
-          label: [file.path.split("/").at(-1), description, file.oldPath ? `原路径 ${file.oldPath}` : ""].filter(Boolean).join("，"),
+          label: [file.path.split("/").at(-1), description, file.oldPath ? `原路径 ${file.oldPath}` : ""]
+            .filter(Boolean)
+            .join("，"),
           detail,
           description,
         };
@@ -78,9 +90,18 @@ export function ChangeFileTree({
           <div className="hu-change-tree-controls">
             {files.length > 0 &&
               (compactView ? (
-                <IconButton icon={flat ? Folder : ListFilter} label={flat ? "切换为目录树" : "切换为路径列表"} onClick={() => setView(flat ? "tree" : "list")} />
+                <IconButton
+                  icon={flat ? Folder : ListFilter}
+                  label={flat ? "切换为目录树" : "切换为路径列表"}
+                  onClick={() => setView(flat ? "tree" : "list")}
+                />
               ) : (
-                <Segmented<"tree" | "list"> label="文件显示方式" value={view} options={changeViews} onChange={setView} />
+                <Segmented<"tree" | "list">
+                  label="文件显示方式"
+                  value={view}
+                  options={changeViews}
+                  onChange={setView}
+                />
               ))}
             {actions}
           </div>
@@ -108,11 +129,21 @@ export function ChangeFileTree({
                 const entry = entries[index]!;
                 return (
                   <li key={file.id} data-testid={itemTestId}>
-                    <button className="hu-file-path-row" type="button" aria-pressed={selected === file.id} title={entry.title} onClick={() => onSelect?.(file.id)}>
+                    <button
+                      className="hu-file-path-row"
+                      type="button"
+                      aria-pressed={selected === file.id}
+                      title={entry.title}
+                      onClick={() => onSelect?.(file.id)}
+                    >
                       <FileIcon name={file.path} />
                       <span className="hu-file-path-name">{entry.title}</span>
                       {entry.detail ? (
-                        <span className="hu-file-path-status" title={entry.description} aria-label={entry.description || undefined}>
+                        <span
+                          className="hu-file-path-status"
+                          title={entry.description}
+                          aria-label={entry.description || undefined}
+                        >
                           {entry.detail}
                         </span>
                       ) : null}

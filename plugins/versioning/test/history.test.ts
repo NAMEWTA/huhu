@@ -82,7 +82,11 @@ describe("文件历史", () => {
   });
   test("ACC-VS-01 修改 3 次后改名：新路径的历史包含改名前的全部版本", async () => {
     const { root, h } = setup();
-    for (const v of ["第一版内容很长很长很长", "第一版内容很长很长很长\n第二版新增", "第一版内容很长很长很长\n第二版新增\n第三版新增"]) {
+    for (const v of [
+      "第一版内容很长很长很长",
+      "第一版内容很长很长很长\n第二版新增",
+      "第一版内容很长很长很长\n第二版新增\n第三版新增",
+    ]) {
       put(root, "N.md", v);
       await h.record("N.md", "edit");
     }
@@ -112,10 +116,18 @@ describe("文件历史", () => {
     expect(timeline.map(({ path }) => path)).toEqual(["新名.md", "旧名.md", "旧名.md"]);
     expect(await h.read(timeline.at(-1)!)).toBe(shared);
 
-    const result = await h.purge({ ids: new Set(), paths: new Set(["新名.md"]), sources: new Set(), sensitive: () => false });
+    const result = await h.purge({
+      ids: new Set(),
+      paths: new Set(["新名.md"]),
+      sources: new Set(),
+      sensitive: () => false,
+    });
     expect(result.paths).toEqual(new Set(["旧名.md", "新名.md"]));
     expect(await h.timeline("新名.md")).toEqual([]);
-    expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual(["独立笔记的新版本", shared]);
+    expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual([
+      "独立笔记的新版本",
+      shared,
+    ]);
   });
   test("ACC-VS-02 恢复：先留下「恢复前」版本，内容等于所选旧版本；当前版本过期被拒", async () => {
     const { root, files, h } = setup();
@@ -166,7 +178,9 @@ describe("恢复保护（ACC-VS-04）", () => {
     expect(() => guardRestoredContent("../x.md", "test")).toThrow();
     const task = "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\n---\n";
     expect(guardRestoredContent(".huhu/tasks/items/t.md", task)).toBe(task);
-    expect(() => guardRestoredContent(".huhu/tasks/items/t.md", task.replace("schema: 3", "schema: 1"))).toThrow(/schema 3/);
+    expect(() => guardRestoredContent(".huhu/tasks/items/t.md", task.replace("schema: 3", "schema: 1"))).toThrow(
+      /schema 3/,
+    );
   });
   test("restore 钩子：先 transform 再写入，写入后触发 afterWrite", async () => {
     const { root, files, h } = setup();
@@ -208,7 +222,8 @@ describe("审计回归", () => {
   });
   test("ACC-VS-03：任务恢复旧输入，但 status / completedAt / origin / <comments> 保持当前值", async () => {
     const { guardRestoredContent } = await import("../src/engine/index.js");
-    const head = (title: string, status: string, done: string, origin: string) => `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: ${title}\ntype: human\nstatus: ${status}\ncompletedAt: ${done}\norigin: {kind: ${origin}}\n---\n`;
+    const head = (title: string, status: string, done: string, origin: string) =>
+      `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: ${title}\ntype: human\nstatus: ${status}\ncompletedAt: ${done}\norigin: {kind: ${origin}}\n---\n`;
     const old = `${head("旧标题", "open", "null", "desktop")}\n<task>\n\n旧正文\n\n</task>\n`;
     const cur = `${head("新标题", "completed", "2026-11-10T00:00:00Z", "desktop")}\n<task>\n\n新正文\n\n</task>\n\n<comments>\n\n<comment id="c1" at="2026-11-10T00:00:00Z" source="human">\n\n保留我\n\n</comment>\n\n</comments>\n`;
     const out = guardRestoredContent(".huhu/tasks/items/t--task-1.md", old, cur);
@@ -227,12 +242,18 @@ describe("审计回归", () => {
   });
   test("恢复任务历史保留当前依赖，新恢复的文件不写入历史边", async () => {
     const { guardRestoredContent } = await import("../src/engine/index.js");
-    const task = (before: string) => `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\nstatus: open\nprerequisiteIds: [${before}]\n---\n`;
+    const task = (before: string) =>
+      `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\nstatus: open\nprerequisiteIds: [${before}]\n---\n`;
     const history = task("task-old");
     const restored = guardRestoredContent(".huhu/tasks/items/t--task-1.md", history, task("task-current"));
     expect(restored).toContain("task-current");
     expect(restored).not.toContain("startAt");
-    expect(() => guardRestoredContent(".huhu/tasks/items/t--task-1.md", history.replace("status: open", "status: open\nstartAt: null"))).toThrow(/已移除/);
+    expect(() =>
+      guardRestoredContent(
+        ".huhu/tasks/items/t--task-1.md",
+        history.replace("status: open", "status: open\nstartAt: null"),
+      ),
+    ).toThrow(/已移除/);
     expect(restored).not.toContain("task-old");
     expect(guardRestoredContent(".huhu/tasks/items/t--task-1.md", history)).not.toContain("task-old");
   });

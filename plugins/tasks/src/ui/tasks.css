@@ -546,7 +546,10 @@
   .tasks-folder-glyph,
   .tasks-chip,
   .tasks-chip-dot {
-    --tasks-folder-ink: light-dark(var(--tasks-folder-ink-light, currentColor), var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor)));
+    --tasks-folder-ink: light-dark(
+      var(--tasks-folder-ink-light, currentColor),
+      var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor))
+    );
   }
   .tasks-folder-glyph {
     display: inline-flex;
@@ -676,7 +679,9 @@
   }
   @supports (content-visibility: auto) {
     /* Keep the first rows and the height-measured dependency tracks in normal layout. */
-    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > [data-swipe-variant]:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
+    .tasks-groupbox
+      > .tasks-row-wrap:nth-child(n + 33)
+      > [data-swipe-variant]:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
       content-visibility: auto;
       contain-intrinsic-block-size: auto var(--tasks-row-min-height);
     }

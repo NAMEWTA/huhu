@@ -4,9 +4,17 @@ import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { MotionProvider, SORTABLE_LONG_PRESS_MS, SortableControls, SortableList, type SortableMove } from "../src/index.js";
+import {
+  MotionProvider,
+  SORTABLE_LONG_PRESS_MS,
+  SortableControls,
+  SortableList,
+  type SortableMove,
+} from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -20,11 +28,20 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   reduced = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduce") ? reduced : false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   capture.set.mockClear();
   capture.release.mockClear();
   animate.mockClear();
-  Object.assign(HTMLElement.prototype, { setPointerCapture: capture.set, releasePointerCapture: capture.release, hasPointerCapture: capture.has, animate });
+  Object.assign(HTMLElement.prototype, {
+    setPointerCapture: capture.set,
+    releasePointerCapture: capture.release,
+    hasPointerCapture: capture.has,
+    animate,
+  });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -78,14 +95,26 @@ async function mount(props: Parameters<typeof Harness>[0] = {}) {
   }
 }
 
-const order = () => [...host.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
+const order = () =>
+  [...host.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const item = (id: string) => host.querySelector<HTMLElement>('[data-sortable-id="' + id + '"]')!;
-const handle = (id: string) => host.querySelector<HTMLButtonElement>('[data-sortable-id="' + id + '"] [data-sortable-handle]')!;
+const handle = (id: string) =>
+  host.querySelector<HTMLButtonElement>('[data-sortable-id="' + id + '"] [data-sortable-handle]')!;
 const live = () => host.querySelector(".hu-sortable-live")!.textContent;
 
 function pointer(type: string, target: Element, init: { y: number; x?: number; id?: number; kind?: string }) {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: init.x ?? 20, clientY: init.y });
-  Object.defineProperties(event, { pointerId: { value: init.id ?? 1 }, pointerType: { value: init.kind ?? "mouse" }, isPrimary: { value: true } });
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    button: 0,
+    clientX: init.x ?? 20,
+    clientY: init.y,
+  });
+  Object.defineProperties(event, {
+    pointerId: { value: init.id ?? 1 },
+    pointerType: { value: init.kind ?? "mouse" },
+    isPrimary: { value: true },
+  });
   return act(async () => {
     target.dispatchEvent(event);
   });
@@ -182,7 +211,11 @@ test("Esc、pointercancel 与丢失指针捕获立即取消并保持原顺序", 
     await pointer("pointerdown", handle("a"), { y: 325 });
     await pointer("pointermove", handle("a"), { y: 395 });
     expect(item("b").style.translate).toBe("0px -60px");
-    if (cancel === "escape") await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    if (cancel === "escape")
+      await act(
+        async () =>
+          void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+      );
     else await pointer(cancel, handle("a"), { y: 395 });
     for (const id of ["a", "b", "c"]) expect(item(id).style.translate).toBe("");
     expect(item("a").dataset["sortableLifted"]).toBeUndefined();
@@ -222,7 +255,10 @@ test("Esc 取消后的回位尚未结束时，可立即再次拖动并按正常�
   }
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
-  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(
+    async () =>
+      void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
   await pointer("pointerup", handle("a"), { y: 395 });
   expect(order()).toEqual(["a", "b", "c"]);
   expect(offsets.size).toBeGreaterThan(0);
@@ -259,7 +295,9 @@ test("手柄上的方向键调序，焦点留在同一手柄，位置稍后播�
 
   // Only plain arrows reorder, and the ends stay put.
   await act(async () => {
-    handle("b").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true, bubbles: true, cancelable: true }));
+    handle("b").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true, bubbles: true, cancelable: true }),
+    );
     handle("b").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
   });
   expect(order()).toEqual(["b", "a", "c"]);
@@ -268,7 +306,10 @@ test("手柄上的方向键调序，焦点留在同一手柄，位置稍后播�
 
 test("上移与下移按钮得到同一顺序，端点禁用，点击后焦点留在可用的按钮上", async () => {
   await mount();
-  const button = (name: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.getAttribute("aria-label") === name)!;
+  const button = (name: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.getAttribute("aria-label") === name,
+    )!;
   expect(button("上移a").disabled).toBe(true);
   expect(button("下移c").disabled).toBe(true);
   button("下移b").focus();
@@ -301,8 +342,14 @@ test("正常动效：键盘调序让相关行滑到新位置，拖动让位使�
   await act(async () => {
     handle("b").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
   });
-  expect(animate).toHaveBeenCalledWith({ translate: ["0px 60px", "0px 0px"] }, expect.objectContaining({ duration: 240 }));
-  expect(animate).toHaveBeenCalledWith({ translate: ["0px -60px", "0px 0px"] }, expect.objectContaining({ duration: 240 }));
+  expect(animate).toHaveBeenCalledWith(
+    { translate: ["0px 60px", "0px 0px"] },
+    expect.objectContaining({ duration: 240 }),
+  );
+  expect(animate).toHaveBeenCalledWith(
+    { translate: ["0px -60px", "0px 0px"] },
+    expect.objectContaining({ duration: 240 }),
+  );
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
   expect(item("b").style.getPropertyValue("--hu-sortable-shift-duration")).toBe("var(--motion-spatial-fast)");
@@ -314,7 +361,9 @@ test("正常动效：键盘调序让相关行滑到新位置，拖动让位使�
 test("禁用或只读：手柄与按钮不可用，指针和键盘都无法改变顺序", async () => {
   await mount({ disabled: true });
   expect(handle("a").disabled).toBe(true);
-  expect([...host.querySelectorAll<HTMLButtonElement>("[data-sortable-move]")].every((button) => button.disabled)).toBe(true);
+  expect([...host.querySelectorAll<HTMLButtonElement>("[data-sortable-move]")].every((button) => button.disabled)).toBe(
+    true,
+  );
   await pointer("pointerdown", handle("a"), { y: 325 });
   await pointer("pointermove", handle("a"), { y: 395 });
   await pointer("pointerup", handle("a"), { y: 395 });
@@ -393,7 +442,9 @@ test("动效偏好在位移动画播放中变为减少：在途的 FLIP 立刻�
       return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) };
     };
   }
-  await act(async () => host.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!.click());
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!.click(),
+  );
   expect(playing.length).toBeGreaterThan(0);
   await act(async () => setPreference("reduced"));
   for (const animation of playing) expect(animation.finish).toHaveBeenCalledTimes(1);

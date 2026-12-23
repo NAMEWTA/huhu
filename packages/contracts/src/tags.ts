@@ -23,4 +23,5 @@ export function normalizeTags(raw: unknown): string[] {
 }
 
 /** 全部匹配：`filter` 里的每个标签都在任务标签里；空筛选表示不限。 */
-export const matchesTags = (taskTags: readonly string[], filter: readonly string[]): boolean => filter.every((t) => taskTags.includes(t));
+export const matchesTags = (taskTags: readonly string[], filter: readonly string[]): boolean =>
+  filter.every((t) => taskTags.includes(t));

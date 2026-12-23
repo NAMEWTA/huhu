@@ -4,10 +4,20 @@ import { useState, type FormEvent } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 
-export function TargetWorkspacePanel({ machine, registeredMachines, onSpace }: { machine: MachineStatus; registeredMachines: readonly MachineStatus[]; onSpace?(space: Space): void }) {
+export function TargetWorkspacePanel({
+  machine,
+  registeredMachines,
+  onSpace,
+}: {
+  machine: MachineStatus;
+  registeredMachines: readonly MachineStatus[];
+  onSpace?(space: Space): void;
+}) {
   const engine = useEngine();
   const spaces = useCapability<Space[]>("homecli.workspaces.list", {});
-  const entries = (spaces.data ?? []).filter((space) => space.machineId === machine.id || !registeredMachines.some(({ id }) => id === space.machineId));
+  const entries = (spaces.data ?? []).filter(
+    (space) => space.machineId === machine.id || !registeredMachines.some(({ id }) => id === space.machineId),
+  );
   const [editing, setEditing] = useState<Space>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);

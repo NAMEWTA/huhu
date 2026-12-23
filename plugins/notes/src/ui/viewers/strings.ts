@@ -17,7 +17,7 @@ export const v = {
   formatFailed: (m: string) => `无法格式化：${m}`,
   formatDone: "已格式化（尚未保存）",
   textLabel: (name: string) => `${name} 内容`,
-  mixedEol: "这个文件混用了多种换行符，无法无损编辑，已设为只读（请用系统应用编辑）。",
+  mixedEol: "文件混用了多种换行符，当前只读。统一换行后可编辑，正文和编码保持不变。",
   tooLarge: (limit: string) => `文件超过 ${limit}，不在应用内加载；请用系统应用打开。`,
   binary: "这个文件含有二进制内容，没有文本预览；请用对应的应用打开。HUHU 不会把它当作文本加载。",
   noPreview: "这个文件没有文本预览；请用对应的应用打开。",

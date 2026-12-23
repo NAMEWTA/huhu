@@ -71,32 +71,55 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
     await safe(source, "safe.lock");
     expect(await safe(source, "safe.status")).toMatchObject({ initialized: true, locked: true });
 
-    const saved = await moduleOwner(source).save({ entityId: "fixture", expectedRevision: null, definition, actions: [{ purpose: "password", action: "replace", value: marker }] });
+    const saved = await moduleOwner(source).save({
+      entityId: "fixture",
+      expectedRevision: null,
+      definition,
+      actions: [{ purpose: "password", action: "replace", value: marker }],
+    });
     expect(created).toHaveBeenCalledTimes(1);
     const keyId = created.mock.calls[0]![0];
     created.mockRestore();
     expect(saved.authState.password).toBe("configured");
-    expect(await moduleOwner(source).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker)).toBe(true);
+    expect(
+      await moduleOwner(source).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker),
+    ).toBe(true);
 
     const manifest = await exportPackage(vaultPath, archive);
     expect(manifest.files.some(({ path: file }) => file.startsWith(".huhu/module-credentials/"))).toBe(true);
-    expect(Object.values(unzipSync(readFileSync(archive))).some((bytes) => Buffer.from(bytes).includes(marker))).toBe(false);
+    expect(Object.values(unzipSync(readFileSync(archive))).some((bytes) => Buffer.from(bytes).includes(marker))).toBe(
+      false,
+    );
     expect(importPackage(archive, restoredPath).vaultId).toBe(vaultId);
 
     await source.shutdown();
     source = await boot({ vaultPath, desktopUserData });
     expect(source.moduleCredentialHost?.localVaultInstanceId).toBe(instanceId);
     expect(await safe(source, "safe.status")).toMatchObject({ initialized: true, locked: true });
-    expect(await moduleOwner(source).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker)).toBe(true);
+    expect(
+      await moduleOwner(source).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker),
+    ).toBe(true);
 
     restored = await boot({ vaultPath: restoredPath, desktopUserData });
     expect(restored.moduleCredentialHost?.localVaultInstanceId).not.toBe(instanceId);
-    expect((await moduleOwner(restored).list())[0]).toMatchObject({ revision: saved.revision, authState: { password: "needs-reconfiguration" } });
-    await expect(moduleOwner(restored).use("fixture", ["password"], async () => true)).rejects.toMatchObject({ code: "unbound" });
+    expect((await moduleOwner(restored).list())[0]).toMatchObject({
+      revision: saved.revision,
+      authState: { password: "needs-reconfiguration" },
+    });
+    await expect(moduleOwner(restored).use("fixture", ["password"], async () => true)).rejects.toMatchObject({
+      code: "unbound",
+    });
 
-    const cleared = await moduleOwner(source).save({ entityId: "fixture", expectedRevision: saved.revision, definition, actions: [{ purpose: "password", action: "clear" }] });
+    const cleared = await moduleOwner(source).save({
+      entityId: "fixture",
+      expectedRevision: saved.revision,
+      definition,
+      actions: [{ purpose: "password", action: "clear" }],
+    });
     expect(cleared.authState.password).toBe("unconfigured");
-    await expect(moduleOwner(source).use("fixture", ["password"], async () => true)).rejects.toMatchObject({ code: "unconfigured" });
+    await expect(moduleOwner(source).use("fixture", ["password"], async () => true)).rejects.toMatchObject({
+      code: "unconfigured",
+    });
     await expect(protection.read(keyId)).resolves.toBeNull();
   } finally {
     try {
@@ -130,7 +153,12 @@ test("本机保护不可用时，取用和重新配置均失败并保留原密�
     expect(engine.moduleCredentialHost.protection).toBe(protection);
     const owner = moduleOwner(engine);
     const marker = `synthetic-module-${randomUUID()}`;
-    const saved = await owner.save({ entityId: "fixture", expectedRevision: null, definition, actions: [{ purpose: "password", action: "replace", value: marker }] });
+    const saved = await owner.save({
+      entityId: "fixture",
+      expectedRevision: null,
+      definition,
+      actions: [{ purpose: "password", action: "replace", value: marker }],
+    });
     const { localRoot } = engine.moduleCredentialHost;
     const ciphertext = () =>
       readdirSync(localRoot, { recursive: true, encoding: "utf8" })
@@ -143,12 +171,21 @@ test("本机保护不可用时，取用和重新配置均失败并保留原密�
     const create = vi.spyOn(protection, "create");
     protection.unavailable = "unavailable";
     await expect(owner.use("fixture", ["password"], async () => true)).rejects.toMatchObject({ code: "unavailable" });
-    await expect(owner.save({ entityId: "fixture", expectedRevision: saved.revision, definition, actions: [{ purpose: "password", action: "replace", value: "synthetic-replacement", reconfigure: true }] })).rejects.toMatchObject({
+    await expect(
+      owner.save({
+        entityId: "fixture",
+        expectedRevision: saved.revision,
+        definition,
+        actions: [{ purpose: "password", action: "replace", value: "synthetic-replacement", reconfigure: true }],
+      }),
+    ).rejects.toMatchObject({
       code: "unavailable",
     });
     expect(create).not.toHaveBeenCalled();
     expect(ciphertext()).toEqual(original);
-    expect(await owner.list()).toMatchObject([{ revision: saved.revision, authState: { password: "temporarily-unavailable" } }]);
+    expect(await owner.list()).toMatchObject([
+      { revision: saved.revision, authState: { password: "temporarily-unavailable" } },
+    ]);
 
     protection.unavailable = undefined;
     expect(await owner.use("fixture", ["password"], async (_, keys) => keys.get("password") === marker)).toBe(true);

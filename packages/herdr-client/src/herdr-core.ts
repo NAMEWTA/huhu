@@ -7,7 +7,13 @@ import { HuhuError } from "@huhu/contracts";
 import { HerdrClient } from "./client.js";
 import { findOnPath, runnable } from "./executable.js";
 
-type CoreStatus = { state: "connected" | "unavailable" | "idle"; version: string | null; coreId?: string; pid?: number; error?: string };
+type CoreStatus = {
+  state: "connected" | "unavailable" | "idle";
+  version: string | null;
+  coreId?: string;
+  pid?: number;
+  error?: string;
+};
 type RunningCore = { version: string; core: { id: string }; pid: number };
 
 export interface HerdrCoreOptions {
@@ -32,7 +38,8 @@ export interface HerdrCoreOptions {
 
 function hostSession(env: NodeJS.ProcessEnv, session?: string) {
   const name = (session ?? env["HC_SESSION"])?.trim() || "default";
-  if (name === "." || name === ".." || /[/\\:*?"<>|\p{Cc}]/u.test(name)) throw new HuhuError("HERDR_UNAVAILABLE", "HC_SESSION 不能用作目录名称");
+  if (name === "." || name === ".." || /[/\\:*?"<>|\p{Cc}]/u.test(name))
+    throw new HuhuError("HERDR_UNAVAILABLE", "HC_SESSION 不能用作目录名称");
   return name;
 }
 
@@ -42,8 +49,14 @@ function hostDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
   const profile = env["USERPROFILE"] ?? "C:\\";
   const home = env["HOME"] ?? "/";
   return {
-    state: env["XDG_STATE_HOME"] || (windows ? (env["LOCALAPPDATA"] ?? paths.join(profile, "AppData", "Local")) : paths.join(home, ".local", "state")),
-    config: env["XDG_CONFIG_HOME"] || (windows ? (env["APPDATA"] ?? paths.join(profile, "AppData", "Roaming")) : paths.join(home, ".config")),
+    state:
+      env["XDG_STATE_HOME"] ||
+      (windows
+        ? (env["LOCALAPPDATA"] ?? paths.join(profile, "AppData", "Local"))
+        : paths.join(home, ".local", "state")),
+    config:
+      env["XDG_CONFIG_HOME"] ||
+      (windows ? (env["APPDATA"] ?? paths.join(profile, "AppData", "Roaming")) : paths.join(home, ".config")),
     paths,
   };
 }
@@ -53,7 +66,8 @@ function configuredSocket(config: string): string | undefined {
     // Match the root-level scalar used by HC. Quoted strings and comments are single tokens so
     // a socket-like line within another setting or a table is never mistaken for the endpoint.
     const source = readFileSync(config, "utf8");
-    const tokens = /"""(?:\\[\s\S]|"(?!"")|[^"\\])*?"""|'''[\s\S]*?'''|"(?:\\[^\r\n]|[^"\\\r\n])*"|'[^'\r\n]*'|#[^\r\n]*|\r?\n|[^"'#\r\n]+/gu;
+    const tokens =
+      /"""(?:\\[\s\S]|"(?!"")|[^"\\])*?"""|'''[\s\S]*?'''|"(?:\\[^\r\n]|[^"\\\r\n])*"|'[^'\r\n]*'|#[^\r\n]*|\r?\n|[^"'#\r\n]+/gu;
     let line: string[] = [];
     for (const match of (source + "\n").matchAll(tokens)) {
       const token = match[0];
@@ -76,26 +90,40 @@ function configuredSocket(config: string): string | undefined {
             .replace(/^\r?\n/u, "")
             .replace(/\\[\t ]*\r?\n\s*/gu, "")
         : value.slice(1, -1);
-      return body.replace(/\\(U[\dA-Fa-f]{8}|u[\dA-Fa-f]{4}|[btnfre"\\]|[\s\S]|$)/gu, (escape: string, code: string) => {
-        if (/^[uU][\da-f]{4,8}$/iu.test(code)) return String.fromCodePoint(Number.parseInt(code.slice(1), 16));
-        if (code === "e") return "\x1b";
-        return JSON.parse(`"${escape}"`) as string;
-      });
+      return body.replace(
+        /\\(U[\dA-Fa-f]{8}|u[\dA-Fa-f]{4}|[btnfre"\\]|[\s\S]|$)/gu,
+        (escape: string, code: string) => {
+          if (/^[uU][\da-f]{4,8}$/iu.test(code)) return String.fromCodePoint(Number.parseInt(code.slice(1), 16));
+          if (code === "e") return "\x1b";
+          return JSON.parse(`"${escape}"`) as string;
+        },
+      );
     }
   } catch {
     // HC uses its default endpoint when the config cannot be loaded.
   }
 }
 
-export function hostCoreEndpoint(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, uid: number | undefined, session?: string): string {
+export function hostCoreEndpoint(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+  uid: number | undefined,
+  session?: string,
+): string {
   const name = hostSession(env, session);
   const { state, config, paths } = hostDirectories(env, platform);
   const selected = env["HC_SOCKET"] || configuredSocket(paths.join(config, "herdr-core", "config.toml"));
   if (selected) return selected;
-  if (platform === "win32") return `\\\\.\\pipe\\herdr-core-${(env["USERNAME"] ?? "").replace(/[^a-z0-9]/giu, "")}-${name}.sock`;
+  if (platform === "win32")
+    return `\\\\.\\pipe\\herdr-core-${(env["USERNAME"] ?? "").replace(/[^a-z0-9]/giu, "")}-${name}.sock`;
   const loginRuntime = `/run/user/${uid}`;
-  const runtime = env["XDG_RUNTIME_DIR"] || (uid !== undefined && statSync(loginRuntime, { throwIfNoEntry: false })?.isDirectory() ? loginRuntime : undefined);
-  return paths.join(runtime ? paths.join(runtime, "herdr-core") : paths.join(state, "herdr-core", name), `${name}.sock`);
+  const runtime =
+    env["XDG_RUNTIME_DIR"] ||
+    (uid !== undefined && statSync(loginRuntime, { throwIfNoEntry: false })?.isDirectory() ? loginRuntime : undefined);
+  return paths.join(
+    runtime ? paths.join(runtime, "herdr-core") : paths.join(state, "herdr-core", name),
+    `${name}.sock`,
+  );
 }
 
 export class HerdrCore {
@@ -110,14 +138,20 @@ export class HerdrCore {
   private connectionGeneration = 0;
 
   constructor(private readonly o: HerdrCoreOptions) {
-    this.ownership = o.borrowedEndpoint ? "borrowed" : o.hostGlobal && !o.isolated && !o.socketName && process.env["HUHU_HOMECLI_ISOLATED_CORE"] !== "1" ? "shared" : "owned";
-    if (this.ownership === "shared") this.globalEndpoint = hostCoreEndpoint(process.env, process.platform, process.getuid?.(), o.session);
+    this.ownership = o.borrowedEndpoint
+      ? "borrowed"
+      : o.hostGlobal && !o.isolated && !o.socketName && process.env["HUHU_HOMECLI_ISOLATED_CORE"] !== "1"
+        ? "shared"
+        : "owned";
+    if (this.ownership === "shared")
+      this.globalEndpoint = hostCoreEndpoint(process.env, process.platform, process.getuid?.(), o.session);
   }
 
   get endpoint(): string {
     if (this.o.borrowedEndpoint) return this.o.borrowedEndpoint;
     if (this.globalEndpoint !== undefined) return this.globalEndpoint;
-    const tag = this.o.socketName ?? `huhu-${this.o.vaultId.replace(/^vault-/, "").slice(0, 8)}-${this.o.machineId.slice(0, 4)}`;
+    const tag =
+      this.o.socketName ?? `huhu-${this.o.vaultId.replace(/^vault-/, "").slice(0, 8)}-${this.o.machineId.slice(0, 4)}`;
     if (process.platform === "win32") return `\\\\.\\pipe\\${tag}`;
     const runtime = process.env["XDG_RUNTIME_DIR"] ?? os.tmpdir();
     const filename = `${tag}.sock`;
@@ -137,7 +171,8 @@ export class HerdrCore {
     const uid = process.getuid?.();
     const ownerOnly = entry && entry.uid === uid && (entry.mode & 0o022) === 0;
     const sticky = entry && (entry.uid === 0 || entry.uid === uid) && (entry.mode & 0o1000) !== 0;
-    if (!path.isAbsolute(parent) || uid === undefined || !entry?.isDirectory() || (!ownerOnly && !sticky)) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 的运行目录不可信");
+    if (!path.isAbsolute(parent) || uid === undefined || !entry?.isDirectory() || (!ownerOnly && !sticky))
+      throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 的运行目录不可信");
     if (create) {
       try {
         mkdirSync(directory, { mode: 0o700 });
@@ -146,7 +181,8 @@ export class HerdrCore {
       }
     }
     const actual = lstatSync(directory, { throwIfNoEntry: false });
-    if (!actual?.isDirectory() || actual.uid !== uid || (actual.mode & 0o077) !== 0) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 的私有套接字目录不可信");
+    if (!actual?.isDirectory() || actual.uid !== uid || (actual.mode & 0o077) !== 0)
+      throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 的私有套接字目录不可信");
   }
 
   get connected(): HerdrClient | null {
@@ -205,7 +241,8 @@ export class HerdrCore {
   }
 
   private assertConnectedGeneration(generation: number) {
-    if (generation !== this.connectionGeneration) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 客户端连接已关闭");
+    if (generation !== this.connectionGeneration)
+      throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 客户端连接已关闭");
   }
 
   private async start(generation: number): Promise<HerdrClient> {
@@ -219,7 +256,11 @@ export class HerdrCore {
       this.startedWith = bin;
     }
     await new Promise<void>((resolve, reject) => {
-      const p = spawn(bin, ["server", "start"], { env: { ...process.env, ...this.commandEnvironment() }, stdio: "ignore", windowsHide: true });
+      const p = spawn(bin, ["server", "start"], {
+        env: { ...process.env, ...this.commandEnvironment() },
+        stdio: "ignore",
+        windowsHide: true,
+      });
       const timer = setTimeout(() => {
         p.kill();
         reject(new HuhuError("HERDR_UNAVAILABLE", "启动 Herdr Core 超时"));
@@ -293,7 +334,8 @@ export class HerdrCore {
     const client = start ? await this.peek() : this.connected;
     const savedLayout = this.documentsPath;
     if (!start && client === null) {
-      if (existsSync(savedLayout) || this.hasEndpoint()) throw new HuhuError("HERDR_UNAVAILABLE", "当前连接无法核对已保存的工作区布局");
+      if (existsSync(savedLayout) || this.hasEndpoint())
+        throw new HuhuError("HERDR_UNAVAILABLE", "当前连接无法核对已保存的工作区布局");
       return null;
     }
     if (client === null) throw new HuhuError("HERDR_UNAVAILABLE", "无法核对原 Core 的工作区状态");
@@ -305,7 +347,12 @@ export class HerdrCore {
   get documentsPath(): string {
     const global = this.ownership === "shared";
     const state = global ? hostDirectories(process.env, process.platform).state : path.join(this.o.runtimeDir, "state");
-    return path.join(state, "herdr-core", global ? hostSession(process.env, this.o.session) : (this.o.session ?? "huhu"), "docs.json");
+    return path.join(
+      state,
+      "herdr-core",
+      global ? hostSession(process.env, this.o.session) : (this.o.session ?? "huhu"),
+      "docs.json",
+    );
   }
 
   private hasEndpoint(): boolean {
@@ -317,7 +364,9 @@ export class HerdrCore {
   async probe(): Promise<{ state: "connected" | "idle" | "unavailable"; version: string | null; error?: string }> {
     const status = await this.statusIfRunning();
     if (status.state !== "idle") return status;
-    return this.executable() ? status : { state: "unavailable", version: null, error: `找不到可运行的 Herdr Core：${this.o.bin}` };
+    return this.executable()
+      ? status
+      : { state: "unavailable", version: null, error: `找不到可运行的 Herdr Core：${this.o.bin}` };
   }
 
   async statusIfRunning(allowConnect = true): Promise<CoreStatus> {
@@ -366,9 +415,15 @@ export class HerdrCore {
     const bin = await this.prepareExecutable();
     this.o.signal?.throwIfAborted();
     await new Promise<void>((resolve, reject) => {
-      const command = spawn(bin, ["server", "restart"], { env: { ...process.env, ...this.commandEnvironment() }, stdio: "ignore", windowsHide: true });
+      const command = spawn(bin, ["server", "restart"], {
+        env: { ...process.env, ...this.commandEnvironment() },
+        stdio: "ignore",
+        windowsHide: true,
+      });
       command.once("error", reject);
-      command.once("exit", (code) => (code === 0 ? resolve() : reject(new HuhuError("HERDR_UNAVAILABLE", `重启宿主 Herdr Core 失败：${code}`))));
+      command.once("exit", (code) =>
+        code === 0 ? resolve() : reject(new HuhuError("HERDR_UNAVAILABLE", `重启宿主 Herdr Core 失败：${code}`)),
+      );
     });
     this.dispose();
   }
@@ -386,7 +441,11 @@ export class HerdrCore {
     this.dispose();
     const bin = this.startedWith ?? this.executable() ?? this.o.bin;
     await new Promise<void>((resolve) => {
-      const p = spawn(bin, ["server", "stop"], { env: { ...process.env, ...this.commandEnvironment() }, stdio: "ignore", windowsHide: true });
+      const p = spawn(bin, ["server", "stop"], {
+        env: { ...process.env, ...this.commandEnvironment() },
+        stdio: "ignore",
+        windowsHide: true,
+      });
       p.once("exit", () => resolve());
       p.once("error", () => resolve());
     });
@@ -394,7 +453,11 @@ export class HerdrCore {
 
   private async stopPrivate(): Promise<void> {
     const deadline = AbortSignal.timeout(8_000);
-    const unconfirmed = () => new HuhuError("HERDR_UNAVAILABLE", "无法确认私有 Herdr Core 与终端持有进程已停止", { retryable: false, details: { outcome: "unknown" } });
+    const unconfirmed = () =>
+      new HuhuError("HERDR_UNAVAILABLE", "无法确认私有 Herdr Core 与终端持有进程已停止", {
+        retryable: false,
+        details: { outcome: "unknown" },
+      });
     try {
       if (this.starting)
         await waitForStart(
@@ -423,7 +486,9 @@ export class HerdrCore {
     const directory = path.dirname(this.endpoint);
     if (!existsSync(directory)) return false;
     const base = path.basename(this.endpoint, ".sock") + ".holder";
-    return readdirSync(directory).some((name) => name === base + ".sock" || (name.startsWith(base + ".") && name.endsWith(".sock")));
+    return readdirSync(directory).some(
+      (name) => name === base + ".sock" || (name.startsWith(base + ".") && name.endsWith(".sock")),
+    );
   }
 }
 async function waitForStart<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {

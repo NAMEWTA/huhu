@@ -62,7 +62,10 @@ export function FloatingMenu({
           if (event.key === "Tab" && open) setOpen(false);
           if (event.key !== "ArrowDown") return;
           event.preventDefault();
-          if (open) menu.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
+          if (open)
+            menu.current
+              ?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')
+              ?.focus({ preventScroll: true });
           else setOpen(true);
         }}
       />
@@ -108,7 +111,11 @@ export function FloatingMenu({
               data-tone={entry.danger ? "danger" : undefined}
               data-testid={entry.testId}
               onPointerMove={(event) => {
-                if (event.pointerType === "mouse" && event.currentTarget !== event.currentTarget.ownerDocument.activeElement) event.currentTarget.focus({ preventScroll: true });
+                if (
+                  event.pointerType === "mouse" &&
+                  event.currentTarget !== event.currentTarget.ownerDocument.activeElement
+                )
+                  event.currentTarget.focus({ preventScroll: true });
               }}
               onKeyDown={(event) => {
                 if (event.key !== " " || !checkable || event.nativeEvent.isComposing || entry.disabled) return;

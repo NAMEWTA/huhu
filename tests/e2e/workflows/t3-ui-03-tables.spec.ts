@@ -2,7 +2,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DOMAIN_AUTOMATION_ACTIONS, OccurrenceDetailSchema, PlanMutationResultSchema, type RecentTaskRun } from "../../../packages/contracts/src/index.js";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  OccurrenceDetailSchema,
+  PlanMutationResultSchema,
+  type RecentTaskRun,
+} from "../../../packages/contracts/src/index.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
@@ -41,7 +46,10 @@ async function sizePage(page: Page, width: number) {
 async function openRuns(page: Page) {
   await page.getByRole("button", { name: "自动化", exact: true }).first().click();
   const automation = page.getByTestId("automations-module");
-  await automation.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
+  await automation
+    .getByRole("navigation", { name: "自动化导航" })
+    .getByRole("button", { name: "运行结果", exact: true })
+    .click();
   return automation.getByRole("region", { name: "任务与终端执行", exact: true });
 }
 
@@ -72,7 +80,11 @@ async function assertNarrowTable(region: Locator, stateHeader: string, actionWid
       edge.evaluate((cell) => {
         const viewport = cell.closest(".hu-data-table-scroll")!.getBoundingClientRect();
         const bounds = cell.getBoundingClientRect();
-        return bounds.right <= viewport.right + 1 && bounds.left >= viewport.left - 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+        return (
+          bounds.right <= viewport.right + 1 &&
+          bounds.left >= viewport.left - 1 &&
+          document.documentElement.scrollWidth <= innerWidth + 1
+        );
       }),
     )
     .toBe(true);
@@ -96,25 +108,55 @@ test("T3 双表 390px 五种状态与固定操作列", async () => {
   try {
     await engineReady(page);
     await sizePage(page, 1280);
-    const book = await call<{ id: string; revision: string }>(page, "ledger.books.create", { name: "表格验收账本", defaultCurrency: "CNY", firstAccount: { name: "银行" } });
+    const book = await call<{ id: string; revision: string }>(page, "ledger.books.create", {
+      name: "表格验收账本",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "银行" },
+    });
     const { accounts } = await call<{ accounts: { id: string }[] }>(page, "ledger.accounts.list", { bookId: book.id });
     await call(page, "ledger.records.create", {
       bookId: book.id,
       expectedRevision: book.revision,
       intentKey: randomUUID(),
       title: "核对收入",
-      record: { type: "income", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "4200", occurredAt: new Date().toISOString(), categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+      record: {
+        type: "income",
+        accountId: accounts[0]!.id,
+        currency: "CNY",
+        amountMinor: "4200",
+        occurredAt: new Date().toISOString(),
+        categoryId: null,
+        tagIds: [],
+        payee: null,
+        memo: null,
+        attachmentIds: [],
+      },
     });
-    const ledgerSample = await call<RecordsPage>(page, "ledger.records.list", { bookId: book.id, filters: {}, page: 1, pageSize: 25 });
+    const ledgerSample = await call<RecordsPage>(page, "ledger.records.list", {
+      bookId: book.id,
+      filters: {},
+      page: 1,
+      pageSize: 25,
+    });
     await page.route(rpc, async (route) => {
       const { capability } = route.request().postDataJSON() as { capability: string };
       if (capability === "tasks.dispatch.recent") {
         await runsGate;
-        return route.fulfill({ json: runsState === "error" ? denied("运行来源暂不可用") : { ok: true, data: runsState === "empty" ? [] : [taskRun(0, "核对运行")] } });
+        return route.fulfill({
+          json:
+            runsState === "error"
+              ? denied("运行来源暂不可用")
+              : { ok: true, data: runsState === "empty" ? [] : [taskRun(0, "核对运行")] },
+        });
       }
       if (capability === "ledger.records.list" && ledgerState !== "normal") {
         await ledgerGate;
-        return route.fulfill({ json: ledgerState === "error" ? denied("账本读取暂不可用") : { ok: true, data: { ...ledgerSample, rows: [], total: 0, totals: [] } } });
+        return route.fulfill({
+          json:
+            ledgerState === "error"
+              ? denied("账本读取暂不可用")
+              : { ok: true, data: { ...ledgerSample, rows: [], total: 0, totals: [] } },
+        });
       }
       await route.continue();
     });
@@ -205,17 +247,26 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
     await expect(inspector.getByRole("region", { name: "本机终端批准" })).toContainText("本机已批准此命令");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
-    const history = () => call<{ occurrences: { occurrenceId: string; phase: string }[] }>(page, "automations.plans.history", { planId, limit: 10 });
+    const history = () =>
+      call<{ occurrences: { occurrenceId: string; phase: string }[] }>(page, "automations.plans.history", {
+        planId,
+        limit: 10,
+      });
     await expect.poll(history, { timeout: 20_000 }).toMatchObject({ occurrences: [{ phase: "acknowledged" }] });
     const { occurrenceId } = (await history()).occurrences[0]!;
-    const receipt = OccurrenceDetailSchema.parse(await call(page, "automations.plans.readOccurrence", { occurrenceId }));
+    const receipt = OccurrenceDetailSchema.parse(
+      await call(page, "automations.plans.readOccurrence", { occurrenceId }),
+    );
     expect(receipt.effects).toMatchObject([{ domainRef: { kind: "homecli-session" } }]);
 
     // The execution table merges up to 200 recent task dispatches with terminal history.
     const acceptedAt = new Date(Date.parse(receipt.occurrence.actualAt!) + 1).toISOString();
-    const rows = Array.from({ length: 200 }, (_, index) => taskRun(index, index < 199 ? `甲乙 ${index + 1}` : "甲二百", acceptedAt));
+    const rows = Array.from({ length: 200 }, (_, index) =>
+      taskRun(index, index < 199 ? `甲乙 ${index + 1}` : "甲二百", acceptedAt),
+    );
     await page.route(rpc, async (route) => {
-      if (route.request().postDataJSON()?.capability === "tasks.dispatch.recent") return route.fulfill({ json: { ok: true, data: rows } });
+      if (route.request().postDataJSON()?.capability === "tasks.dispatch.recent")
+        return route.fulfill({ json: { ok: true, data: rows } });
       await route.continue();
     });
     const automation = await openRuns(page);
@@ -248,7 +299,8 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
       const expected = coarse ? 44 : height;
       await expect(tail).toHaveCSS("height", `${expected}px`);
       await expect(table).toHaveCSS("--table-row-height", `${expected}px`);
-      if (expected === 44) await expect(tail.getByRole("button", { name: `查看 ${title}`, exact: true })).toHaveCSS("height", "44px");
+      if (expected === 44)
+        await expect(tail.getByRole("button", { name: `查看 ${title}`, exact: true })).toHaveCSS("height", "44px");
     }
     const head = table.getByRole("columnheader").first();
     const before = (await head.boundingBox())!.width;
@@ -287,7 +339,10 @@ test("T3 Notes 阅读表对齐并保留编辑行为", async () => {
   const file = path.join(vault, "阅读表验收.md");
   const mixedPath = "/data/田野手记/离线采集资料/2026-12-04/要放进备份归档的非常长的文件名称.txt";
   try {
-    writeFileSync(file, `# 观察记录\n\n沿堤北上记录。\n\n| 观察点 | 记录 | 确认 |\n| --- | --- | --- |\n| 东港北堤 | \`${mixedPath}\` | 已核对 |\n\n保持周边段落。\n`);
+    writeFileSync(
+      file,
+      `# 观察记录\n\n沿堤北上记录。\n\n| 观察点 | 记录 | 确认 |\n| --- | --- | --- |\n| 东港北堤 | \`${mixedPath}\` | 已核对 |\n\n保持周边段落。\n`,
+    );
     await engineReady(page);
     await sizePage(page, 1280);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();

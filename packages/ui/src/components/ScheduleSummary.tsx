@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { formatVaultInstant, isValidVaultTimeZone } from "../vault-time.js";
+import { formatVaultInstant, isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 import { DateTimeField } from "./DateFields.js";
 
 export function ScheduleSummary({ summary }: { summary: string }) {
@@ -22,7 +22,15 @@ interface ScheduledInstantFieldProps {
   error?: string;
 }
 
-export function ScheduledInstantField({ label, value, timeZone, onChange, disabled = false, required = true, error }: ScheduledInstantFieldProps) {
+export function ScheduledInstantField({
+  label,
+  value,
+  timeZone,
+  onChange,
+  disabled = false,
+  required = true,
+  error,
+}: ScheduledInstantFieldProps) {
   const [unresolved, setUnresolved] = useState(false);
   const errorId = useId();
   return (
@@ -45,7 +53,11 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, disabl
           {error}
         </p>
       ) : null}
-      {isValidVaultTimeZone(timeZone) && !unresolved && <ScheduleSummary summary={value ? `一次性 · ${formatVaultInstant(value, timeZone, { includeYear: true })}` : "未设置"} />}
+      {isValidVaultTimeZone(timeZone) && !unresolved && (
+        <ScheduleSummary
+          summary={value ? `一次性 · ${formatVaultInstant(value, timeZone, { includeYear: true })}` : "未设置"}
+        />
+      )}
     </>
   );
 }

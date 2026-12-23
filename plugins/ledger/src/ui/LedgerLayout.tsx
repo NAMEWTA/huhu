@@ -15,7 +15,12 @@ export const LedgerNavigationContext = createContext<LedgerNavigation | null>(nu
 
 export const LedgerHeader = createContext<{ controls: ReactNode; status: ReactNode } | null>(null);
 
-export function LedgerLayout({ label, children, empty, ...props }: Omit<ComponentProps<typeof PageLayout>, "metadata" | "headerControls"> & { label?: string }) {
+export function LedgerLayout({
+  label,
+  children,
+  empty,
+  ...props
+}: Omit<ComponentProps<typeof PageLayout>, "metadata" | "headerControls"> & { label?: string }) {
   const header = useContext(LedgerHeader);
   const navigation = useContext(LedgerNavigationContext);
   return (

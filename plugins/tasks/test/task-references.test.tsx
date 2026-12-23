@@ -19,7 +19,12 @@ vi.mock("@huhu/workbench", async () => ({
   ...(await import("../../../packages/workbench/src/resources/useReferenceIndex.js")),
 }));
 vi.mock("@huhu/editor/reading", () => ({ CompactMarkdownReader: () => null }));
-type Input = { id: string; onPort(port: RichEditorPort | null): void; referenceSearch: ReferenceIndex["search"]; pages: ReferenceIndex["pages"] };
+type Input = {
+  id: string;
+  onPort(port: RichEditorPort | null): void;
+  referenceSearch: ReferenceIndex["search"];
+  pages: ReferenceIndex["pages"];
+};
 const fields = new Map<string, Input>();
 vi.mock("@huhu/editor/rich", () => ({
   CompactMarkdownInput(props: Input) {
@@ -35,7 +40,9 @@ vi.mock("@huhu/editor/rich", () => ({
   },
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const endpointFor = (sessionId: string): EngineEndpoint => ({

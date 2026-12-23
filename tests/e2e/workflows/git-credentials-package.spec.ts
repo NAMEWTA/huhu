@@ -34,7 +34,9 @@ const test = base.extend<{ gitFixture: GitFixture }>({
                 testInfo.attach("git-package-requests", {
                   body: JSON.stringify({
                     commits: fixture.commits,
-                    remotes: [fixture.first, fixture.second].map((remote) => remote && { base: remote.base, requests: remote.requests }),
+                    remotes: [fixture.first, fixture.second].map(
+                      (remote) => remote && { base: remote.base, requests: remote.requests },
+                    ),
                   }),
                   contentType: "application/json",
                 }),
@@ -45,11 +47,23 @@ const test = base.extend<{ gitFixture: GitFixture }>({
             async () => {
               const { client } = fixture;
               if (!client) return;
-              const { remote } = await client.call<{ remote: string }>("sync.get", {}, { signal: AbortSignal.timeout(2_000) });
+              const { remote } = await client.call<{ remote: string }>(
+                "sync.get",
+                {},
+                { signal: AbortSignal.timeout(2_000) },
+              );
               if (!remote) return;
-              const { state, revision } = await client.call<AuthSummary>("sync.auth.get", {}, { signal: AbortSignal.timeout(2_000) });
+              const { state, revision } = await client.call<AuthSummary>(
+                "sync.auth.get",
+                {},
+                { signal: AbortSignal.timeout(2_000) },
+              );
               if (state === "unconfigured" || !revision) return;
-              const cleared = await client.call("sync.auth.configure", { remote, expectedRevision: revision, credential: { action: "clear" } }, { write: true, signal: AbortSignal.timeout(2_000) });
+              const cleared = await client.call(
+                "sync.auth.configure",
+                { remote, expectedRevision: revision, credential: { action: "clear" } },
+                { write: true, signal: AbortSignal.timeout(2_000) },
+              );
               expect(cleared).toMatchObject({ state: "unconfigured" });
             },
           ],
@@ -77,18 +91,39 @@ test.afterAll(disposeCandidate);
 test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用认证", async ({ gitFixture }) => {
   test.setTimeout(120_000);
   const { commits } = gitFixture;
-  const desktop = await openCandidateDesktop({ prepareVault: withPluginChoices({ safe: true, versioning: true }), identityAttachment: "git-package-identity", disableProviderDetection: true });
+  const desktop = await openCandidateDesktop({
+    prepareVault: withPluginChoices({ safe: true, versioning: true }),
+    identityAttachment: "git-package-identity",
+    disableProviderDetection: true,
+  });
   gitFixture.desktop = desktop;
   const { page, vault, env } = desktop;
   const engine = await desktop.confirmEngine();
   const endpoint = await page.evaluate(() => window.huhuHost.engine());
-  expect({ baseUrl: endpoint.baseUrl, vaultId: endpoint.vaultId }).toEqual({ baseUrl: engine.endpoint, vaultId: engine.vaultId });
+  expect({ baseUrl: endpoint.baseUrl, vaultId: endpoint.vaultId }).toEqual({
+    baseUrl: engine.endpoint,
+    vaultId: engine.vaultId,
+  });
   const api = new EngineClient(endpoint);
   gitFixture.client = api;
 
-  const gitEnv = { PATH: env["PATH"], HOME: env["HOME"], XDG_CONFIG_HOME: env["XDG_CONFIG_HOME"], LANG: "C", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
-  const git = (directory: string, ...args: string[]) => execFileSync("git", ["-C", directory, ...args], { env: gitEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10_000 });
-  const head = (directory: string) => git(directory, "for-each-ref", "--format=%(objectname)", "refs/heads/main").trim();
+  const gitEnv = {
+    PATH: env["PATH"],
+    HOME: env["HOME"],
+    XDG_CONFIG_HOME: env["XDG_CONFIG_HOME"],
+    LANG: "C",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+  const git = (directory: string, ...args: string[]) =>
+    execFileSync("git", ["-C", directory, ...args], {
+      env: gitEnv,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 10_000,
+    });
+  const head = (directory: string) =>
+    git(directory, "for-each-ref", "--format=%(objectname)", "refs/heads/main").trim();
   const root = path.dirname(vault);
   const firstRoot = path.join(root, "first-remote");
   const secondRoot = path.join(root, "second-remote");
@@ -98,7 +133,8 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
   const peer = path.join(root, "peer");
   mkdirSync(firstRoot);
   mkdirSync(secondRoot);
-  for (const repo of [firstRepo, alternateRepo, secondRepo]) git(root, "init", "--bare", "--quiet", "--initial-branch=main", "--template=", repo);
+  for (const repo of [firstRepo, alternateRepo, secondRepo])
+    git(root, "init", "--bare", "--quiet", "--initial-branch=main", "--template=", repo);
   const firstLogin = { username: `git-first-${randomUUID()}`, token: randomUUID() };
   const secondLogin = { username: `git-second-${randomUUID()}`, token: randomUUID() };
   const primary = await openGitAuthFixture(firstRoot, gitEnv, firstLogin);
@@ -116,7 +152,8 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
   const panel = page.getByTestId("sync-auth-panel");
   const authState = panel.getByTestId("sync-auth-state");
   const auth = () => api.call<AuthSummary>("sync.auth.get");
-  const sync = (mode: "pull" | "push") => api.call("sync.run", { mode }, { write: true, signal: AbortSignal.timeout(30_000) });
+  const sync = (mode: "pull" | "push") =>
+    api.call("sync.run", { mode }, { write: true, signal: AbortSignal.timeout(30_000) });
 
   async function selectRemote(remote: string) {
     await page.getByTestId("sync-remote").fill(remote);
@@ -184,7 +221,10 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
     expect(await api.call("safe.status")).toMatchObject({ initialized: true, locked: true });
     await pullPeerNote("safe-locked");
     expect(await api.call("safe.status")).toMatchObject({ initialized: true, locked: true });
-    expect(await api.call("plugins.setEnabled", { id: "safe", enabled: false }, { write: true })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
+    expect(await api.call("plugins.setEnabled", { id: "safe", enabled: false }, { write: true })).toMatchObject({
+      desiredEnabled: false,
+      runtimeState: "inactive",
+    });
     await pullPeerNote("safe-disabled");
     expect(await auth()).toEqual(initial);
   });
@@ -197,7 +237,10 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
       expect(await auth()).toEqual({ revision: initial.revision, state: "needs-reconfiguration" });
       const rejected = sync("pull");
       await expect(rejected).rejects.toBeInstanceOf(CapabilityError);
-      await expect(rejected).rejects.toMatchObject({ code: "GIT_AUTH_FAILED", details: { reason: "needs-reconfiguration" } });
+      await expect(rejected).rejects.toMatchObject({
+        code: "GIT_AUTH_FAILED",
+        details: { reason: "needs-reconfiguration" },
+      });
       expect([primary.requests.length, secondary.requests.length]).toEqual(before);
     }
     expect(head(alternateRepo)).toBe("");

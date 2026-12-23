@@ -16,7 +16,18 @@ function setup() {
   dirs.push(d);
   const sdir = path.join(d, "sessions");
   mkdirSync(sdir);
-  const rec: SessionRecord = { id: "sess-1", spaceId: "space-1", provider: "shell", model: null, state: "running", requestId: "req-12345", terminalId: "t1", name: "终端 1", cwd: d, createdAt: "2026-11-14T00:00:00Z" };
+  const rec: SessionRecord = {
+    id: "sess-1",
+    spaceId: "space-1",
+    provider: "shell",
+    model: null,
+    state: "running",
+    requestId: "req-12345",
+    terminalId: "t1",
+    name: "终端 1",
+    cwd: d,
+    createdAt: "2026-11-14T00:00:00Z",
+  };
   writeFileSync(path.join(sdir, "sess-1.json"), JSON.stringify(rec));
   const svc = new SessionsService({
     dir: sdir,
@@ -70,7 +81,13 @@ describe("WaitingWatcher", () => {
     if (process.platform === "win32") return;
     const { svc, d } = setup();
     const calls: string[] = [];
-    const w = new WaitingWatcher({ endpoint: path.join(d, "missing.sock"), vaultId: "vault-x", sessions: svc, onBlocked: async (s) => void calls.push(s.id), backoffMs: { min: 10, max: 20 } });
+    const w = new WaitingWatcher({
+      endpoint: path.join(d, "missing.sock"),
+      vaultId: "vault-x",
+      sessions: svc,
+      onBlocked: async (s) => void calls.push(s.id),
+      backoffMs: { min: 10, max: 20 },
+    });
     w.start();
     await new Promise((r) => setTimeout(r, 80));
     w.stop();

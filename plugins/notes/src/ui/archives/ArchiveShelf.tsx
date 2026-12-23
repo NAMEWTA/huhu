@@ -9,7 +9,14 @@ import { useArchiveWrite } from "./useArchiveWrite.js";
 import { attachFile, bytesToBase64 } from "../attach.js";
 import type { DocumentSession } from "../documents/DocumentSession.js";
 import { LIST_PAGE_LIMIT } from "../explorer/filesDeps.js";
-import { archiveSaveMessage, archiveTrail, childName, directoryEntries, validChild, type ArchiveEntry } from "./directory.js";
+import {
+  archiveSaveMessage,
+  archiveTrail,
+  childName,
+  directoryEntries,
+  validChild,
+  type ArchiveEntry,
+} from "./directory.js";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
 
@@ -25,7 +32,15 @@ export interface ArchiveDirectory {
 const titles = { note: a.newNote, folder: "新建文件夹", file: "新建文件" };
 type Kind = keyof typeof titles;
 
-export function ArchiveShelf({ record, directory, session }: { record: ArchiveDetailDto; directory: ArchiveDirectory; session: DocumentSession }) {
+export function ArchiveShelf({
+  record,
+  directory,
+  session,
+}: {
+  record: ArchiveDetailDto;
+  directory: ArchiveDirectory;
+  session: DocumentSession;
+}) {
   const engine = useEngine();
   const cache = useQueryClient();
   const canWrite = useArchiveWrite();
@@ -61,7 +76,8 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
   });
   const files = record.files.filter((entry) => validChild(entry.name) && entry.path === root + "/" + entry.name);
   const entries = nested ? directoryEntries(dir, listing.data?.entries ?? []) : files;
-  const can = (capability: string) => !!dir && !busy && (!nested || (!!listing.data && !listing.error)) && canWrite(capability);
+  const can = (capability: string) =>
+    !!dir && !busy && (!nested || (!!listing.data && !listing.error)) && canWrite(capability);
 
   const create = async (kind: Kind | "attachment", name: string, template = "blank", file?: File) => {
     if (pending.current || !dir) return;
@@ -77,24 +93,45 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
       const requested = dir + "/" + leaf;
       let saved: { path: string; deduped?: boolean };
       if (kind === "note") {
-        saved = await engine.call<{ path: string }>("notes.create", { name: leaf, folder: dir, ...noteTemplateInput(template) }, { write: true });
+        saved = await engine.call<{ path: string }>(
+          "notes.create",
+          { name: leaf, folder: dir, ...noteTemplateInput(template) },
+          { write: true },
+        );
       } else if (kind === "folder") {
         saved = { path: requested };
         await engine.call("folders.create", saved, { write: true });
       } else if (kind === "file") {
-        saved = await engine.call<{ path: string }>("archives.createFile", { path: record.path, dir, name: leaf }, { write: true });
+        saved = await engine.call<{ path: string }>(
+          "archives.createFile",
+          { path: record.path, dir, name: leaf },
+          { write: true },
+        );
       } else if (file && !nested) {
         // Root attachments retain the archive service's formats and limit, including HTML previews.
         if (file.size > 50 * 1024 * 1024) throw new Error("附件不能超过 50 MB");
         const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
         if (!current.current) return;
-        saved = await engine.call<{ path: string }>("archives.addFile", { path: record.path, name: leaf, dataBase64 }, { write: true });
+        saved = await engine.call<{ path: string }>(
+          "archives.addFile",
+          { path: record.path, name: leaf, dataBase64 },
+          { write: true },
+        );
       } else {
         if (!file) return;
         saved = await attachFile(engine, { dir, file });
       }
       await cache.invalidateQueries({
-        predicate: ({ queryKey: [id, capability] }) => id === engine.vaultId && ["vault.list", "vault.indexSnapshot", "archives.read", "archives.list", "notes.folders", "notes.list"].includes(String(capability)),
+        predicate: ({ queryKey: [id, capability] }) =>
+          id === engine.vaultId &&
+          [
+            "vault.list",
+            "vault.indexSnapshot",
+            "archives.read",
+            "archives.list",
+            "notes.folders",
+            "notes.list",
+          ].includes(String(capability)),
       });
       if (!current.current) return;
       setDialog(null);
@@ -131,10 +168,38 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
     <section className="notes-archive-shelf" aria-label={a.files}>
       <div className="notes-archive-actions">
         <h3>{a.files}</h3>
-        <IconButton controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note" label={a.newNote} />
-        <IconButton controlSize="compact" icon={FileText} disabled={!can("archives.createFile")} onClick={() => start("file")} data-testid="archive-new-file" label={titles.file} />
-        <IconButton controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder" label={titles.folder} />
-        <IconButton controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file" label={a.addFile} />
+        <IconButton
+          controlSize="compact"
+          icon={FilePlus2}
+          disabled={!can("notes.create")}
+          onClick={() => start("note")}
+          data-testid="archive-new-note"
+          label={a.newNote}
+        />
+        <IconButton
+          controlSize="compact"
+          icon={FileText}
+          disabled={!can("archives.createFile")}
+          onClick={() => start("file")}
+          data-testid="archive-new-file"
+          label={titles.file}
+        />
+        <IconButton
+          controlSize="compact"
+          icon={FolderPlus}
+          disabled={!can("folders.create")}
+          onClick={() => start("folder")}
+          data-testid="archive-new-folder"
+          label={titles.folder}
+        />
+        <IconButton
+          controlSize="compact"
+          icon={Paperclip}
+          disabled={!can(nested ? "notes.attach" : "archives.addFile")}
+          onClick={() => input.current?.click()}
+          data-testid="archive-add-file"
+          label={a.addFile}
+        />
         <input
           ref={input}
           type="file"
@@ -152,7 +217,13 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
           {trail.map((path, index) => (
             <li key={path}>
               {index > 0 && <ChevronRight size={13} aria-hidden />}
-              <Button variant="ghost" controlSize="compact" title={path} aria-current={dir === path ? "page" : undefined} onClick={() => enter(path)}>
+              <Button
+                variant="ghost"
+                controlSize="compact"
+                title={path}
+                aria-current={dir === path ? "page" : undefined}
+                onClick={() => enter(path)}
+              >
                 {dir === path ? <strong>{folderName(path)}</strong> : folderName(path)}
               </Button>
             </li>
@@ -175,7 +246,17 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
         </p>
       )}
       <div className="archive-files" data-testid="archive-files">
-        <ArchiveTree entries={files} tree={{ current: dir, expanded, busy, open: directory.open, toggle, actions: (entry, anchor) => setMenu({ entry, anchor, open: true }) }} />
+        <ArchiveTree
+          entries={files}
+          tree={{
+            current: dir,
+            expanded,
+            busy,
+            open: directory.open,
+            toggle,
+            actions: (entry, anchor) => setMenu({ entry, anchor, open: true }),
+          }}
+        />
       </div>
       {menu && (
         <ActionMenu
@@ -188,13 +269,35 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
             setMenu({ ...menu, open });
           }}
           items={[
-            { id: "rename", label: "重命名 " + menu.entry.name, icon: Pencil, disabled: !canWrite("notes.rename"), run: () => directory.rename(menu.entry) },
-            { id: "remove", label: "移除 " + menu.entry.name, icon: Trash2, tone: "danger", disabled: !canWrite("notes.delete"), run: () => directory.remove(menu.entry.path) },
+            {
+              id: "rename",
+              label: "重命名 " + menu.entry.name,
+              icon: Pencil,
+              disabled: !canWrite("notes.rename"),
+              run: () => directory.rename(menu.entry),
+            },
+            {
+              id: "remove",
+              label: "移除 " + menu.entry.name,
+              icon: Trash2,
+              tone: "danger",
+              disabled: !canWrite("notes.delete"),
+              run: () => directory.remove(menu.entry.path),
+            },
           ]}
         />
       )}
       {shown === "note" ? (
-        <NewNoteDialog key={dialogKey} open={dialog === "note"} quick folder={dir} disabled={!can("notes.create")} error={error || null} onClose={close} onCreate={({ name, template }) => create("note", name, template)} />
+        <NewNoteDialog
+          key={dialogKey}
+          open={dialog === "note"}
+          quick
+          folder={dir}
+          disabled={!can("notes.create")}
+          error={error || null}
+          onClose={close}
+          onCreate={({ name, template }) => create("note", name, template)}
+        />
       ) : (
         shown && (
           <NameDialog

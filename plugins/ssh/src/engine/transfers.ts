@@ -4,12 +4,39 @@ import { pipeline } from "node:stream/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import type { z } from "zod";
 import path from "node:path";
-import type { TransferBatch, TransferBatchRequest, TransferChoice, TransferEndpoint, TransferJob, TransferOrigin, TransferQueue, TransferRequest } from "../shared/transfers.js";
+import type {
+  TransferBatch,
+  TransferBatchRequest,
+  TransferChoice,
+  TransferEndpoint,
+  TransferJob,
+  TransferOrigin,
+  TransferQueue,
+  TransferRequest,
+} from "../shared/transfers.js";
 import { defaultVaultPreferences } from "../shared/preferences.js";
 import type { FileSessions } from "./file-sessions.js";
 import type { SshManager } from "./manager.js";
-import { digest, fingerprint, localTransferFile, remoteTransferFile, removeTemp, sameSnapshot, transferChanged, type Snapshot, type TransferFile } from "./transfer-io.js";
-import { localTree, remoteTree, sameDirectory, scanTree, type TransferTree, type TreeItem, type TreeStat } from "./transfer-tree.js";
+import {
+  digest,
+  fingerprint,
+  localTransferFile,
+  remoteTransferFile,
+  removeTemp,
+  sameSnapshot,
+  transferChanged,
+  type Snapshot,
+  type TransferFile,
+} from "./transfer-io.js";
+import {
+  localTree,
+  remoteTree,
+  sameDirectory,
+  scanTree,
+  type TransferTree,
+  type TreeItem,
+  type TreeStat,
+} from "./transfer-tree.js";
 import type { TransferRecovery } from "./transfer-recovery.js";
 
 const LIVE_LIMIT = 32;
@@ -71,7 +98,9 @@ export class Transfers {
           state: "failed",
           errorCode: "VERSION_CONFLICT",
           bytesPerSecond: 0,
-          message: unknown ? "引擎异常退出，提交结果未知。请核对原目标后重新发起。" : "引擎异常退出，传输已中断。请从新会话重新发起。",
+          message: unknown
+            ? "引擎异常退出，提交结果未知。请核对原目标后重新发起。"
+            : "引擎异常退出，传输已中断。请从新会话重新发起。",
         });
         delete job.conflictRevision;
       }
@@ -96,9 +125,16 @@ export class Transfers {
     for (const rec of this.records.values()) {
       const { job } = rec;
       if (terminal.has(job.state) || job.state === "uncertain" || this.active.has(rec)) continue;
-      const lost = [job.source, job.target].some((origin) => origin.kind === "remote" && !this.sessions.hasOriginalConnection(origin.session));
+      const lost = [job.source, job.target].some(
+        (origin) => origin.kind === "remote" && !this.sessions.hasOriginalConnection(origin.session),
+      );
       if (!lost) continue;
-      Object.assign(job, { state: "failed", message: "文件会话的原连接已断开", errorCode: "SSH_DISCONNECTED", bytesPerSecond: 0 });
+      Object.assign(job, {
+        state: "failed",
+        message: "文件会话的原连接已断开",
+        errorCode: "SSH_DISCONNECTED",
+        bytesPerSecond: 0,
+      });
       changed = true;
     }
     if (changed) {
@@ -132,7 +168,8 @@ export class Transfers {
   releaseFileSession(id: string): void {
     for (const rec of this.records.values()) {
       if (terminal.has(rec.job.state) || rec.job.state === "uncertain") continue;
-      if (![rec.job.source, rec.job.target].some((origin) => origin.kind === "remote" && origin.fileSessionId === id)) continue;
+      if (![rec.job.source, rec.job.target].some((origin) => origin.kind === "remote" && origin.fileSessionId === id))
+        continue;
       if (rec.job.state === "committing") rec.controller?.abort();
       else this.cancel(rec.job.transferId);
     }
@@ -167,7 +204,9 @@ export class Transfers {
       await this.withTree(target, signal, async (tree) => {
         if ((await tree.stat([]))?.kind !== "dir") throw errors.invalidInput("目标目录不存在或不可用");
       });
-      items = await this.withTree(source, signal, (tree, active) => scanTree(tree, request.names, LIVE_LIMIT - this.liveCount(), target.kind === "local", active));
+      items = await this.withTree(source, signal, (tree, active) =>
+        scanTree(tree, request.names, LIVE_LIMIT - this.liveCount(), target.kind === "local", active),
+      );
     } finally {
       this.planning = false;
     }
@@ -180,7 +219,11 @@ export class Transfers {
       const sourcePath = item.error ? source.path : this.join(source, item.parts);
       const targetPath = item.error ? target.path : this.join(target, item.parts);
       const parentId = item.parent ? ids.get(item.parent) : undefined;
-      const rec = this.add({ ...source, path: sourcePath }, { ...target, path: targetPath }, { batchId, directory: item.stat?.kind === "dir" });
+      const rec = this.add(
+        { ...source, path: sourcePath },
+        { ...target, path: targetPath },
+        { batchId, directory: item.stat?.kind === "dir" },
+      );
       if (parentId) rec.parentId = parentId;
       if (item.stat) rec.initial = item.stat;
       if (item.error) Object.assign(rec.job, { state: "failed", message: `${item.parts.join("/")} · ${item.error}` });
@@ -200,9 +243,22 @@ export class Transfers {
     return (origin.kind === "local" ? path : path.posix).join(origin.path, ...parts);
   }
 
-  private add(source: TransferOrigin, target: TransferOrigin, group?: Pick<TransferJob, "batchId" | "directory">): Record {
+  private add(
+    source: TransferOrigin,
+    target: TransferOrigin,
+    group?: Pick<TransferJob, "batchId" | "directory">,
+  ): Record {
     const transferId = randomUUID();
-    const job: TransferJob = { transferId, source, target, state: "queued", bytes: 0, total: null, bytesPerSecond: 0, ...group };
+    const job: TransferJob = {
+      transferId,
+      source,
+      target,
+      state: "queued",
+      bytes: 0,
+      total: null,
+      bytesPerSecond: 0,
+      ...group,
+    };
     const rec = { job, locks: [location(source), location(target)] };
     this.records.set(transferId, rec);
     return rec;
@@ -210,18 +266,28 @@ export class Transfers {
 
   private checkCapacity(count: number) {
     if (this.disposed) throw errors.notFound("传输中心所属的 Vault 已关闭");
-    if (this.liveCount() + count > LIVE_LIMIT) throw errors.invalidInput("传输队列已满，请等待任务结束或取消待处理任务");
+    if (this.liveCount() + count > LIVE_LIMIT)
+      throw errors.invalidInput("传输队列已满，请等待任务结束或取消待处理任务");
   }
 
   private checkEndpoints(source: TransferOrigin, target: TransferOrigin) {
     if (source.kind === "local" && target.kind === "local") throw errors.invalidInput("至少选择一个 SSH 端点");
-    if (source.kind === "remote" && target.kind === "remote" && source.session.connectionId === target.session.connectionId) throw errors.invalidInput("跨远端复制需要两个独立 SSH 连接");
+    if (
+      source.kind === "remote" &&
+      target.kind === "remote" &&
+      source.session.connectionId === target.session.connectionId
+    )
+      throw errors.invalidInput("跨远端复制需要两个独立 SSH 连接");
   }
 
   decide(id: string, choice: z.infer<typeof TransferChoice>): TransferJob {
     const rec = this.lookup(id);
     if (rec.job.state !== "waiting") throw errors.invalidInput("此任务当前无需覆盖确认");
-    if ((rec.job.directory && (choice === "replace" || choice === "resume" || choice === "keep-both")) || (!rec.job.directory && choice === "merge")) throw errors.invalidInput("请按项目类型处理冲突");
+    if (
+      (rec.job.directory && (choice === "replace" || choice === "resume" || choice === "keep-both")) ||
+      (!rec.job.directory && choice === "merge")
+    )
+      throw errors.invalidInput("请按项目类型处理冲突");
     if (choice === "replace" || choice === "resume" || choice === "merge" || choice === "keep-both") {
       rec.choice = choice;
       this.update(rec, { state: "queued" });
@@ -237,7 +303,11 @@ export class Transfers {
     const rec = this.lookup(id);
     if (rec.job.state === "committing") throw errors.invalidInput("任务正在提交目标，请等待结果");
     if (terminal.has(rec.job.state) || rec.job.state === "uncertain") return { ...rec.job };
-    const inFlight = rec.job.state === "checking" || rec.job.state === "running" || rec.job.state === "cancelling" || (rec.job.state === "paused" && rec.pausedFrom === "running");
+    const inFlight =
+      rec.job.state === "checking" ||
+      rec.job.state === "running" ||
+      rec.job.state === "cancelling" ||
+      (rec.job.state === "paused" && rec.pausedFrom === "running");
     if (rec.controller && inFlight) {
       this.update(rec, { state: "cancelling" });
       rec.controller.abort();
@@ -269,7 +339,8 @@ export class Transfers {
 
   retry(id: string): TransferJob {
     const rec = this.lookup(id);
-    if (rec.recovered || rec.job.state !== "failed" || rec.job.errorCode === "VERSION_CONFLICT") throw errors.invalidInput("当前任务需要重新发起并核对目标");
+    if (rec.recovered || rec.job.state !== "failed" || rec.job.errorCode === "VERSION_CONFLICT")
+      throw errors.invalidInput("当前任务需要重新发起并核对目标");
     if (this.liveCount() >= LIVE_LIMIT) throw errors.invalidInput("传输队列已满");
     for (const origin of [rec.job.source, rec.job.target]) {
       if (origin.kind !== "remote") continue;
@@ -288,7 +359,10 @@ export class Transfers {
   async recheck(id: string, signal: AbortSignal): Promise<TransferJob> {
     const rec = this.lookup(id);
     if (rec.job.state !== "uncertain" || this.active.has(rec)) return { ...rec.job };
-    if (this.active.size >= this.maxParallel() || [...this.active].some(({ locks }) => locks.some((lock) => rec.locks.includes(lock)))) {
+    if (
+      this.active.size >= this.maxParallel() ||
+      [...this.active].some(({ locks }) => locks.some((lock) => rec.locks.includes(lock)))
+    ) {
       throw errors.invalidInput("原端点正在传输，请稍后重查提交结果");
     }
     rec.controller = new AbortController();
@@ -309,7 +383,10 @@ export class Transfers {
     const { source, target } = record.job;
     const remote = source.kind === "remote" ? source : target;
     if (remote.kind !== "remote") throw errors.notFound("任务没有源文件会话");
-    const session = remote.session.source === "external" ? this.sessions.get(remote.fileSessionId) : this.sessions.restoreTransferOrigin(remote.session);
+    const session =
+      remote.session.source === "external"
+        ? this.sessions.get(remote.fileSessionId)
+        : this.sessions.restoreTransferOrigin(remote.session);
     return { ...session, transferPath: remote.path };
   }
 
@@ -345,10 +422,12 @@ export class Transfers {
   }
 
   private origin(input: TransferEndpoint, directory = false): TransferOrigin {
-    if (input.kind === "local") return { kind: "local", path: directory ? localTree(input.path).path([]) : localTransferFile(input.path).path };
+    if (input.kind === "local")
+      return { kind: "local", path: directory ? localTree(input.path).path([]) : localTransferFile(input.path).path };
     const session = this.sessions.get(input.fileSessionId);
     if (input.sudoSessionId && !input.sudo) throw errors.invalidInput("此传输未启用 sudo");
-    if (input.sudo && (this.owned || session.source === "external")) throw errors.permissionDenied("本机 SSH 文件 sudo 传输");
+    if (input.sudo && (this.owned || session.source === "external"))
+      throw errors.permissionDenied("本机 SSH 文件 sudo 传输");
     if (input.sudoSessionId) this.sessions.sudoSource(input.fileSessionId, input);
     if (session.state !== "ready") throw new HuhuError("SSH_DISCONNECTED", "传输的原连接已断开");
     return { ...input, session };
@@ -366,14 +445,30 @@ export class Transfers {
     if (!this.disposed) this.changed(rec.job.transferId);
   }
 
-  private finish(rec: Record, state: "completed" | "failed" | "cancelled" | "skipped", message?: string, errorCode?: string) {
-    this.update(rec, { state, bytesPerSecond: 0, ...(message ? { message } : {}), ...(errorCode ? { errorCode } : {}) });
+  private finish(
+    rec: Record,
+    state: "completed" | "failed" | "cancelled" | "skipped",
+    message?: string,
+    errorCode?: string,
+  ) {
+    this.update(rec, {
+      state,
+      bytesPerSecond: 0,
+      ...(message ? { message } : {}),
+      ...(errorCode ? { errorCode } : {}),
+    });
     this.trimHistory();
   }
 
   private batchView(batch: Batch): TransferBatch {
     const states = batch.children.map((id) => this.records.get(id)?.job.state ?? "skipped");
-    const state = states.some((state) => !terminal.has(state)) ? "active" : states.every((state) => state === "completed") ? "completed" : states.some((state) => state === "completed") ? "partial" : "failed";
+    const state = states.some((state) => !terminal.has(state))
+      ? "active"
+      : states.every((state) => state === "completed")
+        ? "completed"
+        : states.some((state) => state === "completed")
+          ? "partial"
+          : "failed";
     return { ...batch, state };
   }
 
@@ -413,7 +508,9 @@ export class Transfers {
       this.active.add(rec);
       rec.controller = new AbortController();
       this.update(rec, { state: "checking" });
-      const work = rec.job.directory ? this.runDirectory(rec, rec.controller.signal) : this.run(rec, rec.controller.signal);
+      const work = rec.job.directory
+        ? this.runDirectory(rec, rec.controller.signal)
+        : this.run(rec, rec.controller.signal);
       void work.finally(() => {
         this.active.delete(rec);
         delete rec.controller;
@@ -422,9 +519,19 @@ export class Transfers {
     }
   }
 
-  private withTree<T>(origin: TransferOrigin, signal: AbortSignal, use: (tree: TransferTree, active: AbortSignal) => Promise<T>): Promise<T> {
+  private withTree<T>(
+    origin: TransferOrigin,
+    signal: AbortSignal,
+    use: (tree: TransferTree, active: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     if (origin.kind === "local") return use(localTree(origin.path), signal);
-    return this.manager.withSftp(this.source(origin, signal), "transfer.directory", origin.path, (channel, active) => use(remoteTree(channel, origin.path), active), { signal, elevated: origin.sudo === true });
+    return this.manager.withSftp(
+      this.source(origin, signal),
+      "transfer.directory",
+      origin.path,
+      (channel, active) => use(remoteTree(channel, origin.path), active),
+      { signal, elevated: origin.sudo === true },
+    );
   }
 
   private source(origin: Extract<TransferOrigin, { kind: "remote" }>, signal: AbortSignal) {
@@ -440,7 +547,8 @@ export class Transfers {
       await this.withTree(target, signal, async (tree, active) => {
         const dest = await tree.stat([]);
         if (dest && dest.kind !== "dir") throw errors.invalidInput("同名目标不是普通目录，原件保持");
-        if (rec.directoryTarget !== undefined && !sameDirectory(rec.directoryTarget, dest)) throw transferChanged("目标目录");
+        if (rec.directoryTarget !== undefined && !sameDirectory(rec.directoryTarget, dest))
+          throw transferChanged("目标目录");
         rec.directoryTarget = dest;
         if (dest && !rec.choice) {
           this.update(rec, { state: "waiting" });
@@ -454,17 +562,33 @@ export class Transfers {
     } catch (error) {
       if (rec.job.state === "completed") return;
       if (signal.aborted) this.finish(rec, "cancelled", "已取消，原件保持");
-      else this.finish(rec, "failed", error instanceof Error ? error.message : "目录任务失败", error instanceof HuhuError ? error.code : "INTERNAL");
+      else
+        this.finish(
+          rec,
+          "failed",
+          error instanceof Error ? error.message : "目录任务失败",
+          error instanceof HuhuError ? error.code : "INTERNAL",
+        );
     }
   }
 
-  private withFile<T>(origin: TransferOrigin, signal: AbortSignal, use: (file: TransferFile, signal: AbortSignal) => Promise<T>): Promise<T> {
+  private withFile<T>(
+    origin: TransferOrigin,
+    signal: AbortSignal,
+    use: (file: TransferFile, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     if (origin.kind === "local") return use(localTransferFile(origin.path), signal);
-    return this.manager.withSftp(this.source(origin, signal), "transfer", origin.path, (channel, active) => use(remoteTransferFile(channel, origin.path), active), {
-      signal,
-      timeoutMs: 30 * 60_000,
-      elevated: origin.sudo === true,
-    });
+    return this.manager.withSftp(
+      this.source(origin, signal),
+      "transfer",
+      origin.path,
+      (channel, active) => use(remoteTransferFile(channel, origin.path), active),
+      {
+        signal,
+        timeoutMs: 30 * 60_000,
+        elevated: origin.sudo === true,
+      },
+    );
   }
 
   private async waitIfPaused(rec: Record, signal: AbortSignal) {
@@ -498,7 +622,10 @@ export class Transfers {
           let targetSnapshot = await fingerprint(to, active);
           if (!sourceSnapshot) throw errors.notFound("源文件已移除");
           if (rec.initial && !sameSnapshot(sourceSnapshot, rec.initial)) throw transferChanged("源文件");
-          if (rec.plan && (!sameSnapshot(sourceSnapshot, rec.plan.source) || !sameSnapshot(targetSnapshot, rec.plan.target))) {
+          if (
+            rec.plan &&
+            (!sameSnapshot(sourceSnapshot, rec.plan.source) || !sameSnapshot(targetSnapshot, rec.plan.target))
+          ) {
             throw transferChanged(!sameSnapshot(sourceSnapshot, rec.plan.source) ? "源文件" : "目标文件");
           }
           rec.plan ??= { source: sourceSnapshot, target: targetSnapshot };
@@ -533,7 +660,8 @@ export class Transfers {
             if (length > sourceSnapshot.size) throw transferChanged("续传前缀");
             if (length > 0) {
               const prefix = await digest(from.read(0, length - 1), length, active);
-              if (prefix.length !== length || prefix.hash !== targetSnapshot.hash) throw new HuhuError("VERSION_CONFLICT", "续传前缀不匹配，已保留原目标");
+              if (prefix.length !== length || prefix.hash !== targetSnapshot.hash)
+                throw new HuhuError("VERSION_CONFLICT", "续传前缀不匹配，已保留原目标");
             }
             input = () => Readable.from(copyWithPrefix(from, to, length, sourceSnapshot.size));
           }
@@ -570,7 +698,12 @@ export class Transfers {
           await pipeline(input(), meter, sink, { signal: active });
           await this.waitIfPaused(rec, active);
           const result = await fingerprint(staged, active);
-          if (result?.hash !== sourceSnapshot.hash || result.size !== sourceSnapshot.size || !sameSnapshot(await fingerprint(from, active), sourceSnapshot)) throw transferChanged("源文件");
+          if (
+            result?.hash !== sourceSnapshot.hash ||
+            result.size !== sourceSnapshot.size ||
+            !sameSnapshot(await fingerprint(from, active), sourceSnapshot)
+          )
+            throw transferChanged("源文件");
           return { bytes, sourceSnapshot, targetSnapshot };
         }),
       );
@@ -581,8 +714,16 @@ export class Transfers {
         await staged.metadata(sourceSnapshot, source.kind === "remote");
         const checked = await fingerprint(staged, active);
         const correctTime = checked && Math.abs(checked.mtime - sourceSnapshot.mtime) < 1000;
-        const correctMode = target.kind === "local" || checked?.mode === (source.kind === "remote" ? sourceSnapshot.mode & 0o777 : 0o600);
-        if (!checked || !correctTime || !correctMode || checked.size !== sourceSnapshot.size || checked.hash !== sourceSnapshot.hash) throw transferChanged("暂存文件");
+        const correctMode =
+          target.kind === "local" || checked?.mode === (source.kind === "remote" ? sourceSnapshot.mode & 0o777 : 0o600);
+        if (
+          !checked ||
+          !correctTime ||
+          !correctMode ||
+          checked.size !== sourceSnapshot.size ||
+          checked.hash !== sourceSnapshot.hash
+        )
+          throw transferChanged("暂存文件");
         for (;;) {
           const version = rec.pauseVersion;
           await this.waitIfPaused(rec, active);
@@ -599,7 +740,14 @@ export class Transfers {
           publication.backup = { name, path: to.sibling(name).path, snapshot: targetSnapshot };
         }
         rec.publication = publication;
-        this.update(rec, { state: "committing", bytes, recovery: { stagingPath: publication.staged.path, ...(publication.backup && { backupPath: publication.backup.path }) } });
+        this.update(rec, {
+          state: "committing",
+          bytes,
+          recovery: {
+            stagingPath: publication.staged.path,
+            ...(publication.backup && { backupPath: publication.backup.path }),
+          },
+        });
         if (publication.backup) {
           const backup = to.sibling(publication.backup.name);
           await to.take(backup);
@@ -615,7 +763,10 @@ export class Transfers {
     } catch (error) {
       if (rec.job.state === "completed") return;
       if (rec.publication) {
-        rec.publication.failure = { message: error instanceof Error ? error.message : "传输失败", code: error instanceof HuhuError ? error.code : "INTERNAL" };
+        rec.publication.failure = {
+          message: error instanceof Error ? error.message : "传输失败",
+          code: error instanceof HuhuError ? error.code : "INTERNAL",
+        };
         await this.reconcile(rec, signal);
         return;
       }
@@ -628,11 +779,21 @@ export class Transfers {
         }
       }
       if (signal.aborted) this.finish(rec, "cancelled", `已取消，原件保持${cleanup}`);
-      else this.finish(rec, "failed", (error instanceof Error ? error.message : "传输失败") + cleanup, error instanceof HuhuError ? error.code : "INTERNAL");
+      else
+        this.finish(
+          rec,
+          "failed",
+          (error instanceof Error ? error.message : "传输失败") + cleanup,
+          error instanceof HuhuError ? error.code : "INTERNAL",
+        );
     }
   }
 
-  private async cleanupPublication(target: TransferFile, publication: Publication, verified?: { staging: Snapshot | null; backup: Snapshot | null }) {
+  private async cleanupPublication(
+    target: TransferFile,
+    publication: Publication,
+    verified?: { staging: Snapshot | null; backup: Snapshot | null },
+  ) {
     let notes = "";
     for (const [item, observed] of [
       [publication.staged, verified?.staging],
@@ -643,7 +804,8 @@ export class Transfers {
         const file = target.sibling(item.name);
         const current = await file.stat();
         if (!current) continue;
-        if (!sameSnapshot(current, item.snapshot) || (verified && !sameSnapshot(observed ?? null, item.snapshot))) throw transferChanged("暂存或备份");
+        if (!sameSnapshot(current, item.snapshot) || (verified && !sameSnapshot(observed ?? null, item.snapshot)))
+          throw transferChanged("暂存或备份");
         await removeTemp(file);
       } catch {
         notes += `。尚待检查 ${item.path}`;
@@ -658,31 +820,44 @@ export class Transfers {
     const original = publication.backup?.snapshot ?? null;
     const intended = publication.staged.snapshot;
     try {
-      const result = await this.withFile(rec.job.target, AbortSignal.any([signal, AbortSignal.timeout(15_000)]), async (target, active) => {
-        const current = await fingerprint(target, active);
-        const staging = await fingerprint(target.sibling(publication.staged.name), active);
-        const backupFile = publication.backup && target.sibling(publication.backup.name);
-        const backup = backupFile ? await fingerprint(backupFile, active) : null;
-        const stagedIntact = sameSnapshot(staging, intended);
-        if (sameSnapshot(current, intended) && (!staging || (intended.identity && stagedIntact))) {
+      const result = await this.withFile(
+        rec.job.target,
+        AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        async (target, active) => {
+          const current = await fingerprint(target, active);
+          const staging = await fingerprint(target.sibling(publication.staged.name), active);
+          const backupFile = publication.backup && target.sibling(publication.backup.name);
+          const backup = backupFile ? await fingerprint(backupFile, active) : null;
+          const stagedIntact = sameSnapshot(staging, intended);
+          if (sameSnapshot(current, intended) && (!staging || (intended.identity && stagedIntact))) {
+            const notes = await this.cleanupPublication(target, publication, { staging, backup });
+            return { state: "completed", message: "已从原端点回读确认提交" + notes } as const;
+          }
+          if (!stagedIntact || (backup && !sameSnapshot(backup, original))) return;
+          if (!sameSnapshot(current, original)) {
+            if (current || !backupFile || !backup) return;
+            await backupFile.install(target);
+            if (!sameSnapshot(await fingerprint(target, active), original)) return;
+          }
           const notes = await this.cleanupPublication(target, publication, { staging, backup });
-          return { state: "completed", message: "已从原端点回读确认提交" + notes } as const;
-        }
-        if (!stagedIntact || (backup && !sameSnapshot(backup, original))) return;
-        if (!sameSnapshot(current, original)) {
-          if (current || !backupFile || !backup) return;
-          await backupFile.install(target);
-          if (!sameSnapshot(await fingerprint(target, active), original)) return;
-        }
-        const notes = await this.cleanupPublication(target, publication, { staging, backup });
-        // Keep the same task out of the write queue until any remaining staging is accounted for.
-        if (!notes) return { state: "failed", message: `${publication.failure?.message ?? "提交失败"}。回读确认未提交，原目标保持` } as const;
-      });
+          // Keep the same task out of the write queue until any remaining staging is accounted for.
+          if (!notes)
+            return {
+              state: "failed",
+              message: `${publication.failure?.message ?? "提交失败"}。回读确认未提交，原目标保持`,
+            } as const;
+        },
+      );
       if (result) {
         delete rec.publication;
         delete rec.job.recovery;
         const code = publication.failure?.code;
-        this.finish(rec, result.state, result.message, result.state === "failed" ? (code === "SSH_DISCONNECTED" ? "INTERNAL" : code) : undefined);
+        this.finish(
+          rec,
+          result.state,
+          result.message,
+          result.state === "failed" ? (code === "SSH_DISCONNECTED" ? "INTERNAL" : code) : undefined,
+        );
         return;
       }
     } catch {
@@ -692,7 +867,10 @@ export class Transfers {
       state: "uncertain",
       bytesPerSecond: 0,
       message: "无法核实提交结果，保留现场。可通过原端点重查。",
-      recovery: { stagingPath: publication.staged.path, ...(publication.backup && { backupPath: publication.backup.path }) },
+      recovery: {
+        stagingPath: publication.staged.path,
+        ...(publication.backup && { backupPath: publication.backup.path }),
+      },
     });
   }
 }

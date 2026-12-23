@@ -1,6 +1,14 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import { Segmented, SettingsGroup, SettingsRow, resolveMode, themeList, useWorkbenchFeedback, type ThemeId } from "@huhu/ui";
+import {
+  Segmented,
+  SettingsGroup,
+  SettingsRow,
+  resolveMode,
+  themeList,
+  useWorkbenchFeedback,
+  type ThemeId,
+} from "@huhu/ui";
 import { ArrowUpRight, Check, House, ListTodo, Moon, NotebookPen, Plus, RotateCcw, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ModuleProps } from "../contributions.js";
@@ -9,7 +17,8 @@ import { RangeField } from "./RangeField.js";
 import { useSettingsData } from "./SettingsModule.js";
 import "./appearance.css";
 
-const prefersDark = (): boolean => typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+const prefersDark = (): boolean =>
+  typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
 /** 主题预览卡：用局部 data-theme / data-mode 套用对应主题，渲染一个迷你工作台；不使用任何硬编码的预览色。 */
 function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) {
@@ -66,7 +75,14 @@ export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) 
         <h2>使用主题</h2>
         <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
           {themeList().map((th) => (
-            <ContentButton key={th.id} variant="sample" aria-pressed={a.theme === th.id} aria-label={`${t.settings.theme} ${th.name}`} data-testid={`theme-${th.id}`} onClick={() => void updateAppearance({ theme: th.id })}>
+            <ContentButton
+              key={th.id}
+              variant="sample"
+              aria-pressed={a.theme === th.id}
+              aria-label={`${t.settings.theme} ${th.name}`}
+              data-testid={`theme-${th.id}`}
+              onClick={() => void updateAppearance({ theme: th.id })}
+            >
               <ThemeMini theme={th.id} mode={mode} />
               <strong className="shell-theme-option-name">
                 {th.name}
@@ -86,8 +102,16 @@ export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) 
               options={APPEARANCE_DENSITIES.map((value) => ({ value, label: t.settings.densityOptions[value] }))}
               onChange={(density) => void updateAppearance({ density })}
             />
-            <p className="shell-appearance-density-status" data-error={densitySave?.phase === "error" || undefined} role="status">
-              {densitySave?.phase === "error" ? t.settings.densitySaveFailed(densitySave.message) : densitySave?.phase === "saved" ? t.settings.densitySaved : null}
+            <p
+              className="shell-appearance-density-status"
+              data-error={densitySave?.phase === "error" || undefined}
+              role="status"
+            >
+              {densitySave?.phase === "error"
+                ? t.settings.densitySaveFailed(densitySave.message)
+                : densitySave?.phase === "saved"
+                  ? t.settings.densitySaved
+                  : null}
             </p>
           </div>
         </SettingsRow>
@@ -136,7 +160,9 @@ export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) 
             setResetting(true);
             try {
               if (await updateAppearance(SettingsSchema.shape.appearance.parse(undefined))) {
-                feedback("已恢复默认外观", "success", { action: { label: "撤销", onClick: () => void updateAppearance(a) } });
+                feedback("已恢复默认外观", "success", {
+                  action: { label: "撤销", onClick: () => void updateAppearance(a) },
+                });
               }
             } finally {
               setResetting(false);

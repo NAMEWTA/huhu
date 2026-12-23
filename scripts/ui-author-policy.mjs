@@ -33,9 +33,12 @@ export function authorMessage(id) {
   return `[${id}] 请使用 ${alternatives[id]}。`;
 }
 
-export const motionProperty = /^(?:animation|transition)(?:-|$)|^(?:scroll-timeline|view-timeline|view-transition-name)$/;
-export const visualProperty = /^(?:color|accent-color|background(?:-|$)|border(?:-(?!collapse|spacing)|$)|outline(?:-|$)|box-shadow|text-shadow|font(?:-|$)|opacity|fill(?:-|$)|stroke(?:-|$)|filter|backdrop-filter|appearance)/;
-export const visualRole = /^(?:text|muted|faint|panel|bg|chrome|line|accent|danger|success|warning|focus|on-|radius|shadow|fs-|font|surface)(?:-|$)|^(?:on-|fs-)/;
+export const motionProperty =
+  /^(?:animation|transition)(?:-|$)|^(?:scroll-timeline|view-timeline|view-transition-name)$/;
+export const visualProperty =
+  /^(?:color|accent-color|background(?:-|$)|border(?:-(?!collapse|spacing)|$)|outline(?:-|$)|box-shadow|text-shadow|font(?:-|$)|opacity|fill(?:-|$)|stroke(?:-|$)|filter|backdrop-filter|appearance)/;
+export const visualRole =
+  /^(?:text|muted|faint|panel|bg|chrome|line|accent|danger|success|warning|focus|on-|radius|shadow|fs-|font|surface)(?:-|$)|^(?:on-|fs-)/;
 export const colorValue = /#[\da-f]{3,8}(?![\da-f])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 
 export function cssProperty(name) {
@@ -63,14 +66,35 @@ export const sharedControlNames = new Set([
   "Input",
 ]);
 export const rowButtonLayouts = new Set(["item", "history", "disclosure", "preview", "choice"]);
-export const rowContentVariants = new Set(["row", "selectable", "navigation", "preview", "property", "disclosure", "option"]);
-export const interactionProperty = /^(?:cursor|pointer-events|text-decoration|(?:min-|max-)?(?:height|block-size|width|inline-size)|padding|line-height|transform|scale|translate|rotate)(?:-|$)/;
+export const rowContentVariants = new Set([
+  "row",
+  "selectable",
+  "navigation",
+  "preview",
+  "property",
+  "disclosure",
+  "option",
+]);
+export const interactionProperty =
+  /^(?:cursor|pointer-events|text-decoration|(?:min-|max-)?(?:height|block-size|width|inline-size)|padding|line-height|transform|scale|translate|rotate)(?:-|$)/;
 export function interactionState(node) {
-  if (node.type === "pseudo") return /^:(?:hover|active|focus(?:-within|-visible)?|disabled|enabled|checked|open)$/.test(node.value) || node.nodes.some((selector) => selector.some(interactionState));
+  if (node.type === "pseudo")
+    return (
+      /^:(?:hover|active|focus(?:-within|-visible)?|disabled|enabled|checked|open)$/.test(node.value) ||
+      node.nodes.some((selector) => selector.some(interactionState))
+    );
   if (node.type === "attribute" && node.attribute === "open") return true;
-  if (node.type === "attribute" && /^(?:aria|data)-(?:pressed|current|selected|expanded|active|checked|disabled|highlighted|focused|busy)$/.test(node.attribute)) return true;
+  if (
+    node.type === "attribute" &&
+    /^(?:aria|data)-(?:pressed|current|selected|expanded|active|checked|disabled|highlighted|focused|busy)$/.test(
+      node.attribute,
+    )
+  )
+    return true;
   if (node.type === "class" || (node.type === "attribute" && ["class", "data-state"].includes(node.attribute)))
-    return /^(?:is-)?(?:hover|active|pressed|current|selected|expanded|checked|disabled|highlighted|focused|busy)$/.test(node.value);
+    return /^(?:is-)?(?:hover|active|pressed|current|selected|expanded|checked|disabled|highlighted|focused|busy)$/.test(
+      node.value,
+    );
   return false;
 }
 export const authoredControls =
@@ -94,7 +118,16 @@ export const generatedOkStyles = {
 const ledgerChart = {
   engine: "echarts",
   operations: ["setOption"],
-  roles: ["color", "backgroundColor", "textStyle", "animation", "animationDuration", "animationDurationUpdate", "animationEasing", "animationEasingUpdate"],
+  roles: [
+    "color",
+    "backgroundColor",
+    "textStyle",
+    "animation",
+    "animationDuration",
+    "animationDurationUpdate",
+    "animationEasing",
+    "animationEasingUpdate",
+  ],
 };
 export const drawingSurfaces = new Map([
   ["plugins/ledger/src/ui/LedgerChart.tsx", ledgerChart],

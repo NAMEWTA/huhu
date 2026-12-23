@@ -3,7 +3,17 @@ import type { EChartsOption, TooltipComponentFormatterCallbackParams } from "ech
 import { expect, test } from "vitest";
 import { cartesianOption, pieOption, radarOption, type ChartTheme } from "../src/ui/report-chart-options.js";
 
-const theme: ChartTheme = { foreground: "text", muted: "muted", surface: "surface", border: "line", accent: "accent", income: "income", expense: "expense", palette: ["one", "two"], fontFamily: "sans-serif" };
+const theme: ChartTheme = {
+  foreground: "text",
+  muted: "muted",
+  surface: "surface",
+  border: "line",
+  accent: "accent",
+  income: "income",
+  expense: "expense",
+  palette: ["one", "two"],
+  fontFamily: "sans-serif",
+};
 
 function tooltip(option: EChartsOption, params: TooltipComponentFormatterCallbackParams) {
   const config = Array.isArray(option.tooltip) ? option.tooltip[0] : option.tooltip;
@@ -11,7 +21,12 @@ function tooltip(option: EChartsOption, params: TooltipComponentFormatterCallbac
   return config.formatter(params, "");
 }
 
-const point = (dataIndex: number, seriesIndex: number, name: string, extras: { percent?: number } = {}): Exclude<TooltipComponentFormatterCallbackParams, unknown[]> => ({
+const point = (
+  dataIndex: number,
+  seriesIndex: number,
+  name: string,
+  extras: { percent?: number } = {},
+): Exclude<TooltipComponentFormatterCallbackParams, unknown[]> => ({
   dataIndex,
   seriesIndex,
   name,

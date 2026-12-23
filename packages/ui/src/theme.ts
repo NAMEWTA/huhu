@@ -49,7 +49,12 @@ function motionForSetting(motion: Motion, systemReduced: boolean): MotionPolicy 
   return resolveMotionPreference(motion === "standard" ? "full" : motion, systemReduced);
 }
 
-export function applyAppearance(root: HTMLElement, appearance: Appearance, prefersDark: boolean, motion: MotionPolicy): void {
+export function applyAppearance(
+  root: HTMLElement,
+  appearance: Appearance,
+  prefersDark: boolean,
+  motion: MotionPolicy,
+): void {
   root.dataset["theme"] = appearance.theme;
   root.dataset["mode"] = resolveMode(appearance.mode, prefersDark);
   root.dataset["motion"] = motion.reduced ? "reduced" : "full";
@@ -96,7 +101,8 @@ export class AppearanceController {
   }
   private apply(): void {
     const motion = motionForSetting(this.current.motion, this.motionMedia?.matches === true);
-    if (this.motionPolicy.preference !== motion.preference || this.motionPolicy.systemReduced !== motion.systemReduced) this.motionPolicy = motion;
+    if (this.motionPolicy.preference !== motion.preference || this.motionPolicy.systemReduced !== motion.systemReduced)
+      this.motionPolicy = motion;
     applyAppearance(this.root, this.current, this.colorMedia?.matches === true, this.motionPolicy);
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(this.current));

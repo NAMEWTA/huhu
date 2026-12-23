@@ -1,6 +1,15 @@
 import { errors, isWorkbenchCaller } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, toolSelection, type CapabilityContext, type CapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapability,
+  defineCapabilityDescriptor,
+  ExposureStore,
+  toolSelection,
+  type CapabilityContext,
+  type CapabilityDescriptor,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
@@ -16,6 +25,7 @@ import {
   DeleteTag,
   EntryDetail,
   EntryIndex,
+  EntrySummaryList,
   GetEntry,
   ListEntries,
   RevealAccount,
@@ -51,7 +61,14 @@ const Status = z.strictObject({
   callerProof: SafeCallerProof.optional(),
 });
 
-function tool<I, O>(name: string, title: string, scope: CapabilityDescriptor["scope"], input: z.ZodType<I>, output: z.ZodType<O>, options: { risk?: CapabilityDescriptor["risk"]; individualExposure?: true; exposable?: false } = {}) {
+function tool<I, O>(
+  name: string,
+  title: string,
+  scope: CapabilityDescriptor["scope"],
+  input: z.ZodType<I>,
+  output: z.ZodType<O>,
+  options: { risk?: CapabilityDescriptor["risk"]; individualExposure?: true; exposable?: false } = {},
+) {
   return defineCapabilityDescriptor({
     name: `safe.${name}`,
     title,
@@ -72,12 +89,24 @@ const caps = {
   createEntry: tool("entries.create", "新建保险箱条目", "write", CreateEntry, CreateEntryReceipt),
   updateEntry: tool("entries.update", "编辑保险箱条目", "write", UpdateEntry, UpdateEntryReceipt),
   listEntries: tool("entries.list", "列出保险箱条目索引", "read", ListEntries, EntryIndex),
+  summaryList: tool("entries.summaryList", "批量读取保险箱条目摘要", "read", ListEntries, EntrySummaryList, {
+    exposable: false,
+  }),
   getEntry: tool("entries.get", "读取保险箱条目摘要", "read", GetEntry, EntryDetail),
-  createAccount: tool("accounts.create", "向保险箱条目新增账号", "write", CreateAccount, UpdateAccountReceipt, { exposable: false }),
+  createAccount: tool("accounts.create", "向保险箱条目新增账号", "write", CreateAccount, UpdateAccountReceipt, {
+    exposable: false,
+  }),
   updateAccount: tool("accounts.update", "编辑指定账号", "write", UpdateAccount, UpdateAccountReceipt),
   deleteAccount: tool("accounts.delete", "移除条目中的指定账号", "write", DeleteAccount, UpdateEntryReceipt),
   deleteEntry: tool("entries.delete", "删除整个条目及其账号", "write", DeleteEntry, DeleteEntryReceipt),
-  reveal: tool("accounts.reveal", "显式查看指定账号的明文密码", "read", RevealAccount, z.strictObject({ password: z.string() }), { individualExposure: true }),
+  reveal: tool(
+    "accounts.reveal",
+    "显式查看指定账号的明文密码",
+    "read",
+    RevealAccount,
+    z.strictObject({ password: z.string() }),
+    { individualExposure: true },
+  ),
   listTags: tool("tags.list", "列出保险箱标签", "read", ListEntries, TagList),
   createTag: tool("tags.create", "新建保险箱标签", "write", CreateTag, CreateTagReceipt),
   updateTag: tool("tags.update", "编辑保险箱标签", "write", UpdateTag, TagReceipt),
@@ -85,15 +114,41 @@ const caps = {
   status: tool("status", "读取保险箱状态与会话代", "read", Empty, Status),
   setup: tool("setup", "设置保险箱主密码", "admin", Password, Ok),
   unlock: tool("unlock", "以主密码解锁保险箱", "admin", Password, Ok),
-  lock: tool("lock", "锁定保险箱", "admin", Lifecycle.extend({ reason: z.literal("leave").optional() }), Ok),
-  changePassword: tool("changePassword", "修改保险箱主密码", "admin", Lifecycle.extend({ oldPassword: z.string(), newPassword: z.string() }), Ok),
-  settings: tool("settings.update", "修改保险箱锁定设置", "admin", Lifecycle.extend({ autoLockMinutes: z.number().optional(), lockOnLeave: z.boolean().optional() }), Ok),
+  lock: tool(
+    "lock",
+    "锁定保险箱",
+    "admin",
+    Lifecycle.extend({ reason: z.literal("leave").optional() }),
+    Status.pick({ locked: true, generation: true }),
+  ),
+  changePassword: tool(
+    "changePassword",
+    "修改保险箱主密码",
+    "admin",
+    Lifecycle.extend({ oldPassword: z.string(), newPassword: z.string() }),
+    Ok,
+  ),
+  settings: tool(
+    "settings.update",
+    "修改保险箱锁定设置",
+    "admin",
+    Lifecycle.extend({ autoLockMinutes: z.number().optional(), lockOnLeave: z.boolean().optional() }),
+    Ok,
+  ),
   audit: tool(
     "audit.list",
     "读取保险箱访问记录",
     "read",
     Lifecycle.extend({ limit: z.number().int().min(1).max(1000).default(200) }),
-    z.array(z.strictObject({ at: z.string(), action: z.string(), itemId: z.string().nullable(), subject: z.string(), result: z.string() })),
+    z.array(
+      z.strictObject({
+        at: z.string(),
+        action: z.string(),
+        itemId: z.string().nullable(),
+        subject: z.string(),
+        result: z.string(),
+      }),
+    ),
     { risk: "high" },
   ),
 };
@@ -109,7 +164,13 @@ export function apply(
     catalogDeclared?: true;
   } = {},
 ): Safe {
-  const safe = new Safe({ dir: path.join(api.vault.files.root, ".huhu", "safe"), files: api.vault.files, now: opts.now ?? Date.now, publish: (t, p) => api.events.publish(t, p), ...(opts.kdfParams ? { kdfParams: opts.kdfParams } : {}) });
+  const safe = new Safe({
+    dir: path.join(api.vault.files.root, ".huhu", "safe"),
+    files: api.vault.files,
+    now: opts.now ?? Date.now,
+    publish: (t, p) => api.events.publish(t, p),
+    ...(opts.kdfParams ? { kdfParams: opts.kdfParams } : {}),
+  });
   const exposure = new ExposureStore(api.vault.files);
   const proofKey = randomBytes(32);
   const proof = (context: CapabilityContext, { instanceId, generation }: SafeSession) =>
@@ -124,7 +185,11 @@ export function apply(
     safe.lock("close");
   });
 
-  function register<I, O>(descriptor: CapabilityDescriptor<I, O>, run: (access: SafeAccess, input: I, context: CapabilityContext) => O | Promise<O>, recheck?: (context: CapabilityContext, input: I) => void) {
+  function register<I, O>(
+    descriptor: CapabilityDescriptor<I, O>,
+    run: (access: SafeAccess, input: I, context: CapabilityContext) => O | Promise<O>,
+    recheck?: (context: CapabilityContext, input: I) => void,
+  ) {
     const handler = async (context: CapabilityContext, input: I) => {
       const external = !isWorkbenchCaller(context.caller);
       const access: SafeAccess = {
@@ -133,7 +198,8 @@ export function apply(
           context.signal.throwIfAborted();
           if (!external) return;
           if (!["cli", "mcp", "http"].includes(context.caller)) throw errors.permissionDenied(descriptor.name);
-          if (!descriptor.exposable || toolSelection(exposure.snapshot(), descriptor.name) !== true) throw errors.capabilityNotExposed(descriptor.name);
+          if (!descriptor.exposable || toolSelection(exposure.snapshot(), descriptor.name) !== true)
+            throw errors.capabilityNotExposed(descriptor.name);
         },
       };
       access.check();
@@ -152,15 +218,20 @@ export function apply(
   }
 
   function checkSession(context: CapabilityContext, session: SafeSession | undefined, unlocked: boolean) {
-    if (context.caller !== "desktop" && !session) throw errors.invalidInput("需要当前 Vault 的保险箱会话代，请先读取保险箱状态");
+    if (context.caller !== "desktop" && !session)
+      throw errors.invalidInput("需要当前 Vault 的保险箱会话代，请先读取保险箱状态");
     safe.assertSession(session, unlocked);
     if (!session) return;
     if (!isWorkbenchCaller(context.caller) || session.callerProof) {
-      if (!session.callerProof || !timingSafeEqual(Buffer.from(session.callerProof, "hex"), proof(context, session))) throw errors.permissionDenied("保险箱会话不属于当前工具身份");
+      if (!session.callerProof || !timingSafeEqual(Buffer.from(session.callerProof, "hex"), proof(context, session)))
+        throw errors.permissionDenied("保险箱会话不属于当前工具身份");
     }
   }
 
-  function personal<I extends { session: SafeSession }, O>(descriptor: CapabilityDescriptor<I, O>, run: (access: SafeAccess, input: I) => O | Promise<O>) {
+  function personal<I extends { session: SafeSession }, O>(
+    descriptor: CapabilityDescriptor<I, O>,
+    run: (access: SafeAccess, input: I) => O | Promise<O>,
+  ) {
     const check = (context: CapabilityContext, input: I) => checkSession(context, input.session, true);
     register(
       descriptor,
@@ -175,6 +246,7 @@ export function apply(
   personal(caps.createEntry, (access, input) => safe.createEntry(input, access));
   personal(caps.updateEntry, (access, input) => safe.updateEntry(input, access));
   personal(caps.listEntries, (access, input) => safe.listEntries(input.session, access));
+  personal(caps.summaryList, (access, input) => safe.summaryList(input.session, access));
   personal(caps.getEntry, (access, input) => safe.getEntry(input.session, input.entryId, access));
   personal(caps.createAccount, (access, input) => safe.createAccount(input, access));
   personal(caps.updateAccount, (access, input) => safe.updateAccount(input, access));
@@ -203,8 +275,7 @@ export function apply(
   });
   register(caps.lock, (access, input, context) => {
     checkSession(context, input.session, false);
-    safe.lock(input.reason, access.subject);
-    return { ok: true };
+    return safe.lock(input.reason, access.subject);
   });
   register(caps.changePassword, async (access, input, context) => {
     checkSession(context, input.session, true);
@@ -214,7 +285,10 @@ export function apply(
   register(caps.settings, async (access, input, context) => {
     checkSession(context, input.session, true);
     const { autoLockMinutes, lockOnLeave } = input;
-    await safe.updateSettings({ ...(autoLockMinutes !== undefined && { autoLockMinutes }), ...(lockOnLeave !== undefined && { lockOnLeave }) }, access);
+    await safe.updateSettings(
+      { ...(autoLockMinutes !== undefined && { autoLockMinutes }), ...(lockOnLeave !== undefined && { lockOnLeave }) },
+      access,
+    );
     return { ok: true };
   });
   const checkAudit = (context: CapabilityContext, input: z.infer<typeof caps.audit.input>) => {

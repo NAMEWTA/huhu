@@ -21,7 +21,20 @@ export interface LocalCredentialProtection {
   remove(keyId: string): Promise<void>;
 }
 
-export type CredentialErrorCode = "invalid-input" | "conflict" | "not-found" | "unconfigured" | "unbound" | "missing-key" | "locked" | "denied" | "unavailable" | "corrupt" | "storage-failed" | "operation-failed" | "cancelled";
+export type CredentialErrorCode =
+  | "invalid-input"
+  | "conflict"
+  | "not-found"
+  | "unconfigured"
+  | "unbound"
+  | "missing-key"
+  | "locked"
+  | "denied"
+  | "unavailable"
+  | "corrupt"
+  | "storage-failed"
+  | "operation-failed"
+  | "cancelled";
 
 export class CredentialError extends Error {
   constructor(readonly code: CredentialErrorCode) {
@@ -32,10 +45,24 @@ export class CredentialError extends Error {
 export const newDataKey = (): Buffer => randomBytes(KEY_LENGTH);
 
 function derive(password: string, kdf: { salt: string; N: number; r: number; p: number }): Promise<Buffer> {
-  return new Promise((resolve, reject) => scrypt(password.normalize("NFKC"), Buffer.from(kdf.salt, "base64"), KEY_LENGTH, { N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))));
+  return new Promise((resolve, reject) =>
+    scrypt(
+      password.normalize("NFKC"),
+      Buffer.from(kdf.salt, "base64"),
+      KEY_LENGTH,
+      { N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 256 * 1024 * 1024 },
+      (err, key) => (err ? reject(err) : resolve(key)),
+    ),
+  );
 }
 
-export const credentialCipher = { newDataKey, seal, open, derive, defaults: { name: "scrypt", N: 2 ** 17, r: 8, p: 1 } } as const;
+export const credentialCipher = {
+  newDataKey,
+  seal,
+  open,
+  derive,
+  defaults: { name: "scrypt", N: 2 ** 17, r: 8, p: 1 },
+} as const;
 
 // Same AES-256-GCM construction as Safe, with an independent envelope and AAD domain.
 export function seal(key: Buffer, value: string, aad: string): Buffer {
@@ -53,7 +80,9 @@ export function open(key: Buffer, envelope: Buffer, aad: string): string {
     throw new CredentialError("corrupt");
   }
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, envelope.subarray(MAGIC.length, ivEnd), { authTagLength: TAG_LENGTH });
+    const decipher = createDecipheriv("aes-256-gcm", key, envelope.subarray(MAGIC.length, ivEnd), {
+      authTagLength: TAG_LENGTH,
+    });
     decipher.setAAD(Buffer.from(aad));
     decipher.setAuthTag(envelope.subarray(ivEnd, tagEnd));
     const bytes = decipher.update(envelope.subarray(tagEnd));

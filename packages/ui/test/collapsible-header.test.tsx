@@ -5,7 +5,9 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CollapsibleHeader, MotionProvider } from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -20,7 +22,11 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   reduced = false;
   native = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduce") ? reduced : false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal("CSS", { supports: () => native });
   Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => coverHeight });
   host = document.body.appendChild(document.createElement("div"));
@@ -41,7 +47,14 @@ function mount() {
   return act(async () =>
     root.render(
       <MotionProvider preference={reduced ? "reduced" : "full"}>
-        <CollapsibleHeader cover={<img alt="封面" src="data:," />} title="海岸" backLabel="返回图片目录" onBack={onBack} actions={<button type="button">查看原图</button>} ariaLabel="海岸图片详情">
+        <CollapsibleHeader
+          cover={<img alt="封面" src="data:," />}
+          title="海岸"
+          backLabel="返回图片目录"
+          onBack={onBack}
+          actions={<button type="button">查看原图</button>}
+          ariaLabel="海岸图片详情"
+        >
           <p>正文</p>
         </CollapsibleHeader>
       </MotionProvider>,

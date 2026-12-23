@@ -6,8 +6,15 @@ import { parseForwardAttachments } from "./message-body.js";
 import { addresses, rootHeaders } from "./prepare-reply.js";
 import { sourceMessage } from "../shared/reply-context.js";
 
-export const forwardSeed = z.strictObject({ accountId: sourceMessage.shape.accountId.nullable(), subject: z.string().max(8192), forward: forwardContext });
-export const newTopicSeed = z.strictObject({ accountId: sourceMessage.shape.accountId.nullable(), to: z.array(draftRecipient).max(1000) });
+export const forwardSeed = z.strictObject({
+  accountId: sourceMessage.shape.accountId.nullable(),
+  subject: z.string().max(8192),
+  forward: forwardContext,
+});
+export const newTopicSeed = z.strictObject({
+  accountId: sourceMessage.shape.accountId.nullable(),
+  to: z.array(draftRecipient).max(1000),
+});
 export type ForwardSeed = z.infer<typeof forwardSeed>;
 export type NewTopicSeed = z.infer<typeof newTopicSeed>;
 
@@ -16,7 +23,9 @@ export const sourceDigest = (bytes: Buffer) => createHash("sha256").update(bytes
 export async function newTopicRecipients(bytes: Buffer, ownAddresses: string[]) {
   const headers = await rootHeaders(bytes);
   const own = new Set(ownAddresses.map((address) => address.trim().toLowerCase()));
-  const people = new Set(["From", "To", "Cc"].flatMap((field) => addresses(headers, field)).filter((address) => !own.has(address)));
+  const people = new Set(
+    ["From", "To", "Cc"].flatMap((field) => addresses(headers, field)).filter((address) => !own.has(address)),
+  );
   return [...people].slice(0, 1000);
 }
 

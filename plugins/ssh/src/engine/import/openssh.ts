@@ -1,7 +1,25 @@
-import { badFile, fieldIssues, intValue, line, MAX_RECORDS, type ImportIssue, type ParsedHosts, type RawHost } from "./input.js";
+import {
+  badFile,
+  fieldIssues,
+  intValue,
+  line,
+  MAX_RECORDS,
+  type ImportIssue,
+  type ParsedHosts,
+  type RawHost,
+} from "./input.js";
 
 type HostBlock = { patterns: string[]; settings: Map<string, string> };
-const directives = new Set(["hostname", "user", "port", "connecttimeout", "serveraliveinterval", "serveralivecountmax", "proxycommand", "proxyjump"]);
+const directives = new Set([
+  "hostname",
+  "user",
+  "port",
+  "connecttimeout",
+  "serveraliveinterval",
+  "serveralivecountmax",
+  "proxycommand",
+  "proxyjump",
+]);
 
 export function argumentsOf(text: string): string[] {
   const tokens: string[] = [];
@@ -91,7 +109,8 @@ export function parseOpenSsh(text: string): ParsedHosts {
       patternCount += args.length;
       if (patternCount > MAX_RECORDS) return badFile("input-limit");
       for (const label of args) {
-        if (label && !/[!*?]/.test(label) && !aliases.has(label.toLowerCase())) aliases.set(label.toLowerCase(), { label, at });
+        if (label && !/[!*?]/.test(label) && !aliases.has(label.toLowerCase()))
+          aliases.set(label.toLowerCase(), { label, at });
       }
     } else if (key === "match" || key === "include") {
       issues.push({ code: "unresolved-directive", field: key, location: line(at) });
@@ -112,7 +131,9 @@ export function parseOpenSsh(text: string): ParsedHosts {
     }
     const location = line(at);
     const hostname = resolved.get("hostname")?.replaceAll("%h", label) ?? label;
-    const unsupportedRoute = ["proxycommand", "proxyjump"].some((key) => resolved.has(key) && resolved.get(key)?.toLowerCase() !== "none");
+    const unsupportedRoute = ["proxycommand", "proxyjump"].some(
+      (key) => resolved.has(key) && resolved.get(key)?.toLowerCase() !== "none",
+    );
     records.push({
       name: label,
       location,

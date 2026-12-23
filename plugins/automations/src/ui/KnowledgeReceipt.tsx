@@ -1,16 +1,25 @@
-import { DOMAIN_AUTOMATION_ACTIONS, type AutomationPlanSummarySchema, type KnowledgeCapabilityOutput, type Occurrence } from "@huhu/contracts";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  type AutomationPlanSummarySchema,
+  type KnowledgeCapabilityOutput,
+  type Occurrence,
+} from "@huhu/contracts";
 import { Button, controlMotion } from "@huhu/ui";
 import { useCapability, useHasCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { useEffect, useRef } from "react";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 type Summary = z.infer<typeof AutomationPlanSummarySchema>;
 type Change = NonNullable<Job["maintenance"]>["changes"][number]["kind"];
 
 export function isConsolidation(plan: Pick<Summary, "actionId" | "target">) {
-  return plan.actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge && plan.target.kind === "knowledge-stage" && plan.target.id === "consolidate";
+  return (
+    plan.actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge &&
+    plan.target.kind === "knowledge-stage" &&
+    plan.target.id === "consolidate"
+  );
 }
 
 const changes: Record<Change, string> = {
@@ -43,7 +52,13 @@ const reasons = new Map([
 ]);
 
 export function consolidationResult(job: Job, planId: string, occurrenceId: string, state: Occurrence["state"]) {
-  if (job.planId !== planId || job.jobId !== occurrenceId || job.occurrenceId !== occurrenceId || job.stage !== "consolidate") return null;
+  if (
+    job.planId !== planId ||
+    job.jobId !== occurrenceId ||
+    job.occurrenceId !== occurrenceId ||
+    job.stage !== "consolidate"
+  )
+    return null;
   const work = job.maintenance;
   const reason = work?.reason ?? job.reason;
   const explanation = reason && reasons.get(reason);
@@ -62,21 +77,35 @@ export function consolidationResult(job: Job, planId: string, occurrenceId: stri
   else if (state === "missed" || state === "skipped") label = "未执行整理";
   else if (state === "waiting" || state === "running") label = state === "waiting" ? labels.pending : labels.running;
   else if (state === "unknown") label = "整理结果待核实";
-  else if (state === "failed" && job.state !== "retry" && job.state !== "dead-letter" && job.state !== "blocked") label = "整理失败";
+  else if (state === "failed" && job.state !== "retry" && job.state !== "dead-letter" && job.state !== "blocked")
+    label = "整理失败";
   else if (job.state === "committed" && (state !== "completed" || !work)) label = "整理结果待核实";
   else if (job.state === "no-op" && reason?.startsWith("waiting-")) label = "等待整理";
   const counts = new Map<Change, number>();
   for (const entry of work?.changes ?? []) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
   return {
     label: explanation && label !== labels.cancelled ? label + " · " + explanation : label,
-    committedAt: work && ((job.state === "committed" && state === "completed") || (job.state === "no-op" && state === "no-change")) ? job.completedAt : null,
+    committedAt:
+      work && ((job.state === "committed" && state === "completed") || (job.state === "no-op" && state === "no-change"))
+        ? job.completedAt
+        : null,
     lastSuccessfulAt: job.lastSuccessfulAt,
     counts: Array.from(counts, ([kind, count]) => changes[kind] + " " + count).join("、"),
     work: work && { attempt: work.attempt, calls: work.usage.calls, total: work.changes.length, retryAt: work.retryAt },
   };
 }
 
-export function KnowledgeReceipt({ planId, occurrenceId, state, compact = false }: { planId: string; occurrenceId: string; state: Occurrence["state"]; compact?: boolean }) {
+export function KnowledgeReceipt({
+  planId,
+  occurrenceId,
+  state,
+  compact = false,
+}: {
+  planId: string;
+  occurrenceId: string;
+  state: Occurrence["state"];
+  compact?: boolean;
+}) {
   const allowed = useHasCapability("knowledge.jobs.read");
   const job = useCapability<Job>("knowledge.jobs.read", { jobId: occurrenceId, planId }, { enabled: allowed });
   const { zone } = useWorkbenchTimeZone();
@@ -104,7 +133,13 @@ export function KnowledgeReceipt({ planId, occurrenceId, state, compact = false 
   if (compact) return <span>{result.label}</span>;
   const { work, committedAt } = result;
   return (
-    <section className="automations-receipt" aria-label="知识整理回执" data-testid="knowledge-receipt" data-job-id={occurrenceId} data-job-plan={planId}>
+    <section
+      className="automations-receipt"
+      aria-label="知识整理回执"
+      data-testid="knowledge-receipt"
+      data-job-id={occurrenceId}
+      data-job-plan={planId}
+    >
       <strong role="status">
         <span key={result.label} className={controlMotion.fadeIn}>
           {result.label}
@@ -132,7 +167,8 @@ export function KnowledgeReceipt({ planId, occurrenceId, state, compact = false 
       )}
       {result.lastSuccessfulAt && result.lastSuccessfulAt !== committedAt && (
         <p>
-          上次完整整理 <time dateTime={result.lastSuccessfulAt}>{formatVaultInstant(result.lastSuccessfulAt, zone)}</time>
+          上次完整整理{" "}
+          <time dateTime={result.lastSuccessfulAt}>{formatVaultInstant(result.lastSuccessfulAt, zone)}</time>
         </p>
       )}
       <Button variant="ghost" controlSize="compact" disabled={job.isFetching} onClick={() => void job.refetch()}>

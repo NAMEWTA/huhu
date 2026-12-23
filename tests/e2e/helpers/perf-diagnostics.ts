@@ -24,7 +24,16 @@ export function observeTerminalFlood(page: Page, tail: string) {
   page.on("websocket", (socket) => {
     const sessionId = /^\/ws\/terminal\/([A-Za-z0-9._-]+)$/u.exec(new URL(socket.url()).pathname)?.[1];
     if (!sessionId) return;
-    const record: FloodSocketSummary = { sessionId, frames: 0, bytes: 0, bytesByDeadline: 0, firstAt: null, lastAt: null, tailAt: null, closedAt: null };
+    const record: FloodSocketSummary = {
+      sessionId,
+      frames: 0,
+      bytes: 0,
+      bytesByDeadline: 0,
+      firstAt: null,
+      lastAt: null,
+      tailAt: null,
+      closedAt: null,
+    };
     sockets.push(record);
     let suffix = Buffer.alloc(0);
     socket.on("framereceived", ({ payload }) => {
@@ -58,7 +67,12 @@ export function observeTerminalFlood(page: Page, tail: string) {
 const floodSessionId = z.string().regex(/^sess-[a-z0-9]{5,20}$/u);
 const floodCount = z.number().int().nonnegative();
 const floodTime = z.number().nonnegative();
-const floodTransfer = z.object({ frames: floodCount, bytes: floodCount, lastAt: floodTime.nullable(), tailAt: floodTime.nullable() });
+const floodTransfer = z.object({
+  frames: floodCount,
+  bytes: floodCount,
+  lastAt: floodTime.nullable(),
+  tailAt: floodTime.nullable(),
+});
 const floodStage = floodTransfer.extend({ firstAt: floodTime.nullable() });
 // z.object strips unknown fields at each level before the record enters an attachment.
 const floodBridgeRecord = z.object({
@@ -103,7 +117,14 @@ export function observeTerminalFloodBridge(app: ElectronApplication) {
     }
   };
   stderr?.on("data", onData);
-  const snapshot = () => ({ collectedAt: Date.now(), stderrAvailable: Boolean(stderr), sessionId, ...window, dropped, records: records.filter((record) => sessionId === null || record.sessionId === sessionId) });
+  const snapshot = () => ({
+    collectedAt: Date.now(),
+    stderrAvailable: Boolean(stderr),
+    sessionId,
+    ...window,
+    dropped,
+    records: records.filter((record) => sessionId === null || record.sessionId === sessionId),
+  });
   return {
     select(id: string | null) {
       const parsed = floodSessionId.safeParse(id);
@@ -127,10 +148,16 @@ export function readTerminalFloodTail(page: Page, sessionId: string, tail: strin
       const response = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability: "homecli.sessions.output", input: { id: sessionId, lines: 40 }, requestId: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability: "homecli.sessions.output",
+          input: { id: sessionId, lines: 40 },
+          requestId: crypto.randomUUID(),
+        }),
         signal: AbortSignal.timeout(3_000),
       });
-      const result = (await response.json()) as { ok: true; data: { text: string; complete: boolean } } | { ok: false; error: { code: string } };
+      const result = (await response.json()) as
+        | { ok: true; data: { text: string; complete: boolean } }
+        | { ok: false; error: { code: string } };
       if (!result.ok) return { status: "error", code: result.error.code };
       const { text, complete } = result.data;
       const end = text.trimEnd().split(/\r?\n/u).at(-1) ?? "";
@@ -153,7 +180,9 @@ export async function observeTaskPerformance(page: Page, info: TestInfo) {
   const requests: { capability: string; requestId?: string; phase: string; at: number; status?: number }[] = [];
   const engineEvents: { type: string; at: number }[] = [];
   const tracked = new Map<Request, { capability: string; requestId?: string; status?: number }>();
-  let scroll: { scrollStart: number; scrollEnd: number; firstTaskId?: string; lastTaskId?: string; scrollTop: number } | undefined;
+  let scroll:
+    | { scrollStart: number; scrollEnd: number; firstTaskId?: string; lastTaskId?: string; scrollTop: number }
+    | undefined;
   const mark = (name: string, at = Date.now()) => marks.push({ name, at });
   const recordRequest = (request: Request, phase: string) => {
     const call = tracked.get(request);
@@ -162,7 +191,8 @@ export async function observeTaskPerformance(page: Page, info: TestInfo) {
     requests.push(event);
     if (phase !== "sent") tracked.delete(request);
     // Playwright may remain in app.close until the test timeout. Keep the exit-time calls visible as they occur.
-    if (marks.some(({ name }) => name === "app.close-start")) console.error("[perf-diagnostics] request", JSON.stringify(event));
+    if (marks.some(({ name }) => name === "app.close-start"))
+      console.error("[perf-diagnostics] request", JSON.stringify(event));
   };
   page.on("request", (request) => {
     if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
@@ -181,7 +211,9 @@ export async function observeTaskPerformance(page: Page, info: TestInfo) {
     if (call) call.status = response.status();
   });
   page.on("requestfinished", (request) => recordRequest(request, "finished"));
-  page.on("requestfailed", (request) => recordRequest(request, request.failure()?.errorText === "net::ERR_ABORTED" ? "aborted" : "failed"));
+  page.on("requestfailed", (request) =>
+    recordRequest(request, request.failure()?.errorText === "net::ERR_ABORTED" ? "aborted" : "failed"),
+  );
   info.annotations.push({ type: "perf-diagnostics", description: "Task scroll diagnostics enabled" });
   mark("observers-attached");
 
@@ -249,7 +281,10 @@ export async function observeTaskPerformance(page: Page, info: TestInfo) {
         const { profile } = await cdp.send("Profiler.stop");
         mark("profile-stopped");
         for (const { callFrame } of profile.nodes) callFrame.url = callFrame.url.split(/[?#]/, 1)[0] ?? "";
-        await info.attach("task-scroll-renderer.cpuprofile", { body: JSON.stringify(profile), contentType: "application/json" });
+        await info.attach("task-scroll-renderer.cpuprofile", {
+          body: JSON.stringify(profile),
+          contentType: "application/json",
+        });
       } catch {
         mark("profile-save-failed");
       }
@@ -258,7 +293,10 @@ export async function observeTaskPerformance(page: Page, info: TestInfo) {
       const data = summary();
       if (stage === "before-close") console.error("[perf-diagnostics] task scroll", JSON.stringify(data));
       try {
-        await info.attach(`task-scroll-${stage}.json`, { body: JSON.stringify({ ...data, requests, engineEvents }, null, 2), contentType: "application/json" });
+        await info.attach(`task-scroll-${stage}.json`, {
+          body: JSON.stringify({ ...data, requests, engineEvents }, null, 2),
+          contentType: "application/json",
+        });
       } catch {
         console.error("[perf-diagnostics] task scroll attachment unavailable", stage);
       }
@@ -337,20 +375,29 @@ export async function observeTaskQuit(app: ElectronApplication, vault: string) {
         });
         ipcMain.on("huhu:exit-progress", (_event, requestId: unknown, status: unknown) => {
           if (typeof requestId !== "number") return;
-          log("huhu:exit-progress", { requestId, status: status === "checking" || status === "waiting" || status === "flushing" ? status : "unexpected" });
+          log("huhu:exit-progress", {
+            requestId,
+            status: status === "checking" || status === "waiting" || status === "flushing" ? status : "unexpected",
+          });
         });
         ipcMain.on("huhu:flushed", (_event, requestId: unknown, reply: unknown) => {
           if (typeof requestId !== "number") return;
           let status = "unexpected";
           if (reply === "stay") status = "stay";
           else if (reply === false) status = "false";
-          else if (reply && typeof reply === "object" && "files" in reply && "drafts" in reply) status = "failed" in reply && reply.failed === true ? "failed" : "saved";
+          else if (reply && typeof reply === "object" && "files" in reply && "drafts" in reply)
+            status = "failed" in reply && reply.failed === true ? "failed" : "saved";
           log("huhu:flushed", { requestId, status });
         });
         const showMessageBox = dialog.showMessageBox.bind(dialog);
-        dialog.showMessageBox = (...args: [Electron.MessageBoxOptions] | [Electron.BaseWindow, Electron.MessageBoxOptions]) => {
+        dialog.showMessageBox = (
+          ...args: [Electron.MessageBoxOptions] | [Electron.BaseWindow, Electron.MessageBoxOptions]
+        ) => {
           const title = (args.length === 1 ? args[0] : args[1]).title;
-          const kind = title === "无法确认退出" || title === "无法确认退出前的保存结果" || title === "退出前保存失败" ? title : "other";
+          const kind =
+            title === "无法确认退出" || title === "无法确认退出前的保存结果" || title === "退出前保存失败"
+              ? title
+              : "other";
           log("dialog-shown", { kind });
           const result = args.length === 1 ? showMessageBox(args[0]) : showMessageBox(args[0], args[1]);
           void result.then(

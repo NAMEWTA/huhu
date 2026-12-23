@@ -42,7 +42,11 @@ export function historyPage(rows: HistoryRow[], input: z.output<typeof HistoryIn
   const search = input.query?.trim().toLowerCase();
   const result = rows
     .filter((row) => {
-      const matchesState = !input.state || (input.state === "attention" ? row.needsAttention || ["failed", "unknown", "blocked"].includes(row.state) : row.state === input.state);
+      const matchesState =
+        !input.state ||
+        (input.state === "attention"
+          ? row.needsAttention || ["failed", "unknown", "blocked"].includes(row.state)
+          : row.state === input.state);
       return (
         matchesState &&
         (!input.occurrenceId || row.id === input.occurrenceId) &&
@@ -58,5 +62,9 @@ export function historyPage(rows: HistoryRow[], input: z.output<typeof HistoryIn
     .slice(0, input.limit + 1);
   const page = result.slice(0, input.limit);
   const last = result.length > input.limit ? page.at(-1) : undefined;
-  return { rows: page, next: last ? { at: last.at, id: last.id } : null, sources: [...new Set(rows.map(({ source }) => source))].sort() };
+  return {
+    rows: page,
+    next: last ? { at: last.at, id: last.id } : null,
+    sources: [...new Set(rows.map(({ source }) => source))].sort(),
+  };
 }

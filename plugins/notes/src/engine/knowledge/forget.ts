@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, unlinkSync } from "node:fs";
-import { KnowledgeAccessResource, KnowledgeEvidence, KnowledgeHash, KnowledgeRevision, KnowledgeId, KnowledgeScope, KnowledgeVaultPath, decodeKnowledgeRef, errors, type KnowledgeRef } from "@huhu/contracts";
+import {
+  KnowledgeAccessResource,
+  KnowledgeEvidence,
+  KnowledgeHash,
+  KnowledgeRevision,
+  KnowledgeId,
+  KnowledgeScope,
+  KnowledgeVaultPath,
+  decodeKnowledgeRef,
+  errors,
+  type KnowledgeRef,
+} from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
 import { z } from "zod";
@@ -13,23 +24,57 @@ import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { fragmentAt } from "./ingestion-store.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { evidencePrefix, KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
-import { TOMBSTONES, MemoryTombstone, containsFingerprint, contentFingerprint, deniesFragment, deniesRef, tombstones } from "./tombstones.js";
+import {
+  TOMBSTONES,
+  MemoryTombstone,
+  containsFingerprint,
+  contentFingerprint,
+  deniesFragment,
+  deniesRef,
+  tombstones,
+} from "./tombstones.js";
 
 type Write = Extract<OpStep, { action: "write" }>;
-type Version = { id: string; path: string; statement: string; scope: KnowledgeScope; sourceRefs: KnowledgeRef[]; passages?: readonly { exact: string }[] | undefined };
-const kind = z.enum(["source", "revision", "evidence", "claim", "index", "wiki", "memory", "skill", "shadow-history", "sync", "snapshot", "backup"]);
+type Version = {
+  id: string;
+  path: string;
+  statement: string;
+  scope: KnowledgeScope;
+  sourceRefs: KnowledgeRef[];
+  passages?: readonly { exact: string }[] | undefined;
+};
+const kind = z.enum([
+  "source",
+  "revision",
+  "evidence",
+  "claim",
+  "index",
+  "wiki",
+  "memory",
+  "skill",
+  "shadow-history",
+  "sync",
+  "snapshot",
+  "backup",
+]);
 const step = z.strictObject({
   kind,
   state: z.enum(["pending", "cleared", "failed", "outside-control"]),
   count: z.int().nonnegative(),
   reason: z.string().optional(),
 });
-export const cleanupReport = z.strictObject({ cleanupId: KnowledgeId, deletionEpoch: z.int().nonnegative(), cleanup: z.array(step) });
+export const cleanupReport = z.strictObject({
+  cleanupId: KnowledgeId,
+  deletionEpoch: z.int().nonnegative(),
+  cleanup: z.array(step),
+});
 type Step = z.infer<typeof step>;
 const cleanupIntent = cleanupReport.extend({
   scope: KnowledgeScope,
   logical: z.array(KnowledgeVaultPath),
-  drafts: z.array(z.strictObject({ path: KnowledgeVaultPath.regex(/^\.huhu\/drafts\/[^/]+\.json$/u), hash: KnowledgeHash })),
+  drafts: z.array(
+    z.strictObject({ path: KnowledgeVaultPath.regex(/^\.huhu\/drafts\/[^/]+\.json$/u), hash: KnowledgeHash }),
+  ),
   paths: z.array(KnowledgeVaultPath),
   entities: z.array(KnowledgeId),
   content: MemoryTombstone.shape.content,
@@ -43,13 +88,23 @@ const memoryPrefix = KNOWLEDGE_DIR + "/records/memory/";
 const rawFragmentPrefix = KNOWLEDGE_DIR + "/ingestion/fragments/";
 const absent = () => errors.notFound("资料不存在或不可访问");
 
-export type HistoryCleanup = (selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) => Promise<void>;
+export type HistoryCleanup = (selection: {
+  ids: ReadonlySet<string>;
+  paths: ReadonlySet<string>;
+  sources: ReadonlySet<string>;
+  sensitive(text: string): boolean;
+}) => Promise<void>;
 export type ForgetPlan = { intent: CleanupIntent; tombstone: MemoryTombstone; writes: Write[]; removes: string[] };
 
 function recordMatches(value: unknown, ids: ReadonlySet<string>, tombstone: MemoryTombstone): boolean {
-  if (typeof value === "string") return ids.has(value) || deniesRef(tombstone, value) || containsFingerprint(value, tombstone.content);
+  if (typeof value === "string")
+    return ids.has(value) || deniesRef(tombstone, value) || containsFingerprint(value, tombstone.content);
   if (Array.isArray(value)) return value.some((item) => recordMatches(item, ids, tombstone));
-  return value !== null && typeof value === "object" && Object.values(value).some((item) => recordMatches(item, ids, tombstone));
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    Object.values(value).some((item) => recordMatches(item, ids, tombstone))
+  );
 }
 
 function publicPath(view: KnowledgeSnapshot, rel: string) {
@@ -62,7 +117,8 @@ function secretPath(rel: string): Step["kind"] | undefined {
   if (rel.startsWith(sourceRevisions)) return "revision";
   if (rel.startsWith(KNOWLEDGE_DIR + "/records/skills/")) return "skill";
   if (rel.startsWith(WIKI.extracts) || rel.startsWith(WIKI.pages) || rel.startsWith(WIKI.revisions)) return "wiki";
-  if (rel.startsWith(KNOWLEDGE_DIR + "/jobs/") || rel.startsWith(KNOWLEDGE_DIR + "/records/use-receipts/")) return "snapshot";
+  if (rel.startsWith(KNOWLEDGE_DIR + "/jobs/") || rel.startsWith(KNOWLEDGE_DIR + "/records/use-receipts/"))
+    return "snapshot";
   return;
 }
 
@@ -104,17 +160,31 @@ export class KnowledgeForget {
       const fragment = indexed?.fragmentId ?? fragmentId;
       sourceIds.add(sourceId);
       if (!fragment) continue;
-      fragments.set(sourceId + ":" + fragment, { sourceId, fragmentId: fragment, ...(indexed && { quoteHash: indexed.quoteHash }) });
+      fragments.set(sourceId + ":" + fragment, {
+        sourceId,
+        fragmentId: fragment,
+        ...(indexed && { quoteHash: indexed.quoteHash }),
+      });
       if (indexed?.anchor.kind !== "bytes") continue;
       const source = this.catalog.source(sourceId, view);
       const retained = view.read(`${sourceRevisions}${sourceId}/${indexed.sourceRevision}.txt`);
-      const raw = retained ?? (source?.locator.kind === "vault" && source.sourceRevision === indexed.sourceRevision ? this.api.vault.files.read(this.catalog.registeredFilePath(sourceId, source.locator.path)) : null);
+      const raw =
+        retained ??
+        (source?.locator.kind === "vault" && source.sourceRevision === indexed.sourceRevision
+          ? this.api.vault.files.read(this.catalog.registeredFilePath(sourceId, source.locator.path))
+          : null);
       if (!raw) continue;
       const { start, end } = indexed.anchor.range;
       const quote = raw.bytes.subarray(start, end);
       if (hashKnowledgeBytes(quote) === indexed.quoteHash) suppressText(quote.toString("utf8"));
     }
-    const sources = this.catalog.sources(view).flatMap((source) => (sourceIds.has(source.sourceId) && source.locator.kind === "vault" ? [source.locator.path, this.catalog.registeredFilePath(source.sourceId, source.locator.path)] : []));
+    const sources = this.catalog
+      .sources(view)
+      .flatMap((source) =>
+        sourceIds.has(source.sourceId) && source.locator.kind === "vault"
+          ? [source.locator.path, this.catalog.registeredFilePath(source.sourceId, source.locator.path)]
+          : [],
+      );
     for (const entry of this.api.vault.index.entries()) {
       if (entry.type === "file" && sourceIds.has("note-" + hashKnowledgeBytes(entry.path))) sources.push(entry.path);
     }
@@ -158,7 +228,11 @@ export class KnowledgeForget {
     const pages = archivedPages(view);
     for (const page of pages) {
       if (
-        page.facts.some((fact) => affected(fact.statement) || fact.evidence.some((edge) => deniesFragment(matches, edge.sourceId, edge.fragmentId, edge.quoteHash))) ||
+        page.facts.some(
+          (fact) =>
+            affected(fact.statement) ||
+            fact.evidence.some((edge) => deniesFragment(matches, edge.sourceId, edge.fragmentId, edge.quoteHash)),
+        ) ||
         containsFingerprint(page.generated, content) ||
         (page.override && affected(page.override))
       ) {
@@ -173,7 +247,10 @@ export class KnowledgeForget {
       }
 
     for (const [rel, row] of evidence) {
-      if (refs.some((ref) => decodeKnowledgeRef(ref).id === row.evidenceId) || deniesFragment(matches, row.sourceId, row.fragmentId, row.quoteHash)) {
+      if (
+        refs.some((ref) => decodeKnowledgeRef(ref).id === row.evidenceId) ||
+        deniesFragment(matches, row.sourceId, row.fragmentId, row.quoteHash)
+      ) {
         affectedIds.add(row.evidenceId);
         logical.set(rel, "evidence");
         logical.set(WIKI.evidence + row.evidenceId + ".json", "evidence");
@@ -183,13 +260,18 @@ export class KnowledgeForget {
       const { logicalPath: rel } = entry;
       const category = secretPath(rel);
       if (!category) continue;
-      if (rel.startsWith(sourceRevisions) && ![...sourceIds].some((id) => rel.startsWith(sourceRevisions + id + "/"))) continue;
+      if (rel.startsWith(sourceRevisions) && ![...sourceIds].some((id) => rel.startsWith(sourceRevisions + id + "/")))
+        continue;
       const file = view.read(rel);
       if (!file) continue;
       const text = file.bytes.toString("utf8");
       if (rel.startsWith(rawFragmentPrefix)) {
         const fragment = fragmentAt(view, rel);
-        if (fragment && (deniesFragment(matches, fragment.sourceId, fragment.fragmentId, fragment.quoteHash) || (containsFingerprint(fragment.text, content) && sourceIds.has(fragment.sourceId)))) {
+        if (
+          fragment &&
+          (deniesFragment(matches, fragment.sourceId, fragment.fragmentId, fragment.quoteHash) ||
+            (containsFingerprint(fragment.text, content) && sourceIds.has(fragment.sourceId)))
+        ) {
           logical.set(rel, "evidence");
           affectedIds.add(fragment.evidenceId);
         }
@@ -235,14 +317,36 @@ export class KnowledgeForget {
       const metadata = original && typeof original === "object" ? original : {};
       const title = containsFingerprint(page.title, content) ? "待重新编译" : page.title;
       const revision = "r-redacted-" + deletionEpoch;
-      const retained = patchFrontmatter(replaceBody(text, body), { title, wiki: { ...metadata, sourceRefs: [], claimIds: [], rootEvidenceIds: [] } });
+      const retained = patchFrontmatter(replaceBody(text, body), {
+        title,
+        wiki: { ...metadata, sourceRefs: [], claimIds: [], rootEvidenceIds: [] },
+      });
       const bytes = Buffer.from(retained);
       const renderedHash = hashKnowledgeBytes(bytes);
       sanitizedPages.set(page.id, { revision, contentHash: renderedHash });
       writes.push({ action: "write", path: page.path, bytes, expectedVersion: file.version });
       const location = WIKI.pages + page.id + ".json";
       const { override: _override, ...safe } = page;
-      writes.push(...wikiPageSteps(view, wikiPage.parse({ ...safe, title, revision, generated, retained, renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [] })));
+      writes.push(
+        ...wikiPageSteps(
+          view,
+          wikiPage.parse({
+            ...safe,
+            title,
+            revision,
+            generated,
+            retained,
+            renderedHash,
+            facts: [],
+            questions: [],
+            sourceIds: [],
+            sourceRefs: [],
+            rootEvidenceIds: [],
+            links: [],
+            history: [],
+          }),
+        ),
+      );
       removes.delete(location);
       removes.delete(page.path);
     }
@@ -257,7 +361,8 @@ export class KnowledgeForget {
           knowledgeAccessResourceStep(
             {
               ...authority,
-              ...(sanitized && authority.wiki && { ...sanitized, wiki: { ...authority.wiki, deletionEpoch, sources: [] } }),
+              ...(sanitized &&
+                authority.wiki && { ...sanitized, wiki: { ...authority.wiki, deletionEpoch, sources: [] } }),
               state: "withdrawn",
               purposes: [],
             },
@@ -269,7 +374,12 @@ export class KnowledgeForget {
     const roots = this.catalog.managedRoots(view);
     const wikiRoot = roots.wiki ?? DEFAULT_MANAGED_ROOTS.wiki;
     for (const rel of affectedPaths) {
-      if ((rel.startsWith((roots.skill ?? DEFAULT_MANAGED_ROOTS.skill) + "/") || (rel.startsWith(wikiRoot + "/") && rel.includes("/memories/"))) && !writes.some(({ path }) => path === rel)) removes.add(rel);
+      if (
+        (rel.startsWith((roots.skill ?? DEFAULT_MANAGED_ROOTS.skill) + "/") ||
+          (rel.startsWith(wikiRoot + "/") && rel.includes("/memories/"))) &&
+        !writes.some(({ path }) => path === rel)
+      )
+        removes.add(rel);
     }
     const deniedCoreIds = new Set([...affectedIds, ...tombstones(view).flatMap(({ entities }) => entities)]);
     const sharedIndexes: string[] = [];
@@ -287,7 +397,9 @@ export class KnowledgeForget {
     const draftsDir = ".huhu/drafts";
     assertUnlinkedPath(this.api.vault.files, draftsDir);
     const pendingDrafts: CleanupIntent["drafts"] = [];
-    const drafts = this.api.vault.files.exists(draftsDir) ? readdirSync(this.api.vault.files.abs(draftsDir), { withFileTypes: true }) : [];
+    const drafts = this.api.vault.files.exists(draftsDir)
+      ? readdirSync(this.api.vault.files.abs(draftsDir), { withFileTypes: true })
+      : [];
     for (const draft of drafts) {
       if (!draft.isFile() || !draft.name.endsWith(".json")) continue;
       const rel = draftsDir + "/" + draft.name;
@@ -308,8 +420,16 @@ export class KnowledgeForget {
         pendingDrafts.push({ path: rel, hash: file.sha256 });
         if (view.has(rel)) removes.add(rel);
       } else {
-        const safe = replaceBody(parsed.data.text, block.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + block.after);
-        writes.push({ action: "write", path: rel, bytes: Buffer.from(JSON.stringify({ ...parsed.data, text: safe })), expectedVersion: file.version });
+        const safe = replaceBody(
+          parsed.data.text,
+          block.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + block.after,
+        );
+        writes.push({
+          action: "write",
+          path: rel,
+          bytes: Buffer.from(JSON.stringify({ ...parsed.data, text: safe })),
+          expectedVersion: file.version,
+        });
       }
       logical.set(rel, "snapshot");
     }
@@ -331,13 +451,26 @@ export class KnowledgeForget {
       content,
       cleanup: [
         ...[...counts].map(([kind, count]) => ({ kind, state: "pending", count })),
-        { kind: "source", state: "outside-control", count: sources.length, reason: "用户原件及 Agent 原生历史保留在原处" },
-        { kind: "sync", state: "outside-control", count: 0, reason: "远端 Git、外部备份、已发送内容与第三方日志无法从本机撤回" },
+        {
+          kind: "source",
+          state: "outside-control",
+          count: sources.length,
+          reason: "用户原件及 Agent 原生历史保留在原处",
+        },
+        {
+          kind: "sync",
+          state: "outside-control",
+          count: 0,
+          reason: "远端 Git、外部备份、已发送内容与第三方日志无法从本机撤回",
+        },
       ],
     });
     const tombstone = MemoryTombstone.parse({ ...matches, entities: [...affectedIds], paths: [...affectedPaths] });
     removes.delete(memoryPrefix + target.id + ".json");
-    writes.push(knowledgeRecordStep(TOMBSTONES + target.id + ".json", tombstone, null), knowledgeRecordStep(prefix + intent.cleanupId + ".json", intent, null));
+    writes.push(
+      knowledgeRecordStep(TOMBSTONES + target.id + ".json", tombstone, null),
+      knowledgeRecordStep(prefix + intent.cleanupId + ".json", intent, null),
+    );
     return { intent, tombstone, writes, removes: [...removes] };
   }
 
@@ -350,7 +483,11 @@ export class KnowledgeForget {
   }
 
   status(ctx: CapabilityContext, cleanupId: string) {
-    const intent = readKnowledgeRecord(this.catalog.writer.snapshot(), prefix + KnowledgeId.parse(cleanupId) + ".json", cleanupIntent)?.data;
+    const intent = readKnowledgeRecord(
+      this.catalog.writer.snapshot(),
+      prefix + KnowledgeId.parse(cleanupId) + ".json",
+      cleanupIntent,
+    )?.data;
     if (!intent || !this.mayRead(ctx, intent)) throw absent();
     return this.summary(intent);
   }
@@ -417,10 +554,14 @@ export class KnowledgeForget {
     }
     this.signal.throwIfAborted();
     try {
-      const retained = new Set([...projections, ...intent.logical.filter((rel) => rel.startsWith(".huhu/drafts/") || rel.startsWith(evidencePrefix))]);
+      const retained = new Set([
+        ...projections,
+        ...intent.logical.filter((rel) => rel.startsWith(".huhu/drafts/") || rel.startsWith(evidencePrefix)),
+      ]);
       await this.catalog.writer.purgeVersions(new Set(intent.logical), retained);
     } catch {
-      for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
+      for (const { kind } of intent.cleanup)
+        if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
     }
     for (const draft of intent.drafts) {
       try {
@@ -444,7 +585,13 @@ export class KnowledgeForget {
       const next = {
         ...record.data,
         cleanup: record.data.cleanup.map((step) =>
-          step.state === "outside-control" ? step : { ...step, state: failed.has(step.kind) ? "failed" : "cleared", ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }) },
+          step.state === "outside-control"
+            ? step
+            : {
+                ...step,
+                state: failed.has(step.kind) ? "failed" : "cleared",
+                ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }),
+              },
         ),
       };
       const fingerprint = hashKnowledgeBytes(JSON.stringify(next));
@@ -459,7 +606,8 @@ export class KnowledgeForget {
         return;
       } catch {
         this.signal.throwIfAborted();
-        if (this.catalog.writer.snapshot().commitSeq === view.commitSeq) throw errors.versionConflict(String(view.commitSeq));
+        if (this.catalog.writer.snapshot().commitSeq === view.commitSeq)
+          throw errors.versionConflict(String(view.commitSeq));
       }
     }
   }

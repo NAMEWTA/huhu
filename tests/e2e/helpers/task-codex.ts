@@ -4,7 +4,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS, type CapabilityResult } from "../../../packages/contracts/src/index.js";
+import {
+  PlanListPageSchema,
+  PlanMutationResultSchema,
+  TASK_AUTOMATION_ACTIONS,
+  type CapabilityResult,
+} from "../../../packages/contracts/src/index.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { withFixtureCleanup } from "./candidate-desktop.js";
@@ -21,7 +26,12 @@ export function caller(page: Page): Call {
         const request = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: payload, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability: cap,
+            input: payload,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         return request.json();
       },
@@ -33,19 +43,42 @@ export function caller(page: Page): Call {
 }
 
 export async function pauseDefaultTaskScan(call: Call) {
-  const page = PlanListPageSchema.parse(await call("automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", sourcePlugin: "tasks", limit: 2 }));
+  const page = PlanListPageSchema.parse(
+    await call("automations.plans.list", {
+      actionId: TASK_AUTOMATION_ACTIONS.scan,
+      managementKind: "builtin",
+      sourcePlugin: "tasks",
+      limit: 2,
+    }),
+  );
   expect(page.plans).toHaveLength(1);
   const plan = page.plans[0]!;
   if (plan.intent === "enabled") {
-    const result = PlanMutationResultSchema.parse(await call("automations.plans.pause", { planId: plan.planId, expectedRevision: plan.revision, intentId: randomUUID() }));
+    const result = PlanMutationResultSchema.parse(
+      await call("automations.plans.pause", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        intentId: randomUUID(),
+      }),
+    );
     expect(result.outcome).toBe("completed");
   }
 }
 
 export async function withTaskCodex(
   step: NonNullable<NonNullable<Parameters<typeof startCodexResponsesFixture>[0]>["step"]>,
-  exercise: (fixture: { desktop: { page: Page; vault: string }; call: Call; responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>; root: string; gate: string; env: NodeJS.ProcessEnv }) => Promise<void>,
-  { requireProvider = false, plugins = {} }: { requireProvider?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
+  exercise: (fixture: {
+    desktop: { page: Page; vault: string };
+    call: Call;
+    responses: Awaited<ReturnType<typeof startCodexResponsesFixture>>;
+    root: string;
+    gate: string;
+    env: NodeJS.ProcessEnv;
+  }) => Promise<void>,
+  {
+    requireProvider = false,
+    plugins = {},
+  }: { requireProvider?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
 ) {
   const binary = process.env["HUHU_CODEX_DISPATCH_BIN"];
   test.skip(process.platform !== "linux", "需要 Linux 固定版本的受控 Codex。");
@@ -80,7 +113,16 @@ export async function withTaskCodex(
     XDG_RUNTIME_DIR: runtime,
     HUHU_E2E_TASK_RECEIPT_ACK_GATE: gate,
   };
-  for (const key of ["HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SOCKET", "HC_SESSION", "HC_SCOPE", "HUHU_HOMECLI_CORE_ENDPOINT", "HUHU_HOMECLI_CORE_SESSION"]) delete env[key];
+  for (const key of [
+    "HC_TERMINAL_ID",
+    "HC_TERMINAL_SOCKET",
+    "HC_SOCKET",
+    "HC_SESSION",
+    "HC_SCOPE",
+    "HUHU_HOMECLI_CORE_ENDPOINT",
+    "HUHU_HOMECLI_CORE_SESSION",
+  ])
+    delete env[key];
   const launchArgs = [desktopRoot, "--no-sandbox", `--user-data-dir=${userData}`, ...isolatedRuntimeDisplayArgs(env)];
   let app: ElectronApplication | undefined;
   try {
@@ -91,7 +133,10 @@ export async function withTaskCodex(
     await writeFile(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 2, retained: 8 }));
     responses = await startCodexResponsesFixture({ step });
     await writeFile(path.join(home, "config.toml"), responses.config, { mode: 0o600 });
-    app = await electron.launch({ args: launchArgs, env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)) });
+    app = await electron.launch({
+      args: launchArgs,
+      env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+    });
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
@@ -100,7 +145,10 @@ export async function withTaskCodex(
     await call("homecli.runtime.settings.update", {
       ...settings,
       expectedRevision: settings.revision,
-      agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
+      agents: {
+        ...settings.agents,
+        codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } },
+      },
     });
     await exercise({ desktop: { page, vault }, call, responses, root, gate, env });
   } finally {

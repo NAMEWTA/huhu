@@ -34,16 +34,16 @@ test("查找替换快捷键打开查找栏、定位下一个匹配并一次替�
     await prose(page).getByText("alpha beta alpha", { exact: true }).click();
     await page.keyboard.press("ControlOrMeta+f");
     const bar = page.getByTestId("find-replace-bar");
-    const find = bar.locator("#ok-find-input");
+    const find = bar.getByRole("textbox").first();
     await expect(find).toBeFocused();
     await find.fill("alpha");
     await expect(bar.getByRole("status")).toHaveText("1 / 2");
     await page.keyboard.press("F3");
     await expect(bar.getByRole("status")).toHaveText("2 / 2");
-    await expect(prose(page).locator(".ok-find-match-active")).toHaveText("alpha");
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText("alpha");
 
     await page.keyboard.press("Control+h");
-    const replace = bar.locator("#ok-replace-input");
+    const replace = bar.getByRole("textbox").last();
     await expect(replace).toBeVisible();
     await replace.fill("gamma");
     const beforeComposition = await bar.getByRole("status").textContent();
@@ -56,7 +56,50 @@ test("查找替换快捷键打开查找栏、定位下一个匹配并一次替�
     await expect(bar).toHaveCount(0);
     await reopenSavedNote(page, file, "gamma beta gamma\n");
     await expect(prose(page)).toContainText("gamma beta gamma");
-    await expect(prose(page).locator(".ok-find-match")).toHaveCount(0);
+    await expect(prose(page).locator(".editor-find-match")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("阅读与源码共用内联查找，跨行命中、组合输入与撤销保留 CRLF", async () => {
+  const { page, vault, close } = await openApp();
+  const file = path.join(vault, filename);
+  const original = "第一行\r\n\r\n第二行\r\n";
+  try {
+    writeFileSync(file, original);
+    await openNote(page);
+    const toolbar = page.getByTestId("note-toolbar");
+    await toolbar.getByRole("tab", { name: "阅读" }).click();
+    await prose(page).click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const bar = page.getByTestId("find-replace-bar");
+    const input = bar.getByRole("textbox").first();
+    await input.fill("第一行\n第二行");
+    await expect(bar.getByRole("status")).toHaveText("1 / 1");
+    await expect(bar.getByRole("textbox").last()).toBeDisabled();
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText(["第一行", "第二行"]);
+    await page.keyboard.press("Escape");
+    await expect(prose(page)).toBeFocused();
+    await toolbar.getByRole("tab", { name: "源码" }).click();
+    const source = page.getByTestId("markdown-editor").locator(".cm-content");
+    await source.click();
+    await page.keyboard.press("ControlOrMeta+f");
+    await input.fill("一行\r\n\r\n第二");
+    await expect(bar.getByRole("status")).toHaveText("1 / 1");
+    const replacement = bar.getByRole("textbox").last();
+    await replacement.fill("三");
+    await replacement.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(source).toContainText("第二行");
+    await replacement.press("Enter");
+    await expect(source).toContainText("第三行");
+    await page.keyboard.press("Escape");
+    await expect(source).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(file, "utf8")).toBe("第三行\r\n");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(file, "utf8")).toBe(original);
   } finally {
     await close();
   }
@@ -83,9 +126,49 @@ test("设置页 Ctrl+F 不打开隐藏笔记的查找栏", async () => {
     await expect(bar).toHaveCount(0);
     await prose(page).focus();
     await page.keyboard.press("ControlOrMeta+f");
-    await expect(bar.locator("#ok-find-input")).toBeFocused();
+    await expect(bar.getByRole("textbox").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(bar).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("原生新建笔记对话框独占查找快捷键，Esc 关闭对话框并保留背景查找", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    writeFileSync(path.join(vault, filename), "alpha beta alpha\n");
+    await openNote(page);
+    const bar = page.getByTestId("find-replace-bar");
+    const dialog = page.getByTestId("new-note-dialog");
+    const openDialog = async () => {
+      await page.locator(".notes-note-list").getByRole("button", { name: "新建笔记", exact: true }).click();
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate((el) => el.matches("dialog:modal"))).toBe(true);
+      const button = dialog.getByRole("button", { name: "关闭", exact: true });
+      await button.focus();
+      await page.keyboard.press("ControlOrMeta+f");
+      await expect(button).toBeFocused();
+    };
+    await openDialog();
+    await expect(bar).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await prose(page).click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const input = bar.getByRole("textbox").first();
+    await input.fill("alpha");
+    await input.press("Enter");
+    await expect(bar.getByRole("status")).toHaveText("2 / 2");
+    await openDialog();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(input).toHaveValue("alpha");
+    await expect(bar.getByRole("status")).toHaveText("2 / 2");
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText("alpha");
+    await input.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(prose(page)).toBeFocused();
   } finally {
     await close();
   }
@@ -103,7 +186,10 @@ test("查找替换仅在相关快捷键查询浮层，浮层仍优先处理按�
       const original = document.querySelectorAll;
       const probe = { count: 0 };
       document.querySelectorAll = function (selector: string) {
-        if (selector.includes('[data-state="open"][role="listbox"]') && selector.includes("[data-radix-popper-content-wrapper]")) {
+        if (
+          selector.includes('[data-state="open"][role="listbox"]') &&
+          selector.includes("[data-radix-popper-content-wrapper]")
+        ) {
           probe.count++;
         }
         return original.call(this, selector);
@@ -118,7 +204,7 @@ test("查找替换仅在相关快捷键查询浮层，浮层仍优先处理按�
     expect(await count(), "在查找栏关闭时输入").toBe(0);
 
     await page.keyboard.press("ControlOrMeta+f");
-    const find = bar.locator("#ok-find-input");
+    const find = bar.getByRole("textbox").first();
     await expect(find).toBeFocused();
     const afterOpen = await count();
     expect(afterOpen).toBeGreaterThan(0);
@@ -148,10 +234,27 @@ test("查找替换仅在相关快捷键查询浮层，浮层仍优先处理按�
 test("下划线、高亮、转义、HTML 块、行内 JSX 与未知 MDX 在富文本编辑重开后保真", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, filename);
-  const original = ["起始", "", "<u>下划线</u> ==高亮== \\*转义", "", "<!DOCTYPE html>", "", '行内 <img src="./fixture.png" alt="示例" /> 图像', "", "<UnknownWidget label={expression} />", ""].join("\n");
+  const original = [
+    "起始",
+    "",
+    "<u>下划线</u> ==高亮== \\*转义",
+    "",
+    "<!DOCTYPE html>",
+    "",
+    '行内 <img src="./fixture.png" alt="示例" /> 图像',
+    "",
+    "<UnknownWidget label={expression} />",
+    "",
+  ].join("\n");
   try {
     writeFileSync(file, original);
-    writeFileSync(path.join(vault, "fixture.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=", "base64"));
+    writeFileSync(
+      path.join(vault, "fixture.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
     await openNote(page);
     await prose(page).getByText("起始", { exact: true }).click();
     await page.keyboard.press("End");
@@ -211,7 +314,9 @@ test("井号保持为正文，维基链接候选来自当前 Vault 并可保存�
     await expect(target).toBeVisible({ timeout: 10_000 });
     await target.click();
     await expect(editor.locator("[data-wiki-link]")).toContainText("target-note");
-    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/#closeout.*\[\[target-note(?:\.md)?#[^\]]+\]\]/);
+    await expect
+      .poll(() => readFileSync(file, "utf8"), { timeout: 10_000 })
+      .toMatch(/#closeout.*\[\[target-note(?:\.md)?#[^\]]+\]\]/);
     const saved = readFileSync(file, "utf8");
     await reopenSavedNote(page, file, saved);
     await expect(editor).toContainText("#closeout");
@@ -243,7 +348,9 @@ test("表格光标显示行列句柄，拖拽移动数据行并保存重开", as
     await page.mouse.up();
 
     await expect(rows).toHaveText([/名称.*数字/, /第一行.*一/, /第三行.*三/, /第二行.*二/]);
-    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/第一行[^\n]*\n[^\n]*第三行[^\n]*\n[^\n]*第二行/);
+    await expect
+      .poll(() => readFileSync(file, "utf8"), { timeout: 10_000 })
+      .toMatch(/第一行[^\n]*\n[^\n]*第三行[^\n]*\n[^\n]*第二行/);
     await reopenSavedNote(page, file, readFileSync(file, "utf8"));
     await expect(rows).toHaveText([/名称.*数字/, /第一行.*一/, /第三行.*三/, /第二行.*二/]);
   } finally {
@@ -265,7 +372,13 @@ test("TXT 与 JSON 纯文本编辑各自保存后关闭重开，保留原格式"
     const editor = page.getByTestId("plain-text-editor").locator(".cm-content");
     for (const fixture of [
       { name: text, originalText: "first", inserted: "second", atEnd: true, expected: "first\r\nsecond" },
-      { name: json, originalText: "amount", inserted: ' "extra": 2,', atEnd: false, expected: '{ "extra": 2, "amount": 1 }\n' },
+      {
+        name: json,
+        originalText: "amount",
+        inserted: ' "extra": 2,',
+        atEnd: false,
+        expected: '{ "extra": 2, "amount": 1 }\n',
+      },
     ]) {
       await treeItem(page, fixture.name).click();
       await expect(editor).toContainText(fixture.originalText);
@@ -308,7 +421,11 @@ test("复制与剪切分离公开文本和评论原文，粘回后保存重开",
     const copy = await editor.evaluate((element) => {
       const data = new DataTransfer();
       element.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }));
-      return { plain: data.getData("text/plain"), html: data.getData("text/html"), internal: data.getData("application/x-openknowledge-markdown") };
+      return {
+        plain: data.getData("text/plain"),
+        html: data.getData("text/html"),
+        internal: data.getData("application/x-openknowledge-markdown"),
+      };
     });
     expect(copy.plain).toContain("公开内容");
     expect(copy.plain).not.toContain("仅内部评论");
@@ -514,7 +631,9 @@ test("Backspace 按字符编辑行尾井号正文，维基链接仍可整体删�
     await page.keyboard.press("End");
     await page.keyboard.press("Backspace");
     await expect(editor.locator("[data-wiki-link]")).toHaveCount(0);
-    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toMatch(/^标签正文 #eras *\n\n链接正文 *\n$/);
+    await expect
+      .poll(() => readFileSync(file, "utf8"), { timeout: 10_000 })
+      .toMatch(/^标签正文 #eras *\n\n链接正文 *\n$/);
     await reopenSavedNote(page, file, readFileSync(file, "utf8"));
     await expect(editor.getByText("标签正文 #eras", { exact: true })).toBeVisible();
     await expect(editor.getByText("链接正文", { exact: true })).toBeVisible();
@@ -575,7 +694,17 @@ test("气泡块类型菜单显示完整类别，选取二级标题后保存重�
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("转换目标");
     await page.getByRole("button", { name: "文本", exact: true }).click({ timeout: 10_000 });
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText(["文本", "一级标题", "二级标题", "三级标题", "无序列表", "有序列表", "任务清单", "引用", "代码块"]);
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "文本",
+      "一级标题",
+      "二级标题",
+      "三级标题",
+      "无序列表",
+      "有序列表",
+      "任务清单",
+      "引用",
+      "代码块",
+    ]);
     await menu.getByRole("menuitem", { name: "二级标题" }).click();
     await expect(editor.getByRole("heading", { level: 2, name: "转换目标" })).toBeVisible();
     await reopenSavedNote(page, file, original.replace("转换目标", "## 转换目标"));
@@ -652,7 +781,13 @@ test("B02 同一混合笔记的编辑、阅读与保存重开保留结构与内�
   try {
     writeFileSync(file, original);
     writeFileSync(path.join(vault, "目标页.md"), "# 目标页\n");
-    writeFileSync(path.join(vault, "fixture.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=", "base64"));
+    writeFileSync(
+      path.join(vault, "fixture.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
     await openNote(page);
     const editor = prose(page);
     async function verify() {
@@ -665,7 +800,10 @@ test("B02 同一混合笔记的编辑、阅读与保存重开保留结构与内�
       await expect(editor.getByRole("checkbox").last()).toBeChecked();
       await expect(editor.locator("blockquote")).toHaveText("引用语料");
       await expect(editor.locator("pre code").filter({ hasText: "const answer" })).toContainText("const answer = 42;");
-      await expect(editor.getByRole("link", { name: /example\.com\/path/ })).toHaveAttribute("href", "https://example.com/path");
+      await expect(editor.getByRole("link", { name: /example\.com\/path/ })).toHaveAttribute(
+        "href",
+        "https://example.com/path",
+      );
       await expect(editor.locator("[data-wiki-link]")).toContainText("目标页");
       // 懒加载图片尚无固有尺寸，先把包含它的段落滚入编辑器视口。
       await editor.locator("p:has(img[alt='示例图像'])").scrollIntoViewIfNeeded();
@@ -743,7 +881,18 @@ test("B07 原生键盘复制、剪切与粘贴保留格式并实际保存", asyn
 test("B01 引用、两种硬换行和链接引用定义在富文本修改后保留 Markdown", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, filename);
-  const original = ["> 引用前", "", "换行甲  ", "换行乙\\", "换行丙", "", "[引用链接][ref]", "", '[ref]: https://example.invalid/ref "引用标题"', ""].join("\n");
+  const original = [
+    "> 引用前",
+    "",
+    "换行甲  ",
+    "换行乙\\",
+    "换行丙",
+    "",
+    "[引用链接][ref]",
+    "",
+    '[ref]: https://example.invalid/ref "引用标题"',
+    "",
+  ].join("\n");
   try {
     writeFileSync(file, original);
     await openNote(page);
@@ -800,7 +949,9 @@ test("B01 重名标题锚点更新，脚注链接和返回链接滚动到各自�
     await expect(definition).toBeInViewport({ timeout: 10_000 });
     await definition.locator('a[href="#fnref-a"]').click();
     await expect(reference).toBeInViewport({ timeout: 10_000 });
-    await expect.poll(() => readFileSync(file, "utf8")).toBe(original.replace("# Alpha\n\n引用", "# Alpha Beta\n\n引用"));
+    await expect
+      .poll(() => readFileSync(file, "utf8"))
+      .toBe(original.replace("# Alpha\n\n引用", "# Alpha Beta\n\n引用"));
   } finally {
     await close();
   }
@@ -900,7 +1051,9 @@ test("B01 表格边缘加号追加行和列，重开保持三列及空行", asyn
     await expect(editor.getByRole("row").last().getByRole("cell")).toHaveText(["", "", ""]);
 
     const read = () => readFileSync(file, "utf8");
-    await expect.poll(read).toMatch(/\|\s*左\s*\|\s*右\s*\|\s*\|\n[\s\S]*\|\s*甲\s*\|\s*乙\s*\|\s*\|\n\|\s*\|\s*\|\s*\|/);
+    await expect
+      .poll(read)
+      .toMatch(/\|\s*左\s*\|\s*右\s*\|\s*\|\n[\s\S]*\|\s*甲\s*\|\s*乙\s*\|\s*\|\n\|\s*\|\s*\|\s*\|/);
     await reopenSavedNote(page, file, read());
     await expect(editor.getByRole("row")).toHaveCount(3);
     await expect(editor.getByRole("columnheader")).toHaveText(["左", "右", ""]);

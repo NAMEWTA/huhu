@@ -8,7 +8,9 @@ import { createCommentsPort, docNameOf, pathOfDocName } from "./commentAdapter.j
  * 批注在渲染进程里的宿主侧：能力端口 + hostFetch 路由 + 事件同步。
  * 只在已加载编辑器闭包的懒加载入口里使用（编辑面 / 批注页），不进首屏。
  */
-export function useCommentsBridge(opts: { paths: readonly string[]; flush(): Promise<boolean> }): { commentRoutes: HostRoutes } {
+export function useCommentsBridge(opts: { paths: readonly string[]; flush(): Promise<boolean> }): {
+  commentRoutes: HostRoutes;
+} {
   const engine = useEngine();
   const paths = useRef(opts.paths);
   paths.current = opts.paths;
@@ -29,7 +31,9 @@ export function useCommentsBridge(opts: { paths: readonly string[]; flush(): Pro
         if (loaded) return { ...session.id, revision: dirtyRevision, sourceVersion: baseVersion };
       },
       flush: async (_docName, path) => {
-        const saved = await (path ? documentSessions.get(engine.vaultId, path)?.flush({ untilClean: true }) : flushRef.current());
+        const saved = await (path
+          ? documentSessions.get(engine.vaultId, path)?.flush({ untilClean: true })
+          : flushRef.current());
         if (!saved) throw new Error("文档还没有保存成功（可能有冲突），先处理后再添加批注");
       },
     });
@@ -37,7 +41,8 @@ export function useCommentsBridge(opts: { paths: readonly string[]; flush(): Pro
 
   // 批注数据变化（本机或其它入口创建 / 回复 / 解决 / 保存后重定位）→ 让 OK 的 store 重新拉取
   useEngineEvents((e) => {
-    if (e.type === "entity.changed" && (e.payload as { kind?: string }).kind === "comment") notifyCommentsChanged(engine.vaultId);
+    if (e.type === "entity.changed" && (e.payload as { kind?: string }).kind === "comment")
+      notifyCommentsChanged(engine.vaultId);
   });
   return { commentRoutes: routes };
 }

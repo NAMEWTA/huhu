@@ -7,10 +7,19 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OK = process.env.OK_SRC ?? join(ROOT, "temp/sources/open-knowledge");
 const man = JSON.parse(readFileSync(join(okParitySource, "closure-manifest.json"), "utf8"));
 // 被 Huhu 宿主版取代 / 删除的上游文件（P-S2a-01..03），不再复制
-const REMOVED = new Set(["app/src/editor/provider-pool.ts", "app/src/editor/branch-invalidation.ts", "app/src/lib/auth-token.ts", "app/src/lib/server-info-refresh.ts"]);
+const REMOVED = new Set([
+  "app/src/editor/provider-pool.ts",
+  "app/src/editor/branch-invalidation.ts",
+  "app/src/lib/auth-token.ts",
+  "app/src/lib/server-info-refresh.ts",
+]);
 let n = 0;
 for (const f of man.files) {
-  const dst = join(ROOT, "packages/editor/src/vendor/open-knowledge", f.upstream.replace(/^packages\/(app|core)\//, "$1/"));
+  const dst = join(
+    ROOT,
+    "packages/editor/src/vendor/open-knowledge",
+    f.upstream.replace(/^packages\/(app|core)\//, "$1/"),
+  );
   if (REMOVED.has(f.upstream.replace(/^packages\//, "").replace(/^(app|core)\//, "$1/")) || existsSync(dst)) continue;
   mkdirSync(dirname(dst), { recursive: true });
   copyFileSync(join(OK, f.upstream), dst);

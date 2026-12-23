@@ -46,8 +46,10 @@ const issueLabels: Record<ImportIssue["code"], string> = {
 };
 
 const locationLabel = ({ kind, index }: ImportLocation) => (kind === "line" ? `第 ${index} 行` : `记录 ${index}`);
-const existingEndpoint = (row: Row) => row.conflicts?.some(({ kind, field }) => kind === "existing" && field === "endpoint");
-const errorMessage = (error: unknown, fallback: string) => (error instanceof CapabilityError ? error.message : fallback);
+const existingEndpoint = (row: Row) =>
+  row.conflicts?.some(({ kind, field }) => kind === "existing" && field === "endpoint");
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof CapabilityError ? error.message : fallback;
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -76,7 +78,11 @@ function Issues({ issues, showLocation = false }: { issues: ImportIssue[]; showL
   );
 }
 
-function selectedRows(preview: Preview, picked: ReadonlySet<number>, renames: ReadonlyMap<number, string>): Confirmation["selected"] {
+function selectedRows(
+  preview: Preview,
+  picked: ReadonlySet<number>,
+  renames: ReadonlyMap<number, string>,
+): Confirmation["selected"] {
   const selected: Confirmation["selected"] = [];
   const endpoints = new Map<string, number>();
   const names = new Set<string>();
@@ -90,7 +96,11 @@ function selectedRows(preview: Preview, picked: ReadonlySet<number>, renames: Re
     const sameEndpoint = endpoints.get(endpointKey);
     if (sameEndpoint !== undefined) throw new Error(`${label}与所选条目 #${sameEndpoint} 的端点相同，请跳过其中一项。`);
     if (renameTo && /[\p{Cc}\p{Cf}]/u.test(renameTo)) throw new Error(`${label}的新名称包含无效字符。`);
-    if (names.has(nameKey) || (nameKey === name.toLowerCase() && row.conflicts?.some(({ kind, field }) => kind === "existing" && field === "name"))) {
+    if (
+      names.has(nameKey) ||
+      (nameKey === name.toLowerCase() &&
+        row.conflicts?.some(({ kind, field }) => kind === "existing" && field === "name"))
+    ) {
       throw new Error(`${label}的主机名称重复，请更名或跳过。`);
     }
     names.add(nameKey);
@@ -204,7 +214,11 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
       if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
         setStale(true);
         setStep(0);
-        setError(retry ? "主机目录有所变动，原请求暂时无法补齐分组。已导入的主机仍保留。" : "预览已过期。请重新预览并检查每一项。");
+        setError(
+          retry
+            ? "主机目录有所变动，原请求暂时无法补齐分组。已导入的主机仍保留。"
+            : "预览已过期。请重新预览并检查每一项。",
+        );
       } else setError(errorMessage(e, "无法取得导入结果。请检查主机列表，再用相同选项重试。"));
     } finally {
       submitting.current = false;
@@ -256,12 +270,23 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
                   返回选文件
                 </Button>
               ) : (
-                <Button variant="primary" disabled={!file || busy === "confirm"} loading={busy === "preview"} onClick={() => (preview && !stale ? setStep(1) : void loadPreview())}>
+                <Button
+                  variant="primary"
+                  disabled={!file || busy === "confirm"}
+                  loading={busy === "preview"}
+                  onClick={() => (preview && !stale ? setStep(1) : void loadPreview())}
+                >
                   {stale ? "重新预览" : preview ? "继续核对" : "预览文件"}
                 </Button>
               )}
               {step === 1 && preview && !stale ? (
-                <Button form={formId} type="submit" variant="primary" loading={busy === "confirm"} disabled={picked.size === 0}>
+                <Button
+                  form={formId}
+                  type="submit"
+                  variant="primary"
+                  loading={busy === "confirm"}
+                  disabled={picked.size === 0}
+                >
                   导入所选主机
                 </Button>
               ) : null}
@@ -403,19 +428,31 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
                                       <span className="mono">
                                         {row.profile.user}@{row.profile.host}:{row.profile.port}
                                       </span>
-                                      {row.group?.length ? <span className="muted">{row.group.join(" / ")}</span> : null}
+                                      {row.group?.length ? (
+                                        <span className="muted">{row.group.join(" / ")}</span>
+                                      ) : null}
                                     </>
                                   ) : null}
                                 </th>
                                 <td>
-                                  {row.state === "ready" ? <Badge tone="success">可导入</Badge> : row.state === "conflict" ? <Badge tone="warning">有冲突</Badge> : <Badge tone="neutral">已跳过</Badge>}
+                                  {row.state === "ready" ? (
+                                    <Badge tone="success">可导入</Badge>
+                                  ) : row.state === "conflict" ? (
+                                    <Badge tone="warning">有冲突</Badge>
+                                  ) : (
+                                    <Badge tone="neutral">已跳过</Badge>
+                                  )}
                                   {row.conflicts?.length ? (
                                     <ul className="ssh-import-details">
                                       {row.conflicts.map((conflict) => (
                                         <li key={`${conflict.kind}-${conflict.field}`}>
                                           {conflict.field === "name" ? "名称" : "端点"}
-                                          {conflict.kind === "existing" ? "与已保存主机冲突" : `与文件内条目 #${conflict.index} 冲突`}
-                                          {conflict.kind === "existing" && conflict.field === "endpoint" ? "，须跳过" : ""}
+                                          {conflict.kind === "existing"
+                                            ? "与已保存主机冲突"
+                                            : `与文件内条目 #${conflict.index} 冲突`}
+                                          {conflict.kind === "existing" && conflict.field === "endpoint"
+                                            ? "，须跳过"
+                                            : ""}
                                         </li>
                                       ))}
                                     </ul>

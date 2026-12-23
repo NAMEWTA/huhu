@@ -1,5 +1,15 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { FileInput, DialogPresence, Banner, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import {
+  FileInput,
+  DialogPresence,
+  Banner,
+  CalendarDateRangeField,
+  Card,
+  ChoiceSwitch,
+  Dialog,
+  Select,
+  useRetainedValue,
+} from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
@@ -29,7 +39,15 @@ function useScope(book: Book) {
   return { today, zone, settings, scope, setScope };
 }
 
-function ScopeFields({ scope, setScope, currencies }: { scope: Filter; setScope(scope: Filter): void; currencies: Currency[] }) {
+function ScopeFields({
+  scope,
+  setScope,
+  currencies,
+}: {
+  scope: Filter;
+  setScope(scope: Filter): void;
+  currencies: Currency[];
+}) {
   return (
     <LedgerField label="报表币种">
       <Select
@@ -50,7 +68,11 @@ function ScopeFields({ scope, setScope, currencies }: { scope: Filter; setScope(
 function OffsetSwitch({ scope, setScope }: { scope: Filter; setScope(scope: Filter): void }) {
   return (
     <div className="ledger-option">
-      <ChoiceSwitch label="包含已平账流水" checked={scope.includeOffset} onChange={(includeOffset) => setScope({ ...scope, includeOffset })} />
+      <ChoiceSwitch
+        label="包含已平账流水"
+        checked={scope.includeOffset}
+        onChange={(includeOffset) => setScope({ ...scope, includeOffset })}
+      />
       <span aria-hidden>包含已平账流水</span>
     </div>
   );
@@ -69,9 +91,19 @@ function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill:
     },
     [],
   );
-  const data = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: drill?.filters, page }, { enabled: open });
+  const data = useCapability<RecordsPage>(
+    "ledger.records.list",
+    { bookId: book.id, filters: drill?.filters, page },
+    { enabled: open },
+  );
   return (
-    <Dialog open={open} title={drill?.title ?? "流水明细"} wide onClose={() => setOpen(false)} onClosed={() => setDrill(null)}>
+    <Dialog
+      open={open}
+      title={drill?.title ?? "流水明细"}
+      wide
+      onClose={() => setOpen(false)}
+      onClosed={() => setDrill(null)}
+    >
       {data.isPending ? <p role="status">正在读取明细…</p> : null}
       {data.error ? <p role="alert">{data.error.message}</p> : null}
       {data.data && drill ? (
@@ -121,11 +153,21 @@ export function useRecordDrill(book: Book) {
   };
 }
 
-export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
+export function LedgerReports({
+  book,
+  readOnly,
+  openResource,
+}: {
+  book: Book;
+  readOnly: boolean;
+  openResource(path: string): void;
+}) {
   const { today, zone, settings, scope, setScope } = useScope(book);
   const [selectedDates, setDates] = useState<{ from: string; to: string } | null>();
   const navigation = useContext(LedgerNavigationContext);
-  const dates = selectedDates ?? (today ? ledgerMonthRange(today, selectedDates === null ? undefined : navigation?.month) : { from: "", to: "" });
+  const dates =
+    selectedDates ??
+    (today ? ledgerMonthRange(today, selectedDates === null ? undefined : navigation?.month) : { from: "", to: "" });
   const { showDrill, drillDialog } = useRecordDrill(book);
   const [review, setReview] = useState(false);
   const input = { bookId: book.id, ...dates, ...scope, chartDetail: true };
@@ -143,21 +185,43 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       title="报表"
       actions={
         <>
-          {row && (row.transferInMinor !== "0" || row.transferOutMinor !== "0") && <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>}
+          {row && (row.transferInMinor !== "0" || row.transferOutMinor !== "0") && (
+            <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>
+          )}
           <Button onClick={() => setReview(true)}>期间复盘</Button>
         </>
       }
       toolbarStart={
         <search aria-label="筛选报表" className="ledger-report-filters">
           <WorkbenchTimeZoneStatus status={settings} />
-          <CalendarDateRangeField label="报表期间" showLabel timeZone={zone} disabled={!settings.zone} value={selectedDates === null ? null : dates} onChange={setDates} presets={ledgerDatePresets(today)} />
+          <CalendarDateRangeField
+            label="报表期间"
+            showLabel
+            timeZone={zone}
+            disabled={!settings.zone}
+            value={selectedDates === null ? null : dates}
+            onChange={setDates}
+            presets={ledgerDatePresets(today)}
+          />
           <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
         </search>
       }
       toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
     >
       <DialogPresence>
-        {(presentation) => review && <PeriodReview presentation={presentation} book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
+        {(presentation) =>
+          review && (
+            <PeriodReview
+              presentation={presentation}
+              book={book}
+              readOnly={readOnly}
+              initial={{ ...dates, ...scope }}
+              currencies={currencies}
+              close={() => setReview(false)}
+              openResource={openResource}
+            />
+          )
+        }
       </DialogPresence>
       {!valid ? <Banner tone="danger">请选择顺序正确且不超过 366 天的期间。</Banner> : null}
       {valid && result.isPending ? <Banner tone="blue">正在计算报表…</Banner> : null}
@@ -232,16 +296,35 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
   const dates = calendarMonth(month);
   const date = selectedDate.startsWith(month) ? selectedDate : dates.from;
   const year = month.slice(0, 4);
-  const holiday = useCapability<HolidayData | null>("ledger.calendar.holidays", { bookId: book.id, year }, { enabled: !!zone });
-  const report = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, ...dates, ...scope }, { enabled: !!zone });
-  const dayFilters: RecordFilters = { from: date, to: date, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
-  const records = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, filters: dayFilters, pageSize: 5 }, { enabled: !!zone });
+  const holiday = useCapability<HolidayData | null>(
+    "ledger.calendar.holidays",
+    { bookId: book.id, year },
+    { enabled: !!zone },
+  );
+  const report = useCapability<ReportView>(
+    "ledger.reports.query",
+    { bookId: book.id, ...dates, ...scope },
+    { enabled: !!zone },
+  );
+  const dayFilters: RecordFilters = {
+    from: date,
+    to: date,
+    currency: scope.currency,
+    ...(!scope.includeOffset && { offset: false }),
+  };
+  const records = useCapability<RecordsPage>(
+    "ledger.records.list",
+    { bookId: book.id, filters: dayFilters, pageSize: 5 },
+    { enabled: !!zone },
+  );
   const days = new Map(report.data?.series[0]?.days.map((row) => [row.date, row]));
   const holidays = new Map(holiday.data?.entries.map((row) => [row.date, row]));
   const first = Date.parse(dates.from);
   const before = (new Date(first).getUTCDay() + 6) % 7;
   const count = Number(dates.to.slice(-2));
-  const cells = Array.from({ length: Math.ceil((before + count) / 7) * 7 }, (_, i) => (i < before || i >= before + count ? null : new Date(first + (i - before) * day).toISOString().slice(0, 10)));
+  const cells = Array.from({ length: Math.ceil((before + count) / 7) * 7 }, (_, i) =>
+    i < before || i >= before + count ? null : new Date(first + (i - before) * day).toISOString().slice(0, 10),
+  );
 
   if (!zone) return <WorkbenchTimeZoneStatus status={settings} />;
 
@@ -259,7 +342,10 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
       if (file.size > 512_000) throw new Error("节假日年份文件最多 512 KB");
       const data = HolidayData.parse(JSON.parse(await file.text()));
       if (data.year !== year) throw new Error(`请选择 ${year} 年的节假日文件`);
-      if (await action.run("ledger.calendar.importHolidays", { bookId: book.id, expectedRevision: book.revision, data })) setFeedback(`${year} 年节假日已保存`);
+      if (
+        await action.run("ledger.calendar.importHolidays", { bookId: book.id, expectedRevision: book.revision, data })
+      )
+        setFeedback(`${year} 年节假日已保存`);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "无法读取节假日文件");
     }
@@ -286,7 +372,9 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
       }
       toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
     >
-      {report.error || holiday.error || action.error ? <Banner tone="danger">{report.error?.message ?? holiday.error?.message ?? action.error}</Banner> : null}
+      {report.error || holiday.error || action.error ? (
+        <Banner tone="danger">{report.error?.message ?? holiday.error?.message ?? action.error}</Banner>
+      ) : null}
       <div className="ledger-calendar-grid">
         <Card
           title={month + " 业务日历"}

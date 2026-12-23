@@ -142,12 +142,14 @@
 }
 
 /* 减少动效时封面随正文滚动，标题栏直接采用紧凑字号。 */
-:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced]) .hu-collapsible-header-cover {
+:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced])
+  .hu-collapsible-header-cover {
   position: relative;
   opacity: 1;
 }
 
-:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced]) .hu-collapsible-header-title {
+:is(:root[data-motion="reduced"] .hu-collapsible-header, .hu-collapsible-header[data-reduced])
+  .hu-collapsible-header-title {
   font-size: calc(var(--hu-heading-size) * var(--hu-tight-heading-scale));
   transform: none;
 }

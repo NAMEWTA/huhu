@@ -13,9 +13,12 @@ for (const f of man.files) {
   lines.forEach((l, i) => {
     if (/^\s*(\/\/|\*)/.test(l)) return;
     let m;
-    if ((m = l.match(/['"`](\/api\/[^'"`]*)['"`]/))) rows.push(["api", f.upstream, i + 1, m[1], l.trim().slice(0, 140)]);
-    else if (/new\s+WebSocket|new\s+HocuspocusProvider/.test(l)) rows.push(["ws", f.upstream, i + 1, "collab", l.trim().slice(0, 140)]);
-    for (const d of l.matchAll(/okDesktop(?:\??\.)(\w+)(?:\??\.(\w+))?/g)) rows.push(["desktop", f.upstream, i + 1, d[2] ? `${d[1]}.${d[2]}` : d[1], l.trim().slice(0, 140)]);
+    if ((m = l.match(/['"`](\/api\/[^'"`]*)['"`]/)))
+      rows.push(["api", f.upstream, i + 1, m[1], l.trim().slice(0, 140)]);
+    else if (/new\s+WebSocket|new\s+HocuspocusProvider/.test(l))
+      rows.push(["ws", f.upstream, i + 1, "collab", l.trim().slice(0, 140)]);
+    for (const d of l.matchAll(/okDesktop(?:\??\.)(\w+)(?:\??\.(\w+))?/g))
+      rows.push(["desktop", f.upstream, i + 1, d[2] ? `${d[1]}.${d[2]}` : d[1], l.trim().slice(0, 140)]);
   });
 }
 const eps = new Set(rows.filter((r) => r[0] === "api").map((r) => r[3].split("?")[0]));
@@ -29,7 +32,8 @@ let out = `# 端点矩阵（机械提取）\n\n来源：\`scripts/ok-endpoints.m
   .sort()
   .map((e) => `- \`${e}\``)
   .join("\n")}\n\n## 调用点\n\n| 类型 | 文件:行 | 目标 | 代码 |\n|---|---|---|---|\n`;
-for (const r of rows) out += `| ${r[0]} | ${r[1].replace("packages/", "")}:${r[2]} | \`${r[3]}\` | \`${r[4].replace(/\|/g, "\\|").replace(/`/g, "'")}\` |\n`;
+for (const r of rows)
+  out += `| ${r[0]} | ${r[1].replace("packages/", "")}:${r[2]} | \`${r[3]}\` | \`${r[4].replace(/\|/g, "\\|").replace(/`/g, "'")}\` |\n`;
 const report = join(createOkParityRun("ok-endpoints"), "endpoint-matrix.md");
 writeFileSync(report, out);
 console.log({ calls: rows.length, apiPaths: eps.size, desktop: dm.size });

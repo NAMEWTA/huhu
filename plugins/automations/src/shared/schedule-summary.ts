@@ -1,4 +1,4 @@
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { PlanScheduleSchema, type PlanFieldPolicy, type PlanSchedule } from "@huhu/contracts";
 import { intervalMinutes } from "./cron.js";
 
@@ -14,7 +14,13 @@ function scheduleLabel(expression: string): string {
   if (interval !== null) return `每 ${interval} 分钟`;
   const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(cron);
   const hourStep = /^0 \*\/(\d+) \* \* \*$/.exec(cron);
-  const minutes = minuteStep ? Number(minuteStep[1]) : hourStep ? 60 * Number(hourStep[1]) : cron === "0 * * * *" ? 60 : 0;
+  const minutes = minuteStep
+    ? Number(minuteStep[1])
+    : hourStep
+      ? 60 * Number(hourStep[1])
+      : cron === "0 * * * *"
+        ? 60
+        : 0;
   if (isCronInterval(minutes) && (!minuteStep || minutes < 60)) return `每 ${minutes} 分钟`;
 
   const at = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6](?:,[0-6])*)$/.exec(cron);
@@ -30,9 +36,7 @@ function scheduleLabel(expression: string): string {
 export function describeCron(expression: string, _zone?: string | null): string {
   return scheduleLabel(expression);
 }
-export function formatMoment(value: string, zone?: string | null): string {
-  return formatVaultInstant(value, zone);
-}
+
 const kindLabels = { once: "一次性", interval: "间隔", calendar: "日历", cron: "Cron" };
 const units = { seconds: "秒", minutes: "分钟", hours: "小时" };
 const frequencies = { daily: "每日", weekly: "每周", monthly: "每月" };
@@ -40,7 +44,7 @@ const frequencies = { daily: "每日", weekly: "每周", monthly: "每月" };
 function describeSchedule(schedule: PlanSchedule, zone: string): string {
   switch (schedule.kind) {
     case "once":
-      return `一次性 · ${formatMoment(schedule.at, zone)}`;
+      return `一次性 · ${formatVaultInstant(schedule.at, zone)}`;
     case "interval":
       if (schedule.unit === "seconds" && schedule.every % 3600 === 0) return "每 " + schedule.every / 3600 + " 小时";
       if (schedule.unit === "seconds" && schedule.every % 60 === 0) return "每 " + schedule.every / 60 + " 分钟";
@@ -64,5 +68,7 @@ export function projectedScheduleSummary(policy: PlanFieldPolicy, zone: string):
   const schedule = PlanScheduleSchema.safeParse(visible);
   if (schedule.success) return describeSchedule(schedule.data, zone);
   const kind = visible["kind"];
-  return typeof kind === "string" && Object.hasOwn(kindLabels, kind) ? kindLabels[kind as keyof typeof kindLabels] : "计划";
+  return typeof kind === "string" && Object.hasOwn(kindLabels, kind)
+    ? kindLabels[kind as keyof typeof kindLabels]
+    : "计划";
 }

@@ -16,15 +16,19 @@ import { describe, expect, test } from "vitest";
 import { STABLE_PRINCIPAL_EXAMPLES } from "./fixtures/stable-principal.js";
 
 describe("stablePrincipal", () => {
-  test.each(STABLE_PRINCIPAL_EXAMPLES)("preserves the authenticated subject for $caller", ({ caller, subject, expected }) => {
-    expect(stablePrincipal(caller, subject)).toEqual(expected);
-  });
+  test.each(STABLE_PRINCIPAL_EXAMPLES)(
+    "preserves the authenticated subject for $caller",
+    ({ caller, subject, expected }) => {
+      expect(stablePrincipal(caller, subject)).toEqual(expected);
+    },
+  );
 
   test("scopes persistent operation owners to the physical Vault and Web Key", () => {
     const [first, second, otherKey] = STABLE_PRINCIPAL_EXAMPLES;
     const vaultInstance = JSON.stringify(["vault-example", "32:100", "1000"]);
     const otherInstance = JSON.stringify(["vault-example", "32:200", "2000"]);
-    const owner = (instance: string, { caller, subject }: (typeof STABLE_PRINCIPAL_EXAMPLES)[number]) => JSON.stringify([instance, ...stablePrincipal(caller, subject)]);
+    const owner = (instance: string, { caller, subject }: (typeof STABLE_PRINCIPAL_EXAMPLES)[number]) =>
+      JSON.stringify([instance, ...stablePrincipal(caller, subject)]);
 
     expect(owner(vaultInstance, first)).toBe(JSON.stringify([vaultInstance, "web", "tok-keya01"]));
     expect(owner(vaultInstance, first)).toBe(owner(vaultInstance, second));
@@ -68,9 +72,12 @@ describe("PublicHostConfig", () => {
     expect(PublicHostConfigSchema.parse(input)).toEqual(input);
   });
 
-  test.each(["localhost", "", "127.1", "256.0.0.1", "[::1]", "::1%eth0", "0.0.0.0:8080", "https://192.168.0.1"])("rejects invalid bind %s", (bind) => {
-    expect(PublicHostConfigSchema.safeParse({ ...config, bind }).success).toBe(false);
-  });
+  test.each(["localhost", "", "127.1", "256.0.0.1", "[::1]", "::1%eth0", "0.0.0.0:8080", "https://192.168.0.1"])(
+    "rejects invalid bind %s",
+    (bind) => {
+      expect(PublicHostConfigSchema.safeParse({ ...config, bind }).success).toBe(false);
+    },
+  );
 
   test.each([-1, 65_536, 80.5, "8080", 22, 6_000])("rejects invalid or browser-blocked port %s", (port) => {
     expect(PublicHostConfigSchema.safeParse({ ...config, port }).success).toBe(false);
@@ -118,21 +125,44 @@ describe("WebBootstrap", () => {
     expect(WebBootstrapSchema.safeParse({ ...bootstrap, [field]: undefined }).success).toBe(false);
   });
 
-  test.each(["token", "webKey", "webKeyId", "sessionToken", "rendererToken", "cookie"])("rejects the extra %s field", (field) => {
-    expect(WebBootstrapSchema.safeParse({ ...bootstrap, [field]: "example" }).success).toBe(false);
-  });
+  test.each(["token", "webKey", "webKeyId", "sessionToken", "rendererToken", "cookie"])(
+    "rejects the extra %s field",
+    (field) => {
+      expect(WebBootstrapSchema.safeParse({ ...bootstrap, [field]: "example" }).success).toBe(false);
+    },
+  );
 
   test("validates the draft scope and the capability names", () => {
     expect(WebBootstrapSchema.safeParse({ ...bootstrap, draftScopeId: "tok-keya01" }).success).toBe(false);
-    expect(WebBootstrapSchema.safeParse({ ...bootstrap, draftScopeId: `${bootstrap.draftScopeId}=` }).success).toBe(false);
+    expect(WebBootstrapSchema.safeParse({ ...bootstrap, draftScopeId: `${bootstrap.draftScopeId}=` }).success).toBe(
+      false,
+    );
     expect(WebBootstrapSchema.safeParse({ ...bootstrap, capabilities: [{ name: "" }] }).success).toBe(false);
-    expect(WebBootstrapSchema.safeParse({ ...bootstrap, capabilities: [{ name: "tasks.list", token: "example" }] }).success).toBe(false);
+    expect(
+      WebBootstrapSchema.safeParse({ ...bootstrap, capabilities: [{ name: "tasks.list", token: "example" }] }).success,
+    ).toBe(false);
   });
 });
 
 describe("WEB_MODULE_ROUTES", () => {
   test("covers the 15 registered Workbench modules and their unique paths", () => {
-    const modules = ["home", "notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning", "mcp", "gateway", "health", "plugins", "settings"];
+    const modules = [
+      "home",
+      "notes",
+      "tasks",
+      "ledger",
+      "mail",
+      "safe",
+      "homecli",
+      "ssh",
+      "automations",
+      "versioning",
+      "mcp",
+      "gateway",
+      "health",
+      "plugins",
+      "settings",
+    ];
     const paths = WEB_MODULE_ROUTES.map(({ module, segment }) => [module, `/${segment}`]);
     expect(paths).toEqual(modules.map((module) => [module, module === "mcp" ? "/mcp-management" : `/${module}`]));
     expect(new Set(WEB_MODULE_ROUTES.map(({ segment }) => segment)).size).toBe(WEB_MODULE_ROUTES.length);
@@ -140,7 +170,27 @@ describe("WEB_MODULE_ROUTES", () => {
 
   test("leaves protocol, control, and static-resource paths outside module fallback", () => {
     // Emoji is currently served under /api/local-emoji. Reserve stand-alone asset names too.
-    const reserved = new Set(["api", "ws", "mcp", "healthz", "readyz", "preview", "attach", "stop", "status", "control", "host", "access", "index.html", "assets", "cmaps", "standard_fonts", "wasm", "emoji", "local-emoji"]);
+    const reserved = new Set([
+      "api",
+      "ws",
+      "mcp",
+      "healthz",
+      "readyz",
+      "preview",
+      "attach",
+      "stop",
+      "status",
+      "control",
+      "host",
+      "access",
+      "index.html",
+      "assets",
+      "cmaps",
+      "standard_fonts",
+      "wasm",
+      "emoji",
+      "local-emoji",
+    ]);
     for (const { segment } of WEB_MODULE_ROUTES) {
       expect(segment).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(reserved.has(segment)).toBe(false);
@@ -161,7 +211,15 @@ describe("WEB_MODULE_ROUTES", () => {
   });
 
   test("keeps unknown, malformed and protocol paths outside workbench navigation", () => {
-    for (const path of ["/unknown", "/api/v1/session", "/mcp", "/mail/oauth/callback", "/mail/oauth/callback/extra", "/notes/unfinished%2", "/tasks/id?other=1"]) {
+    for (const path of [
+      "/unknown",
+      "/api/v1/session",
+      "/mcp",
+      "/mail/oauth/callback",
+      "/mail/oauth/callback/extra",
+      "/notes/unfinished%2",
+      "/tasks/id?other=1",
+    ]) {
       expect(parseWebLocation(path)).toBeNull();
     }
     expect(() => formatWebLocation({ module: "mail", target: "oauth/callback" })).toThrow();

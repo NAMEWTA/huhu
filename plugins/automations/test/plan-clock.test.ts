@@ -12,7 +12,9 @@ const previewContext = {
 
 function preview(trigger: PlanSchedule, timeZone: string, after: string) {
   const schedule = PlanScheduleSchema.parse(trigger);
-  const result = PlanPreviewSchema.parse(previewPlanSchedule(schedule, new Date(after), { ...previewContext, timeZone }));
+  const result = PlanPreviewSchema.parse(
+    previewPlanSchedule(schedule, new Date(after), { ...previewContext, timeZone }),
+  );
   expect(result).toMatchObject({ ...previewContext, timeZone });
   // Materializing one slot at a time gives the same instants as the single preview.
   let cursor = after;
@@ -52,25 +54,59 @@ test.each([
   const atEpoch = preview(trigger, "Asia/Taipei", "1970-01-01T00:00:00Z");
   expect(atEpoch[0]).toBe(next);
   expect(preview(trigger, "America/New_York", "1970-01-01T00:00:01.000Z")).toEqual(atEpoch);
-  expect(nextPlanSlot(trigger, "UTC", new Date(-1))).toEqual({ scheduledFor: "1970-01-01T00:00:00.000Z", slotKey: "1970-01-01T00:00:00.000Z" });
+  expect(nextPlanSlot(trigger, "UTC", new Date(-1))).toEqual({
+    scheduledFor: "1970-01-01T00:00:00.000Z",
+    slotKey: "1970-01-01T00:00:00.000Z",
+  });
 });
 
 test("每周排期从指定本地日期起算，工作台改区只重算未来时刻", () => {
-  const trigger: PlanSchedule = { kind: "calendar", frequency: "weekly", startOn: "2026-12-01", weekdays: [5, 1], time: "08:00" };
+  const trigger: PlanSchedule = {
+    kind: "calendar",
+    frequency: "weekly",
+    startOn: "2026-12-01",
+    weekdays: [5, 1],
+    time: "08:00",
+  };
   const after = "2026-11-30T23:00:00.000Z";
   const taipei = nextPlanSlot(trigger, "Asia/Taipei", new Date(after));
   const ny = nextPlanSlot(trigger, "America/New_York", new Date(after));
   expect(taipei).toEqual({ scheduledFor: "2026-12-04T00:00:00.000Z", slotKey: "2026-12-04T08:00:00.000[Asia/Taipei]" });
-  expect(ny).toEqual({ scheduledFor: "2026-12-04T13:00:00.000Z", slotKey: "2026-12-04T08:00:00.000[America/New_York]" });
-  expect(preview(trigger, "Asia/Taipei", after)).toEqual(["2026-12-04T00:00:00.000Z", "2026-12-07T00:00:00.000Z", "2026-12-11T00:00:00.000Z"]);
+  expect(ny).toEqual({
+    scheduledFor: "2026-12-04T13:00:00.000Z",
+    slotKey: "2026-12-04T08:00:00.000[America/New_York]",
+  });
+  expect(preview(trigger, "Asia/Taipei", after)).toEqual([
+    "2026-12-04T00:00:00.000Z",
+    "2026-12-07T00:00:00.000Z",
+    "2026-12-11T00:00:00.000Z",
+  ]);
 });
 
 test("日历月末始终沿用原锚点，cron 指定 31 日则跳过短月", () => {
-  const trigger: PlanSchedule = { kind: "calendar", frequency: "monthly", startOn: "2027-01-31", dayOfMonth: 31, time: "09:00" };
+  const trigger: PlanSchedule = {
+    kind: "calendar",
+    frequency: "monthly",
+    startOn: "2027-01-31",
+    dayOfMonth: 31,
+    time: "09:00",
+  };
   const after = "2027-01-01T00:00:00Z";
-  expect(preview(trigger, "Asia/Taipei", after)).toEqual(["2027-01-31T01:00:00.000Z", "2027-02-28T01:00:00.000Z", "2027-03-31T01:00:00.000Z"]);
-  expect(preview({ ...trigger, startOn: "2028-01-01" }, "UTC", "2028-01-01T00:00:00Z")).toEqual(["2028-01-31T09:00:00.000Z", "2028-02-29T09:00:00.000Z", "2028-03-31T09:00:00.000Z"]);
-  expect(preview({ kind: "cron", expression: "0 9 31 * *" }, "Asia/Taipei", after)).toEqual(["2027-01-31T01:00:00.000Z", "2027-03-31T01:00:00.000Z", "2027-05-31T01:00:00.000Z"]);
+  expect(preview(trigger, "Asia/Taipei", after)).toEqual([
+    "2027-01-31T01:00:00.000Z",
+    "2027-02-28T01:00:00.000Z",
+    "2027-03-31T01:00:00.000Z",
+  ]);
+  expect(preview({ ...trigger, startOn: "2028-01-01" }, "UTC", "2028-01-01T00:00:00Z")).toEqual([
+    "2028-01-31T09:00:00.000Z",
+    "2028-02-29T09:00:00.000Z",
+    "2028-03-31T09:00:00.000Z",
+  ]);
+  expect(preview({ kind: "cron", expression: "0 9 31 * *" }, "Asia/Taipei", after)).toEqual([
+    "2027-01-31T01:00:00.000Z",
+    "2027-03-31T01:00:00.000Z",
+    "2027-05-31T01:00:00.000Z",
+  ]);
 });
 
 test("春季缺口跳过，日历和 Cron 与下一有效墙上时刻一致", () => {
@@ -116,7 +152,9 @@ test("无后续时刻返回空预览，Cron 校验复用同一表达式入口", 
   expect(() => validatePlanCron(trigger.expression)).not.toThrow();
   expect(() => validatePlanCron("@every 5m")).toThrow();
   expect(() => validatePlanCron("2026-12-15T00:00:00Z")).toThrow();
-  expect([...planSlotsAfter({ kind: "interval", every: Number.MAX_SAFE_INTEGER, unit: "hours" }, "UTC", new Date(100))]).toEqual([]);
+  expect([
+    ...planSlotsAfter({ kind: "interval", every: Number.MAX_SAFE_INTEGER, unit: "hours" }, "UTC", new Date(100)),
+  ]).toEqual([]);
 });
 
 test("Cron 预览与求下一槽均不创建心跳", () => {

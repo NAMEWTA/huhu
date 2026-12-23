@@ -3,7 +3,21 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { listDir, SearchIndex, VaultIndex } from "../../packages/vault/src/index.js";
-import { children, hitPath, inventory, prefix, prefixFailures, query, schedule, sha256, summarize, target, verifyListing, verifySave, verifySearch } from "./scale-baseline.js";
+import {
+  children,
+  hitPath,
+  inventory,
+  prefix,
+  prefixFailures,
+  query,
+  schedule,
+  sha256,
+  summarize,
+  target,
+  verifyListing,
+  verifySave,
+  verifySearch,
+} from "./scale-baseline.js";
 
 const roots: string[] = [];
 function temporary() {
@@ -19,7 +33,16 @@ afterEach(() => {
 test("只继续已完成的超时前序，保留预算失败，跳过、漏测和早退必须中止", () => {
   const passed = prefix.map((title) => ({ title, status: "passed", errors: [] }));
   const withFailure = (at: number, stack = "at atMost (tests/e2e/perf.spec.ts:34:29)") =>
-    passed.map((r, i) => (i === at ? { ...r, status: "failed", error: { stack }, errors: [{ message: "expect(received).toBeLessThanOrEqual(expected)" }] } : r));
+    passed.map((r, i) =>
+      i === at
+        ? {
+            ...r,
+            status: "failed",
+            error: { stack },
+            errors: [{ message: "expect(received).toBeLessThanOrEqual(expected)" }],
+          }
+        : r,
+    );
   expect(prefixFailures(passed)).toEqual([]);
   expect(prefixFailures(withFailure(2))).toEqual([prefix[2]]);
   expect(() => prefixFailures(withFailure(0))).toThrow();

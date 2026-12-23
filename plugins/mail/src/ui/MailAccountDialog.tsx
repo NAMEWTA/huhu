@@ -1,4 +1,12 @@
-import { AnchoredPopover, type DialogPresentation, CopyFeedbackButton, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import {
+  AnchoredPopover,
+  type DialogPresentation,
+  CopyFeedbackButton,
+  Dialog,
+  Field,
+  Select,
+  StepFlow,
+} from "@huhu/ui";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
@@ -45,10 +53,28 @@ function defaults(provider: MailProvider, email = "", label = ""): AccountForm {
 
 function fromSettings(settings: MailAccountSettings): AccountForm {
   const { provider, email, label, auth, imap, smtpEnabled, smtp } = settings;
-  return { provider, email, label, auth, imap: { ...imap, port: String(imap.port) }, smtpEnabled, smtp: { ...smtp, port: String(smtp.port) } };
+  return {
+    provider,
+    email,
+    label,
+    auth,
+    imap: { ...imap, port: String(imap.port) },
+    smtpEnabled,
+    smtp: { ...smtp, port: String(smtp.port) },
+  };
 }
 
-export function MailField({ label, control, error, errorId }: { label: string; control(id: string): ReactElement; error?: string; errorId?: string }) {
+export function MailField({
+  label,
+  control,
+  error,
+  errorId,
+}: {
+  label: string;
+  control(id: string): ReactElement;
+  error?: string;
+  errorId?: string;
+}) {
   const id = useId();
   return (
     <Field label={label} htmlFor={id}>
@@ -62,23 +88,59 @@ export function MailField({ label, control, error, errorId }: { label: string; c
   );
 }
 
-function ServerFields({ label, endpoint, onChange, disabled }: { label: string; endpoint: EndpointFields; onChange(value: EndpointFields): void; disabled?: boolean }) {
+function ServerFields({
+  label,
+  endpoint,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  endpoint: EndpointFields;
+  onChange(value: EndpointFields): void;
+  disabled?: boolean;
+}) {
   return (
     <fieldset className="hu-mail-group" disabled={disabled} hidden={disabled}>
       <legend>{label}</legend>
       <div className="hu-mail-server">
         <MailField
           label={`${label} 主机`}
-          control={(id) => <input id={id} name={`${label}-host`} value={endpoint.host} required={!disabled} spellCheck={false} autoCapitalize="none" onChange={(e) => onChange({ ...endpoint, host: e.target.value })} />}
+          control={(id) => (
+            <input
+              id={id}
+              name={`${label}-host`}
+              value={endpoint.host}
+              required={!disabled}
+              spellCheck={false}
+              autoCapitalize="none"
+              onChange={(e) => onChange({ ...endpoint, host: e.target.value })}
+            />
+          )}
         />
         <MailField
           label={`${label} 端口`}
-          control={(id) => <input id={id} name={`${label}-port`} type="number" min={1} max={65535} value={endpoint.port} required={!disabled} onChange={(e) => onChange({ ...endpoint, port: e.target.value })} />}
+          control={(id) => (
+            <input
+              id={id}
+              name={`${label}-port`}
+              type="number"
+              min={1}
+              max={65535}
+              value={endpoint.port}
+              required={!disabled}
+              onChange={(e) => onChange({ ...endpoint, port: e.target.value })}
+            />
+          )}
         />
         <MailField
           label={`${label} 安全模式`}
           control={(id) => (
-            <Select id={id} name={`${label}-security`} value={endpoint.security} onChange={(e) => onChange({ ...endpoint, security: e.target.value as MailEndpoint["security"] })}>
+            <Select
+              id={id}
+              name={`${label}-security`}
+              value={endpoint.security}
+              onChange={(e) => onChange({ ...endpoint, security: e.target.value as MailEndpoint["security"] })}
+            >
               <option value="tls">TLS</option>
               <option value="starttls">STARTTLS</option>
               <option value="none">无加密</option>
@@ -90,7 +152,14 @@ function ServerFields({ label, endpoint, onChange, disabled }: { label: string; 
   );
 }
 
-export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { repair?: MailAccount; onClose(): void; onSaved(accountId: string): void } & { presentation?: DialogPresentation }) {
+export function MailAccountDialog({
+  presentation,
+  repair,
+  onClose,
+  onSaved,
+}: { repair?: MailAccount; onClose(): void; onSaved(accountId: string): void } & {
+  presentation?: DialogPresentation;
+}) {
   const engine = useEngine();
   const formId = useId();
   const authErrorId = useId();
@@ -185,16 +254,27 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
       return;
     }
     const password = String(new FormData(formRef.current).get("password") ?? "");
-    const settings = { ...form, imap: { ...form.imap, port: Number(form.imap.port) }, smtp: { ...form.smtp, port: Number(form.smtp.port) || 465 } };
+    const settings = {
+      ...form,
+      imap: { ...form.imap, port: Number(form.imap.port) },
+      smtp: { ...form.smtp, port: Number(form.smtp.port) || 465 },
+    };
     invalidate();
     const controller = new AbortController();
     testing.current = controller;
     setBusy("test");
     try {
-      const input = repair ? { accountId: repair.accountId, expectedRevision: repair.revision, password } : { settings, password };
-      const result = await engine.call<Connection>("mail.accounts.testConnection", input, { write: true, signal: controller.signal });
+      const input = repair
+        ? { accountId: repair.accountId, expectedRevision: repair.revision, password }
+        : { settings, password };
+      const result = await engine.call<Connection>("mail.accounts.testConnection", input, {
+        write: true,
+        signal: controller.signal,
+      });
       if (testing.current !== controller) {
-        void engine.call("mail.accounts.cancelSetup", { setupId: result.setupId }, { write: true }).catch(() => undefined);
+        void engine
+          .call("mail.accounts.cancelSetup", { setupId: result.setupId }, { write: true })
+          .catch(() => undefined);
         return;
       }
       session.current = result.setupId;
@@ -207,7 +287,11 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
           if (repair) credentialInput.current?.focus();
           else setError(err.message + " 返回上一步修改凭据后重试。");
         } else {
-          setError(err instanceof CapabilityError && (err.code !== "INVALID_INPUT" || err.details?.reason) ? err.message : "连接测试失败，请检查邮箱地址、凭据及服务器设置。");
+          setError(
+            err instanceof CapabilityError && (err.code !== "INVALID_INPUT" || err.details?.reason)
+              ? err.message
+              : "连接测试失败，请检查邮箱地址、凭据及服务器设置。",
+          );
         }
       }
     } finally {
@@ -233,11 +317,18 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
     setError(null);
     try {
       const input = repair ? { setupId } : { setupId, folders: selected };
-      const { accountId } = await engine.call<{ accountId: string }>("mail.accounts.save", input, { write: true, signal: controller.signal });
+      const { accountId } = await engine.call<{ accountId: string }>("mail.accounts.save", input, {
+        write: true,
+        signal: controller.signal,
+      });
       if (saving.current === controller) onSaved(accountId);
     } catch (err) {
       if (saving.current !== controller) return;
-      if (err instanceof CapabilityError && (err.details?.reason === "discovery-required" || err.code === "VERSION_CONFLICT")) invalidate();
+      if (
+        err instanceof CapabilityError &&
+        (err.details?.reason === "discovery-required" || err.code === "VERSION_CONFLICT")
+      )
+        invalidate();
       setError(err instanceof CapabilityError ? err.message : "暂时无法确认保存结果，请重试或查看邮箱列表。");
     } finally {
       if (saving.current === controller) {
@@ -247,7 +338,8 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
     }
   }
 
-  const oauthProvider = form.auth === "oauth2" && (form.provider === "gmail" || form.provider === "outlook") ? form.provider : null;
+  const oauthProvider =
+    form.auth === "oauth2" && (form.provider === "gmail" || form.provider === "outlook") ? form.provider : null;
   const steps = oauthProvider
     ? [
         { id: "info", label: "账户信息" },
@@ -297,7 +389,13 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
     <div className="hu-mail-help">
       {!repair && preset.hint}{" "}
       {desktopHost?.copyText ? (
-        <CopyFeedbackButton label="复制配置指南链接" text="复制配置指南链接" value={preset.guideUrl} writeText={desktopHost.copyText} successMessage="配置指南链接已复制。" />
+        <CopyFeedbackButton
+          label="复制配置指南链接"
+          text="复制配置指南链接"
+          value={preset.guideUrl}
+          writeText={desktopHost.copyText}
+          successMessage="配置指南链接已复制。"
+        />
       ) : (
         <a href={preset.guideUrl} target="_blank" rel="noopener noreferrer">
           邮箱配置指南
@@ -339,7 +437,10 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
             onChange={(e) => {
               const selected = e.target.checked;
               setError(null);
-              setConnection({ ...connection, folders: connection.folders.map((item) => (item.path === folder.path ? { ...item, selected } : item)) });
+              setConnection({
+                ...connection,
+                folders: connection.folders.map((item) => (item.path === folder.path ? { ...item, selected } : item)),
+              });
             }}
           />
           {folder.path}
@@ -387,13 +488,23 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
             {oauthProvider ? (
               <MailOAuthControls
                 key={JSON.stringify([form.provider, form.email, form.label, form.smtpEnabled, repair.revision])}
-                input={{ provider: oauthProvider, email: form.email, label: form.label, smtp: form.smtpEnabled, repair: { accountId: repair.accountId, expectedRevision: repair.revision } }}
+                input={{
+                  provider: oauthProvider,
+                  email: form.email,
+                  label: form.label,
+                  smtp: form.smtpEnabled,
+                  repair: { accountId: repair.accountId, expectedRevision: repair.revision },
+                }}
                 valid={() => formRef.current?.reportValidity() ?? false}
                 onSaved={onSaved}
               />
             ) : (
               <div>
-                <Button type={connection ? "button" : "submit"} onClick={connection ? () => void testConnection() : undefined} loading={busy === "test"}>
+                <Button
+                  type={connection ? "button" : "submit"}
+                  onClick={connection ? () => void testConnection() : undefined}
+                  loading={busy === "test"}
+                >
                   {connection ? "重新测试新认证" : "测试新认证"}
                 </Button>
               </div>
@@ -461,9 +572,32 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                 <div ref={infoPanel} className="hu-mail-step hu-mail-step-info">
                   <MailField
                     label="邮箱地址（必填）"
-                    control={(id) => <input id={id} name="email" type="email" autoComplete="username" spellCheck={false} autoCapitalize="none" required value={form.email} onChange={(e) => changeEmail(e.target.value)} />}
+                    control={(id) => (
+                      <input
+                        id={id}
+                        name="email"
+                        type="email"
+                        autoComplete="username"
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        required
+                        value={form.email}
+                        onChange={(e) => changeEmail(e.target.value)}
+                      />
+                    )}
                   />
-                  <MailField label="显示名称" control={(id) => <input id={id} name="label" value={form.label} maxLength={80} onChange={(e) => change({ ...form, label: e.target.value })} />} />
+                  <MailField
+                    label="显示名称"
+                    control={(id) => (
+                      <input
+                        id={id}
+                        name="label"
+                        value={form.label}
+                        maxLength={80}
+                        onChange={(e) => change({ ...form, label: e.target.value })}
+                      />
+                    )}
+                  />
                   <MailField
                     label="邮箱提供商"
                     control={(id) => (
@@ -487,7 +621,12 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                   <MailField
                     label="认证方式"
                     control={(id) => (
-                      <Select id={id} name="auth" value={form.auth} onChange={(e) => change({ ...form, auth: e.target.value as AccountForm["auth"] })}>
+                      <Select
+                        id={id}
+                        name="auth"
+                        value={form.auth}
+                        onChange={(e) => change({ ...form, auth: e.target.value as AccountForm["auth"] })}
+                      >
                         {preset.credentials.map((option) => (
                           <option key={option.method} value={option.method}>
                             {option.label}
@@ -501,26 +640,60 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                     {form.auth !== "oauth2" && (
                       <Disclosure key={form.provider} label="收发服务器" defaultOpen={form.provider === "custom_imap"}>
                         <div className="hu-mail-step-server-settings">
-                          <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
+                          <ServerFields
+                            label="IMAP"
+                            endpoint={form.imap}
+                            onChange={(imap) => change({ ...form, imap })}
+                          />
                           <label className="hu-mail-check">
-                            <input type="checkbox" name="smtpEnabled" checked={form.smtpEnabled} onChange={(e) => change({ ...form, smtpEnabled: e.target.checked })} />
+                            <input
+                              type="checkbox"
+                              name="smtpEnabled"
+                              checked={form.smtpEnabled}
+                              onChange={(e) => change({ ...form, smtpEnabled: e.target.checked })}
+                            />
                             启用 SMTP 发送
                           </label>
-                          <ServerFields label="SMTP" endpoint={form.smtp} disabled={!form.smtpEnabled} onChange={(smtp) => change({ ...form, smtp })} />
+                          <ServerFields
+                            label="SMTP"
+                            endpoint={form.smtp}
+                            disabled={!form.smtpEnabled}
+                            onChange={(smtp) => change({ ...form, smtp })}
+                          />
                         </div>
                       </Disclosure>
                     )}
                     {oauthProvider && (
                       <label className="hu-mail-check">
-                        <input type="checkbox" checked={form.smtpEnabled} onChange={(event) => change({ ...form, smtpEnabled: event.currentTarget.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={form.smtpEnabled}
+                          onChange={(event) => change({ ...form, smtpEnabled: event.currentTarget.checked })}
+                        />
                         授权包含发送权限时启用发送
                       </label>
                     )}
                     <div>
-                      <Button ref={setGuideAnchor} variant="ghost" aria-expanded={guideOpen} aria-controls={guideOpen ? guideId : undefined} aria-haspopup="dialog" onClick={() => setGuideOpen(!guideOpen)}>
+                      <Button
+                        ref={setGuideAnchor}
+                        variant="ghost"
+                        aria-expanded={guideOpen}
+                        aria-controls={guideOpen ? guideId : undefined}
+                        aria-haspopup="dialog"
+                        onClick={() => setGuideOpen(!guideOpen)}
+                      >
                         配置指南
                       </Button>
-                      <AnchoredPopover id={guideId} variant="panel" role="dialog" aria-label="配置指南" anchor={guideAnchor} open={guideOpen} onOpenChange={setGuideOpen} returnFocus={guideAnchor}>
+                      <AnchoredPopover
+                        id={guideId}
+                        variant="panel"
+                        role="dialog"
+                        aria-label="配置指南"
+                        anchor={guideAnchor}
+                        open={guideOpen}
+                        onOpenChange={setGuideOpen}
+                        returnFocus={guideAnchor}
+                      >
                         {guide}
                       </AnchoredPopover>
                     </div>
@@ -549,13 +722,24 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                     step === 1 && (
                       <MailOAuthControls
                         key={JSON.stringify([form.provider, form.email, form.label, form.smtpEnabled])}
-                        input={{ provider: oauthProvider, email: form.email, label: form.label, smtp: form.smtpEnabled }}
+                        input={{
+                          provider: oauthProvider,
+                          email: form.email,
+                          label: form.label,
+                          smtp: form.smtpEnabled,
+                        }}
                         valid={() => validateInfo()}
                         onSaved={onSaved}
                       />
                     )
                   ) : (
-                    <p role="status">{busy === "test" ? "正在验证连接…" : connection ? "IMAP 连接已验证。" : "点击「验证并继续」测试连接并发现文件夹。"}</p>
+                    <p role="status">
+                      {busy === "test"
+                        ? "正在验证连接…"
+                        : connection
+                          ? "IMAP 连接已验证。"
+                          : "点击「验证并继续」测试连接并发现文件夹。"}
+                    </p>
                   )}
                 </div>
               ) : (

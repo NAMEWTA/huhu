@@ -15,10 +15,23 @@ interface ThemeContextValue {
 }
 
 const noop = (): void => {};
-const DEFAULT: ThemeContextValue = { theme: "light", resolvedTheme: "light", systemTheme: "light", themes: ["light", "dark"], setTheme: noop };
+const DEFAULT: ThemeContextValue = {
+  theme: "light",
+  resolvedTheme: "light",
+  systemTheme: "light",
+  themes: ["light", "dark"],
+  setTheme: noop,
+};
 const ThemeContext = createContext<ThemeContextValue>(DEFAULT);
 
-export function ThemeProvider({ children, forcedTheme }: { children: ReactNode; forcedTheme?: Resolved; [prop: string]: unknown }) {
+export function ThemeProvider({
+  children,
+  forcedTheme,
+}: {
+  children: ReactNode;
+  forcedTheme?: Resolved;
+  [prop: string]: unknown;
+}) {
   const value = useMemo<ThemeContextValue>(() => {
     const t = forcedTheme ?? "light";
     return { theme: t, resolvedTheme: t, systemTheme: t, themes: ["light", "dark"], setTheme: noop };

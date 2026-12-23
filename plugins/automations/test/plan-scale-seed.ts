@@ -36,7 +36,14 @@ export async function seedPlans(env: Runtime, size: number) {
         intent: paused ? "paused" : "enabled",
       };
       const nextAt = paused || index === pendingPlan ? null : at;
-      insertPlan(db, { plan, nextAt, slotKey: nextAt, scheduleZone: null, suspended: false, state: paused ? "paused" : nextAt ? "scheduled" : "finished" });
+      insertPlan(db, {
+        plan,
+        nextAt,
+        slotKey: nextAt,
+        scheduleZone: null,
+        suspended: false,
+        state: paused ? "paused" : nextAt ? "scheduled" : "finished",
+      });
       plans.push(plan);
     }
     return plans;
@@ -74,7 +81,18 @@ export function seedHistory(env: Runtime, plans: Plan[], total: number) {
         actualAt: null,
         frozenInputRef,
       };
-      statement.run(id, plan.planId, plan.revision, id, at, row.phase, row.state, row.operationRef, frozenInput, JSON.stringify(row));
+      statement.run(
+        id,
+        plan.planId,
+        plan.revision,
+        id,
+        at,
+        row.phase,
+        row.state,
+        row.operationRef,
+        frozenInput,
+        JSON.stringify(row),
+      );
       const perPlan = idsByPlan.get(plan.planId) ?? [];
       perPlan.push(id);
       idsByPlan.set(plan.planId, perPlan);

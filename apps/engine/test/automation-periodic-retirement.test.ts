@@ -46,14 +46,22 @@ test("retired periodic files survive opening and reopening while live plans and 
       execution: null,
       effects: [],
     };
-    const files = [path.join(directory, "periodic-plans.json"), path.join(directory, "periodic-occurrences", oldOccurrence + ".json"), path.join(directory, "periodic-occurrences.sqlite")] as const;
+    const files = [
+      path.join(directory, "periodic-plans.json"),
+      path.join(directory, "periodic-occurrences", oldOccurrence + ".json"),
+      path.join(directory, "periodic-occurrences.sqlite"),
+    ] as const;
     mkdirSync(path.dirname(files[1]), { recursive: true });
     writeFileSync(files[0], JSON.stringify({ plans: [plan], imported: ["notes"] }) + "\n");
     writeFileSync(files[1], JSON.stringify(occurrence) + "\n");
     const old = new DatabaseSync(files[2]);
     try {
-      old.exec("CREATE TABLE occurrences(sequence INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, plan TEXT NOT NULL, payload TEXT NOT NULL)");
-      old.prepare("INSERT INTO occurrences(id,plan,payload) VALUES (?,?,?)").run(oldOccurrence, oldPlan, JSON.stringify(occurrence));
+      old.exec(
+        "CREATE TABLE occurrences(sequence INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, plan TEXT NOT NULL, payload TEXT NOT NULL)",
+      );
+      old
+        .prepare("INSERT INTO occurrences(id,plan,payload) VALUES (?,?,?)")
+        .run(oldOccurrence, oldPlan, JSON.stringify(occurrence));
     } finally {
       old.close();
     }
@@ -61,14 +69,21 @@ test("retired periodic files survive opening and reopening while live plans and 
 
     engine = await boot({ vaultPath: root });
     const call = async (capability: string, input: object = {}) => {
-      const result = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await engine!.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!result.ok) throw new Error(JSON.stringify(result.error));
       return result.data;
     };
     const checkOld = async () => {
       expect(await call("automations.plans.read", { planId: oldPlan })).toBeNull();
       expect(await call("automations.plans.readOccurrence", { occurrenceId: oldOccurrence })).toBeNull();
-      expect(await call("automations.plans.history", { planId: oldPlan, limit: 10 })).toMatchObject({ occurrences: [] });
+      expect(await call("automations.plans.history", { planId: oldPlan, limit: 10 })).toMatchObject({
+        occurrences: [],
+      });
       expect(files.map((file) => readFileSync(file))).toEqual(originals);
     };
     await checkOld();
@@ -100,11 +115,16 @@ test("retired periodic files survive opening and reopening while live plans and 
     );
     if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
     const { planId, revision: currentRevision } = saved.plan;
-    const accepted = PlanMutationResultSchema.parse(await call("automations.plans.runNow", { planId, expectedRevision: currentRevision, intentId: randomUUID() }));
+    const accepted = PlanMutationResultSchema.parse(
+      await call("automations.plans.runNow", { planId, expectedRevision: currentRevision, intentId: randomUUID() }),
+    );
     if (accepted.outcome !== "admitted") throw new Error(JSON.stringify(accepted));
     const { occurrenceId } = accepted.occurrence;
-    const detail = async () => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
-    await expect.poll(async () => (await detail()).effects.map((effect) => effect.domainRef?.kind).sort(), { timeout: 15000 }).toEqual(["notification", "task"]);
+    const detail = async () =>
+      OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
+    await expect
+      .poll(async () => (await detail()).effects.map((effect) => effect.domainRef?.kind).sort(), { timeout: 15000 })
+      .toEqual(["notification", "task"]);
     for (const changes of subscribers) {
       await expect
         .poll(() => changes.filter((row) => row.planId === planId))
@@ -123,7 +143,9 @@ test("retired periodic files survive opening and reopening while live plans and 
     expect(await call("automations.plans.read", { planId })).toMatchObject({ planId, revision: currentRevision });
     const tasks = (await call("tasks.list")) as TaskDto[];
     expect(tasks).toHaveLength(1);
-    expect((await detail()).effects).toContainEqual(expect.objectContaining({ domainRef: { kind: "task", id: tasks[0]!.id } }));
+    expect((await detail()).effects).toContainEqual(
+      expect.objectContaining({ domainRef: { kind: "task", id: tasks[0]!.id } }),
+    );
   } finally {
     for (const ws of sockets) ws.terminate();
     await engine?.shutdown();

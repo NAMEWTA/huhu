@@ -8,7 +8,10 @@ import { openApp } from "../helpers/launch.js";
 import { treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-async function withWorkbench(run: (desktop: Page, web: Page, vault: string) => Promise<void>, prepare?: (app: ElectronApplication) => Promise<void>) {
+async function withWorkbench(
+  run: (desktop: Page, web: Page, vault: string) => Promise<void>,
+  prepare?: (app: ElectronApplication) => Promise<void>,
+) {
   const desktop = await openApp();
   let browser: Browser | undefined;
   try {
@@ -56,8 +59,16 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
     const moved = path.join(vault, ".huhu/tasks/items", `Commit Renamed--${task.id}.md`);
     const newText = readFileSync(source, "utf8").replace("原正文", "桌面已保存");
     const [saved, renamed] = await Promise.all([
-      invoke<{ version: string }>(desktop, "notes.save", { path: task.path, text: newText, expectedVersion: task.version }),
-      invoke<TaskDto>(web, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { title: "Commit Renamed" } }),
+      invoke<{ version: string }>(desktop, "notes.save", {
+        path: task.path,
+        text: newText,
+        expectedVersion: task.version,
+      }),
+      invoke<TaskDto>(web, "tasks.update", {
+        id: task.id,
+        expectedVersion: task.version,
+        patch: { title: "Commit Renamed" },
+      }),
     ]);
     expect(Number(saved.ok) + Number(renamed.ok)).toBe(1);
     if (saved.ok) {
@@ -65,12 +76,19 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
       expect(readFileSync(source, "utf8")).toBe(newText);
       expect(existsSync(moved)).toBe(false);
       expect(saved.data.version).toBe(versionOf(Buffer.from(newText)));
-      expect(await invoke(web, "tasks.read", { id: task.id })).toMatchObject({ ok: true, data: { path: task.path, version: saved.data.version } });
+      expect(await invoke(web, "tasks.read", { id: task.id })).toMatchObject({
+        ok: true,
+        data: { path: task.path, version: saved.data.version },
+      });
     } else if (renamed.ok) {
       expect(["NOT_FOUND", "VERSION_CONFLICT"]).toContain(saved.error.code);
       expect(existsSync(source)).toBe(false);
       expect(renamed.data.version).toBe(versionOf(readFileSync(moved)));
-      expect(await call(desktop, "tasks.read", { id: task.id })).toMatchObject({ path: renamed.data.path, version: renamed.data.version, body: task.body });
+      expect(await call(desktop, "tasks.read", { id: task.id })).toMatchObject({
+        path: renamed.data.path,
+        version: renamed.data.version,
+        body: task.body,
+      });
     }
   });
 });
@@ -86,13 +104,19 @@ test("F03 桌面与独立 Web 改名均保留异常目标，清除冲突后保�
     writeFileSync(destination, placeholder, { flag: "wx" });
     const request = { id: task.id, expectedVersion: task.version, patch: { title: "Rename Target" } };
     for (const surface of [desktop, web]) {
-      expect(await invoke(surface, "tasks.update", request)).toMatchObject({ ok: false, error: { code: "NAME_CONFLICT", details: { path: target } } });
+      expect(await invoke(surface, "tasks.update", request)).toMatchObject({
+        ok: false,
+        error: { code: "NAME_CONFLICT", details: { path: target } },
+      });
       expect(readFileSync(source)).toEqual(original);
       expect(readFileSync(destination)).toEqual(placeholder);
     }
     rmSync(destination);
     const renamed = await invoke<TaskDto>(web, "tasks.update", request);
-    expect(renamed).toMatchObject({ ok: true, data: { id: task.id, path: target, body: task.body, version: versionOf(readFileSync(destination)) } });
+    expect(renamed).toMatchObject({
+      ok: true,
+      data: { id: task.id, path: target, body: task.body, version: versionOf(readFileSync(destination)) },
+    });
     expect(existsSync(source)).toBe(false);
     expect(await call(desktop, "tasks.read", { id: task.id })).toMatchObject({ id: task.id, path: target });
   });
@@ -125,7 +149,10 @@ test("F04 获邀 Web 在系统拒收后可取消，按同一修订确认才永�
       if (!first.ok || first.data.status !== "confirm-permanent") throw new Error("系统拒收确认缺失");
       const confirmation = { token: first.data.token, revision: first.data.revision };
       writeFileSync(file, "外部改动\n");
-      expect(await invoke(web, "notes.delete", { path: name, confirmation })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await invoke(web, "notes.delete", { path: name, confirmation })).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
+      });
       expect(readFileSync(file, "utf8")).toBe("外部改动\n");
 
       await treeMenu(web, row, /删除|移到/);

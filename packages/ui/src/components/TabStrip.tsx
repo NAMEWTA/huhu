@@ -1,6 +1,17 @@
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { ChevronDown, ChevronsUpDown, List, X } from "lucide-react";
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Dialog } from "./Dialog.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
 import { ContextMenu } from "./ContextMenu.js";
@@ -117,7 +128,8 @@ export function TabStrip({
   const generatedTabBase = useId();
   const tabBase = idBase ?? generatedTabBase;
 
-  const tabElement = (id: string) => list.current?.querySelector<HTMLButtonElement>(`[data-strip-tab="${CSS.escape(id)}"]`);
+  const tabElement = (id: string) =>
+    list.current?.querySelector<HTMLButtonElement>(`[data-strip-tab="${CSS.escape(id)}"]`);
 
   useLayoutEffect(() => {
     const request = closeFocus.current;
@@ -158,7 +170,10 @@ export function TabStrip({
     if (!scroll) return;
     const viewport = scroll.getBoundingClientRect();
     const more = moreButton.current;
-    const reserved = more && more.parentElement ? more.offsetWidth + (parseFloat(getComputedStyle(more.parentElement).columnGap) || 0) : 0;
+    const reserved =
+      more && more.parentElement
+        ? more.offsetWidth + (parseFloat(getComputedStyle(more.parentElement).columnGap) || 0)
+        : 0;
     const next: string[] = [];
     let fade = 0;
     if (!vertical && layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved) {
@@ -166,12 +181,15 @@ export function TabStrip({
         const bounds = button.parentElement!.getBoundingClientRect();
         const id = button.dataset.stripTab!;
         if (bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1) next.push(id);
-        if (bounds.left < viewport.left - 1 && bounds.right > viewport.left) fade = Math.min(14, Math.floor(bounds.right - viewport.left));
+        if (bounds.left < viewport.left - 1 && bounds.right > viewport.left)
+          fade = Math.min(14, Math.floor(bounds.right - viewport.left));
       }
     }
     // Mounting the overflow button narrows the list. Its observer will measure the new leading edge.
     setLeadingFade(more ? fade : 0);
-    setHidden((previous) => (previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next));
+    setHidden((previous) =>
+      previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next,
+    );
   }
 
   const overflowing = hidden.length > 0;
@@ -238,7 +256,9 @@ export function TabStrip({
         ? {
             trigger,
             focused: trigger.ownerDocument.activeElement,
-            neighbours: [...tabs.slice(index + 1), ...tabs.slice(0, index).reverse()].map(({ id }) => id).filter((id) => !ids.includes(id)),
+            neighbours: [...tabs.slice(index + 1), ...tabs.slice(0, index).reverse()]
+              .map(({ id }) => id)
+              .filter((id) => !ids.includes(id)),
           }
         : null;
     // 父组件可以晚于下一帧提交标签删除，归焦要等触发点实际离开 DOM。
@@ -267,7 +287,8 @@ export function TabStrip({
       const messages = await Promise.all(
         targets.map(async (tab) => {
           const custom = await closeImpact?.(tab);
-          const message = custom ?? (tab.running ? "关闭会结束运行" : tab.dirty ? "有未保存的更改，关闭后会丢失" : undefined);
+          const message =
+            custom ?? (tab.running ? "关闭会结束运行" : tab.dirty ? "有未保存的更改，关闭后会丢失" : undefined);
           return message ? { id: tab.id, label: tab.label, message } : null;
         }),
       );
@@ -290,13 +311,17 @@ export function TabStrip({
   function openPopup(next: Popup) {
     setQuery("");
     setOption(0);
-    setPopup((current) => (current?.kind === next.kind && current.trigger === next.trigger && next.kind !== "context" ? null : next));
+    setPopup((current) =>
+      current?.kind === next.kind && current.trigger === next.trigger && next.kind !== "context" ? null : next,
+    );
   }
 
   const targetIndex = tabs.findIndex((tab) => tab.id === popup?.tabId);
   const target = tabs[targetIndex];
   const visibleTabs = tabs.filter((tab) => !tab.collapsed);
-  const results = visibleTabs.filter((tab) => hidden.includes(tab.id) && tab.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const results = visibleTabs.filter(
+    (tab) => hidden.includes(tab.id) && tab.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
   const selectedOption = results[Math.min(option, results.length - 1)];
   const Popup = popup?.kind === "overflow" ? AnchoredPopover : ContextMenu;
   const closeActions =
@@ -324,11 +349,31 @@ export function TabStrip({
   }, [pending, stillPending]);
 
   return (
-    <div className="hu-tabstrip" data-layout={layout} data-orientation={orientation} data-appearance={appearance} data-testid={testId}>
+    <div
+      className="hu-tabstrip"
+      data-layout={layout}
+      data-orientation={orientation}
+      data-appearance={appearance}
+      data-testid={testId}
+    >
       <RovingFocus.Root asChild orientation={orientation} loop>
-        <div className="hu-tabstrip-list" ref={list} onScroll={measure} data-fade-start={leadingFade > 0 || undefined} style={leadingFade > 0 ? ({ "--tab-leading-fade": `${leadingFade}px` } as CSSProperties) : undefined}>
+        <div
+          className="hu-tabstrip-list"
+          ref={list}
+          onScroll={measure}
+          data-fade-start={leadingFade > 0 || undefined}
+          style={leadingFade > 0 ? ({ "--tab-leading-fade": `${leadingFade}px` } as CSSProperties) : undefined}
+        >
           {/* The visual rows also contain the separate close buttons. */}
-          {visibleTabs.length > 0 ? <div className="hu-tabstrip-semantics" role="tablist" aria-label={label} aria-orientation={orientation} aria-owns={visibleTabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")} /> : null}
+          {visibleTabs.length > 0 ? (
+            <div
+              className="hu-tabstrip-semantics"
+              role="tablist"
+              aria-label={label}
+              aria-orientation={orientation}
+              aria-owns={visibleTabs.map(({ id }) => stripTabId(tabBase, id)).join(" ")}
+            />
+          ) : null}
           {visibleTabs.map((tab) => {
             const selected = tab.id === activeId;
             const contextOpen = openMenu?.kind === "context" && openMenu.tabId === tab.id;
@@ -378,7 +423,12 @@ export function TabStrip({
                       onContextMenu={(event) => {
                         if (!hasMenu) return;
                         event.preventDefault();
-                        openPopup({ kind: "context", trigger: event.currentTarget, tabId: tab.id, point: new DOMRect(event.clientX, event.clientY) });
+                        openPopup({
+                          kind: "context",
+                          trigger: event.currentTarget,
+                          tabId: tab.id,
+                          point: new DOMRect(event.clientX, event.clientY),
+                        });
                       }}
                       onKeyDown={(event) => {
                         if (onClose && event.key === "Delete") {
@@ -394,10 +444,25 @@ export function TabStrip({
                       {tab.icon}
                       <span className="hu-tabstrip-label">{tab.label}</span>
                       {tab.status}
-                      {tab.running || tab.dirty ? <span className="hu-tabstrip-status" role="img" aria-label={tab.running ? "运行中" : "有未保存的更改"} /> : null}
+                      {tab.running || tab.dirty ? (
+                        <span
+                          className="hu-tabstrip-status"
+                          role="img"
+                          aria-label={tab.running ? "运行中" : "有未保存的更改"}
+                        />
+                      ) : null}
                     </button>
                   </RovingFocus.Item>
-                  {onClose && <IconButton icon={X} variant="tab-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} data-close-tab={tab.id} onClick={(event) => void requestClose([tab.id], event.currentTarget)} />}
+                  {onClose && (
+                    <IconButton
+                      icon={X}
+                      variant="tab-close"
+                      label={closeLabel?.(tab) ?? `关闭 ${tab.label}`}
+                      tabIndex={-1}
+                      data-close-tab={tab.id}
+                      onClick={(event) => void requestClose([tab.id], event.currentTarget)}
+                    />
+                  )}
                 </div>
               </Fragment>
             );
@@ -474,7 +539,9 @@ export function TabStrip({
                     const current = results.findIndex((tab) => tab.id === selectedOption?.id);
                     const next = (current + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
                     setOption(next);
-                    popup.trigger.ownerDocument.getElementById(stripTabId(resultsId, results[next]!.id))?.scrollIntoView({ block: "nearest" });
+                    popup.trigger.ownerDocument
+                      .getElementById(stripTabId(resultsId, results[next]!.id))
+                      ?.scrollIntoView({ block: "nearest" });
                   }
                 }}
               />
@@ -525,7 +592,13 @@ export function TabStrip({
         </Popup>
       ) : null}
       {retainedError ? (
-        <Dialog open={closeError !== null} title="无法关闭标签" error={retainedError} onClose={() => setCloseError(null)} actions={<Button onClick={() => setCloseError(null)}>关闭</Button>}>
+        <Dialog
+          open={closeError !== null}
+          title="无法关闭标签"
+          error={retainedError}
+          onClose={() => setCloseError(null)}
+          actions={<Button onClick={() => setCloseError(null)}>关闭</Button>}
+        >
           <p>标签仍然打开，可关闭提示后重试。</p>
         </Dialog>
       ) : null}

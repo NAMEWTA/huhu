@@ -5,7 +5,15 @@ import { HuhuError } from "@huhu/contracts";
 import { getEventListeners } from "node:events";
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
-import { CapabilityRegistry, Dispatcher, GatewayAudit, IdempotencyStore, OperationReceipts, defineCapability } from "../src/index.js";
+import { defineCapabilityDescriptor, bindCapability } from "../src/capabilities/define.js";
+import {
+  CapabilityRegistry,
+  Dispatcher,
+  GatewayAudit,
+  IdempotencyStore,
+  OperationReceipts,
+  defineCapability,
+} from "../src/index.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -40,7 +48,10 @@ function setup(
       ...(opts.externalIntent && { externalIntentRequired: true as const }),
       handler: (_c, i) => {
         calls++;
-        return { n: opts.invalidOutput ? ("wrong-output-fixture" as unknown as number) : calls + i.title.length, ...(opts.extraField && { hidden: "private-projection-fixture" }) };
+        return {
+          n: opts.invalidOutput ? ("wrong-output-fixture" as unknown as number) : calls + i.title.length,
+          ...(opts.extraField && { hidden: "private-projection-fixture" }),
+        };
       },
     }),
   );
@@ -119,14 +130,23 @@ function setup(
     idempotency: new IdempotencyStore(path.join(dir, "idem.ndjson")),
     ...(opts.operations && { operations: opts.operations }),
     isPluginEnabled: (p) => (opts.enabled === false ? p !== "tasks" : true),
-    toolAccess: () => ({ state: "ready", revision: 0, choices: { "vault.info": opts.exposure === true, "tasks.create": opts.exposure === true } }),
+    toolAccess: () => ({
+      state: "ready",
+      revision: 0,
+      choices: { "vault.info": opts.exposure === true, "tasks.create": opts.exposure === true },
+    }),
     grantedPermissions: () => opts.granted ?? [],
     pluginOrigin: () => "external",
     log: (...a) => logs.push(a),
   });
   return { d, audit, logs, dir, calls: () => calls };
 }
-const req = (capability: string, input: unknown = {}, idempotencyKey?: string) => ({ capability, input, requestId: "r1", ...(idempotencyKey ? { idempotencyKey } : {}) });
+const req = (capability: string, input: unknown = {}, idempotencyKey?: string) => ({
+  capability,
+  input,
+  requestId: "r1",
+  ...(idempotencyKey ? { idempotencyKey } : {}),
+});
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "OK" : r.error?.code);
 
 describe("Dispatcher 管线", () => {
@@ -134,7 +154,8 @@ describe("Dispatcher 管线", () => {
     const { dir } = setup();
     const file = path.join(dir, "durable.jsonl");
     const vaultInstance = "isolated-vault";
-    const attach = () => setup({ operations: { ledger: new OperationReceipts(file), vaultInstance }, exposure: true, extraField: true });
+    const attach = () =>
+      setup({ operations: { ledger: new OperationReceipts(file), vaultInstance }, exposure: true, extraField: true });
     const one = { ...req("tasks.create", { title: "开始" }), intentKey: "operation-one" };
     const first = await attach().d.call("cli", one);
     expect(first).toMatchObject({ ok: true, data: { n: 3 } });
@@ -149,7 +170,10 @@ describe("Dispatcher 管线", () => {
     expect(await attach().d.call("cli", two)).toEqual(second);
     appendFileSync(file, "{");
     const damaged = attach();
-    expect(damaged.d.readOperation("cli", "cli", { operationId: first.opId })).toMatchObject({ ok: true, data: { state: "completed", result: first } });
+    expect(damaged.d.readOperation("cli", "cli", { operationId: first.opId })).toMatchObject({
+      ok: true,
+      data: { state: "completed", result: first },
+    });
     const rejected = await damaged.d.call("cli", { ...one, intentKey: "operation-three" });
     expect(rejected).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: "not-accepted" } } });
     expect(damaged.calls()).toBe(0);
@@ -159,7 +183,11 @@ describe("Dispatcher 管线", () => {
   test("要求外部意图的能力：CLI/MCP/HTTP 缺意图键即使带旧幂等键也零执行零受理，工作台不受影响", async () => {
     const { dir } = setup();
     const file = path.join(dir, "durable.jsonl");
-    const { d, calls } = setup({ operations: { ledger: new OperationReceipts(file), vaultInstance: "isolated-vault" }, exposure: true, externalIntent: true });
+    const { d, calls } = setup({
+      operations: { ledger: new OperationReceipts(file), vaultInstance: "isolated-vault" },
+      exposure: true,
+      externalIntent: true,
+    });
     for (const caller of ["cli", "mcp", "http"] as const) {
       const rejected = await d.call(caller, req("tasks.create", { title: "合成" }, `legacy-${caller}-key`));
       expect(rejected).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
@@ -191,12 +219,26 @@ describe("Dispatcher 管线", () => {
     const file = path.join(dir, "durable.jsonl");
     const vaultInstance = "isolated-vault";
     const request = { ...req("tasks.create", { title: "合成任务" }), intentKey: "stable-accepted" };
-    const accepted = new OperationReceipts(file).claim(JSON.stringify([vaultInstance, "http", "service-one"]), request.capability, request.intentKey, request.input);
+    const accepted = new OperationReceipts(file).claim(
+      JSON.stringify([vaultInstance, "http", "service-one"]),
+      request.capability,
+      request.intentKey,
+      request.input,
+    );
     const { d, calls } = setup({ operations: { ledger: new OperationReceipts(file), vaultInstance }, exposure: true });
     const { operationId } = accepted.entry;
-    expect(d.readOperation("http", "service-two", { operationId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    expect(d.readOperation("http", "service-one", { operationId })).toMatchObject({ ok: true, data: { state: "unknown", operationId } });
-    expect(await d.call("http", request, undefined, "service-one")).toMatchObject({ ok: false, error: { retryable: false, details: { operationId, outcome: "unknown" } } });
+    expect(d.readOperation("http", "service-two", { operationId })).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
+    expect(d.readOperation("http", "service-one", { operationId })).toMatchObject({
+      ok: true,
+      data: { state: "unknown", operationId },
+    });
+    expect(await d.call("http", request, undefined, "service-one")).toMatchObject({
+      ok: false,
+      error: { retryable: false, details: { operationId, outcome: "unknown" } },
+    });
     expect(calls()).toBe(0);
   });
 
@@ -207,28 +249,49 @@ describe("Dispatcher 管线", () => {
     const { d, calls } = setup({ operations: operation, exposure: true, invalidOutput: true });
     const request = { ...req("tasks.create", { title: "合成任务" }), intentKey: "stable-invalid-output" };
     const first = await d.call("cli", request);
-    expect(first).toMatchObject({ ok: false, error: { retryable: false, details: { operationId: expect.any(String), outcome: "unknown", verification: "invalid-output" } } });
+    expect(first).toMatchObject({
+      ok: false,
+      error: {
+        retryable: false,
+        details: { operationId: expect.any(String), outcome: "unknown", verification: "invalid-output" },
+      },
+    });
     expect(await d.call("cli", request)).toEqual(first);
-    expect(d.readOperation("cli", "cli", { capability: request.capability, intentKey: request.intentKey })).toMatchObject({ ok: true, data: { state: "invalid-output" } });
+    expect(
+      d.readOperation("cli", "cli", { capability: request.capability, intentKey: request.intentKey }),
+    ).toMatchObject({ ok: true, data: { state: "invalid-output" } });
     expect(calls()).toBe(1);
     expect(readFileSync(file, "utf8")).not.toContain("wrong-output-fixture");
   });
 
-  test("能力不存在", async () => expect(code((await setup().d.call("desktop", req("nope"))) as never)).toBe("CAPABILITY_NOT_FOUND"));
-  test("插件停用", async () => expect(code((await setup({ enabled: false }).d.call("desktop", req("tasks.create", { title: "a" }))) as never)).toBe("PLUGIN_DISABLED"));
-  test("桌面可调用不对外的能力", async () => expect((await setup().d.call("desktop", req("safe.reveal"))).ok).toBe(true));
+  test("能力不存在", async () =>
+    expect(code((await setup().d.call("desktop", req("nope"))) as never)).toBe("CAPABILITY_NOT_FOUND"));
+  test("插件停用", async () =>
+    expect(
+      code((await setup({ enabled: false }).d.call("desktop", req("tasks.create", { title: "a" }))) as never),
+    ).toBe("PLUGIN_DISABLED"));
+  test("桌面可调用不对外的能力", async () =>
+    expect((await setup().d.call("desktop", req("safe.reveal"))).ok).toBe(true));
   test("外部入口：不可暴露/默认关闭/开放后可用", async () => {
     expect(code((await setup().d.call("cli", req("safe.reveal"))) as never)).toBe("CAPABILITY_NOT_EXPOSED");
-    expect(code((await setup().d.call("cli", req("tasks.create", { title: "a" }, "key-12345"))) as never)).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(code((await setup().d.call("cli", req("tasks.create", { title: "a" }, "key-12345"))) as never)).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
     expect(code((await setup().d.call("cli", req("vault.info"))) as never)).toBe("CAPABILITY_NOT_EXPOSED");
     expect((await setup({ exposure: true }).d.call("cli", req("vault.info"))).ok).toBe(true);
-    expect((await setup({ exposure: true }).d.call("mcp", req("tasks.create", { title: "a" }, "key-12345"))).ok).toBe(true);
-    expect(code((await setup({ exposure: false }).d.call("cli", req("vault.info"))) as never)).toBe("CAPABILITY_NOT_EXPOSED");
+    expect((await setup({ exposure: true }).d.call("mcp", req("tasks.create", { title: "a" }, "key-12345"))).ok).toBe(
+      true,
+    );
+    expect(code((await setup({ exposure: false }).d.call("cli", req("vault.info"))) as never)).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
   });
   test("插件权限", async () => {
     expect(code((await setup().d.call("plugin:foo", req("vault.info"))) as never)).toBe("PERMISSION_DENIED");
     expect((await setup({ granted: ["vault.read"] }).d.call("plugin:foo", req("vault.info"))).ok).toBe(true);
-    expect(code((await setup({ granted: ["vault.read"] }).d.call("plugin:foo", req("safe.reveal"))) as never)).toBe("PERMISSION_DENIED");
+    expect(code((await setup({ granted: ["vault.read"] }).d.call("plugin:foo", req("safe.reveal"))) as never)).toBe(
+      "PERMISSION_DENIED",
+    );
   });
   test("输入校验", async () => {
     const r = await setup().d.call("desktop", req("tasks.create", { title: 1 }, "k-123456"));
@@ -248,7 +311,10 @@ describe("Dispatcher 管线", () => {
   });
   test("幂等：并发同 key 只执行一次", async () => {
     const { d } = setup();
-    const [a, b] = await Promise.all([d.call("desktop", req("tasks.create", { title: "ab" }, "key-cccc")), d.call("desktop", req("tasks.create", { title: "ab" }, "key-cccc"))]);
+    const [a, b] = await Promise.all([
+      d.call("desktop", req("tasks.create", { title: "ab" }, "key-cccc")),
+      d.call("desktop", req("tasks.create", { title: "ab" }, "key-cccc")),
+    ]);
     expect(a).toEqual(b);
     const next = await d.call("desktop", req("tasks.create", { title: "ab" }, "key-dddd"));
     expect((next as { data: { n: number } }).data.n).toBe((a as { data: { n: number } }).data.n + 1);
@@ -256,11 +322,16 @@ describe("Dispatcher 管线", () => {
   test("幂等：同 key 不同输入 → IDEMPOTENCY_MISMATCH", async () => {
     const { d } = setup();
     await d.call("desktop", req("tasks.create", { title: "a" }, "key-aaaa"));
-    expect(code((await d.call("desktop", req("tasks.create", { title: "b" }, "key-aaaa"))) as never)).toBe("IDEMPOTENCY_MISMATCH");
+    expect(code((await d.call("desktop", req("tasks.create", { title: "b" }, "key-aaaa"))) as never)).toBe(
+      "IDEMPOTENCY_MISMATCH",
+    );
   });
   test("同一 Web Key 重登后复用普通幂等结果，并能在 Engine 重开后查询持久回执", async () => {
     const { dir } = setup();
-    const reopen = () => setup({ operations: { ledger: new OperationReceipts(path.join(dir, "operations.ndjson")), vaultInstance: "vault" } });
+    const reopen = () =>
+      setup({
+        operations: { ledger: new OperationReceipts(path.join(dir, "operations.ndjson")), vaultInstance: "vault" },
+      });
     const first = reopen();
     const write = req("tasks.create", { title: "web" }, "web-retry");
     const result = await first.d.call("web:one", write, undefined, "key-a");
@@ -268,7 +339,9 @@ describe("Dispatcher 管线", () => {
     expect(await first.d.call("web:two", write, undefined, "key-a")).toEqual(result);
     expect(first.calls()).toBe(1);
     const stored = new IdempotencyStore(path.join(first.dir, "idem.ndjson"));
-    expect(stored.lookup(JSON.stringify(["vault", "web", "key-a"]), write.capability, "web-retry", write.input)).toMatchObject({ hit: true, result });
+    expect(
+      stored.lookup(JSON.stringify(["vault", "web", "key-a"]), write.capability, "web-retry", write.input),
+    ).toMatchObject({ hit: true, result });
     expect((await first.d.call("web:three", write, undefined, "key-b")).ok).toBe(true);
     expect(first.calls()).toBe(2);
 
@@ -276,8 +349,14 @@ describe("Dispatcher 管线", () => {
     const durable = await first.d.call("web:one", { ...write, ...lookup }, undefined, "key-a");
     expect(durable).toMatchObject({ ok: true, opId: expect.any(String) });
     const next = reopen();
-    expect(next.d.readOperation("web:later", "key-a", lookup)).toMatchObject({ ok: true, data: { state: "completed", result: durable } });
-    expect(next.d.readOperation("web:other", "key-b", lookup)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(next.d.readOperation("web:later", "key-a", lookup)).toMatchObject({
+      ok: true,
+      data: { state: "completed", result: durable },
+    });
+    expect(next.d.readOperation("web:other", "key-b", lookup)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
     expect(await next.d.call("web:later", { ...write, ...lookup }, undefined, "key-a")).toEqual(durable);
     expect(next.calls()).toBe(0);
   });
@@ -349,7 +428,9 @@ describe("Dispatcher 管线", () => {
   test("关闭中：写调用 ENGINE_CLOSING，读调用仍可", async () => {
     const { d } = setup();
     d.beginClose();
-    expect(code((await d.call("desktop", req("tasks.create", { title: "a" }, "key-aaaa"))) as never)).toBe("ENGINE_CLOSING");
+    expect(code((await d.call("desktop", req("tasks.create", { title: "a" }, "key-aaaa"))) as never)).toBe(
+      "ENGINE_CLOSING",
+    );
     expect((await d.call("desktop", req("vault.info"))).ok).toBe(true);
   });
   test("审计：只记外部入口，不含输入", async () => {
@@ -369,7 +450,13 @@ describe("Dispatcher 管线", () => {
     dirs.push(dir);
     const file = path.join(dir, "a.ndjson");
     const f = new GatewayAudit(file);
-    const rows = Array.from({ length: 520 }, (_, i) => ({ at: new Date(i).toISOString(), entry: i % 2 ? "cli" : "http", capability: i % 3 ? "vault.info" : "tasks.list", code: i % 4 ? "OK" : "NOT_FOUND", ms: i }));
+    const rows = Array.from({ length: 520 }, (_, i) => ({
+      at: new Date(i).toISOString(),
+      entry: i % 2 ? "cli" : "http",
+      capability: i % 3 ? "vault.info" : "tasks.list",
+      code: i % 4 ? "OK" : "NOT_FOUND",
+      ms: i,
+    }));
     for (const [index, row] of rows.entries()) {
       f.add(row);
       if (![498, 499, 500, 519].includes(index)) continue;
@@ -425,6 +512,61 @@ describe("Dispatcher 管线", () => {
 });
 
 describe("F15 Dispatcher 取消边界", () => {
+  test("共享插件激活未完成便可取消等待，不影响其他调用或事后重放写入", async () => {
+    const { dir } = setup();
+    const registry = new CapabilityRegistry();
+    const descriptor = defineCapabilityDescriptor({
+      name: "test.save",
+      plugin: "test",
+      scope: "write",
+      title: "保存",
+      description: "保存测试记录",
+      risk: "normal",
+      input: z.object({}),
+      output: z.string(),
+      exposable: false,
+      defaultExposed: false,
+    });
+    registry.declareDescriptors("test", [descriptor]);
+    let active = false;
+    let start!: () => void;
+    let calls = 0;
+    const activation = new Promise<"active">((resolve) => {
+      start = () => {
+        active = true;
+        registry.register(
+          bindCapability(descriptor, () => {
+            calls++;
+            return "done";
+          }),
+        );
+        resolve("active");
+      };
+    });
+    const dispatcher = new Dispatcher({
+      registry,
+      audit: new GatewayAudit(path.join(dir, "audit.ndjson")),
+      idempotency: new IdempotencyStore(path.join(dir, "activate.ndjson")),
+      isPluginEnabled: () => active,
+      isAwaitingActivation: () => !active,
+      activateOnDemand: () => activation,
+      toolAccess: () => ({ state: "ready", revision: 0, choices: {} }),
+      pluginOrigin: () => "builtin",
+      grantedPermissions: () => [],
+    });
+    const stop = new AbortController();
+    const first = dispatcher.call("desktop", req(descriptor.name, {}, "first"), stop.signal);
+    const second = dispatcher.call("desktop", req(descriptor.name, {}, "second"));
+    expect(getEventListeners(stop.signal, "abort")).toHaveLength(1);
+    stop.abort();
+    await expect(first).resolves.toMatchObject({ ok: false, error: { details: { outcome: "not-accepted" } } });
+    expect(getEventListeners(stop.signal, "abort")).toHaveLength(0);
+    expect(calls).toBe(0);
+    start();
+    await expect(second).resolves.toEqual({ ok: true, data: "done" });
+    expect(calls).toBe(1);
+  });
+
   test("已取消的工作台、外部和插件调用不会执行或写入回执", async () => {
     const { dir } = setup();
     const operationFile = path.join(dir, "operations.jsonl");
@@ -506,7 +648,9 @@ describe("F15 Dispatcher 取消边界", () => {
           executions++;
           markStarted();
           return new Promise<string>((_resolve, reject) => {
-            context.signal.addEventListener("abort", () => reject(new HuhuError("INVALID_INPUT", "cooperative stop")), { once: true });
+            context.signal.addEventListener("abort", () => reject(new HuhuError("INVALID_INPUT", "cooperative stop")), {
+              once: true,
+            });
           });
         },
       }),
@@ -521,7 +665,9 @@ describe("F15 Dispatcher 取消边界", () => {
       pluginOrigin: () => "builtin",
       grantedPermissions: () => [],
     });
-    expect(await dispatcher.call("desktop", req("test.write", { abort: true }, "legacy-key"), abortOnParse.signal)).toMatchObject({
+    expect(
+      await dispatcher.call("desktop", req("test.write", { abort: true }, "legacy-key"), abortOnParse.signal),
+    ).toMatchObject({
       ok: false,
       error: { details: { outcome: "not-accepted" } },
     });
@@ -530,8 +676,13 @@ describe("F15 Dispatcher 取消边界", () => {
     const result = dispatcher.call("desktop", request, waiting.signal);
     await started;
     waiting.abort();
-    expect(await result).toMatchObject({ ok: false, error: { code: "INTERNAL", retryable: false, details: { outcome: "unknown" } } });
-    expect(dispatcher.readOperation("desktop", "desktop", { capability: "test.write", intentKey: "accepted-write" })).toMatchObject({ ok: true, data: { state: "unknown" } });
+    expect(await result).toMatchObject({
+      ok: false,
+      error: { code: "INTERNAL", retryable: false, details: { outcome: "unknown" } },
+    });
+    expect(
+      dispatcher.readOperation("desktop", "desktop", { capability: "test.write", intentKey: "accepted-write" }),
+    ).toMatchObject({ ok: true, data: { state: "unknown" } });
     expect(executions).toBe(1);
   });
 });
@@ -554,9 +705,16 @@ describe("F16 公共输出投影", () => {
     const owner = JSON.stringify([vaultInstance, "http", "http"]);
     const { entry } = ledger.claim(owner, reqLegacy.capability, "old-public-result", reqLegacy.input);
     if (entry.phase !== "accepted") throw new Error("expected fresh test receipt");
-    ledger.complete(entry, "completed", { ok: true, data: { n: 3, privateKey: "discard-me" }, opId: entry.operationId });
+    ledger.complete(entry, "completed", {
+      ok: true,
+      data: { n: 3, privateKey: "discard-me" },
+      opId: entry.operationId,
+    });
     const replay = setup({ exposure: true, operations: { vaultInstance, ledger } });
-    expect(await replay.d.call("http", { ...reqLegacy, intentKey: "old-public-result" })).toEqual({ ...expected, opId: entry.operationId });
+    expect(await replay.d.call("http", { ...reqLegacy, intentKey: "old-public-result" })).toEqual({
+      ...expected,
+      opId: entry.operationId,
+    });
     const receipt = replay.d.readOperation("http", "http", { operationId: entry.operationId });
     expect(receipt).toMatchObject({ ok: true, data: { state: "completed", result: expected } });
     expect(JSON.stringify(receipt)).not.toContain("privateKey");
@@ -567,10 +725,18 @@ describe("F16 公共输出投影", () => {
     const { d, calls, dir } = setup({ invalidOutput: true });
     const request = req("tasks.create", { title: "fixture" }, "bad-output-key");
     const first = await d.call("desktop", request);
-    expect(first).toMatchObject({ ok: false, error: { code: "INTERNAL", retryable: false, details: { verification: "invalid-output", outcome: "unknown" } } });
+    expect(first).toMatchObject({
+      ok: false,
+      error: { code: "INTERNAL", retryable: false, details: { verification: "invalid-output", outcome: "unknown" } },
+    });
     expect(await d.call("desktop", request)).toEqual(first);
     expect(calls()).toBe(1);
-    const saved = new IdempotencyStore(path.join(dir, "idem.ndjson")).lookup("desktop", "tasks.create", "bad-output-key", request.input);
+    const saved = new IdempotencyStore(path.join(dir, "idem.ndjson")).lookup(
+      "desktop",
+      "tasks.create",
+      "bad-output-key",
+      request.input,
+    );
     expect(saved).toMatchObject({ hit: true, result: first });
     expect(JSON.stringify(saved)).not.toContain("wrong-output-fixture");
   });
@@ -601,7 +767,8 @@ describe("F16 公共输出投影", () => {
         output: item,
         exposable: true,
         defaultExposed: false,
-        handler: (_context, { invalid }): Item => (invalid ? { kind: "leaf", value: "bad" as unknown as number } : { kind: "branch", children }),
+        handler: (_context, { invalid }): Item =>
+          invalid ? { kind: "leaf", value: "bad" as unknown as number } : { kind: "branch", children },
       }),
     );
     const dispatcher = new Dispatcher({
@@ -617,7 +784,11 @@ describe("F16 公共输出投影", () => {
     for (let run = 0; run < 100; run++) {
       const result = await dispatcher.call("desktop", req("test.tree", { invalid: false }));
       expect(result.ok).toBe(true);
-      if (run === 0) expect(result).toEqual({ ok: true, data: { kind: "branch", children: children.map(({ value, kind }) => ({ kind, value })) } });
+      if (run === 0)
+        expect(result).toEqual({
+          ok: true,
+          data: { kind: "branch", children: children.map(({ value, kind }) => ({ kind, value })) },
+        });
     }
     console.info(`F16 投影测量，100 次调用 / 20,000 个叶节点，${(performance.now() - started).toFixed(1)} ms`);
     expect(leaves).toBe(20_000);

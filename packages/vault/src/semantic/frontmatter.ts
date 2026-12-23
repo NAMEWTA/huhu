@@ -1,5 +1,12 @@
 import { isMap, isScalar } from "yaml";
-import { decodeFrontmatterYaml, encodeFrontmatterYaml, encodePatchedFrontmatterYaml, FRONTMATTER_RE, replaceFencedYaml, setFrontmatterValue } from "./frontmatter-codec.js";
+import {
+  decodeFrontmatterYaml,
+  encodeFrontmatterYaml,
+  encodePatchedFrontmatterYaml,
+  FRONTMATTER_RE,
+  replaceFencedYaml,
+  setFrontmatterValue,
+} from "./frontmatter-codec.js";
 
 export interface SplitDoc {
   bom: string;
@@ -50,7 +57,11 @@ function sameJson(a: unknown, b: unknown): boolean {
  * 局部改写：只修改 `changes` 中值确实变化的顶层键（值为 undefined 表示删除）。
  * 未知键、注释、键顺序、正文、换行符与 BOM 原样保留；没有实际变化时原样返回输入。
  */
-export function patchFrontmatter(text: string, changes: Record<string, unknown>, opts: { quoted?: readonly string[] } = {}): string {
+export function patchFrontmatter(
+  text: string,
+  changes: Record<string, unknown>,
+  opts: { quoted?: readonly string[] } = {},
+): string {
   const split = splitDocument(text);
   const ydoc = decodeFrontmatterYaml(split.yaml ?? "");
   if (ydoc.errors.length) throw new Error(`frontmatter 无法解析：${ydoc.errors[0]?.message}`);
@@ -58,7 +69,8 @@ export function patchFrontmatter(text: string, changes: Record<string, unknown>,
   const changed: string[] = [];
   for (const [k, v] of Object.entries(changes)) {
     if (v === undefined ? !Object.hasOwn(current, k) : sameJson(current[k], v)) continue;
-    if (!isMap(ydoc.contents) && split.yaml !== null && split.yaml.trim() !== "") throw new Error("frontmatter 顶层不是映射");
+    if (!isMap(ydoc.contents) && split.yaml !== null && split.yaml.trim() !== "")
+      throw new Error("frontmatter 顶层不是映射");
     if (v === undefined) ydoc.delete(k);
     else setFrontmatterValue(ydoc, [k], v, typeof v === "string" && opts.quoted?.includes(k));
     changed.push(k);
@@ -83,7 +95,9 @@ export function frontmatterScalarSources(text: string): Record<string, string> {
   const ydoc = decodeFrontmatterYaml(split.yaml);
   const out: Record<string, string> = {};
   if (ydoc.errors.length || !isMap(ydoc.contents)) return out;
-  for (const pair of ydoc.contents.items) if (isScalar(pair.key) && isScalar(pair.value) && pair.value.source !== undefined) out[String(pair.key.value)] = pair.value.source;
+  for (const pair of ydoc.contents.items)
+    if (isScalar(pair.key) && isScalar(pair.value) && pair.value.source !== undefined)
+      out[String(pair.key.value)] = pair.value.source;
   return out;
 }
 

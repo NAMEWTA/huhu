@@ -30,9 +30,14 @@ interface PendingConfirmation {
 const confirmationLifetime = 5 * 60_000;
 const maximumConfirmations = 256;
 
-export function inspectSystemDeletion(root: string, requestedPath: string): { path: string; absolute: string; revision: string; directory: boolean } {
+export function inspectSystemDeletion(
+  root: string,
+  requestedPath: string,
+): { path: string; absolute: string; revision: string; directory: boolean } {
   const relative = normalizeRelPath(requestedPath);
-  const absolute = isModuleDocument(relative) ? realpathSync(resolveInVault(root, relative)) : resolveReadableAsset(root, relative);
+  const absolute = isModuleDocument(relative)
+    ? realpathSync(resolveInVault(root, relative))
+    : resolveReadableAsset(root, relative);
   if (absolute !== path.join(realpathSync(root), ...relative.split("/"))) throw errors.permissionDenied(relative);
   const target = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });
   if (!target) throw errors.notFound(relative);
@@ -40,11 +45,23 @@ export function inspectSystemDeletion(root: string, requestedPath: string): { pa
   const pending = [{ relative, absolute }];
   while (pending.length) {
     const entry = pending.pop()!;
-    if (protectedKindOf(entry.relative) && !isModuleDocument(entry.relative)) throw errors.permissionDenied(entry.relative);
+    if (protectedKindOf(entry.relative) && !isModuleDocument(entry.relative))
+      throw errors.permissionDenied(entry.relative);
     const info = lstatSync(entry.absolute, { bigint: true, throwIfNoEntry: false });
     if (!info) throw errors.versionConflict("");
-    if (!info.isFile() && !info.isDirectory() && !info.isSymbolicLink()) throw errors.invalidInput(`无法删除特殊文件：${entry.relative}`);
-    hash.update(JSON.stringify([entry.relative, String(info.dev), String(info.ino), String(info.mode), String(info.size), String(info.mtimeNs), String(info.ctimeNs)]));
+    if (!info.isFile() && !info.isDirectory() && !info.isSymbolicLink())
+      throw errors.invalidInput(`无法删除特殊文件：${entry.relative}`);
+    hash.update(
+      JSON.stringify([
+        entry.relative,
+        String(info.dev),
+        String(info.ino),
+        String(info.mode),
+        String(info.size),
+        String(info.mtimeNs),
+        String(info.ctimeNs),
+      ]),
+    );
     if (info.isDirectory()) {
       for (const child of readdirSync(entry.absolute).sort().reverse()) {
         pending.push({ relative: `${entry.relative}/${child}`, absolute: path.join(entry.absolute, child) });
@@ -76,7 +93,13 @@ export class SystemDeletion {
       if (options.confirmation) {
         const { token, revision } = options.confirmation;
         const pending = this.pending.get(token);
-        if (!pending || pending.expiresAt <= this.now() || pending.path !== relative || pending.owner !== options.owner || pending.revision !== revision) {
+        if (
+          !pending ||
+          pending.expiresAt <= this.now() ||
+          pending.path !== relative ||
+          pending.owner !== options.owner ||
+          pending.revision !== revision
+        ) {
           throw errors.invalidInput("永久删除确认已失效，请重新发起删除");
         }
         if (item.revision !== revision) throw errors.versionConflict(item.revision);
@@ -98,7 +121,12 @@ export class SystemDeletion {
       for (const [token, entry] of this.pending) if (entry.expiresAt <= now) this.pending.delete(token);
       if (this.pending.size >= maximumConfirmations) this.pending.delete(this.pending.keys().next().value!);
       const token = randomUUID();
-      this.pending.set(token, { path: relative, revision: item.revision, owner: options.owner, expiresAt: now + confirmationLifetime });
+      this.pending.set(token, {
+        path: relative,
+        revision: item.revision,
+        owner: options.owner,
+        expiresAt: now + confirmationLifetime,
+      });
       return { status: "confirm-permanent", path: relative, revision: item.revision, token };
     });
   }

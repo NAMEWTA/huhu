@@ -40,7 +40,13 @@ export const baseTask: TaskDto = {
   dispatchBlockers: [],
 };
 
-export const makeTask = (id: string, patch: Partial<TaskDto> = {}): TaskDto => ({ ...baseTask, id, path: `.huhu/tasks/items/${id}.md`, title: patch.title ?? id, ...patch });
+export const makeTask = (id: string, patch: Partial<TaskDto> = {}): TaskDto => ({
+  ...baseTask,
+  id,
+  path: `.huhu/tasks/items/${id}.md`,
+  title: patch.title ?? id,
+  ...patch,
+});
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;

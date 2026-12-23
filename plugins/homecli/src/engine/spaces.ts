@@ -1,6 +1,17 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { HuhuError, errors, newId } from "@huhu/contracts";
 import { filesystemIdentity, normalizeRelPath, protectedKindOf } from "@huhu/vault";
@@ -26,7 +37,13 @@ const directorySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("remote"), bindingId: z.uuid() }),
 ]);
 const portableRecord = z.strictObject({ format: z.literal(3), ...metadata, directory: directorySchema });
-const localBinding = z.strictObject({ vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id, root: z.string(), rootStamp: z.string() });
+const localBinding = z.strictObject({
+  vault: z.string(),
+  vaultStamp: z.string(),
+  spaceId: metadata.id,
+  root: z.string(),
+  rootStamp: z.string(),
+});
 const taskSpaceId = /^space-task[a-f0-9]{32}$/;
 const taskBinding = localBinding.extend({
   vaultId: z.string().min(1),
@@ -97,7 +114,13 @@ export class SpaceStore {
     const relative = relativeUnder(requested, resolvedDir) ?? relativeUnder(root, resolvedDir);
     if (!relative || !/^[a-z0-9_-]+$/i.test(machineId)) throw errors.invalidInput("Space 存储目录无效");
     this.dir = path.join(root, relative);
-    this.anchor = { requested, root, stamp: directoryStamp(root), bindings: path.join(root, ".huhu", "runtime", machineId, "homecli", "space-bindings"), readOnly: options.readOnly ?? false };
+    this.anchor = {
+      requested,
+      root,
+      stamp: directoryStamp(root),
+      bindings: path.join(root, ".huhu", "runtime", machineId, "homecli", "space-bindings"),
+      readOnly: options.readOnly ?? false,
+    };
   }
 
   private anchorIsCurrent(anchor: Anchor) {
@@ -136,7 +159,8 @@ export class SpaceStore {
       if (!entry.isFile() || !entry.name.endsWith(".json")) return [];
       try {
         const parsed = portableRecord.safeParse(JSON.parse(readFileSync(path.join(this.dir, entry.name), "utf8")));
-        if (parsed.success && !taskSpaceId.test(parsed.data.id) && entry.name === `${parsed.data.id}.json`) return [parsed.data];
+        if (parsed.success && !taskSpaceId.test(parsed.data.id) && entry.name === `${parsed.data.id}.json`)
+          return [parsed.data];
       } catch {
         // An unreadable or unsupported row cannot be used for launch.
       }
@@ -148,14 +172,16 @@ export class SpaceStore {
     const result = new Map<string, Buffer>();
     for (const record of this.records()) {
       try {
-        if (record.directory.kind === "relative" && normalizeRelPath(record.directory.path) !== record.directory.path) continue;
+        if (record.directory.kind === "relative" && normalizeRelPath(record.directory.path) !== record.directory.path)
+          continue;
       } catch {
         continue;
       }
       result.set(`${record.id}.json`, Buffer.from(JSON.stringify(record) + "\n"));
     }
     const marker = path.join(this.dir, ".default-created");
-    if (this.safeDirectory(this.dir) && lstatSync(marker, { throwIfNoEntry: false })?.isFile()) result.set(".default-created", Buffer.alloc(0));
+    if (this.safeDirectory(this.dir) && lstatSync(marker, { throwIfNoEntry: false })?.isFile())
+      result.set(".default-created", Buffer.alloc(0));
     return result;
   }
 
@@ -174,7 +200,12 @@ export class SpaceStore {
     try {
       if (!lstatSync(file).isFile()) return undefined;
       const match = localBinding.safeParse(JSON.parse(readFileSync(file, "utf8")));
-      return match.success && match.data.spaceId === record.id && match.data.vault === anchor.root && match.data.vaultStamp === anchor.stamp ? match.data : undefined;
+      return match.success &&
+        match.data.spaceId === record.id &&
+        match.data.vault === anchor.root &&
+        match.data.vaultStamp === anchor.stamp
+        ? match.data
+        : undefined;
     } catch {
       return undefined;
     }
@@ -183,11 +214,17 @@ export class SpaceStore {
   private project(record: PortableRecord, anchor: Anchor): Space {
     const { directory, format: _format, ...info } = record;
     const base = { ...info, machineId: this.machineId };
-    const pending = (reason: "external" | "missing" | "unsafe"): Space => ({ ...base, root: "", binding: { status: "needs-binding", reason } });
+    const pending = (reason: "external" | "missing" | "unsafe"): Space => ({
+      ...base,
+      root: "",
+      binding: { status: "needs-binding", reason },
+    });
     if (!this.anchorIsCurrent(anchor)) return pending("unsafe");
     if (directory.kind === "remote") {
       const remote = this.readRemoteBinding(record, directory.bindingId, anchor);
-      return remote ? { ...base, machineId: remote.machineId, root: remote.root, binding: { status: "bound" } } : pending("external");
+      return remote
+        ? { ...base, machineId: remote.machineId, root: remote.root, binding: { status: "bound" } }
+        : pending("external");
     }
     try {
       let root = anchor.root;
@@ -245,7 +282,8 @@ export class SpaceStore {
       const file = path.join(anchor.bindings, `${id}.json`);
       if (!lstatSync(file).isFile()) return undefined;
       const binding = remoteBinding.parse(JSON.parse(readFileSync(file, "utf8")));
-      if (binding.spaceId === record.id && binding.vault === anchor.root && binding.vaultStamp === anchor.stamp) return binding;
+      if (binding.spaceId === record.id && binding.vault === anchor.root && binding.vaultStamp === anchor.stamp)
+        return binding;
     } catch {
       // A copied Vault receives a portable workspace that can be bound again.
     }
@@ -261,15 +299,26 @@ export class SpaceStore {
     return { ...this.view(record), machineId, coreId, root, os, arch };
   }
 
-  saveRemote(input: { id?: string; revision?: number; name: string }, remote: RemoteBinding, reuseBinding = false): Space {
+  saveRemote(
+    input: { id?: string; revision?: number; name: string },
+    remote: RemoteBinding,
+    reuseBinding = false,
+  ): Space {
     const anchor = this.anchor;
     if (anchor.readOnly) throw errors.readOnlyVault();
     if (!input.name.trim()) throw errors.invalidInput("Space 名称必填");
     const previous = input.id ? this.record(input.id) : undefined;
-    if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision)) throw errors.versionConflict(String(previous.revision));
-    const duplicate = this.listRemote(remote.machineId).find((space) => space.id !== input.id && spaceCanLaunch(space) && targetPath(remote.os).relative(space.root, remote.root) === "");
+    if (previous && (previous.directory.kind !== "remote" || input.revision !== previous.revision))
+      throw errors.versionConflict(String(previous.revision));
+    const duplicate = this.listRemote(remote.machineId).find(
+      (space) =>
+        space.id !== input.id &&
+        spaceCanLaunch(space) &&
+        targetPath(remote.os).relative(space.root, remote.root) === "",
+    );
     if (duplicate) {
-      if (!previous && reuseBinding && this.remote(duplicate.id, duplicate.revision).coreId === remote.coreId) return duplicate;
+      if (!previous && reuseBinding && this.remote(duplicate.id, duplicate.revision).coreId === remote.coreId)
+        return duplicate;
       throw errors.nameConflict("目标机的这个目录已有工作区");
     }
     const id = previous?.id ?? newId("space");
@@ -346,7 +395,8 @@ export class SpaceStore {
     const requested = path.resolve(directory);
     const member = relativeWithin(anchor.requested, requested) ?? relativeWithin(anchor.root, requested);
     const target = member !== null ? path.join(anchor.root, member) : null;
-    if (directory.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target))) throw errors.pathOutsideVault(directory);
+    if (directory.split(/[\\/]/).includes("..") || (target !== null && !this.safeDirectory(target)))
+      throw errors.pathOutsideVault(directory);
     let root: string;
     try {
       root = canonicalDirectory(directory);
@@ -370,7 +420,9 @@ export class SpaceStore {
   previewTaskDirectory(directory: string, taskId: string | null): Space {
     if (this.anchor.readOnly) throw errors.readOnlyVault();
     const root = this.localDirectory(directory);
-    const registered = this.list().find((space) => space.machineId === this.machineId && spaceCanLaunch(space) && path.relative(space.root, root) === "");
+    const registered = this.list().find(
+      (space) => space.machineId === this.machineId && spaceCanLaunch(space) && path.relative(space.root, root) === "",
+    );
     if (registered) return registered;
     const member = this.withinVault(root, this.anchor);
     if (member?.kind === "relative" && protectedKindOf(member.path)) throw errors.pathOutsideVault(directory);
@@ -398,7 +450,17 @@ export class SpaceStore {
 
   private taskView(binding: TaskBinding): Space {
     const { spaceId: id, root, machineId, createdAt, revision } = binding;
-    return { id, name: path.basename(root) || root, root, machineId, createdAt, revision, hidden: false, colorSlot: 0, binding: { status: "bound" } };
+    return {
+      id,
+      name: path.basename(root) || root,
+      root,
+      machineId,
+      createdAt,
+      revision,
+      hidden: false,
+      colorSlot: 0,
+      binding: { status: "bound" },
+    };
   }
 
   private readTaskBinding(id: string): TaskBinding | undefined {
@@ -407,7 +469,14 @@ export class SpaceStore {
       const file = path.join(this.anchor.bindings, id + ".json");
       if (!lstatSync(file).isFile()) return;
       const row = taskBinding.parse(JSON.parse(readFileSync(file, "utf8")));
-      if (row.spaceId === id && row.vaultId === this.taskVaultId && row.machineId === this.machineId && row.vault === this.anchor.root && row.vaultStamp === this.anchor.stamp) return row;
+      if (
+        row.spaceId === id &&
+        row.vaultId === this.taskVaultId &&
+        row.machineId === this.machineId &&
+        row.vault === this.anchor.root &&
+        row.vaultStamp === this.anchor.stamp
+      )
+        return row;
     } catch {
       // Missing, replaced or unreadable bindings never grant access.
     }
@@ -423,7 +492,8 @@ export class SpaceStore {
     const row = (preview && this.previews.get(id)) || this.readTaskBinding(id);
     if (!row || row.taskId !== taskId || row.released || !this.anchorIsCurrent(this.anchor)) return;
     try {
-      if (this.localDirectory(row.root) === row.root && directoryStamp(row.root) === row.rootStamp) return this.taskView(row);
+      if (this.localDirectory(row.root) === row.root && directoryStamp(row.root) === row.rootStamp)
+        return this.taskView(row);
     } catch {
       return;
     }
@@ -431,14 +501,16 @@ export class SpaceStore {
 
   bindTaskDirectory(id: string, taskId: string, creating: boolean) {
     const row = this.previews.get(id);
-    if (!row || !this.taskDirectory(id, creating ? "" : taskId, true)) throw errors.invalidInput("临时目录已失效，请在本机重新选择");
+    if (!row || !this.taskDirectory(id, creating ? "" : taskId, true))
+      throw errors.invalidInput("临时目录已失效，请在本机重新选择");
     this.write(path.join(this.anchor.bindings, id + ".json"), JSON.stringify(taskBinding.parse({ ...row, taskId })));
     this.previews.delete(id);
   }
 
   withTaskDirectory<T>(id: string, taskId: string, preview: boolean, run: () => T): T {
     if (!taskSpaceId.test(id)) return run();
-    if (!this.taskDirectory(id, taskId, preview)) throw new HuhuError("SPACE_INVALID", "临时目录已失效，请在原机器重新选择");
+    if (!this.taskDirectory(id, taskId, preview))
+      throw new HuhuError("SPACE_INVALID", "临时目录已失效，请在原机器重新选择");
     return this.taskScope.run({ id, taskId, preview }, run);
   }
 
@@ -463,30 +535,52 @@ export class SpaceStore {
     const root = this.localDirectory(input.root);
     const previous = input.id ? this.record(input.id) : undefined;
     if (previous && this.isRemote(previous)) throw errors.invalidInput("在目标机工作区中修改此绑定");
-    if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision) throw errors.versionConflict(String(previous.revision));
-    const duplicate = this.list().find((space) => space.id !== input.id && path.relative(space.root, root) === "" && spaceCanLaunch(space));
+    if (previous && input.expectedRevision !== undefined && input.expectedRevision !== previous.revision)
+      throw errors.versionConflict(String(previous.revision));
+    const duplicate = this.list().find(
+      (space) => space.id !== input.id && path.relative(space.root, root) === "" && spaceCanLaunch(space),
+    );
     if (duplicate) {
       if (!previous && reuseBinding) return duplicate;
       throw errors.nameConflict("这个目录已有 Space，请从左侧打开");
     }
-    const info = { id: previous?.id ?? newId("space"), name: input.name.trim(), createdAt: previous?.createdAt ?? this.now().toISOString(), revision: (previous?.revision ?? 0) + 1 };
+    const info = {
+      id: previous?.id ?? newId("space"),
+      name: input.name.trim(),
+      createdAt: previous?.createdAt ?? this.now().toISOString(),
+      revision: (previous?.revision ?? 0) + 1,
+    };
     const oldBinding = previous && previous.directory.kind === "external" ? previous.directory.bindingId : undefined;
     const internal = this.withinVault(root, anchor);
     const retainedBinding = previous && oldBinding && this.view(previous).root === root ? oldBinding : undefined;
     const directory: Directory = internal ?? { kind: "external", bindingId: retainedBinding ?? randomUUID() };
-    const newBinding = directory.kind === "external" && directory.bindingId !== oldBinding ? directory.bindingId : undefined;
+    const newBinding =
+      directory.kind === "external" && directory.bindingId !== oldBinding ? directory.bindingId : undefined;
     if (newBinding) {
-      const local: Binding = { vault: anchor.root, vaultStamp: anchor.stamp, spaceId: info.id, root, rootStamp: directoryStamp(root) };
+      const local: Binding = {
+        vault: anchor.root,
+        vaultStamp: anchor.stamp,
+        spaceId: info.id,
+        root,
+        rootStamp: directoryStamp(root),
+      };
       this.write(path.join(anchor.bindings, `${newBinding}.json`), JSON.stringify(local));
     }
-    const next: PortableRecord = { format: 3, ...info, colorSlot: previous?.colorSlot ?? this.nextColorSlot(), hidden: previous?.hidden ?? false, directory };
+    const next: PortableRecord = {
+      format: 3,
+      ...info,
+      colorSlot: previous?.colorSlot ?? this.nextColorSlot(),
+      hidden: previous?.hidden ?? false,
+      directory,
+    };
     try {
       this.write(this.file(info.id), JSON.stringify(next, null, 2));
     } catch (error) {
       if (newBinding) this.dropBinding(newBinding);
       throw error;
     }
-    if (oldBinding && (directory.kind !== "external" || directory.bindingId !== oldBinding)) this.dropBinding(oldBinding);
+    if (oldBinding && (directory.kind !== "external" || directory.bindingId !== oldBinding))
+      this.dropBinding(oldBinding);
     return this.view(next);
   }
 
@@ -515,9 +609,11 @@ export class SpaceStore {
     if (this.anchor.readOnly) throw errors.readOnlyVault();
     const { id } = record;
     if (!this.safeDirectory(this.dir)) throw errors.pathOutsideVault(this.dir);
-    if (this.safeDirectory(this.anchor.bindings)) rmSync(path.join(this.anchor.bindings, `${id}.dispatch-write.json`), { force: true });
+    if (this.safeDirectory(this.anchor.bindings))
+      rmSync(path.join(this.anchor.bindings, `${id}.dispatch-write.json`), { force: true });
     rmSync(this.file(id), { force: true });
-    if (record.directory.kind === "external" || record.directory.kind === "remote") this.dropBinding(record.directory.bindingId);
+    if (record.directory.kind === "external" || record.directory.kind === "remote")
+      this.dropBinding(record.directory.bindingId);
   }
 
   ensureDefault(vaultRoot: string, name = "Vault"): Space | null {
@@ -534,8 +630,14 @@ export class SpaceStore {
   validateForLaunch(id: string, revision: number): Space {
     const space = taskSpaceId.test(id) ? this.get(id) : this.list().find((row) => row.id === id);
     if (!space) throw new HuhuError("SPACE_INVALID", "Space 不存在");
-    if (space.revision !== revision) throw new HuhuError("SPACE_INVALID", "Space 已变化，请重新选择", { details: { currentRevision: space.revision } });
-    if (!spaceCanLaunch(space)) throw new HuhuError("SPACE_INVALID", "Space 目录待绑定，请重新选择工作目录", { details: { binding: space.binding } });
+    if (space.revision !== revision)
+      throw new HuhuError("SPACE_INVALID", "Space 已变化，请重新选择", {
+        details: { currentRevision: space.revision },
+      });
+    if (!spaceCanLaunch(space))
+      throw new HuhuError("SPACE_INVALID", "Space 目录待绑定，请重新选择工作目录", {
+        details: { binding: space.binding },
+      });
     try {
       canonicalDirectory(space.root);
     } catch {
@@ -554,7 +656,11 @@ export class SpaceStore {
     if (allowed) {
       // Do not make the Vault's own metadata/runtime writable to a model.
       const member = relativeWithin(anchor.root, space.root);
-      if (relativeWithin(space.root, anchor.root) !== null || (member && protectedKindOf(member.split(path.sep).join("/")))) throw errors.permissionDenied("选择专用工作目录以批准 Agent 写入");
+      if (
+        relativeWithin(space.root, anchor.root) !== null ||
+        (member && protectedKindOf(member.split(path.sep).join("/")))
+      )
+        throw errors.permissionDenied("选择专用工作目录以批准 Agent 写入");
       if (this.dispatchWriteApproval(space)) return;
       this.write(file, this.dispatchWriteIdentity(space, anchor));
     } else {
@@ -566,12 +672,15 @@ export class SpaceStore {
     return launchHash([anchor.stamp, space.id, space.revision, space.root, directoryStamp(space.root)]);
   }
 
-  dispatchWriteApproval(space: Space): { root: string; rootIdentity: string; files: { path: string; stamp: string }[] } | undefined {
+  dispatchWriteApproval(
+    space: Space,
+  ): { root: string; rootIdentity: string; files: { path: string; stamp: string }[] } | undefined {
     const anchor = this.anchor;
     if (anchor.readOnly || !spaceCanLaunch(space) || !this.safeDirectory(anchor.bindings)) return undefined;
     try {
       const file = path.join(anchor.bindings, `${space.id}.dispatch-write.json`);
-      if (!lstatSync(file).isFile() || readFileSync(file, "utf8") !== this.dispatchWriteIdentity(space, anchor)) return undefined;
+      if (!lstatSync(file).isFile() || readFileSync(file, "utf8") !== this.dispatchWriteIdentity(space, anchor))
+        return undefined;
       const files = [file, this.file(space.id)].map((p) => {
         const stat = statSync(p, { bigint: true });
         return { path: p, stamp: launchHash([p, stat.ino.toString(), stat.size.toString(), stat.mtimeNs.toString()]) };

@@ -12,7 +12,13 @@ export interface AutoSyncConfig {
 
 export interface AutoSyncDeps {
   config(): AutoSyncConfig;
-  run(mode: RunMode, isCurrent: () => boolean, signal: AbortSignal, repair?: VersioningAuth, manual?: boolean): Promise<boolean>;
+  run(
+    mode: RunMode,
+    isCurrent: () => boolean,
+    signal: AbortSignal,
+    repair?: VersioningAuth,
+    manual?: boolean,
+  ): Promise<boolean>;
   authTarget(): string | null;
   hasConflict(): boolean;
   wake(mode: RunMode): void;
@@ -29,7 +35,8 @@ export interface AutoSyncState {
 export const MIN_INTERVAL_SEC = 30;
 export const MAX_INTERVAL_SEC = 3600;
 
-const codeOf = (error: unknown): string => (error && typeof error === "object" && "code" in error ? String(error.code) : "");
+const codeOf = (error: unknown): string =>
+  error && typeof error === "object" && "code" in error ? String(error.code) : "";
 
 /** Tracks Git execution eligibility and credential repair. Automations owns all wakeups. */
 export class AutoSync {
@@ -44,13 +51,24 @@ export class AutoSync {
   constructor(private readonly d: AutoSyncDeps) {}
 
   state(): AutoSyncState {
-    return { active: this.d.config().mode !== "off" && !this.paused, pausedReason: this.paused, failures: this.failures };
+    return {
+      active: this.d.config().mode !== "off" && !this.paused,
+      pausedReason: this.paused,
+      failures: this.failures,
+    };
   }
 
   availability(mode: RunMode): PlanSummary["availability"] {
-    if (this.d.hasConflict() || this.paused === "conflict") return { state: "blocked", reason: "domain-conflict", detail: "存在待解决的 Git 冲突" };
-    if (this.paused === "auth-failed" && this.authFailure?.scope.target === this.d.authTarget() && (!this.repair || this.repairRunMode !== mode)) return { state: "blocked", reason: "credentials-unavailable" };
-    if (this.retryAt > (this.d.now?.() ?? Date.now())) return { state: "blocked", reason: "domain-conflict", detail: "Git 正在等待重试" };
+    if (this.d.hasConflict() || this.paused === "conflict")
+      return { state: "blocked", reason: "domain-conflict", detail: "存在待解决的 Git 冲突" };
+    if (
+      this.paused === "auth-failed" &&
+      this.authFailure?.scope.target === this.d.authTarget() &&
+      (!this.repair || this.repairRunMode !== mode)
+    )
+      return { state: "blocked", reason: "credentials-unavailable" };
+    if (this.retryAt > (this.d.now?.() ?? Date.now()))
+      return { state: "blocked", reason: "domain-conflict", detail: "Git 正在等待重试" };
     return { state: "ready" };
   }
 
@@ -76,7 +94,11 @@ export class AutoSync {
     } else if (isSyncAuthError(code)) {
       if (error instanceof SyncAuthFailure) {
         const { scope } = error;
-        if (this.d.authTarget() !== scope.target || (this.latestRevision !== undefined && scope.revision !== this.latestRevision)) return;
+        if (
+          this.d.authTarget() !== scope.target ||
+          (this.latestRevision !== undefined && scope.revision !== this.latestRevision)
+        )
+          return;
         this.authFailure = error;
       }
       this.paused = "auth-failed";
@@ -114,7 +136,10 @@ export class AutoSync {
     return mode === "full" ? "sync" : mode === "follow" ? "pull" : null;
   }
 
-  async run(mode: RunMode, context: { signal: AbortSignal; isCurrent(): boolean; manual?: boolean }): Promise<"skipped" | void> {
+  async run(
+    mode: RunMode,
+    context: { signal: AbortSignal; isCurrent(): boolean; manual?: boolean },
+  ): Promise<"skipped" | void> {
     const repair = this.repair && this.repairMode(this.repair) === mode ? this.repair : undefined;
     const isCurrent = () => context.isCurrent() && (!repair || this.repair === repair);
     try {
@@ -131,7 +156,10 @@ export class AutoSync {
           this.repair = undefined;
           this.failures = Math.min(this.failures + 1, 7);
           const { pullIntervalSec, pushIntervalSec } = this.d.config();
-          this.retryAt = (this.d.now?.() ?? Date.now()) + 1_000 * Math.min(MAX_INTERVAL_SEC, (mode === "pull" ? pullIntervalSec : pushIntervalSec) * 2 ** this.failures);
+          this.retryAt =
+            (this.d.now?.() ?? Date.now()) +
+            1_000 *
+              Math.min(MAX_INTERVAL_SEC, (mode === "pull" ? pullIntervalSec : pushIntervalSec) * 2 ** this.failures);
         }
       }
       throw error;

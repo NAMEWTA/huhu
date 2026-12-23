@@ -1,9 +1,27 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path/posix";
 import { isDeepStrictEqual } from "node:util";
-import { isKnowledgeWikiPath, KnowledgeAccessResource, KnowledgeId, KnowledgeScope, KnowledgeRef, KINDS, MemoryFrontmatterSchema, WikiFrontmatterSchema, errors } from "@huhu/contracts";
+import {
+  isKnowledgeWikiPath,
+  KnowledgeAccessResource,
+  KnowledgeId,
+  KnowledgeScope,
+  KnowledgeRef,
+  KINDS,
+  MemoryFrontmatterSchema,
+  WikiFrontmatterSchema,
+  errors,
+} from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
-import { normalizeRelPath, parseFrontmatter, parseWikiLinks, protectedKindOf, stripCode, versionOf, type VaultFiles } from "@huhu/vault";
+import {
+  normalizeRelPath,
+  parseFrontmatter,
+  parseWikiLinks,
+  protectedKindOf,
+  stripCode,
+  versionOf,
+  type VaultFiles,
+} from "@huhu/vault";
 import { generatedBlocks } from "../../shared/wiki.js";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { safeEvidenceText } from "./evidence-filter.js";
@@ -79,7 +97,8 @@ function checkLinks(files: VaultFiles, relative: string, body: string) {
     // appending a second hidden root inside the current page's directory.
     const managedTarget = isKnowledgeWikiPath(target);
     const rel = normalizeRelPath(managedTarget ? target : path.join(path.dirname(relative), target));
-    if ((protectedKindOf(rel) && !isKnowledgeWikiPath(rel)) || (protectedKindOf(target) && !managedTarget)) throw errors.invalidInput("知识链接指向受保护目录");
+    if ((protectedKindOf(rel) && !isKnowledgeWikiPath(rel)) || (protectedKindOf(target) && !managedTarget))
+      throw errors.invalidInput("知识链接指向受保护目录");
     assertUnlinkedPath(files, rel);
     assertUnlinkedPath(files, target);
     if (!path.extname(target)) {
@@ -101,7 +120,11 @@ export interface DocumentEdit {
 
 type VerifySources = (ctx: CapabilityContext, refs: KnowledgeRef[], view: KnowledgeSnapshot) => void;
 type EditHandler = (input: DocumentEdit) => Promise<void>;
-export type DocumentChange = Pick<KnowledgeAccessResource, "id" | "revision" | "contentHash" | "path" | "scope"> & { oldPath: string | null; deleted: boolean; commitSeq: number };
+export type DocumentChange = Pick<KnowledgeAccessResource, "id" | "revision" | "contentHash" | "path" | "scope"> & {
+  oldPath: string | null;
+  deleted: boolean;
+  commitSeq: number;
+};
 
 /** The publication is authoritative. File notifications only request a new byte check. */
 export class KnowledgeDocuments {
@@ -123,7 +146,16 @@ export class KnowledgeDocuments {
         const prior = documentResource(previous, id);
         const next = documentResource(current, id);
         if (!next || !this.handler(next)) continue;
-        const change = { id, revision: next.revision, contentHash: next.contentHash, scope: next.scope, path: next.path, oldPath: prior?.path ?? null, deleted: next.state === "withdrawn", commitSeq };
+        const change = {
+          id,
+          revision: next.revision,
+          contentHash: next.contentHash,
+          scope: next.scope,
+          path: next.path,
+          oldPath: prior?.path ?? null,
+          deleted: next.state === "withdrawn",
+          commitSeq,
+        };
         for (const subscriber of this.subscribers) {
           try {
             subscriber(change);
@@ -157,7 +189,13 @@ export class KnowledgeDocuments {
     const fields = Object.entries(scope) as [keyof KnowledgeScope, string][];
     for (const key of view.entries(resources)) {
       const resource = documentResource(view, path.basename(key, ".json"));
-      if (!resource || !this.handler(resource) || !resource.purposes.includes("recall") || fields.some(([key, value]) => resource.scope[key] !== value)) continue;
+      if (
+        !resource ||
+        !this.handler(resource) ||
+        !resource.purposes.includes("recall") ||
+        fields.some(([key, value]) => resource.scope[key] !== value)
+      )
+        continue;
       try {
         yield this.read(ctx, resource.id, resource.revision, view);
       } catch {
@@ -169,18 +207,40 @@ export class KnowledgeDocuments {
   read(ctx: CapabilityContext, id: string, revision: string, view = this.writer.snapshot(), section?: string) {
     const resource = documentResource(view, id);
     const gate = ctx.currentKnowledge?.();
-    if (!resource || resource.state !== "admitted" || resource.revision !== revision || !this.available(id) || knowledgeIsolated(view) || !gate?.allowId(id) || !gate.allowPath(resource.path) || !gate.allowScope(resource.scope))
+    if (
+      !resource ||
+      resource.state !== "admitted" ||
+      resource.revision !== revision ||
+      !this.available(id) ||
+      knowledgeIsolated(view) ||
+      !gate?.allowId(id) ||
+      !gate.allowPath(resource.path) ||
+      !gate.allowScope(resource.scope)
+    )
       throw missing();
     if (resource.wiki) {
-      if (resource.wiki.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) || resource.wiki.sources.some(({ id }) => !gate.allowId(id))) throw missing();
+      if (
+        resource.wiki.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) ||
+        resource.wiki.sources.some(({ id }) => !gate.allowId(id))
+      )
+        throw missing();
       const meta = view.read(KNOWLEDGE_DIR + "/wiki/revisions/" + id + "/" + revision + ".json");
       if (!meta || JSON.parse(meta.bytes.toString("utf8")).override) throw missing();
     } else if (!id.startsWith("mem-") || !resource.purposes.includes("recall")) throw missing();
     const file = view.read(resource.path);
-    if (!file || hashKnowledgeBytes(file.bytes) !== resource.contentHash || tombstones(view).some((row) => row.entities.includes(id) && (!resource.wiki || row.deletionEpoch > resource.wiki.deletionEpoch))) throw missing();
+    if (
+      !file ||
+      hashKnowledgeBytes(file.bytes) !== resource.contentHash ||
+      tombstones(view).some(
+        (row) => row.entities.includes(id) && (!resource.wiki || row.deletionEpoch > resource.wiki.deletionEpoch),
+      )
+    )
+      throw missing();
     const text = decode.decode(file.bytes);
     const data = parseFrontmatter(text).data;
-    const parsed = id.startsWith("mem-") ? MemoryFrontmatterSchema.safeParse(data) : WikiFrontmatterSchema.safeParse(data);
+    const parsed = id.startsWith("mem-")
+      ? MemoryFrontmatterSchema.safeParse(data)
+      : WikiFrontmatterSchema.safeParse(data);
     if (!parsed.success || parsed.data.huhu.id !== id || !safeEvidenceText(text)) throw missing();
     const kind = parsed.data.huhu.kind;
     const memory = "memory" in parsed.data ? parsed.data.memory : undefined;
@@ -191,7 +251,16 @@ export class KnowledgeDocuments {
     const evidence = resource.wiki ? evidenceLines(text, refs) : [];
     const content = section ? readMarkdownSection(text, section) : fields.body;
     const start = fields.body.indexOf(content);
-    const sourceRefs = section && resource.wiki ? [...new Set(evidence.filter((line) => line.start >= start && line.end <= start + content.length).flatMap((line) => line.sourceRefs))] : refs;
+    const sourceRefs =
+      section && resource.wiki
+        ? [
+            ...new Set(
+              evidence
+                .filter((line) => line.start >= start && line.end <= start + content.length)
+                .flatMap((line) => line.sourceRefs),
+            ),
+          ]
+        : refs;
     return {
       ...resource,
       ...fields,
@@ -201,22 +270,33 @@ export class KnowledgeDocuments {
       text,
       version: file.version,
       sourceRefs,
-      ...(memory && { condition: memory.condition, validFrom: memory.validFrom ?? null, validTo: memory.validTo ?? null }),
+      ...(memory && {
+        condition: memory.condition,
+        validFrom: memory.validFrom ?? null,
+        validTo: memory.validTo ?? null,
+      }),
     };
   }
 
   validate(relative: string, text: string, kind: "memory" | "wiki", previous?: string) {
-    if (normalizeRelPath(relative) !== relative || (protectedKindOf(relative) && !isKnowledgeWikiPath(relative)) || Buffer.byteLength(text) > 10 * 1024 * 1024) throw errors.invalidInput("知识页路径或大小无效");
+    if (
+      normalizeRelPath(relative) !== relative ||
+      (protectedKindOf(relative) && !isKnowledgeWikiPath(relative)) ||
+      Buffer.byteLength(text) > 10 * 1024 * 1024
+    )
+      throw errors.invalidInput("知识页路径或大小无效");
     assertUnlinkedPath(this.files, relative);
     const parsed = parseFrontmatter(text);
-    if (parsed.errors.length || !KINDS[kind].schema.safeParse(parsed.data).success || !safeEvidenceText(text)) throw errors.invalidInput("知识页格式或内容不安全");
+    if (parsed.errors.length || !KINDS[kind].schema.safeParse(parsed.data).success || !safeEvidenceText(text))
+      throw errors.invalidInput("知识页格式或内容不安全");
     if (previous) {
       const old = parseFrontmatter(previous).data;
       const managed = (value: Record<string, unknown>) => {
         const { title: _title, aliases: _aliases, tags: _tags, ...rest } = value;
         return rest;
       };
-      if (!isDeepStrictEqual(managed(old), managed(parsed.data))) throw errors.permissionDenied("知识页受管字段不可修改");
+      if (!isDeepStrictEqual(managed(old), managed(parsed.data)))
+        throw errors.permissionDenied("知识页受管字段不可修改");
     }
     checkLinks(this.files, relative, parsed.doc.body);
     return parsed;
@@ -233,17 +313,31 @@ export class KnowledgeDocuments {
       return;
     }
     const handle = this.handler(row);
-    if (!handle || !this.available(row.id) || row.path !== relative || row.state !== "admitted" || knowledgeIsolated(view)) throw missing();
+    if (
+      !handle ||
+      !this.available(row.id) ||
+      row.path !== relative ||
+      row.state !== "admitted" ||
+      knowledgeIsolated(view)
+    )
+      throw missing();
     const current = view.read(relative);
     if (!current || current.version !== expectedVersion) throw errors.versionConflict(current?.version ?? "");
-    if (!current.bytes.equals(Buffer.from(text))) await handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit });
+    if (!current.bytes.equals(Buffer.from(text)))
+      await handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit });
     return { version: versionOf(Buffer.from(text)) };
   }
 
   async reconcile(paths?: readonly string[]) {
     const initial = this.writer.snapshot();
     const root = this.root(initial);
-    if (!root || !this.handlers.size || knowledgeIsolated(initial) || (paths && !paths.some((rel) => rel === root || rel.startsWith(root + "/") || root.startsWith(rel + "/")))) return;
+    if (
+      !root ||
+      !this.handlers.size ||
+      knowledgeIsolated(initial) ||
+      (paths && !paths.some((rel) => rel === root || rel.startsWith(root + "/") || root.startsWith(rel + "/")))
+    )
+      return;
     const found = new Map<string, string[]>();
     const scan = (dir: string) => {
       assertUnlinkedPath(this.files, dir);
@@ -270,7 +364,8 @@ export class KnowledgeDocuments {
     for (const key of initial.entries(resources)) {
       const id = path.basename(key, ".json");
       const original = documentResource(initial, id);
-      if (!original || original.state !== "admitted" || !original.path.startsWith(root + "/") || !this.available(id)) continue;
+      if (!original || original.state !== "admitted" || !original.path.startsWith(root + "/") || !this.available(id))
+        continue;
       const handle = this.handler(original);
       if (!handle || !initial.has(original.path)) continue;
       const target = found.get(id)?.[0] ?? original.path;
@@ -279,7 +374,11 @@ export class KnowledgeDocuments {
         if (!resource || resource.revision !== original.revision || resource.state !== "admitted") continue;
         const current = view.live(original.path);
         if (current?.sha256 === original.contentHash && target === original.path) continue;
-        if (target !== original.path && (current || path.dirname(target) !== path.dirname(original.path) || view.has(target))) throw missing();
+        if (
+          target !== original.path &&
+          (current || path.dirname(target) !== path.dirname(original.path) || view.has(target))
+        )
+          throw missing();
         const file = target === original.path ? current : view.live(target);
         if (!file && target !== original.path) throw missing();
         await handle({ view, resource, path: target, text: file ? decode.decode(file.bytes) : null, missingFromScan });

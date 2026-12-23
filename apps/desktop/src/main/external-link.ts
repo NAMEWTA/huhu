@@ -1,13 +1,18 @@
 import { dialog, shell, type BrowserWindow } from "electron";
 
 export function externalHttpUrl(input: unknown): string | null {
-  if (typeof input !== "string" || input.length > 4096 || !/^https?:\/\//i.test(input) || /[\p{Cc}\s]/u.test(input)) return null;
+  if (typeof input !== "string" || input.length > 4096 || !/^https?:\/\//i.test(input) || /[\p{Cc}\s]/u.test(input))
+    return null;
   const url = URL.parse(input);
   if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
   return url.href;
 }
 
-export async function confirmExternalLink(win: BrowserWindow, input: unknown, isCurrent = () => true): Promise<boolean> {
+export async function confirmExternalLink(
+  win: BrowserWindow,
+  input: unknown,
+  isCurrent = () => true,
+): Promise<boolean> {
   const url = externalHttpUrl(input);
   if (!url || win.isDestroyed() || !isCurrent()) return false;
   const { response } = await dialog.showMessageBox(win, {

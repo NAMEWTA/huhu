@@ -252,7 +252,15 @@
   .homecli-machine-state:is([data-state="failed"], [data-state="unreachable"], [data-state="auth_failed"]) {
     color: var(--danger-text);
   }
-  .homecli-machine-state:is([data-state="connecting"], [data-state="needs_login"], [data-state="needs_fingerprint"], [data-state="host_key"], [data-state="needs_update"], [data-state="incompatible"], [data-state="hc_missing"]) {
+  .homecli-machine-state:is(
+    [data-state="connecting"],
+    [data-state="needs_login"],
+    [data-state="needs_fingerprint"],
+    [data-state="host_key"],
+    [data-state="needs_update"],
+    [data-state="incompatible"],
+    [data-state="hc_missing"]
+  ) {
     color: var(--warning-text);
   }
   .homecli-machine-row > span {
@@ -547,7 +555,9 @@
     flex: 1;
     min-block-size: 0;
   }
-  .homecli-live-terminal:has(.homecli-live-notice) .hu-terminal-wrap > .hu-terminal-overlay:not([data-testid="terminal-observer"]) {
+  .homecli-live-terminal:has(.homecli-live-notice)
+    .hu-terminal-wrap
+    > .hu-terminal-overlay:not([data-testid="terminal-observer"]) {
     display: none;
   }
   .homecli-live-notice {

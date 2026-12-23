@@ -19,7 +19,13 @@ import { z } from "zod";
 import { slotDueAt } from "./clock.js";
 import type { CurrentPlanSources } from "./plan-records.js";
 
-const frozenSchema = z.strictObject({ target: AutomationObjectRefSchema, params: PlanParamsSchema, owner: PlanOwnerSchema, commandRevision: z.string().min(1).nullable(), wake: z.literal(true).optional() });
+const frozenSchema = z.strictObject({
+  target: AutomationObjectRefSchema,
+  params: PlanParamsSchema,
+  owner: PlanOwnerSchema,
+  commandRevision: z.string().min(1).nullable(),
+  wake: z.literal(true).optional(),
+});
 type FrozenInput = z.infer<typeof frozenSchema>;
 export type JournalEntry = { occurrence: Occurrence; frozen: FrozenInput };
 type PendingScope = { instance: string; machine: string; actionIds: readonly string[] };
@@ -29,7 +35,8 @@ const pending = "state IN ('waiting', 'running', 'unknown')";
 function decode(row: Record<string, SQLOutputValue>): JournalEntry {
   const occurrence = OccurrenceSchema.parse(JSON.parse(String(row["payload"])));
   const frozen = frozenSchema.parse(JSON.parse(String(row["frozen_input"])));
-  if (occurrence.frozenInputRef !== automationDigest(frozen)) throw new Error("Automation input does not match its reference");
+  if (occurrence.frozenInputRef !== automationDigest(frozen))
+    throw new Error("Automation input does not match its reference");
   return { occurrence, frozen };
 }
 
@@ -53,7 +60,13 @@ export function insertOccurrence(
   operationRef?: string,
 ): Occurrence | undefined {
   const occurrenceId = randomUUID();
-  const frozen: FrozenInput = { owner: plan.owner, target: plan.target, params: configuration.params, commandRevision, ...(wake && { wake: true as const }) };
+  const frozen: FrozenInput = {
+    owner: plan.owner,
+    target: plan.target,
+    params: configuration.params,
+    commandRevision,
+    ...(wake && { wake: true as const }),
+  };
   const manualKey = timing.trigger === "manual" ? automationDigest([principal, timing.intentId]) : null;
   const occurrence: Occurrence = {
     occurrenceId,
@@ -105,7 +118,13 @@ export function skipCoalesced(db: DatabaseSync, planId: string): void {
 }
 
 /** Returns at most one actionable occurrence per plan, preferring reconciliation to sending another input. */
-export function pendingOccurrences(db: DatabaseSync, scope: PendingScope, active: readonly string[], now: number, limit: number): string[] {
+export function pendingOccurrences(
+  db: DatabaseSync,
+  scope: PendingScope,
+  active: readonly string[],
+  now: number,
+  limit: number,
+): string[] {
   return db
     .prepare(`
     SELECT o.occurrence_id FROM occurrences o JOIN plans p USING (plan_id)
@@ -130,26 +149,52 @@ export function updateOccurrence(db: DatabaseSync, before: Occurrence, next: Occ
     UPDATE occurrences SET phase = ?, state = ?, retry_at_ms = ?, payload = ?
     WHERE occurrence_id = ? AND phase = ? AND state = ?
   `)
-    .run(next.phase, next.state, retryAt, JSON.stringify(OccurrenceSchema.parse(next)), before.occurrenceId, before.phase, before.state).changes;
+    .run(
+      next.phase,
+      next.state,
+      retryAt,
+      JSON.stringify(OccurrenceSchema.parse(next)),
+      before.occurrenceId,
+      before.phase,
+      before.state,
+    ).changes;
 }
 
 export const actionReceiptSchema = AutomationExecutionReceiptSchema;
 
-export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, receipt: AutomationExecutionReceipt, retryAt: number): boolean {
+export function acknowledgeOccurrence(
+  db: DatabaseSync,
+  before: Occurrence,
+  receipt: AutomationExecutionReceipt,
+  retryAt: number,
+): boolean {
   const { outcome, reason, effects, ...summary } = receipt;
   const values = effects ?? [summary];
   const previous = db.prepare("SELECT operation_ref FROM effects WHERE occurrence_id = ?").all(before.occurrenceId);
   const refs = new Set(values.map((effect) => effect.operationRef));
-  if (previous.length && (previous.length !== refs.size || previous.some((row) => !refs.has(String(row["operation_ref"]))))) return false;
+  if (
+    previous.length &&
+    (previous.length !== refs.size || previous.some((row) => !refs.has(String(row["operation_ref"]))))
+  )
+    return false;
   const state = receipt.state === "accepted" ? "running" : receipt.state === "partial" ? "completed" : receipt.state;
-  const next: Occurrence = { ...before, phase: "acknowledged", state: state === "completed" && outcome ? outcome : state, reason: reason ?? null };
+  const next: Occurrence = {
+    ...before,
+    phase: "acknowledged",
+    state: state === "completed" && outcome ? outcome : state,
+    reason: reason ?? null,
+  };
   if (!updateOccurrence(db, before, next, retryAt)) return false;
   const save = db.prepare(`
     INSERT INTO effects (effect_id, occurrence_id, operation_ref, payload)
     VALUES (?, ?, ?, ?) ON CONFLICT (effect_id) DO UPDATE SET payload = excluded.payload
   `);
   for (const value of values) {
-    const effect: Effect = { ...value, effectId: automationDigest([before.occurrenceId, value.operationRef]), occurrenceId: before.occurrenceId };
+    const effect: Effect = {
+      ...value,
+      effectId: automationDigest([before.occurrenceId, value.operationRef]),
+      occurrenceId: before.occurrenceId,
+    };
     save.run(effect.effectId, before.occurrenceId, value.operationRef, JSON.stringify(EffectSchema.parse(effect)));
   }
   return true;
@@ -157,8 +202,16 @@ export function acknowledgeOccurrence(db: DatabaseSync, before: Occurrence, rece
 
 export const historyCursor = z.tuple([z.string(), z.number().int().nonnegative(), z.iso.datetime(), z.string()]);
 
-export function readHistoryPage(db: DatabaseSync, sources: CurrentPlanSources, planId: string | undefined, cursor: { upper: number; at: string; id: string } | undefined, limit: number, actionId?: string) {
-  const upper = cursor?.upper ?? Number(db.prepare("SELECT COALESCE(MAX(sequence), 0) AS max FROM occurrences").get()?.["max"]);
+export function readHistoryPage(
+  db: DatabaseSync,
+  sources: CurrentPlanSources,
+  planId: string | undefined,
+  cursor: { upper: number; at: string; id: string } | undefined,
+  limit: number,
+  actionId?: string,
+) {
+  const upper =
+    cursor?.upper ?? Number(db.prepare("SELECT COALESCE(MAX(sequence), 0) AS max FROM occurrences").get()?.["max"]);
   const where = ["o.sequence <= ?", "p.vault_instance = ?"];
   const args: SQLInputValue[] = [upper, sources.instance];
   if (planId) {
@@ -174,7 +227,9 @@ export function readHistoryPage(db: DatabaseSync, sources: CurrentPlanSources, p
     args.push(sources.actingPlugin);
   }
   if (sources.external) {
-    where.push("json_extract(p.payload, '$.actionSnapshot.externalUse') <> 'none' AND p.action_id NOT IN (SELECT value FROM json_each(?))");
+    where.push(
+      "json_extract(p.payload, '$.actionSnapshot.externalUse') <> 'none' AND p.action_id NOT IN (SELECT value FROM json_each(?))",
+    );
     args.push(JSON.stringify(sources.externalDenied));
   }
   if (cursor) {

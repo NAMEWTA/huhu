@@ -3,7 +3,22 @@ import { useWorkbenchTimeZone, SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { formatVaultInstant, ActionMenu, RowActions, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  ActionMenu,
+  RowActions,
+  Badge,
+  Banner,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  SearchBox,
+  Select,
+  SwipeActionRow,
+  useRetainedValue,
+} from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
 import { ArrowUpRight, FileText, Folder, ChevronDown, FolderInput, Pencil, Plus, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -84,7 +99,12 @@ export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void })
           {list.map((t) => {
             const Icon = archiveIcon(t.icon);
             return (
-              <ContentButton key={t.path} variant="card" data-testid="archive-category-card" onClick={() => onOpenType(t.path)}>
+              <ContentButton
+                key={t.path}
+                variant="card"
+                data-testid="archive-category-card"
+                onClick={() => onOpenType(t.path)}
+              >
                 <span className="notes-archive-card">
                   <Icon size={22} aria-hidden />
                   <strong>{t.name}</strong>
@@ -103,7 +123,11 @@ export function ArchivesHome({ onOpenType }: { onOpenType(path: string): void })
           onClose={() => (setDialog(false), setError(null))}
           onSave={async (v) => {
             try {
-              const created = await call<ArchiveTypeDto>("archives.types.save", { name: v.name, icon: v.icon, fields: v.fields });
+              const created = await call<ArchiveTypeDto>("archives.types.save", {
+                name: v.name,
+                icon: v.icon,
+                fields: v.fields,
+              });
               setDialog(false);
               setError(null);
               onOpenType(created.path);
@@ -138,7 +162,10 @@ export function ArchiveTypeView({
   const changeArchive = useArchiveChange();
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   const [query, setQuery] = useState("");
-  const rows = useCapability<ArchiveDto[]>("archives.list", { type: path, ...(query.trim() ? { query: query.trim() } : {}) });
+  const rows = useCapability<ArchiveDto[]>("archives.list", {
+    type: path,
+    ...(query.trim() ? { query: query.trim() } : {}),
+  });
   useRefetchOnFocus(() => (void types.refetch(), void rows.refetch()));
   const type = (types.data ?? []).find((t) => t.path === path) ?? null;
   const [dialog, setDialog] = useState<null | "new" | "fields" | "rename" | "delete">(null);
@@ -165,14 +192,18 @@ export function ArchiveTypeView({
     const still = [...removed].filter(([path, revision]) => present.get(path) === revision);
     if (still.length !== removed.size) setRemoved(new Map(still));
   }, [rows.data, removed]);
-  const visible = (rows.data ?? []).filter((row) => row.path !== snapshot?.row.path && removed.get(row.path) !== row.deletionRevision);
+  const visible = (rows.data ?? []).filter(
+    (row) => row.path !== snapshot?.row.path && removed.get(row.path) !== row.deletionRevision,
+  );
   if (snapshot) visible.splice(snapshot.index, 0, snapshot.row);
   useEffect(() => {
     // The native modal can still own focus when the row finishes collapsing.
     if (deleting || snapshot || focusIndex.current === null) return;
     const faces = listRef.current?.querySelectorAll<HTMLElement>('[data-testid="archive-row"]');
     const neighbour = faces?.[Math.min(focusIndex.current, faces.length - 1)];
-    (neighbour ?? listRef.current?.closest("section")?.querySelector<HTMLElement>("input[type=search], input"))?.focus({ preventScroll: true });
+    (neighbour ?? listRef.current?.closest("section")?.querySelector<HTMLElement>("input[type=search], input"))?.focus({
+      preventScroll: true,
+    });
     focusIndex.current = null;
   }, [deleting, snapshot]);
   if (types.data && !type)
@@ -202,9 +233,30 @@ export function ArchiveTypeView({
           </div>
         </div>
         <div className="notes-archive-actions" role="group" aria-label="档案类型操作">
-          <IconButton icon={Plus} active label={a.newArchive} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("new")} data-testid="archive-new" />
-          <IconButton icon={Pencil} label={a.editFieldsTitle} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields" />
-          <IconButton ref={setMenuAnchor} icon={ChevronDown} label={a.more} aria-haspopup="menu" aria-expanded={menu} active={menu} onClick={() => setMenu(!menu)} />
+          <IconButton
+            icon={Plus}
+            active
+            label={a.newArchive}
+            disabled={Boolean(type?.encodingIssue)}
+            onClick={() => setDialog("new")}
+            data-testid="archive-new"
+          />
+          <IconButton
+            icon={Pencil}
+            label={a.editFieldsTitle}
+            disabled={Boolean(type?.encodingIssue)}
+            onClick={() => setDialog("fields")}
+            data-testid="archive-edit-fields"
+          />
+          <IconButton
+            ref={setMenuAnchor}
+            icon={ChevronDown}
+            label={a.more}
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            active={menu}
+            onClick={() => setMenu(!menu)}
+          />
           <ActionMenu
             anchor={menuAnchor}
             align="end"
@@ -262,10 +314,16 @@ export function ArchiveTypeView({
               setSnapshot(null);
             }}
             onDelete={() => {
-              if (r.deletionRevision) setDeleting({ row: r, index, input: { path: r.path, expectedVersion: r.deletionRevision } });
+              if (r.deletionRevision)
+                setDeleting({ row: r, index, input: { path: r.path, expectedVersion: r.deletionRevision } });
             }}
           >
-            <ContentButton variant="selectable" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
+            <ContentButton
+              variant="selectable"
+              data-testid="archive-row"
+              aria-current={r.path === activePath ? "true" : undefined}
+              onClick={() => onOpenArchive(r.path)}
+            >
               <span className="notes-archive-row">
                 <span className="notes-archive-row-name">
                   <strong>{r.name}</strong>
@@ -283,7 +341,9 @@ export function ArchiveTypeView({
             </ContentButton>
           </SwipeActionRow>
         ))}
-        {visible.length === 0 && !rows.isLoading && !rows.error ? <EmptyState icon={Folder} title={query.trim() ? "没有匹配的档案" : a.noArchives} /> : null}
+        {visible.length === 0 && !rows.isLoading && !rows.error ? (
+          <EmptyState icon={Folder} title={query.trim() ? "没有匹配的档案" : a.noArchives} />
+        ) : null}
       </div>
       {deleting ? (
         <SystemDeleteDialog
@@ -315,7 +375,16 @@ export function ArchiveTypeView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!name.trim()} data-testid="archive-save" onClick={() => void run(async () => onOpenArchive((await call<ArchiveDto>("archives.create", { type: path, name: name.trim() })).path))}>
+              <Button
+                variant="primary"
+                disabled={!name.trim()}
+                data-testid="archive-save"
+                onClick={() =>
+                  void run(async () =>
+                    onOpenArchive((await call<ArchiveDto>("archives.create", { type: path, name: name.trim() })).path),
+                  )
+                }
+              >
                 {a.create}
               </Button>
             </>
@@ -358,7 +427,9 @@ export function ArchiveTypeView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(() => changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v })))}
+          onSave={(v) =>
+            run(() => changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v })))
+          }
         />
       ) : null}
       {shownDialog === "rename" ? (
@@ -371,7 +442,22 @@ export function ArchiveTypeView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!name.trim()} onClick={() => void run(() => changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))}>
+              <Button
+                variant="primary"
+                disabled={!name.trim()}
+                onClick={() =>
+                  void run(() =>
+                    changeArchive(path, () =>
+                      call<ArchiveTypeDto>("archives.types.save", {
+                        path,
+                        name: name.trim(),
+                        icon: type?.icon,
+                        fields: defs,
+                      }),
+                    ),
+                  )
+                }
+              >
                 {a.save}
               </Button>
             </>
@@ -436,7 +522,8 @@ export function ArchiveView({
   const rawCall = useArchiveCall();
   const canWrite = useArchiveWrite();
   const changeArchive = useArchiveChange();
-  const relocate = (capability: "archives.update" | "archives.move", input: { name: string } | { type: string }) => changeArchive(path, () => rawCall<ArchiveDto>(capability, { path, ...input }), onOpenFolder);
+  const relocate = (capability: "archives.update" | "archives.move", input: { name: string } | { type: string }) =>
+    changeArchive(path, () => rawCall<ArchiveDto>(capability, { path, ...input }), onOpenFolder);
   const detail = useCapability<ArchiveDetailDto>("archives.read", { path });
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   useRefetchOnFocus(detail.refetch);
@@ -471,7 +558,12 @@ export function ArchiveView({
   if (!d) return <p>{a.loading}</p>;
   if (d.encodingIssue)
     return (
-      <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
+      <section
+        className="notes-document-area notes-archive-view"
+        data-testid="archive-view"
+        tabIndex={-1}
+        data-detail-focus
+      >
         <ContentButton variant="link" onClick={() => onOpenType(d.type)}>
           {folderName(d.type)}
         </ContentButton>
@@ -495,11 +587,21 @@ export function ArchiveView({
         if (expectedVersion !== baseline.version) {
           // 正文保存可以推进版本。若正在编辑的字段也被改动，仍交给用户处理冲突。
           const current = await engine.call<ArchiveDetailDto>("archives.read", { path: d.path }, { signal });
-          if (current.version !== expectedVersion || patch.removeKeys.length || Object.keys(patch.fields).some((key) => !Object.is(current.fields[key], baseline.fields[key]))) {
+          if (
+            current.version !== expectedVersion ||
+            patch.removeKeys.length ||
+            Object.keys(patch.fields).some((key) => !Object.is(current.fields[key], baseline.fields[key]))
+          ) {
             throw new Error("档案字段已被修改，请重新确认后保存");
           }
         }
-        await submit((signal) => rawCall("archives.update", { path: d.path, ...(expectedVersion ? { expectedVersion } : {}), ...patch }, signal));
+        await submit((signal) =>
+          rawCall(
+            "archives.update",
+            { path: d.path, ...(expectedVersion ? { expectedVersion } : {}), ...patch },
+            signal,
+          ),
+        );
       });
       if (!saved) setError(session.getSnapshot().flushError ?? a.flushFailed);
       return saved;
@@ -524,7 +626,12 @@ export function ArchiveView({
   const editable = !type?.encodingIssue && canWrite("archives.update");
   const draft = snapshot.draft;
   return (
-    <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
+    <section
+      className="notes-document-area notes-archive-view"
+      data-testid="archive-view"
+      tabIndex={-1}
+      data-detail-focus
+    >
       <div className="notes-record-layout">
         <article className="notes-record-details">
           <header className="notes-archive-head">
@@ -532,7 +639,16 @@ export function ArchiveView({
               <ContentButton variant="link" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">
                 {folderName(d.type)}
               </ContentButton>
-              {type && <IconButton controlSize="compact" icon={Pencil} label={a.editFieldsTitle} data-testid="archive-record-type" disabled={!!type.encodingIssue || !canWrite("archives.types.save")} onClick={() => setDialog("fields")} />}
+              {type && (
+                <IconButton
+                  controlSize="compact"
+                  icon={Pencil}
+                  label={a.editFieldsTitle}
+                  data-testid="archive-record-type"
+                  disabled={!!type.encodingIssue || !canWrite("archives.types.save")}
+                  onClick={() => setDialog("fields")}
+                />
+              )}
               <h2 title={d.name}>{d.name}</h2>
               <small className="muted" title={d.path}>
                 {d.path}
@@ -586,7 +702,13 @@ export function ArchiveView({
                 ) : (
                   <>
                     <Button onClick={() => void resolveBodyConflict("keepMine")}>{n.keepMine}</Button>
-                    <Button onClick={() => (snapshot.hasUnsaved ? setConfirmReload(true) : void resolveBodyConflict("reload"))}>{t.reload}</Button>
+                    <Button
+                      onClick={() =>
+                        snapshot.hasUnsaved ? setConfirmReload(true) : void resolveBodyConflict("reload")
+                      }
+                    >
+                      {t.reload}
+                    </Button>
                   </>
                 )
               }
@@ -617,7 +739,14 @@ export function ArchiveView({
           <h3>
             {a.fields}
             {(defs.length > 0 || d.undefinedFields.length > 0) && (
-              <Button variant="ghost" controlSize="compact" icon={Pencil} disabled={!editable} data-testid="archive-record-fields" onClick={() => setDialog("values")}>
+              <Button
+                variant="ghost"
+                controlSize="compact"
+                icon={Pencil}
+                disabled={!editable}
+                data-testid="archive-record-fields"
+                onClick={() => setDialog("values")}
+              >
                 {a.editFields}
               </Button>
             )}
@@ -652,7 +781,16 @@ export function ArchiveView({
           <h3>{a.outgoing}</h3>
           {d.outgoing.length === 0 ? <p className="small muted">{a.noOutgoing}</p> : null}
           {d.outgoing.map((l, i) => (
-            <Button key={`${l.target}:${i}`} variant="ghost" layout="item" icon={ArrowUpRight} title={l.target} data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
+            <Button
+              key={`${l.target}:${i}`}
+              variant="ghost"
+              layout="item"
+              icon={ArrowUpRight}
+              title={l.target}
+              data-testid="archive-outgoing"
+              disabled={!l.exists}
+              onClick={() => onOpenFile(l.target)}
+            >
               <span>{l.target}</span>
               {l.exists ? null : <Badge tone="warning">不存在</Badge>}
             </Button>
@@ -660,7 +798,14 @@ export function ArchiveView({
           <h3>{a.backlinks}</h3>
           {d.backlinks.length === 0 ? <p className="small muted">{a.noBacklinks}</p> : null}
           {d.backlinks.map((b) => (
-            <Button key={b.path} variant="ghost" layout="preview" icon={FileText} data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
+            <Button
+              key={b.path}
+              variant="ghost"
+              layout="preview"
+              icon={FileText}
+              data-testid="archive-backlink"
+              onClick={() => onOpenFile(b.path)}
+            >
               <span>
                 <strong>{b.title}</strong>
                 <small>{b.path}</small>
@@ -693,7 +838,12 @@ export function ArchiveView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!name.trim()} data-testid="archive-rename-save" onClick={() => void run(() => relocate("archives.update", { name: name.trim() }))}>
+              <Button
+                variant="primary"
+                disabled={!name.trim()}
+                data-testid="archive-rename-save"
+                onClick={() => void run(() => relocate("archives.update", { name: name.trim() }))}
+              >
                 {a.save}
               </Button>
             </>
@@ -714,7 +864,12 @@ export function ArchiveView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!target} data-testid="archive-move-save" onClick={() => void run(() => relocate("archives.move", { type: target }))}>
+              <Button
+                variant="primary"
+                disabled={!target}
+                data-testid="archive-move-save"
+                onClick={() => void run(() => relocate("archives.move", { type: target }))}
+              >
                 {a.save}
               </Button>
             </>
@@ -733,7 +888,15 @@ export function ArchiveView({
           </Field>
         </Dialog>
       ) : null}
-      {deleting ? <SystemDeleteDialog capability="archives.delete" entries={[{ path: deleting.path, input: deleting }]} onClose={() => setDeleting(null)} onRemoved={onGone} confirmTestId="archive-delete-confirm" /> : null}
+      {deleting ? (
+        <SystemDeleteDialog
+          capability="archives.delete"
+          entries={[{ path: deleting.path, input: deleting }]}
+          onClose={() => setDeleting(null)}
+          onRemoved={onGone}
+          confirmTestId="archive-delete-confirm"
+        />
+      ) : null}
       {dialog === "fields" && type && (
         <TypeEditorDialog
           type={type}
@@ -766,7 +929,7 @@ function BodyEditor({ path, session, text }: { path: string; session: DocumentSe
     (editor: RichEditorPort | null) => {
       detach.current?.();
       port.current = editor;
-      detach.current = editor ? session.attachDrainer(() => editor.flush()) : undefined;
+      detach.current = editor ? session.attachDrainer(() => editor.flush(), editor) : undefined;
     },
     [session],
   );

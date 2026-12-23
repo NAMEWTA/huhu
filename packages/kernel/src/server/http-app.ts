@@ -6,7 +6,7 @@ import type { CapabilityRegistry } from "../capabilities/define.js";
 import type { Dispatcher } from "../dispatcher.js";
 import type { EventBus } from "../context.js";
 import type { ExternalMcpTools } from "../mcp.js";
-import { registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
+import { httpFailure, registerCapabilityHttp, type CapabilityHttpEnv } from "./capability-http.js";
 import { RENDERER_ORIGIN, bearerFrom, checkIngress } from "./ingress.js";
 import { closeHttp, listenHttp } from "./listen-http.js";
 import { McpSessions } from "./mcp-http.js";
@@ -55,14 +55,22 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export type McpHttpAdmission = { ok: true; credential: TaskMcpCredential } | { ok: false; status: number; reason: string };
+export type McpHttpAdmission =
+  | { ok: true; credential: TaskMcpCredential }
+  | { ok: false; status: number; reason: string };
 
 /** Mount only on /mcp after routing. Each ingress supplies its own host and credential admission. */
-export function createMcpHttpHandler({ sessions, admit }: { sessions: McpSessions; admit(req: IncomingMessage): McpHttpAdmission }): RequestListener {
+export function createMcpHttpHandler({
+  sessions,
+  admit,
+}: {
+  sessions: McpSessions;
+  admit(req: IncomingMessage): McpHttpAdmission;
+}): RequestListener {
   return async (req, res) => {
     const refuse = (status: number, message: string) => {
       res.writeHead(status, { "cache-control": "no-store", "content-type": "application/json" });
-      res.end(JSON.stringify({ error: message }));
+      res.end(JSON.stringify(httpFailure(status, message)));
     };
     try {
       if (!sessions.enabled()) return refuse(404, "MCP 服务未启用");
@@ -78,7 +86,6 @@ export function createMcpHttpHandler({ sessions, admit }: { sessions: McpSession
 
 /** 在 127.0.0.1 上启动 HTTP + WS 服务（interfaces.md §6）。 */
 export async function startEngineServer(d: EngineServerDeps): Promise<RunningServer> {
-  const inflight = new Map<Caller, number>();
   let lastActivity = Date.now();
   let port = 0;
   const sessions = new McpSessions(d, d.mcpResources ?? new McpSessionResources(d));
@@ -100,12 +107,21 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     // CORS 只对 Renderer 源开放；预检请求不带令牌，故在鉴权之前处理
     const origin = c.req.header("origin");
     if (origin === RENDERER_ORIGIN) {
-      const cors = { "access-control-allow-origin": RENDERER_ORIGIN, vary: "Origin" };
+      const cors = {
+        "access-control-allow-origin": RENDERER_ORIGIN,
+        vary: "Origin",
+        "access-control-expose-headers": "Retry-After",
+      };
       if (c.req.method === "OPTIONS") {
         const raw = c.env as { incoming: IncomingMessage };
         const verdict = checkIngress(raw.incoming.headers, port);
-        if (!verdict.ok) return c.json({ error: verdict.reason }, verdict.status);
-        return c.body(null, 204, { ...cors, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600" });
+        if (!verdict.ok) return c.json(httpFailure(verdict.status, verdict.reason), verdict.status);
+        return c.body(null, 204, {
+          ...cors,
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-max-age": "600",
+        });
       }
       await next();
       for (const [k, v] of Object.entries(cors)) c.res.headers.set(k, v);
@@ -113,18 +129,13 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     }
     await next();
   });
-  registerCapabilityHttp(
-    app,
-    d.dispatcher,
-    (c) => {
-      const verdict = checkIngress(c.env.incoming.headers, port);
-      if (!verdict.ok) return c.json({ error: verdict.reason }, verdict.status);
-      const principal = d.tokens.principal(bearerFrom(c.req.header("authorization")));
-      if (!principal) return c.json({ error: "未授权" }, 401);
-      return principal;
-    },
-    inflight,
-  );
+  registerCapabilityHttp(app, d.dispatcher, (c) => {
+    const verdict = checkIngress(c.env.incoming.headers, port);
+    if (!verdict.ok) return c.json(httpFailure(verdict.status, verdict.reason), verdict.status);
+    const principal = d.tokens.principal(bearerFrom(c.req.header("authorization")));
+    if (!principal) return c.json(httpFailure(401, "未授权"), 401);
+    return principal;
+  });
 
   const listener = getRequestListener(app.fetch);
   const server = createServer((req, res) => {

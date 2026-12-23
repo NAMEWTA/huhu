@@ -4,7 +4,11 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 async function configureSpanSelectors(suppress) {
-  const selectors = [".shell-recent-note > div:last-child > span", ".shell-recent-note > div:last-child > span:last-child", ".notes-document-status .row:last-child > span"];
+  const selectors = [
+    ".shell-recent-note > div:last-child > span",
+    ".shell-recent-note > div:last-child > span:last-child",
+    ".notes-document-status .row:last-child > span",
+  ];
   const found = new Set();
   function visit(rules) {
     for (const rule of rules) {
@@ -22,7 +26,8 @@ async function configureSpanSelectors(suppress) {
   }
   if (document.querySelector(".ux12-absent-span-subject")) throw new Error("Diagnostic class already in use");
   for (const sheet of document.styleSheets) visit(sheet.cssRules);
-  if (found.size !== selectors.length) throw new Error("Expected three span selectors, found: " + [...found].join(", "));
+  if (found.size !== selectors.length)
+    throw new Error("Expected three span selectors, found: " + [...found].join(", "));
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   return { selectors: [...found], rootLastChild: document.querySelector("#root")?.matches(":last-child") };
 }
@@ -30,14 +35,26 @@ async function configureSpanSelectors(suppress) {
 function summarize(directory) {
   const { traceEvents } = JSON.parse(readFileSync(join(directory, "trace.json"), "utf8"));
   const actions = JSON.parse(readFileSync(join(directory, "actions.json"), "utf8"));
-  const marks = new Map(traceEvents.filter((event) => event.name.endsWith(":input")).map((event) => [event.name, event]));
+  const marks = new Map(
+    traceEvents.filter((event) => event.name.endsWith(":input")).map((event) => [event.name, event]),
+  );
   const rootSchedules = traceEvents.filter(
-    ({ name, args }) => name === "ScheduleStyleInvalidationTracking" && args.data?.nodeName === "DIV id='root'" && args.data.changedPseudo === "last-child" && args.data.stackTrace?.[0]?.functionName === "createLintTooltip",
+    ({ name, args }) =>
+      name === "ScheduleStyleInvalidationTracking" &&
+      args.data?.nodeName === "DIV id='root'" &&
+      args.data.changedPseudo === "last-child" &&
+      args.data.stackTrace?.[0]?.functionName === "createLintTooltip",
   );
   const windows = actions.map(({ mark, feedbackMs }) => {
     const input = marks.get(mark + ":input");
     if (!input) throw new Error("Missing input mark: " + mark);
-    return { action: mark.split(":")[1], pid: input.pid, tid: input.tid, start: input.ts, end: input.ts + feedbackMs * 1000 };
+    return {
+      action: mark.split(":")[1],
+      pid: input.pid,
+      tid: input.tid,
+      start: input.ts,
+      end: input.ts + feedbackMs * 1000,
+    };
   });
   const batches = [];
   for (const root of rootSchedules) {
@@ -57,12 +74,22 @@ function summarize(directory) {
     const counts = {};
     const withinFeedback = {};
     for (const event of thread) {
-      if (event.ts < pending.ts || event.ts >= layout.ts + layout.dur || event.name !== "StyleInvalidatorInvalidationTracking") continue;
+      if (
+        event.ts < pending.ts ||
+        event.ts >= layout.ts + layout.dur ||
+        event.name !== "StyleInvalidatorInvalidationTracking"
+      )
+        continue;
       const data = event.args.data;
-      if (data.reason !== "Invalidation set matched tagName" || !data.invalidationList?.some((entry) => entry.id === set)) continue;
+      if (
+        data.reason !== "Invalidation set matched tagName" ||
+        !data.invalidationList?.some((entry) => entry.id === set)
+      )
+        continue;
       counts[data.selectorPart] = (counts[data.selectorPart] ?? 0) + 1;
       for (const window of windows) {
-        if (window.pid === event.pid && window.tid === event.tid && event.ts >= window.start && event.ts < window.end) withinFeedback[window.action] = (withinFeedback[window.action] ?? 0) + 1;
+        if (window.pid === event.pid && window.tid === event.tid && event.ts >= window.start && event.ts < window.end)
+          withinFeedback[window.action] = (withinFeedback[window.action] ?? 0) + 1;
       }
     }
     batches.push({ scheduleUs: root.ts, pendingUs: pending.ts, updateMs: layout.dur / 1000, counts, withinFeedback });
@@ -77,7 +104,8 @@ if (process.argv[2] === "--summary") {
 
 const source = resolve(process.argv[2]);
 const destination = resolve(process.argv[3]);
-if (dirname(source) !== dirname(destination)) throw new Error("Use sibling directories so the recorded probe imports still resolve");
+if (dirname(source) !== dirname(destination))
+  throw new Error("Use sibling directories so the recorded probe imports still resolve");
 const file = "task-profile.spec.ts";
 const original = readFileSync(join(source, file), "utf8");
 const insertion = '    await cdp.send("Profiler.start");';
@@ -88,7 +116,8 @@ const setup = `    const arm = process.env["HUHU_SELECTOR_ARM"];
     if (!setup.rootLastChild) throw new Error("Cold root is already followed by an element");
     writeFileSync(path.join(base, "selector-arm.json"), JSON.stringify({ arm, ...setup }));`;
 mkdirSync(destination);
-for (const name of ["motion-invalidation.ts", "playwright.config.ts"]) copyFileSync(join(source, name), join(destination, name));
+for (const name of ["motion-invalidation.ts", "playwright.config.ts"])
+  copyFileSync(join(source, name), join(destination, name));
 writeFileSync(
   join(destination, file),
   original.replace(insertion, () => setup + "\n" + insertion),

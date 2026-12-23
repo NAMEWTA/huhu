@@ -1,8 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityResultSchema, DashboardBoardSchema, DashboardRecoveryPreviewSchema, PluginManifestSchema, sshManagementGrantActive, type CapabilityResult } from "@huhu/contracts";
+import {
+  CapabilityResultSchema,
+  DashboardBoardSchema,
+  DashboardRecoveryPreviewSchema,
+  PluginManifestSchema,
+  sshManagementGrantActive,
+  type CapabilityResult,
+} from "@huhu/contracts";
 import { Vault, VaultIndex } from "@huhu/vault";
 import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -71,7 +86,12 @@ async function setup(entry: Entry) {
   const audit = new GatewayAudit();
   const exposure = new ExposureStore(vault.files);
   const gateway = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
-  const { root: context, facade } = createHuhuContext({ registry, events, vault: undefined as never, call: async () => null });
+  const { root: context, facade } = createHuhuContext({
+    registry,
+    events,
+    vault: undefined as never,
+    call: async () => null,
+  });
   const preferences = new PluginPreferences(vault.files);
   const plugins = new PluginManager(context, facade, events, { selection: (id) => preferences.selection(id) });
   cleanup.push(() => plugins.disposeAll());
@@ -79,7 +99,18 @@ async function setup(entry: Entry) {
     ["base", []],
     ["dependent", ["base"]],
   ] as const) {
-    plugins.register({ manifest: PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true, dependsOn }), apply: () => undefined });
+    plugins.register({
+      manifest: PluginManifestSchema.parse({
+        id,
+        title: id,
+        description: "",
+        version: "1.0.0",
+        origin: "builtin",
+        defaultEnabled: true,
+        dependsOn,
+      }),
+      apply: () => undefined,
+    });
   }
   await plugins.enable("base");
   await plugins.enable("dependent");
@@ -92,12 +123,25 @@ async function setup(entry: Entry) {
   notices.markRead([clear.id]);
   const hidden = notices.create({ title: secretMarker, module: "ssh", body: secretMarker });
   const clock = { now: new Date("2026-11-21T12:00:00Z") };
-  const home = new HomeStore({ dir: path.join(vault.stateDir, "home"), now: () => clock.now, zone: () => "UTC", deadlineAvailable: () => true });
+  const home = new HomeStore({
+    dir: path.join(vault.stateDir, "home"),
+    now: () => clock.now,
+    zone: () => "UTC",
+    deadlineAvailable: () => true,
+  });
   const log = new EventLog(path.join(vault.stateDir, "diagnostics.ndjson"));
   log.append({ module: "笔记", message: secretMarker, tone: "neutral" });
   log.append({ module: secretMarker, message: secretMarker, tone: "error" });
   const probe = vi.fn(() => [{ id: "herdr", title: "Herdr Core", status: "ok" as const, detail: secretMarker }]);
-  registerHealthCapabilities(registry, { vault, plugins, index, events: log, fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }], watcherMode: () => "native", extra: probe });
+  registerHealthCapabilities(registry, {
+    vault,
+    plugins,
+    index,
+    events: log,
+    fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }],
+    watcherMode: () => "native",
+    extra: probe,
+  });
   registerSystemCapabilities(registry, plugins, preferences, exposure, () => vault.files.assertWritable(), {
     audit,
     tokens: gateway,
@@ -126,7 +170,10 @@ async function setup(entry: Entry) {
   const assets = path.join(workspace.path, "assets");
   mkdirSync(assets);
   writeFileSync(path.join(assets, "index.html"), "test fixture");
-  const host = new PublicHostConfigService(vault, { assetRoot: assets, handler: (_request, response) => response.end() });
+  const host = new PublicHostConfigService(vault, {
+    assetRoot: assets,
+    handler: (_request, response) => response.end(),
+  });
   registerPublicHostCapabilities(registry, host, gateway, {
     engineMode: "temporary",
     mcp: () => ({ enabled: false, url: null }),
@@ -139,10 +186,18 @@ async function setup(entry: Entry) {
   await exposure.initialize(registry.knownNames());
 
   const desktopToken = tokens.issue("desktop");
-  const externalToken = entry === "http" ? tokens.issue("cli") : gateway.create({ name: "kernel-test", purpose: "tool" }).token;
+  const externalToken =
+    entry === "http" ? tokens.issue("cli") : gateway.create({ name: "kernel-test", purpose: "tool" }).token;
   gateway.setMcp(true);
   const serve = async (current: Dispatcher) => {
-    const running = await startEngineServer({ dispatcher: current, registry, tokens, events, mcpHttp: { enabled: () => true }, vaultInstance: vault.id });
+    const running = await startEngineServer({
+      dispatcher: current,
+      registry,
+      tokens,
+      events,
+      mcpHttp: { enabled: () => true },
+      vaultInstance: vault.id,
+    });
     cleanup.push(() => running.close());
     return `http://127.0.0.1:${running.port}`;
   };
@@ -154,7 +209,13 @@ async function setup(entry: Entry) {
       const response = await fetch(origin + "/api/v1/call", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+          ...(intentKey && { intentKey }),
+        }),
       });
       expect(response.status).toBe(200);
       return CapabilityResultSchema.parse(await response.json());
@@ -170,12 +231,19 @@ async function setup(entry: Entry) {
     entry === "http"
       ? httpCall(base, externalToken)
       : async (name, args = {}, intentKey) => {
-          const result = await rpc("tools/call", { name: mcpToolName(name), arguments: args, ...(intentKey && { _meta: { "huhu.dev/intent-key": intentKey } }) });
+          const result = await rpc("tools/call", {
+            name: mcpToolName(name),
+            arguments: args,
+            ...(intentKey && { _meta: { "huhu.dev/intent-key": intentKey } }),
+          });
           if (result["isError"]) {
             const [message] = z.array(z.object({ text: z.string() })).parse(result["content"]);
             return CapabilityResultSchema.parse({ ok: false, error: JSON.parse(message!.text) });
           }
-          return CapabilityResultSchema.parse({ ok: true, ...z.record(z.string(), z.unknown()).parse(result["structuredContent"]) });
+          return CapabilityResultSchema.parse({
+            ok: true,
+            ...z.record(z.string(), z.unknown()).parse(result["structuredContent"]),
+          });
         };
   const discover = async () => {
     if (entry === "mcp") {
@@ -185,7 +253,9 @@ async function setup(entry: Entry) {
         .parse(result["tools"])
         .map(({ name }) => name);
     }
-    const response = await fetch(base + "/api/v1/capabilities", { headers: { authorization: `Bearer ${externalToken}` } });
+    const response = await fetch(base + "/api/v1/capabilities", {
+      headers: { authorization: `Bearer ${externalToken}` },
+    });
     expect(response.status).toBe(200);
     return z
       .array(z.object({ name: z.string(), input: z.object({ type: z.literal("object") }) }))
@@ -195,15 +265,23 @@ async function setup(entry: Entry) {
   /** 发现元数据是否声明“必须带意图键”。 */
   const intentRequired = async (capability: string) => {
     if (entry === "mcp") {
-      const tools = z.array(z.object({ name: z.string(), _meta: z.record(z.string(), z.unknown()).optional() })).parse((await rpc("tools/list"))["tools"]);
+      const tools = z
+        .array(z.object({ name: z.string(), _meta: z.record(z.string(), z.unknown()).optional() }))
+        .parse((await rpc("tools/list"))["tools"]);
       return tools.find(({ name }) => name === mcpToolName(capability))?._meta?.["huhu.dev/intent-key"] === "required";
     }
-    const response = await fetch(base + "/api/v1/capabilities", { headers: { authorization: `Bearer ${externalToken}` } });
-    const entries = z.array(z.object({ name: z.string(), intentRequired: z.literal(true).optional() })).parse(await response.json());
+    const response = await fetch(base + "/api/v1/capabilities", {
+      headers: { authorization: `Bearer ${externalToken}` },
+    });
+    const entries = z
+      .array(z.object({ name: z.string(), intentRequired: z.literal(true).optional() }))
+      .parse(await response.json());
     return entries.find(({ name }) => name === capability)?.intentRequired === true;
   };
-  const select = async (capability: string, exposed: boolean) => data(await desktop("gateway.update", { capability, exposed }));
-  const read = async (name: string, input: object = {}, intentKey?: string) => data(await external(name, input, intentKey));
+  const select = async (capability: string, exposed: boolean) =>
+    data(await desktop("gateway.update", { capability, exposed }));
+  const read = async (name: string, input: object = {}, intentKey?: string) =>
+    data(await external(name, input, intentKey));
   const via = async (name: string, input: object = {}, intentKey?: string) => {
     await select(name, true);
     return read(name, input, intentKey);
@@ -241,11 +319,18 @@ const none = () => ({});
 const healthModules = () => ({ module: "笔记" });
 const savedBoard = async (fixture: Fixture) => {
   const board = readDashboard(fixture.vault).board;
-  data(await fixture.desktop("home.dashboard.update", { baseRevision: board.revision, instances: board.instances, layout: board.layout }));
+  data(
+    await fixture.desktop("home.dashboard.update", {
+      baseRevision: board.revision,
+      instances: board.instances,
+      layout: board.layout,
+    }),
+  );
   return {};
 };
 const recoveryIntent = (fixture: Fixture) => ({ action: "restore", backup: readDashboard(fixture.vault).board });
-const indexInput = async (fixture: Fixture) => buildInput.parse(await fixture.via("vault.info", { includeVersions: true }));
+const indexInput = async (fixture: Fixture) =>
+  buildInput.parse(await fixture.via("vault.info", { includeVersions: true }));
 const range = () => ({ path: asset, offset: 0, length: 100 });
 const relativeFile = () => ({ path: asset });
 const policyPreview = () => ({ changes: [{ capability: "vault.info", exposed: true }] });
@@ -282,7 +367,15 @@ const readCases: [name: string, risk: "normal" | "high", input: GetInput][] = [
 ];
 
 const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "high", input: GetInput][] = [
-  ["home.focus.update", "write", "normal", async (fixture) => ({ action: "start", expectedRevision: revisionInput.parse(await fixture.via("home.focus.get")).revision })],
+  [
+    "home.focus.update",
+    "write",
+    "normal",
+    async (fixture) => ({
+      action: "start",
+      expectedRevision: revisionInput.parse(await fixture.via("home.focus.get")).revision,
+    }),
+  ],
   [
     "home.habits.update",
     "write",
@@ -298,7 +391,12 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
     "normal",
     (fixture) => {
       const view = readDashboard(fixture.vault);
-      return { vaultId: view.vaultId, baseRevision: view.board.revision, instances: view.board.instances, layout: view.board.layout };
+      return {
+        vaultId: view.vaultId,
+        baseRevision: view.board.revision,
+        instances: view.board.instances,
+        layout: view.board.layout,
+      };
     },
   ],
   [
@@ -307,21 +405,42 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
     "high",
     async (fixture) => {
       const intent = recoveryIntent(fixture);
-      const { confirmation } = DashboardRecoveryPreviewSchema.parse(await fixture.via("home.dashboard.recovery.preview", intent));
+      const { confirmation } = DashboardRecoveryPreviewSchema.parse(
+        await fixture.via("home.dashboard.recovery.preview", intent),
+      );
       return { intent, confirmation };
     },
   ],
-  ["plugins.setEnabled", "admin", "high", () => ({ id: "base", expectedVersion: "1.0.0", enabled: false, alsoDisabled: ["dependent"] })],
+  [
+    "plugins.setEnabled",
+    "admin",
+    "high",
+    () => ({ id: "base", expectedVersion: "1.0.0", enabled: false, alsoDisabled: ["dependent"] }),
+  ],
   ["plugins.resetToDefault", "admin", "high", () => ({ id: "base", expectedVersion: "1.0.0" })],
   ["notifications.markRead", "write", "normal", ({ mark }) => ({ ids: [mark.id] })],
   ["notifications.delete", "write", "high", ({ discard }) => ({ ids: [discard.id] })],
   ["notifications.clearRead", "write", "high", ({ clear }) => ({ ids: [clear.id] })],
-  ["settings.update", "admin", "high", async (fixture) => ({ patch: { appearance: { mode: "dark" } }, expectedRevision: revisionInput.parse(await fixture.via("settings.get")).revision })],
+  [
+    "settings.update",
+    "admin",
+    "high",
+    async (fixture) => ({
+      patch: { appearance: { mode: "dark" } },
+      expectedRevision: revisionInput.parse(await fixture.via("settings.get")).revision,
+    }),
+  ],
   [
     "vault.update",
     "write",
     "normal",
-    async (fixture) => ({ vaultId: fixture.vault.id, description: secretMarker, expectedVersion: z.object({ version: z.string() }).parse(await fixture.via("vault.info", { includeVersions: true })).version }),
+    async (fixture) => ({
+      vaultId: fixture.vault.id,
+      description: secretMarker,
+      expectedVersion: z
+        .object({ version: z.string() })
+        .parse(await fixture.via("vault.info", { includeVersions: true })).version,
+    }),
   ],
   ["vault.reindex", "admin", "high", indexInput],
   ["vault.clearIndex", "admin", "high", indexInput],
@@ -339,7 +458,17 @@ const writeCases: [name: string, scope: "write" | "admin", risk: "normal" | "hig
   ],
 ];
 
-const closed = ["gateway.mcp.update", "access.keys.create", "access.keys.revoke", "gateway.update", "gateway.policy.update", "gateway.audit.clear", "host.status", "host.configure", "access.keys.list"];
+const closed = [
+  "gateway.mcp.update",
+  "access.keys.create",
+  "access.keys.revoke",
+  "gateway.update",
+  "gateway.policy.update",
+  "gateway.audit.clear",
+  "host.status",
+  "host.configure",
+  "access.keys.list",
+];
 
 function vaultBytes(root: string) {
   return readdirSync(root, { recursive: true, withFileTypes: true })
@@ -374,7 +503,14 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
   test.each(writeCases)("%s 默认关闭 → 开放后持久去重 → 撤销", async (name, scope, risk, inputFor) => {
     const fixture = await setup(entry);
     const { registry, external, discover, intentRequired, select, ledgerFile, root } = fixture;
-    expect(registry.getDescriptor(name)).toMatchObject({ exposable: true, defaultExposed: false, scope, risk, externalIntentRequired: true, idempotency: "durable" });
+    expect(registry.getDescriptor(name)).toMatchObject({
+      exposable: true,
+      defaultExposed: false,
+      scope,
+      risk,
+      externalIntentRequired: true,
+      idempotency: "durable",
+    });
     const input = await inputFor(fixture);
     const key = randomUUID();
     expect(await discover()).not.toContain(discoveryName(name));
@@ -400,10 +536,16 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
 
   test("批量全开排除工作台管理能力，已知名称直接调用拒绝", async () => {
     const { desktop, external, discover } = await setup(entry);
-    const catalog = z.array(z.object({ name: z.string(), exposable: z.boolean() })).parse(data(await desktop("capabilities.list", { includeInactive: true })));
-    const changes = catalog.filter(({ exposable }) => exposable).map(({ name }) => ({ capability: name, exposed: true }));
+    const catalog = z
+      .array(z.object({ name: z.string(), exposable: z.boolean() }))
+      .parse(data(await desktop("capabilities.list", { includeInactive: true })));
+    const changes = catalog
+      .filter(({ exposable }) => exposable)
+      .map(({ name }) => ({ capability: name, exposed: true }));
     const preview = data(await desktop("gateway.policy.preview", { changes }));
-    const { revision, catalogRevision } = z.object({ revision: z.number(), catalogRevision: z.string() }).parse(preview);
+    const { revision, catalogRevision } = z
+      .object({ revision: z.number(), catalogRevision: z.string() })
+      .parse(preview);
     data(await desktop("gateway.policy.update", { changes, expectedRevision: revision, catalogRevision }));
     const exposed = await discover();
     for (const name of closed) {
@@ -416,34 +558,59 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
 
 test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {
   const { desktop, external, select, vault } = await setup("http");
-  const { id } = z.object({ id: z.string() }).parse(data(await desktop("access.keys.create", { purpose: "tool", name: "SSH manager" })));
+  const { id } = z
+    .object({ id: z.string() })
+    .parse(data(await desktop("access.keys.create", { purpose: "tool", name: "SSH manager" })));
   const grant = { subject: `mcp:${id}`, expiresOn: "2030-01-05" };
   const ssh = { "ssh.hosts": ["host-example1"], "ssh.management": [grant, { subject: "cli", expiresOn: null }] };
   const knowledge = { "knowledge.scopes": ["scope-example1"] };
   const [first, second] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
   const previewSchema = z.object({ revision: z.number(), catalogRevision: z.string() });
-  const preview = async (resources: object) => previewSchema.parse(data(await desktop("gateway.policy.preview", { resources })));
-  const update = (resources: object, { revision, catalogRevision }: z.infer<typeof previewSchema>) => desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
+  const preview = async (resources: object) =>
+    previewSchema.parse(data(await desktop("gateway.policy.preview", { resources })));
+  const update = (resources: object, { revision, catalogRevision }: z.infer<typeof previewSchema>) =>
+    desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
   const [base, stale] = await Promise.all([preview(first), preview(second)]);
   expect(stale).toEqual(base);
   expect(await update(first, base)).toMatchObject({ ok: true, data: { revision: base.revision + 1, changed: true } });
   expect(await update(second, stale)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   const current = await preview(second);
-  expect(await update(second, current)).toMatchObject({ ok: true, data: { revision: current.revision + 1, changed: true } });
+  expect(await update(second, current)).toMatchObject({
+    ok: true,
+    data: { revision: current.revision + 1, changed: true },
+  });
   const reopened = new ExposureStore(vault.files);
   expect(reopened.snapshot()).toMatchObject({ resources: { ...ssh, ...knowledge } });
   const reverse = { "ssh.management": [...ssh["ssh.management"]].reverse() };
   const unchanged = await preview(reverse);
-  expect(await update(reverse, unchanged)).toMatchObject({ ok: true, data: { revision: unchanged.revision, changed: false } });
+  expect(await update(reverse, unchanged)).toMatchObject({
+    ok: true,
+    data: { revision: unchanged.revision, changed: false },
+  });
   await select("gateway.policy.preview", true);
-  expect(await external("gateway.policy.preview", { resources: reverse })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [{ ...grant, subject: "mcp:tok-unknown" }] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [grant, grant] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await external("gateway.policy.preview", { resources: reverse })).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
+  expect(
+    await desktop("gateway.policy.preview", {
+      resources: { "ssh.management": [{ ...grant, subject: "mcp:tok-unknown" }] },
+    }),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await desktop("gateway.policy.preview", { resources: { "ssh.management": [grant, grant] } })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
   const cleared = { "ssh.management": [] };
   const toClear = await preview(cleared);
-  expect(await update(cleared, toClear)).toMatchObject({ ok: true, data: { revision: toClear.revision + 1, changed: true } });
+  expect(await update(cleared, toClear)).toMatchObject({
+    ok: true,
+    data: { revision: toClear.revision + 1, changed: true },
+  });
   expect(reopened.snapshot()).toMatchObject({ resources: { "ssh.hosts": ssh["ssh.hosts"], ...cleared, ...knowledge } });
-  expect(await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(
+    await desktop("gateway.policy.preview", { resources: { "knowledge.scopes": ["scope-unknown1"] } }),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
 });
 
 test("SSH 管理授权在所选 UTC 日期结束时到期", () => {
@@ -458,14 +625,18 @@ test("冷态健康检查和诊断仅取快照，查询不会从诊断原文推�
   for (const name of ["health.run", "health.exportDiagnostics", "health.events"]) await fixture.select(name, true);
   const files = vaultBytes(fixture.root);
   const checks = await fixture.read("health.run");
-  expect(checks).toMatchObject({ checks: expect.arrayContaining([{ id: "herdr", title: "Herdr Core", status: "ok", detail: "正常" }]) });
+  expect(checks).toMatchObject({
+    checks: expect.arrayContaining([{ id: "herdr", title: "Herdr Core", status: "ok", detail: "正常" }]),
+  });
   const report = await fixture.read("health.exportDiagnostics", { module: "笔记" });
   expect(report).toMatchObject({ events: [{ module: "笔记", message: "状态已更新" }] });
   expect(JSON.stringify([checks, report])).not.toContain(secretMarker);
   expect(await fixture.read("health.events", { query: secretMarker })).toMatchObject({ events: [] });
   expect(fixture.probe).toHaveBeenCalledTimes(2);
   expect(vaultBytes(fixture.root)).toEqual(files);
-  expect(before.filter(([file]) => !file.endsWith("tool-access.json"))).toEqual(files.filter(([file]) => !file.endsWith("tool-access.json")));
+  expect(before.filter(([file]) => !file.endsWith("tool-access.json"))).toEqual(
+    files.filter(([file]) => !file.endsWith("tool-access.json")),
+  );
 });
 
 test("Vault 范围、二进制和普通文件读取均拒绝受保护对象与库内链接", async () => {
@@ -483,7 +654,10 @@ test("Vault 范围、二进制和普通文件读取均拒绝受保护对象与�
   }
   const initial = z.object({ version: z.string() }).parse(await fixture.read("vault.readRange", range()));
   writeFileSync(path.join(fixture.root, asset), "changed");
-  expect(await fixture.external("vault.readBinary", { path: asset, expectedVersion: initial.version })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await fixture.external("vault.readBinary", { path: asset, expectedVersion: initial.version })).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   const managed = await fixture.via("vault.managedFiles");
   expect(managed).toMatchObject({ files: [expect.objectContaining({ path: asset })] });
   expect(JSON.stringify(managed)).not.toContain(".huhu");
@@ -497,8 +671,14 @@ test("通知只列出可见来源，清理绑定已读 ID，重试与晚到通�
   await select("notifications.markRead", true);
   await select("notifications.delete", true);
   await select("notifications.clearRead", true);
-  expect(await external("notifications.markRead", { ids: "all" }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await external("notifications.delete", { ids: [hidden.id] }, randomUUID())).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  expect(await external("notifications.markRead", { ids: "all" }, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  expect(await external("notifications.delete", { ids: [hidden.id] }, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "NOT_FOUND" },
+  });
   const key = randomUUID();
   const request = { ids: [clear.id] };
   const late = notices.create({ title: "专注完成", module: "home" });
@@ -518,8 +698,13 @@ test("持久回执跨 Dispatcher 重启保留结果，拒绝异参和已撤权�
   expect(first).toMatchObject({ ok: true, opId: expect.any(String), data: { appearance: { mode: "dark" } } });
   const restarted = await fixture.restart();
   expect(await restarted("settings.update", input, key)).toEqual(first);
-  expect(await restarted("settings.update", { ...input, patch: { appearance: { mode: "light" } } }, key)).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
-  expect(await restarted("settings.update", input, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await restarted("settings.update", { ...input, patch: { appearance: { mode: "light" } } }, key)).toMatchObject(
+    { ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } },
+  );
+  expect(await restarted("settings.update", input, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   await fixture.select("settings.update", false);
   expect(await restarted("settings.update", input, key)).toMatchObject(notExposed);
 });
@@ -532,7 +717,9 @@ test("专注只读保留到点状态，原修订结算后外部旧版本写入�
   const plan = deadlines.current()!;
   clock.now = new Date(clock.now.getTime() + 1600_000);
   const before = notices.list().length;
-  const state = z.object({ revision: z.string(), remainingSec: z.number(), completedToday: z.number() }).parse(await via("home.focus.get"));
+  const state = z
+    .object({ revision: z.string(), remainingSec: z.number(), completedToday: z.number() })
+    .parse(await via("home.focus.get"));
   expect(state).toMatchObject({ remainingSec: 0, completedToday: 0 });
   await select("home.focus.update", true);
   const key = randomUUID();
@@ -541,7 +728,10 @@ test("专注只读保留到点状态，原修订结算后外部旧版本写入�
   expect(notices.list()).toHaveLength(before);
   expect(deadlines.settle(plan, "original")).toBe(true);
   expect(await read("home.focus.update", input, key)).toMatchObject({ completedToday: 0 });
-  expect(await external("home.focus.update", input, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await external("home.focus.update", input, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
 });
 
 test("看板恢复预览保留原件，提交校验 Vault 与摘要，持久回执只保留修订", async () => {
@@ -554,15 +744,26 @@ test("看板恢复预览保留原件，提交校验 Vault 与摘要，持久回�
   writeFileSync(file, JSON.stringify(broken));
   const bytes = readFileSync(file);
   const intent = { action: "restore", backup: board };
-  const { confirmation } = DashboardRecoveryPreviewSchema.parse(await fixture.via("home.dashboard.recovery.preview", intent));
+  const { confirmation } = DashboardRecoveryPreviewSchema.parse(
+    await fixture.via("home.dashboard.recovery.preview", intent),
+  );
   expect(readFileSync(file)).toEqual(bytes);
   await fixture.select("home.dashboard.recovery.commit", true);
-  expect(await fixture.external("home.dashboard.recovery.commit", { intent, confirmation: { ...confirmation, vaultId: "vault-another" } }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(
+    await fixture.external(
+      "home.dashboard.recovery.commit",
+      { intent, confirmation: { ...confirmation, vaultId: "vault-another" } },
+      randomUUID(),
+    ),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   expect(readFileSync(file)).toEqual(bytes);
   const key = randomUUID();
   const input = { intent, confirmation };
   const result = await fixture.external("home.dashboard.recovery.commit", input, key);
-  expect(result).toMatchObject({ ok: true, data: { vaultId: view.vaultId, preserved: true, revision: expect.any(String) } });
+  expect(result).toMatchObject({
+    ok: true,
+    data: { vaultId: view.vaultId, preserved: true, revision: expect.any(String) },
+  });
   expect(await fixture.external("home.dashboard.recovery.commit", input, key)).toEqual(result);
   const backups = readdirSync(path.dirname(file)).filter((name) => name.startsWith("widgets.json.corrupt-"));
   expect(backups).toHaveLength(1);
@@ -573,14 +774,25 @@ test("插件启停检查版本与完整连带停用集合，索引清理拒绝�
   const fixture = await setup("http");
   await fixture.select("plugins.setEnabled", true);
   const input = { id: "base", expectedVersion: "1.0.0", enabled: false };
-  expect(await fixture.external("plugins.setEnabled", input, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await fixture.external("plugins.setEnabled", input, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
   expect(fixture.plugins.state("dependent")).toBe("active");
-  expect(await fixture.read("plugins.setEnabled", { ...input, alsoDisabled: ["dependent"] }, randomUUID())).toMatchObject({ runtimeState: "inactive", alsoDisabled: ["dependent"] });
+  expect(
+    await fixture.read("plugins.setEnabled", { ...input, alsoDisabled: ["dependent"] }, randomUUID()),
+  ).toMatchObject({ runtimeState: "inactive", alsoDisabled: ["dependent"] });
   expect(fixture.plugins.state("dependent")).toBe("disabled");
   const original = await indexInput(fixture);
-  expect(await fixture.via("vault.reindex", original, randomUUID())).toMatchObject({ completed: true, runId: expect.any(String) });
+  expect(await fixture.via("vault.reindex", original, randomUUID())).toMatchObject({
+    completed: true,
+    runId: expect.any(String),
+  });
   await fixture.select("vault.clearIndex", true);
-  expect(await fixture.external("vault.clearIndex", original, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await fixture.external("vault.clearIndex", original, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   expect(await fixture.read("vault.clearIndex", await indexInput(fixture), randomUUID())).toEqual({ cleared: true });
 });
 
@@ -588,14 +800,25 @@ test("管理调用核对双向连带集合并原子保存，连带停用者保�
   const f = await setup("http");
   const add = (id: string, dependsOn: string[], optionalDeps: string[] = []) =>
     f.plugins.register({
-      manifest: PluginManifestSchema.parse({ id, title: id, version: "1.0.0", description: "", origin: "builtin", dependsOn, optionalDeps }),
+      manifest: PluginManifestSchema.parse({
+        id,
+        title: id,
+        version: "1.0.0",
+        description: "",
+        origin: "builtin",
+        dependsOn,
+        optionalDeps,
+      }),
       apply: () => undefined,
     });
   add("middle", ["base"]);
   add("leaf", ["middle"], ["missing-optional"]);
   add("orphan", ["missing-required"]);
 
-  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "missing", revision: 0 } });
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({
+    ok: true,
+    data: { state: "missing", revision: 0 },
+  });
   const stopBase = { id: "base", enabled: false };
   const enableLeaf = { id: "leaf", enabled: true };
   const confirmation = { reason: "dependency-confirmation", alsoEnabled: ["base", "middle"], alsoDisabled: [] };
@@ -603,39 +826,87 @@ test("管理调用核对双向连带集合并原子保存，连带停用者保�
     ok: false,
     error: { details: { reason: "dependency-confirmation", alsoDisabled: ["dependent"] } },
   });
-  expect(await f.desktop("plugins.setEnabled", { ...stopBase, alsoDisabled: ["dependent"] })).toMatchObject({ ok: true });
+  expect(await f.desktop("plugins.setEnabled", { ...stopBase, alsoDisabled: ["dependent"] })).toMatchObject({
+    ok: true,
+  });
   for (const alsoEnabled of [undefined, ["middle"], ["base", "middle", "middle"], ["base", "middle", "orphan"]]) {
-    expect(await f.desktop("plugins.setEnabled", { ...enableLeaf, alsoEnabled })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: confirmation } });
+    expect(await f.desktop("plugins.setEnabled", { ...enableLeaf, alsoEnabled })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT", details: confirmation },
+    });
   }
-  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "ready", revision: 1 } });
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({
+    ok: true,
+    data: { state: "ready", revision: 1 },
+  });
   await f.select("plugins.setEnabled", true);
   for (const expectedVersion of [undefined, "0.0.0"]) {
-    expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion, alsoEnabled: ["base", "middle"] }, randomUUID())).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(
+      await f.external(
+        "plugins.setEnabled",
+        { ...enableLeaf, expectedVersion, alsoEnabled: ["base", "middle"] },
+        randomUUID(),
+      ),
+    ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
   }
-  expect(await f.external("plugins.setEnabled", { ...enableLeaf, expectedVersion: "1.0.0", alsoEnabled: ["middle", "base"] }, randomUUID())).toMatchObject({
+  expect(
+    await f.external(
+      "plugins.setEnabled",
+      { ...enableLeaf, expectedVersion: "1.0.0", alsoEnabled: ["middle", "base"] },
+      randomUUID(),
+    ),
+  ).toMatchObject({
     ok: true,
     data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active", alsoEnabled: ["base", "middle"] },
   });
-  expect(await f.desktop("plugins.preferences.status")).toMatchObject({ ok: true, data: { state: "ready", revision: 2 } });
+  expect(await f.desktop("plugins.preferences.status")).toMatchObject({
+    ok: true,
+    data: { state: "ready", revision: 2 },
+  });
   expect(await f.desktop("plugins.setEnabled", { id: "orphan", enabled: true })).toMatchObject({
     ok: true,
-    data: { runtimeState: "inactive", desiredEnabled: true, reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing-required"] },
+    data: {
+      runtimeState: "inactive",
+      desiredEnabled: true,
+      reasonCode: "missing-dependency",
+      missingOrDisabledDeps: ["missing-required"],
+    },
   });
-  expect(await f.desktop("plugins.resetToDefault", { id: "middle" })).toMatchObject({ ok: false, error: { details: { alsoDisabled: ["leaf"] } } });
+  expect(await f.desktop("plugins.resetToDefault", { id: "middle" })).toMatchObject({
+    ok: false,
+    error: { details: { alsoDisabled: ["leaf"] } },
+  });
   expect(await f.desktop("plugins.resetToDefault", { id: "middle", alsoDisabled: ["leaf"] })).toMatchObject({
     ok: true,
     data: { selectionSource: "default", runtimeState: "inactive", alsoDisabled: ["leaf"] },
   });
-  expect(f.plugins.status("leaf")).toMatchObject({ selectionSource: "user", desiredEnabled: true, reasonCode: "dependency-disabled" });
-  expect(await f.desktop("plugins.setEnabled", { id: "middle", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
-  expect(f.plugins.status("leaf")).toMatchObject({ selectionSource: "user", desiredEnabled: true, runtimeState: "active" });
+  expect(f.plugins.status("leaf")).toMatchObject({
+    selectionSource: "user",
+    desiredEnabled: true,
+    reasonCode: "dependency-disabled",
+  });
+  expect(await f.desktop("plugins.setEnabled", { id: "middle", enabled: true })).toMatchObject({
+    ok: true,
+    data: { runtimeState: "active" },
+  });
+  expect(f.plugins.status("leaf")).toMatchObject({
+    selectionSource: "user",
+    desiredEnabled: true,
+    runtimeState: "active",
+  });
 });
 
 test("管理投影保留损坏扩展与启动失败，非工作台收不到原始诊断", async () => {
   const f = await setup("http");
   f.plugins.reportInvalidManifest({ id: "broken-extension", title: "损坏扩展", version: "1.0.0", error: secretMarker });
   f.plugins.register({
-    manifest: PluginManifestSchema.parse({ id: "failed-builtin", title: "无法启动", version: "1.0.0", description: "", origin: "builtin" }),
+    manifest: PluginManifestSchema.parse({
+      id: "failed-builtin",
+      title: "无法启动",
+      version: "1.0.0",
+      description: "",
+      origin: "builtin",
+    }),
     apply: () => {
       throw new Error(secretMarker);
     },
@@ -644,14 +915,27 @@ test("管理投影保留损坏扩展与启动失败，非工作台收不到原�
     ok: true,
     data: { desiredEnabled: true, runtimeState: "failed", reasonCode: "activation-failed", error: secretMarker },
   });
-  const diagnostic = { id: "broken-extension", origin: "external", runtimeState: "inactive", reasonCode: "invalid-manifest" };
-  expect(await f.desktop("plugins.list")).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, error: secretMarker })]) });
+  const diagnostic = {
+    id: "broken-extension",
+    origin: "external",
+    runtimeState: "inactive",
+    reasonCode: "invalid-manifest",
+  };
+  expect(await f.desktop("plugins.list")).toMatchObject({
+    ok: true,
+    data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, error: secretMarker })]),
+  });
   const visible = await f.via("plugins.list");
   expect(visible).toEqual(expect.arrayContaining([expect.objectContaining(diagnostic)]));
   expect(JSON.stringify(visible)).not.toContain(secretMarker);
   expect(await f.desktop("plugins.resetToDefault", { id: "failed-builtin" })).toMatchObject({
     ok: true,
-    data: { desiredEnabled: false, selectionSource: "default", runtimeState: "inactive", reasonCode: "plugin-disabled" },
+    data: {
+      desiredEnabled: false,
+      selectionSource: "default",
+      runtimeState: "inactive",
+      reasonCode: "plugin-disabled",
+    },
   });
 });
 
@@ -668,13 +952,30 @@ test("慢回收第一步即拒绝旧调用，重试再次确认设备停止", as
   const entered = vi.fn(() => true);
   let stopConfirmed = false;
   f.plugins.register({
-    manifest: PluginManifestSchema.parse({ id: "slow-cleanup", title: "设备资源", version: "1.0.0", description: "", origin: "builtin" }),
+    manifest: PluginManifestSchema.parse({
+      id: "slow-cleanup",
+      title: "设备资源",
+      version: "1.0.0",
+      description: "",
+      origin: "builtin",
+    }),
     apply: (ctx, api) => {
       ctx.effect(() => async () => {
         markStarted();
         await unblock;
       });
-      api.defineCapability(defineCapability({ name: "slow-cleanup.peek", plugin: "slow-cleanup", scope: "read", exposable: true, defaultExposed: false, input: z.strictObject({}), output: z.boolean(), handler: entered }));
+      api.defineCapability(
+        defineCapability({
+          name: "slow-cleanup.peek",
+          plugin: "slow-cleanup",
+          scope: "read",
+          exposable: true,
+          defaultExposed: false,
+          input: z.strictObject({}),
+          output: z.boolean(),
+          handler: entered,
+        }),
+      );
     },
     confirmStopped: async () => {
       if (!stopConfirmed) throw new Error("fixture device pending");
@@ -690,10 +991,20 @@ test("慢回收第一步即拒绝旧调用，重试再次确认设备停止", as
   } finally {
     allowCleanup();
   }
-  expect(await stopping).toMatchObject({ ok: false, error: { details: { outcome: "unknown", runtimeState: "inactive" } } });
-  expect(f.plugins.status("slow-cleanup")).toMatchObject({ desiredEnabled: false, runtimeState: "inactive", reasonCode: "cleanup-unconfirmed" });
+  expect(await stopping).toMatchObject({
+    ok: false,
+    error: { details: { outcome: "unknown", runtimeState: "inactive" } },
+  });
+  expect(f.plugins.status("slow-cleanup")).toMatchObject({
+    desiredEnabled: false,
+    runtimeState: "inactive",
+    reasonCode: "cleanup-unconfirmed",
+  });
   stopConfirmed = true;
-  expect(await f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+  expect(await f.desktop("plugins.setEnabled", { id: "slow-cleanup", enabled: true })).toMatchObject({
+    ok: true,
+    data: { runtimeState: "active" },
+  });
   expect(await f.external("slow-cleanup.peek")).toMatchObject({ ok: true, data: true });
   expect(entered).toHaveBeenCalledTimes(1);
 });
@@ -703,21 +1014,33 @@ test("包导出不接受 Engine 路径，恢复要求摘要，目标隔离且同
   const arbitrary = path.join(fixture.workspace, "arbitrary.zip");
   await fixture.select("vault.exportPackage", true);
   await fixture.select("vault.importPackage", true);
-  expect(await fixture.external("vault.exportPackage", { dest: arbitrary }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await fixture.external("vault.exportPackage", { dest: arbitrary }, randomUUID())).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
   expect(existsSync(arbitrary)).toBe(false);
   const request = id();
   const exported = packageOutput.parse(await fixture.read("vault.exportPackage", request, randomUUID()));
   expect(path.dirname(exported.path)).not.toEqual(fixture.root);
   for (const targetDir of [fixture.root, fixture.workspace]) {
-    expect(await fixture.desktop("vault.importPackage", { zipPath: exported.path, targetDir })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await fixture.desktop("vault.importPackage", { zipPath: exported.path, targetDir })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
   }
   const restore = { ...request, restoreId: randomUUID(), expectedSha256: exported.sha256 };
-  expect(await fixture.external("vault.importPackage", { ...restore, expectedSha256: "0".repeat(64) }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(
+    await fixture.external("vault.importPackage", { ...restore, expectedSha256: "0".repeat(64) }, randomUUID()),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   const keys = [randomUUID(), randomUUID()];
   const results = await Promise.all(keys.map((key) => fixture.external("vault.importPackage", restore, key)));
   expect(results.filter((result) => result.ok)).toHaveLength(1);
-  const result = z.object({ vaultId: z.string(), targetDir: z.string() }).parse(data(results.find((candidate) => candidate.ok)!));
+  const result = z
+    .object({ vaultId: z.string(), targetDir: z.string() })
+    .parse(data(results.find((candidate) => candidate.ok)!));
   expect(result.vaultId).not.toBe(fixture.vault.id);
-  expect(readFileSync(path.join(result.targetDir, asset), "utf8")).toBe(readFileSync(path.join(fixture.root, asset), "utf8"));
+  expect(readFileSync(path.join(result.targetDir, asset), "utf8")).toBe(
+    readFileSync(path.join(fixture.root, asset), "utf8"),
+  );
   expect(existsSync(path.join(result.targetDir, ".huhu", "private.json"))).toBe(false);
 });

@@ -13,7 +13,12 @@ interface FloatingActionMenuProps {
 const supportsPopover = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
 
 /** Keep the trigger and menu items stationary. Only the decorative layers travel. */
-export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-testid": testId }: FloatingActionMenuProps) {
+export function FloatingActionMenu({
+  items,
+  label,
+  triggerRef: trigger,
+  "data-testid": testId,
+}: FloatingActionMenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -43,7 +48,10 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
       panel.style.setProperty("--drop-left", x + "px");
       panel.style.setProperty("--drop-top", y + "px");
       panel.toggleAttribute("data-scroll", panel.scrollHeight > space);
-      panel.toggleAttribute("data-anchor", Math.abs(x + size.width - anchor.right) < 1 && y === anchor.bottom + 6 && panel.scrollHeight <= space);
+      panel.toggleAttribute(
+        "data-anchor",
+        Math.abs(x + size.width - anchor.right) < 1 && y === anchor.bottom + 6 && panel.scrollHeight <= space,
+      );
     };
     panel.showPopover?.();
     panel.scrollTop = 0;
@@ -103,7 +111,8 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
         const buttons = Array.from(menu.current!.querySelectorAll("button"));
         const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
         const last = key === "ArrowUp" || key === "End";
-        if (!open || current === -1 || key === "Home" || key === "End") selection.current = last ? buttons.length - 1 : 0;
+        if (!open || current === -1 || key === "Home" || key === "End")
+          selection.current = last ? buttons.length - 1 : 0;
         else selection.current = (current + (last ? -1 : 1) + buttons.length) % buttons.length;
         if (!open) setOpen(true);
         else buttons[selection.current]?.focus();
@@ -122,14 +131,22 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
           else setOpen(true);
         }}
       />
-      <div id={menuId} role="group" popover={supportsPopover ? "manual" : undefined} ref={menu} aria-label={label} hidden={!open}>
+      <div
+        id={menuId}
+        role="group"
+        popover={supportsPopover ? "manual" : undefined}
+        ref={menu}
+        aria-label={label}
+        hidden={!open}
+      >
         {items.map(({ id, label: itemLabel, icon: Icon, run }) => (
           <Button
             key={id}
             variant="ghost"
             data-quick-action={id}
             onPointerMove={(event) => {
-              if (open && event.pointerType === "mouse" && !event.buttons) event.currentTarget.focus({ preventScroll: true });
+              if (open && event.pointerType === "mouse" && !event.buttons)
+                event.currentTarget.focus({ preventScroll: true });
             }}
             onClick={() => {
               const button = trigger.current;
@@ -170,18 +187,27 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
     const start = { ...drop, transform: `translate(${dx}px,${dy}px) scale(${x},${y})`, opacity: 0 };
     const end = { borderRadius: "999px", transform: "none", backgroundColor: "var(--drop-color)", opacity: 1 };
     return [
-      item
-        .querySelector(".hu-floating-action-shape")!
-        .animate(
-          [
-            start,
-            { ...drop, transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`, opacity: 1, offset: 0.18, easing: token("--ease-drop-rise") },
-            { ...drop, transform: `translate(${dx * 0.9}px,3px) scale(${x * 1.28},${y * 1.12})`, offset: 0.48, easing: token("--ease-drop-expand") },
-            { ...end, transform: "translate(0,-1px) scale(1.025,1)", offset: 0.84 },
-            end,
-          ],
-          { duration: flight, delay, fill: "backwards" },
-        ),
+      item.querySelector(".hu-floating-action-shape")!.animate(
+        [
+          start,
+          {
+            ...drop,
+            transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`,
+            opacity: 1,
+            offset: 0.18,
+            easing: token("--ease-drop-rise"),
+          },
+          {
+            ...drop,
+            transform: `translate(${dx * 0.9}px,3px) scale(${x * 1.28},${y * 1.12})`,
+            offset: 0.48,
+            easing: token("--ease-drop-expand"),
+          },
+          { ...end, transform: "translate(0,-1px) scale(1.025,1)", offset: 0.84 },
+          end,
+        ],
+        { duration: flight, delay, fill: "backwards" },
+      ),
       item.querySelector(".hu-floating-action-label")!.animate(
         [
           { transform: "translateY(-3px)", opacity: 0 },
@@ -193,7 +219,11 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
   });
 }
 
-function useDropMotion(trigger: RefObject<HTMLButtonElement | null>, menu: RefObject<HTMLDivElement | null>, open: boolean) {
+function useDropMotion(
+  trigger: RefObject<HTMLButtonElement | null>,
+  menu: RefObject<HTMLDivElement | null>,
+  open: boolean,
+) {
   const { reduced } = useMotionPolicy();
   useLayoutEffect(() => {
     const panel = menu.current!;

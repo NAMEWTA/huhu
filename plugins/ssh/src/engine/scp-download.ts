@@ -87,7 +87,11 @@ class ScpReader {
   }
 }
 
-async function openScp(client: Client, command: string, signal: AbortSignal): Promise<{ channel: ClientChannel; closed: Promise<number | undefined> }> {
+async function openScp(
+  client: Client,
+  command: string,
+  signal: AbortSignal,
+): Promise<{ channel: ClientChannel; closed: Promise<number | undefined> }> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(new HuhuError("SSH_DISCONNECTED", "SCP 传输已取消或超时"));
     if (signal.aborted) return abort();
@@ -102,7 +106,9 @@ async function openScp(client: Client, command: string, signal: AbortSignal): Pr
         if (error) return reject(new HuhuError("SSH_DISCONNECTED", "原 SSH 连接无法打开 SCP 通道"));
         // A short command can exit in the same packet that acknowledges exec.
         // ssh2 repeats the process status on close, after stdout is drained.
-        const closed = once(channel, "close", { signal }).then(([code]) => (typeof code === "number" ? code : undefined));
+        const closed = once(channel, "close", { signal }).then(([code]) =>
+          typeof code === "number" ? code : undefined,
+        );
         void closed.catch(() => undefined);
         resolve({ channel, closed });
       });
@@ -113,7 +119,13 @@ async function openScp(client: Client, command: string, signal: AbortSignal): Pr
   });
 }
 
-export async function downloadScp(client: Client, remote: string, local: string, signal: AbortSignal, assertCurrent: () => void): Promise<{ size: number }> {
+export async function downloadScp(
+  client: Client,
+  remote: string,
+  local: string,
+  signal: AbortSignal,
+  assertCurrent: () => void,
+): Promise<{ size: number }> {
   const name = remoteFilename(remote);
   const target = localTransferFile(local);
   if (await target.stat()) throw errors.nameConflict(target.path);
@@ -164,9 +176,16 @@ export async function downloadScp(client: Client, remote: string, local: string,
   }
 }
 
-export const scpUploadProbe = "command -v scp >/dev/null 2>&1 && command -v mkdir >/dev/null 2>&1 && command -v rm >/dev/null 2>&1 && command -v rmdir >/dev/null 2>&1 && command -v wc >/dev/null 2>&1 && ln -T --help >/dev/null 2>&1";
+export const scpUploadProbe =
+  "command -v scp >/dev/null 2>&1 && command -v mkdir >/dev/null 2>&1 && command -v rm >/dev/null 2>&1 && command -v rmdir >/dev/null 2>&1 && command -v wc >/dev/null 2>&1 && ln -T --help >/dev/null 2>&1";
 
-export async function uploadScp(client: Client, local: string, remote: string, signal: AbortSignal, assertCurrent: () => void): Promise<{ size: number }> {
+export async function uploadScp(
+  client: Client,
+  local: string,
+  remote: string,
+  signal: AbortSignal,
+  assertCurrent: () => void,
+): Promise<{ size: number }> {
   const target = shellQuote("./" + remoteFilename(remote));
   const directory = shellQuote(path.posix.dirname(remote));
   const source = localTransferFile(local);
@@ -182,12 +201,18 @@ export async function uploadScp(client: Client, local: string, remote: string, s
   const cleanup = `if ${ownsDirectory}; then rm -f -- ${payload}; rmdir -- ${stage}; fi`;
   const verify = `${ownsDirectory} && [ -f ${payload} ] && [ ! -L ${payload} ] && [ "$(wc -c < ${payload})" -eq ${snapshot.size} ]`;
   const prepare =
-    `${enter} [ ! -e ${target} ] && [ ! -L ${target} ] || exit 73; umask 077; mkdir -m 700 -- ${stage} || exit 74; ` + `trap '${cleanup}' EXIT; trap 'exit 1' HUP INT TERM; scp -t -- ${stage} && ${verify} || exit 75; trap - EXIT`;
+    `${enter} [ ! -e ${target} ] && [ ! -L ${target} ] || exit 73; umask 077; mkdir -m 700 -- ${stage} || exit 74; ` +
+    `trap '${cleanup}' EXIT; trap 'exit 1' HUP INT TERM; scp -t -- ${stage} && ${verify} || exit 75; trap - EXIT`;
   let ownsStage = false;
   let commitStarted = false;
   try {
     const info = await fd.stat();
-    if (!info.isFile() || `${info.dev}:${info.ino}:${info.birthtimeMs}` !== snapshot.identity || !sameSnapshot(snapshot, await source.stat())) throw transferChanged("本机源文件");
+    if (
+      !info.isFile() ||
+      `${info.dev}:${info.ino}:${info.birthtimeMs}` !== snapshot.identity ||
+      !sameSnapshot(snapshot, await source.stat())
+    )
+      throw transferChanged("本机源文件");
     const { channel, closed } = await openScp(client, prepare, signal);
     const stop = () => channel.destroy();
     signal.addEventListener("abort", stop, { once: true });
@@ -214,7 +239,8 @@ export async function uploadScp(client: Client, local: string, remote: string, s
           written += chunk.length;
         }
       }
-      if (written !== snapshot.size || !sameSnapshot(snapshot, await source.stat())) throw transferChanged("本机源文件");
+      if (written !== snapshot.size || !sameSnapshot(snapshot, await source.stat()))
+        throw transferChanged("本机源文件");
       await write(ack);
       await reader.checkAck();
       channel.end();
@@ -227,13 +253,20 @@ export async function uploadScp(client: Client, local: string, remote: string, s
     signal.throwIfAborted();
     assertCurrent();
     commitStarted = true;
-    const committed = await captureSshCommand(client, `${enter} ${verify} || exit 75; ln -T -- ${payload} ${target} || { [ ! -e ${target} ] && [ ! -L ${target} ] || exit 73; exit 76; }`, signal, 4096);
+    const committed = await captureSshCommand(
+      client,
+      `${enter} ${verify} || exit 75; ln -T -- ${payload} ${target} || { [ ! -e ${target} ] && [ ! -L ${target} ] || exit 73; exit 76; }`,
+      signal,
+      4096,
+    );
     if (committed.code === 73) throw errors.nameConflict(remote);
-    if (committed.code === undefined) throw new HuhuError("INTERNAL", "SCP 上传结果待核实", { retryable: false, details: { outcome: "unknown" } });
+    if (committed.code === undefined)
+      throw new HuhuError("INTERNAL", "SCP 上传结果待核实", { retryable: false, details: { outcome: "unknown" } });
     if (committed.code !== 0) throw protocolError();
     return { size: snapshot.size };
   } catch (error) {
-    if (commitStarted && (signal.aborted || !(error instanceof HuhuError))) throw new HuhuError("INTERNAL", "SCP 上传结果待核实", { retryable: false, details: { outcome: "unknown" } });
+    if (commitStarted && (signal.aborted || !(error instanceof HuhuError)))
+      throw new HuhuError("INTERNAL", "SCP 上传结果待核实", { retryable: false, details: { outcome: "unknown" } });
     if (signal.aborted) throw new HuhuError("SSH_DISCONNECTED", "SCP 上传已取消或超时");
     if (error instanceof HuhuError) throw error;
     throw protocolError();

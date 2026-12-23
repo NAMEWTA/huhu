@@ -14,7 +14,9 @@ export const TaskDependencyProjectionSchema = z.object({
   effectiveDue: DateOnly.nullable(),
   effectiveDueSourceId: z.string().nullable(),
   unlocksCount: z.int().nonnegative(),
-  chainProgress: z.object({ depth: z.int().positive(), total: z.int().positive(), ratio: z.number().min(0).max(1) }).nullable(),
+  chainProgress: z
+    .object({ depth: z.int().positive(), total: z.int().positive(), ratio: z.number().min(0).max(1) })
+    .nullable(),
   nextGroup: TaskNextGroupSchema.nullable(),
 });
 export type TaskDependencyProjection = z.infer<typeof TaskDependencyProjectionSchema>;
@@ -33,7 +35,9 @@ export const TaskReachableDependentSchema = z.strictObject({
 });
 export type TaskReachableDependent = z.infer<typeof TaskReachableDependentSchema>;
 
-export function taskReadinessBlocker(task: Pick<TaskDependencyProjection, "readiness" | "waitingReasons" | "dependencyProblems">): string | undefined {
+export function taskReadinessBlocker(
+  task: Pick<TaskDependencyProjection, "readiness" | "waitingReasons" | "dependencyProblems">,
+): string | undefined {
   if (task.readiness === "ready") return;
   if (task.readiness === "completed") return "任务已完成";
   return [...task.dependencyProblems, ...task.waitingReasons].join("；") || "任务当前不可做";

@@ -23,7 +23,10 @@ const View = lazy(async () => {
 const Input = lazy(async () => {
   const { CompactMarkdownInput } = await import("@huhu/editor/rich");
   return {
-    default: function ReferencedInput({ onPort, ...props }: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
+    default: function ReferencedInput({
+      onPort,
+      ...props
+    }: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
       const [ready, setReady] = useState(false);
       const connect = useCallback(
         (port: RichEditorPort | null) => {
@@ -109,7 +112,15 @@ export function TaskMarkdownInput({
 }) {
   return (
     <Suspense fallback={null}>
-      <Input id={id} value={value} onChange={onChange} {...(onPort ? { onPort } : {})} {...(onOpen && { onOpenPath: onOpen })} ariaLabel={placeholder ?? "正文"} {...(placeholder ? { placeholder } : {})} />
+      <Input
+        id={id}
+        value={value}
+        onChange={onChange}
+        {...(onPort ? { onPort } : {})}
+        {...(onOpen && { onOpenPath: onOpen })}
+        ariaLabel={placeholder ?? "正文"}
+        {...(placeholder ? { placeholder } : {})}
+      />
     </Suspense>
   );
 }

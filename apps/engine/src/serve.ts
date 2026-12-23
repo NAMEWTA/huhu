@@ -32,7 +32,9 @@ export async function serve(options: ServeOptions, ready: (status: ForegroundRea
     onReady(engine) {
       const status = engine.publicHost.status();
       if (status.state !== "running") throw new Error("公开 Host 尚未就绪");
-      const addresses = [...new Set([...(status.publicOrigin ? [status.publicOrigin] : []), ...status.addresses.map(({ url }) => url)])];
+      const addresses = [
+        ...new Set([...(status.publicOrigin ? [status.publicOrigin] : []), ...status.addresses.map(({ url }) => url)]),
+      ];
       ready({ type: "ready", pid: process.pid, vaultId: engine.vault.id, addresses });
     },
   });

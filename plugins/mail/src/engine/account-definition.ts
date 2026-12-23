@@ -1,8 +1,8 @@
 import { isIP } from "node:net";
 import { z } from "zod";
-import { isSelectable } from "../mail-folder-visibility.js";
+import { isSelectable } from "../shared/mail-folder-visibility.js";
 import { mailPreset, mailProviderSchema } from "../shared/presets.js";
-export { isSelectable } from "../mail-folder-visibility.js";
+export { isSelectable } from "../shared/mail-folder-visibility.js";
 
 const hostname = z.hostname();
 const host = z
@@ -25,7 +25,9 @@ export const accountSettingsSchema = z
     smtpEnabled: z.boolean(),
     smtp: z.strictObject({ ...endpointFields, host: z.union([host, z.string().trim().pipe(z.literal(""))]) }),
   })
-  .refine(({ provider, auth }) => mailPreset(provider).credentials.some((option) => option.method === auth), { path: ["auth"] })
+  .refine(({ provider, auth }) => mailPreset(provider).credentials.some((option) => option.method === auth), {
+    path: ["auth"],
+  })
   .refine(({ smtpEnabled, smtp }) => !smtpEnabled || smtp.host !== "", { path: ["smtp", "host"] });
 
 export type MailAccountSettings = z.input<typeof accountSettingsSchema>;
@@ -41,12 +43,26 @@ export type MailFolder = z.infer<typeof mailFolderSchema>;
 
 export const isInbox = (path: string) => path.toUpperCase() === "INBOX";
 
-const graphFallback = z.enum(["grant-unavailable", "graph-metadata-only", "wrong-resource", "graph-api-auth", "graph-api-permission", "graph-api-unavailable"]);
+const graphFallback = z.enum([
+  "grant-unavailable",
+  "graph-metadata-only",
+  "wrong-resource",
+  "graph-api-auth",
+  "graph-api-permission",
+  "graph-api-unavailable",
+]);
 export const mailAccountDefinitionSchema = z
   .strictObject({
     format: z.literal(1),
     settings: accountSettingsSchema,
-    folders: z.array(mailFolderSchema).refine((folders) => folders.every(isSelectable) && folders.some(({ path }) => path === "INBOX") && new Set(folders.map(({ path }) => (isInbox(path) ? "INBOX" : path))).size === folders.length),
+    folders: z
+      .array(mailFolderSchema)
+      .refine(
+        (folders) =>
+          folders.every(isSelectable) &&
+          folders.some(({ path }) => path === "INBOX") &&
+          new Set(folders.map(({ path }) => (isInbox(path) ? "INBOX" : path))).size === folders.length,
+      ),
     oauth: z
       .strictObject({
         clientId: z.string().min(1),
@@ -59,7 +75,10 @@ export const mailAccountDefinitionSchema = z
       .optional(),
     restoredFrom: z.hash("sha256", { enc: "hex" }).optional(),
   })
-  .refine(({ settings, oauth }) => (settings.auth === "oauth2") === Boolean(oauth) && (oauth?.route !== "graph" || settings.provider === "outlook"));
+  .refine(
+    ({ settings, oauth }) =>
+      (settings.auth === "oauth2") === Boolean(oauth) && (oauth?.route !== "graph" || settings.provider === "outlook"),
+  );
 export type MailAccountDefinition = z.infer<typeof mailAccountDefinitionSchema>;
 
 export const accountPasswordPurpose = "account-password";
@@ -71,7 +90,12 @@ export function imapTarget({ email, auth, imap }: MailAccountSettings) {
 export function accountTargets(settings: MailAccountDefinition["settings"], oauth?: MailAccountDefinition["oauth"]) {
   const { smtpEnabled, smtp } = settings;
   return {
-    [accountPasswordPurpose]: JSON.stringify([imapTarget(settings), smtpEnabled ? [smtp.host, smtp.port, smtp.security] : null, ...(oauth ? [oauth.clientId, oauth.subject] : []), ...(oauth?.route === "graph" ? [oauth.route] : [])]),
+    [accountPasswordPurpose]: JSON.stringify([
+      imapTarget(settings),
+      smtpEnabled ? [smtp.host, smtp.port, smtp.security] : null,
+      ...(oauth ? [oauth.clientId, oauth.subject] : []),
+      ...(oauth?.route === "graph" ? [oauth.route] : []),
+    ]),
   };
 }
 

@@ -5,7 +5,12 @@ import { OperationReceipts, type CapabilityContext } from "@huhu/kernel";
 import { expect, test, vi } from "vitest";
 import { mailIntents } from "../src/engine/tool-intents.js";
 
-const context: CapabilityContext = { caller: "http", subject: "original-session", signal: new AbortController().signal, requestId: "transport-request" };
+const context: CapabilityContext = {
+  caller: "http",
+  subject: "original-session",
+  signal: new AbortController().signal,
+  requestId: "transport-request",
+};
 const name = "mail.ai.chat";
 const key = "fixture-mail-intent";
 const input = { text: "synthetic selection for a single send" };
@@ -20,8 +25,18 @@ test("Mail 回执合并同一主体的在途操作，重启只回放安全投影
     const replay = (receipt: ReturnType<typeof project>) => receipt;
     const once = mailIntents(new OperationReceipts(file));
     const first = once(context, name, key, input, apply, project, replay);
-    const concurrent = once({ ...context, requestId: "other-transport-request" }, name, key, input, apply, project, replay);
-    await expect(once(context, name, key, { text: "different selection" }, apply, project, replay)).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
+    const concurrent = once(
+      { ...context, requestId: "other-transport-request" },
+      name,
+      key,
+      input,
+      apply,
+      project,
+      replay,
+    );
+    await expect(
+      once(context, name, key, { text: "different selection" }, apply, project, replay),
+    ).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
     const result = { state: "completed" as const, text: "synthetic confidential result" };
     deferred.resolve(result);
     await expect(first).resolves.toEqual(result);
@@ -47,8 +62,12 @@ test("Mail 回执遇到已受理但未完成的效果时只回报未知", async 
     const replay = () => {
       throw new Error("unexpected replay");
     };
-    await expect(mailIntents(new OperationReceipts(file))(context, name, key, input, apply, project, replay)).rejects.toThrow("deliberate missing acknowledgement");
-    await expect(mailIntents(new OperationReceipts(file))(context, name, key, input, apply, project, replay)).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { outcome: "unknown" } });
+    await expect(
+      mailIntents(new OperationReceipts(file))(context, name, key, input, apply, project, replay),
+    ).rejects.toThrow("deliberate missing acknowledgement");
+    await expect(
+      mailIntents(new OperationReceipts(file))(context, name, key, input, apply, project, replay),
+    ).rejects.toMatchObject({ code: "RUN_UNKNOWN", details: { outcome: "unknown" } });
     expect(apply).toHaveBeenCalledOnce();
   } finally {
     rmSync(root, { recursive: true, force: true });

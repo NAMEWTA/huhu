@@ -19,7 +19,11 @@ interface Tree {
 /** Each expanded directory keeps its own page. Collapsed branches have no active listing. */
 function Children({ dir, tree }: { dir: string; tree: Tree }) {
   const [cursor, setCursor] = useState<string>();
-  const listing = useCapability<VaultListOutput>("vault.list", { dir, limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) });
+  const listing = useCapability<VaultListOutput>("vault.list", {
+    dir,
+    limit: LIST_PAGE_LIMIT,
+    ...(cursor && { cursor }),
+  });
   if (listing.error)
     return (
       <p role="alert">
@@ -62,16 +66,30 @@ export function ArchiveTree({ entries, tree }: { entries: ArchiveEntry[]; tree: 
                   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                   event.preventDefault();
                   if (event.key === "ArrowLeft" && (!folder || !expanded)) {
-                    event.currentTarget.closest("ul")?.closest("li")?.querySelector<HTMLButtonElement>("[data-testid=archive-file]")?.focus();
+                    event.currentTarget
+                      .closest("ul")
+                      ?.closest("li")
+                      ?.querySelector<HTMLButtonElement>("[data-testid=archive-file]")
+                      ?.focus();
                   } else if (folder && expanded && event.key === "ArrowRight") {
-                    event.currentTarget.closest("li")?.querySelector<HTMLButtonElement>(":scope > ul [data-testid=archive-file]")?.focus();
+                    event.currentTarget
+                      .closest("li")
+                      ?.querySelector<HTMLButtonElement>(":scope > ul [data-testid=archive-file]")
+                      ?.focus();
                   } else if (folder) tree.toggle(path, !expanded);
                 }}
                 onClick={() => (folder ? tree.toggle(path, !expanded || !current) : tree.open(path))}
               >
                 <span className="hu-flex-fill">{name}</span>
               </Button>
-              <IconButton controlSize="compact" icon={Ellipsis} disabled={tree.busy} aria-haspopup="menu" label={"更多操作 " + name} onClick={(event) => tree.actions(entry, event.currentTarget)} />
+              <IconButton
+                controlSize="compact"
+                icon={Ellipsis}
+                disabled={tree.busy}
+                aria-haspopup="menu"
+                label={"更多操作 " + name}
+                onClick={(event) => tree.actions(entry, event.currentTarget)}
+              />
             </div>
             {folder && expanded && <Children dir={path} tree={tree} />}
           </li>

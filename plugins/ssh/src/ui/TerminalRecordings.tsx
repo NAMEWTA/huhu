@@ -1,5 +1,13 @@
-import { formatVaultInstant, Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
-import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import {
+  useWorkbenchTimeZone,
+  host as desktopHost,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+} from "@huhu/workbench";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RecordingContent, RecordingSummary } from "../shared/recordings.js";
 import type { VaultPreferencesSnapshot } from "../shared/preferences.js";
@@ -10,7 +18,9 @@ function useRecordings() {
   const qc = useQueryClient();
   useEngineEvents((event) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-recording") {
-      void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === recordings });
+      void qc.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === recordings,
+      });
     }
   });
   return useCapability<RecordingSummary[]>(recordings, {}, { enabled: Boolean(desktopHost()) });
@@ -123,7 +133,9 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
     }
   }
 
-  const visibleEnd = hasPlayback ? (timeline?.checkpoints.findLast(({ atMs }) => atMs <= position)?.end ?? 0) : text.length;
+  const visibleEnd = hasPlayback
+    ? (timeline?.checkpoints.findLast(({ atMs }) => atMs <= position)?.end ?? 0)
+    : text.length;
   const visibleText = text.slice(0, visibleEnd);
   const output = useMemo(() => highlighted(visibleText, query), [visibleText, query]);
   const noMatch = useMemo(() => Boolean(query && !text.toLowerCase().includes(query.toLowerCase())), [text, query]);
@@ -141,7 +153,8 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
     <article className="hu-card hu-stack">
       <h3>录制回放</h3>
       <p>
-        {formatVaultInstant(summary.startedAt, zone, { seconds: true })} – {summary.endedAt ? formatVaultInstant(summary.endedAt, zone, { seconds: true }) : "正在录制"}
+        {formatVaultInstant(summary.startedAt, zone, { seconds: true })} –{" "}
+        {summary.endedAt ? formatVaultInstant(summary.endedAt, zone, { seconds: true }) : "正在录制"}
       </p>
       <p>录制前的输出未收集。{summary.truncated ? "已达到 256 KiB 上限，后续输出未收录。" : ""}</p>
       {summary.savePending && (
@@ -218,7 +231,11 @@ export function TerminalRecordingsPanel() {
   const records = useRecordings();
   const [shellId, setShellId] = useState("");
   const [selected, setSelected] = useState("");
-  const content = useCapability<RecordingContent>("ssh.recordings.read", { id: selected }, { enabled: Boolean(selected) });
+  const content = useCapability<RecordingContent>(
+    "ssh.recordings.read",
+    { id: selected },
+    { enabled: Boolean(selected) },
+  );
   const refetchContent = content.refetch;
   const recording = content.data?.summary.id === selected ? content.data : undefined;
   const capturing = Boolean(recording && !recording.summary.endedAt);
@@ -255,7 +272,8 @@ export function TerminalRecordingsPanel() {
         {entries.map((entry) => (
           <li key={entry.id}>
             <Button aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}>
-              {entry.label} · {formatVaultInstant(entry.startedAt, zone, { seconds: true })} · {entry.savePending ? "待保存" : entry.endedAt ? "已停止" : "录制中"}
+              {entry.label} · {formatVaultInstant(entry.startedAt, zone, { seconds: true })} ·{" "}
+              {entry.savePending ? "待保存" : entry.endedAt ? "已停止" : "录制中"}
             </Button>
           </li>
         ))}

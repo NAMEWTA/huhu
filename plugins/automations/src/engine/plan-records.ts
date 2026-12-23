@@ -1,6 +1,15 @@
 import type { DatabaseSync, SQLOutputValue, SQLInputValue } from "node:sqlite";
 import { z } from "zod";
-import { AutomationPlanSummarySchema, EffectSchema, OccurrenceSchema, PlanMutationResultSchema, PlanSchema, type AutomationObjectRef, type Plan, type PlanListInputSchema } from "@huhu/contracts";
+import {
+  AutomationPlanSummarySchema,
+  EffectSchema,
+  OccurrenceSchema,
+  PlanMutationResultSchema,
+  PlanSchema,
+  type AutomationObjectRef,
+  type Plan,
+  type PlanListInputSchema,
+} from "@huhu/contracts";
 import { slotDueAt, type PlanSlot } from "./clock.js";
 
 type Summary = z.infer<typeof AutomationPlanSummarySchema>;
@@ -43,7 +52,12 @@ export function getPlan(database: DatabaseSync, id: string): PlanRecord | undefi
   return row && decodePlanRecord(row);
 }
 
-export function getBuiltinPlan(database: DatabaseSync, id: string, scopeKey: string, object: AutomationObjectRef): PlanRecord | undefined {
+export function getBuiltinPlan(
+  database: DatabaseSync,
+  id: string,
+  scopeKey: string,
+  object: AutomationObjectRef,
+): PlanRecord | undefined {
   const row = database
     .prepare(`
     SELECT ${recordColumns} FROM plans
@@ -53,12 +67,19 @@ export function getBuiltinPlan(database: DatabaseSync, id: string, scopeKey: str
   return row && decodePlanRecord(row);
 }
 
-export function readPlanPage(database: DatabaseSync, input: ListInput, key: { at: string; id: string } | undefined, sources: CurrentPlanSources): PlanRecord[] {
+export function readPlanPage(
+  database: DatabaseSync,
+  input: ListInput,
+  key: { at: string; id: string } | undefined,
+  sources: CurrentPlanSources,
+): PlanRecord[] {
   const where = ["vault_instance = ?"];
   const args: SQLInputValue[] = [sources.instance];
   if (input.state !== "retired") where.push("state <> 'retired'");
   if (sources.external) {
-    where.push("json_extract(payload, '$.actionSnapshot.externalUse') <> 'none' AND action_id NOT IN (SELECT value FROM json_each(?))");
+    where.push(
+      "json_extract(payload, '$.actionSnapshot.externalUse') <> 'none' AND action_id NOT IN (SELECT value FROM json_each(?))",
+    );
     args.push(JSON.stringify(sources.externalDenied));
   }
   const equal = (column: string, value: string | undefined) => {
@@ -115,11 +136,23 @@ const projectedState = `CASE
   THEN 'blocked' ELSE state END`;
 
 function stateArguments(sources: CurrentPlanSources) {
-  return [Number(sources.readOnly), sources.machineId, JSON.stringify(sources.connections), JSON.stringify(sources.actions), JSON.stringify(sources.definitions)];
+  return [
+    Number(sources.readOnly),
+    sources.machineId,
+    JSON.stringify(sources.connections),
+    JSON.stringify(sources.actions),
+    JSON.stringify(sources.definitions),
+  ];
 }
 
 /** The aggregate returns counts and one identity. Only actions with live domain checks need to deserialize configurations. */
-export function readHomeCounts(db: DatabaseSync, sources: CurrentPlanSources, dynamicActions: string[], gate: { paused: boolean; changedAt: string | null }, vaultId: string) {
+export function readHomeCounts(
+  db: DatabaseSync,
+  sources: CurrentPlanSources,
+  dynamicActions: string[],
+  gate: { paused: boolean; changedAt: string | null },
+  vaultId: string,
+) {
   // Normalize optional/fractional UTC seconds before comparing; '!' sorts before every fractional digit.
   const rank = `substr(next_at,1,19) || '.' || rtrim(substr(next_at,21,max(length(next_at)-21,0)), '0') || '!' || plan_id`;
   const row = db
@@ -140,9 +173,21 @@ export function readHomeCounts(db: DatabaseSync, sources: CurrentPlanSources, dy
                      AND next_at IS NOT NULL ${gate.changedAt ? "AND next_at_ms > ?" : ""} THEN ${rank} END) AS next_key
     FROM visible
   `)
-    .get(...stateArguments(sources), JSON.stringify(dynamicActions), sources.instance, vaultId, ...(sources.actingPlugin ? [sources.actingPlugin] : []), Number(gate.paused), ...(gate.changedAt ? [Date.parse(gate.changedAt)] : []))!;
+    .get(
+      ...stateArguments(sources),
+      JSON.stringify(dynamicActions),
+      sources.instance,
+      vaultId,
+      ...(sources.actingPlugin ? [sources.actingPlugin] : []),
+      Number(gate.paused),
+      ...(gate.changedAt ? [Date.parse(gate.changedAt)] : []),
+    )!;
   const key = row["next_key"];
-  return { enabled: Number(row["enabled"]), blocked: Number(row["blocked"]), nextId: typeof key === "string" ? key.slice(key.indexOf("!") + 1) : null };
+  return {
+    enabled: Number(row["enabled"]),
+    blocked: Number(row["blocked"]),
+    nextId: typeof key === "string" ? key.slice(key.indexOf("!") + 1) : null,
+  };
 }
 
 export function hasRetiredSourceObject(database: DatabaseSync, plan: Plan): boolean {
@@ -155,7 +200,13 @@ export function hasRetiredSourceObject(database: DatabaseSync, plan: Plan): bool
       AND (owner_machine IS NULL OR owner_machine IS ?) AND state = 'retired' AND management_kind = 'builtin'
     LIMIT 1
   `)
-      .get(plan.createdBy[0], plan.source.plugin, plan.source.object.kind, plan.source.object.id, plan.owner.scope === "vault" ? null : plan.owner.machineId) !== undefined
+      .get(
+        plan.createdBy[0],
+        plan.source.plugin,
+        plan.source.object.kind,
+        plan.source.object.id,
+        plan.owner.scope === "vault" ? null : plan.owner.machineId,
+      ) !== undefined
   );
 }
 
@@ -172,7 +223,9 @@ const argsForPlan = ({ plan, nextAt, slotKey, scheduleZone, suspended, state }: 
     slotKey,
     scheduleZone,
     Number(suspended),
-    [plan.actionSnapshot.title, plan.source.plugin, plan.source.object.kind, plan.source.object.id, plan.actionId].join("\n").toLowerCase(),
+    [plan.actionSnapshot.title, plan.source.plugin, plan.source.object.kind, plan.source.object.id, plan.actionId]
+      .join("\n")
+      .toLowerCase(),
     JSON.stringify(PlanSchema.parse(plan)),
     owner.scope,
   ] as const;
@@ -221,35 +274,74 @@ export function replacePlan(database: DatabaseSync, expectedRevision: string, re
     .run(plan.planId, expectedRevision);
 }
 
-export function advanceSchedule(database: DatabaseSync, plan: Plan, slot: PlanSlot | null, scheduleZone: string | null): void {
+export function advanceSchedule(
+  database: DatabaseSync,
+  plan: Plan,
+  slot: PlanSlot | null,
+  scheduleZone: string | null,
+): void {
   database
     .prepare(`
     UPDATE plans SET next_at = ?, next_at_ms = ?, next_slot_key = ?, schedule_zone = ?, suspended = 0, state = ?
     WHERE plan_id = ? AND revision = ? AND intent = 'enabled' AND state IN ('scheduled', 'finished')
   `)
-    .run(slot?.scheduledFor ?? null, slot ? slotDueAt(slot.scheduledFor) : null, slot?.slotKey ?? null, scheduleZone, slot ? "scheduled" : "finished", plan.planId, plan.revision);
+    .run(
+      slot?.scheduledFor ?? null,
+      slot ? slotDueAt(slot.scheduledFor) : null,
+      slot?.slotKey ?? null,
+      scheduleZone,
+      slot ? "scheduled" : "finished",
+      plan.planId,
+      plan.revision,
+    );
 }
 
-const receiptPlanId = (result: Receipt) => (result.outcome === "completed" ? result.plan.planId : result.occurrence.plan.planId);
+const receiptPlanId = (result: Receipt) =>
+  result.outcome === "completed" ? result.plan.planId : result.occurrence.plan.planId;
 
-export function readIntent(database: DatabaseSync, principal: string, id: string): { planId: string; digest: string; result: Receipt } | undefined {
-  const row = database.prepare("SELECT plan_id, request_digest, result FROM intents WHERE principal = ? AND intent_id = ?").get(principal, id);
+export function readIntent(
+  database: DatabaseSync,
+  principal: string,
+  id: string,
+): { planId: string; digest: string; result: Receipt } | undefined {
+  const row = database
+    .prepare("SELECT plan_id, request_digest, result FROM intents WHERE principal = ? AND intent_id = ?")
+    .get(principal, id);
   if (!row) return undefined;
   const result = PlanMutationResultSchema.parse(JSON.parse(String(row["result"])));
-  if (result.outcome === "not-accepted" || receiptPlanId(result) !== row["plan_id"]) throw new Error("Invalid persisted plan intent");
+  if (result.outcome === "not-accepted" || receiptPlanId(result) !== row["plan_id"])
+    throw new Error("Invalid persisted plan intent");
   return { planId: receiptPlanId(result), digest: z.string().parse(row["request_digest"]), result };
 }
 
-export function saveIntent(database: DatabaseSync, principal: string, id: string, digest: string, admitted: Receipt): Receipt {
+export function saveIntent(
+  database: DatabaseSync,
+  principal: string,
+  id: string,
+  digest: string,
+  admitted: Receipt,
+): Receipt {
   const result = PlanMutationResultSchema.parse(admitted);
   if (result.outcome === "not-accepted") throw new Error("Cannot save an unaccepted plan intent");
-  database.prepare("INSERT INTO intents (principal, intent_id, request_digest, plan_id, result) VALUES (?, ?, ?, ?, ?)").run(principal, id, digest, receiptPlanId(result), JSON.stringify(result));
+  database
+    .prepare("INSERT INTO intents (principal, intent_id, request_digest, plan_id, result) VALUES (?, ?, ?, ?, ?)")
+    .run(principal, id, digest, receiptPlanId(result), JSON.stringify(result));
   return result;
 }
 
 export function latestPlanOccurrence(database: DatabaseSync, planId: string): Summary["lastOccurrence"] {
-  const row = database.prepare("SELECT occurrence_id, state, at FROM occurrences WHERE plan_id = ? ORDER BY at DESC, occurrence_id DESC LIMIT 1").get(planId);
-  return row ? AutomationPlanSummarySchema.shape.lastOccurrence.parse({ occurrenceId: row["occurrence_id"], state: row["state"], at: row["at"] }) : null;
+  const row = database
+    .prepare(
+      "SELECT occurrence_id, state, at FROM occurrences WHERE plan_id = ? ORDER BY at DESC, occurrence_id DESC LIMIT 1",
+    )
+    .get(planId);
+  return row
+    ? AutomationPlanSummarySchema.shape.lastOccurrence.parse({
+        occurrenceId: row["occurrence_id"],
+        state: row["state"],
+        at: row["at"],
+      })
+    : null;
 }
 
 export function readPlanOccurrence(database: DatabaseSync, id: string) {

@@ -11,7 +11,8 @@ interface LocalHostServices {
 }
 
 async function readInput(req: IncomingMessage): Promise<unknown> {
-  if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json") throw errors.invalidInput("本机管理请求需要 JSON");
+  if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json")
+    throw errors.invalidInput("本机管理请求需要 JSON");
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of req) {
@@ -51,7 +52,13 @@ async function manageHost(req: IncomingMessage, { host, keys }: LocalHostService
   return undefined;
 }
 
-export async function startLocalControl(endpoint: EngineEndpointRecord, rendererToken: string, stop: () => void, syncSkills: () => Promise<void>, management?: LocalHostServices): Promise<() => Promise<void>> {
+export async function startLocalControl(
+  endpoint: EngineEndpointRecord,
+  rendererToken: string,
+  stop: () => void,
+  syncSkills: () => Promise<void>,
+  management?: LocalHostServices,
+): Promise<() => Promise<void>> {
   const socket = engineControlSocket(endpoint.rootBinding, true);
   // The Vault writer lock is already held. Remove a leftover socket from a dead writer.
   rmSync(socket, { force: true });
@@ -60,34 +67,46 @@ export async function startLocalControl(endpoint: EngineEndpointRecord, renderer
   let stopping = false;
   const server = createServer(async (req, res) => {
     res.setHeader("cache-control", "no-store");
+    const fail = (status: number, error: HuhuError) => {
+      res
+        .writeHead(status, { "content-type": "application/json", connection: "close" })
+        .end(JSON.stringify({ ok: false, error: error.toJSON() }));
+    };
     const supplied = Buffer.from(req.headers.authorization ?? "");
     if (authorized.length !== supplied.length || !timingSafeEqual(authorized, supplied)) {
-      res.writeHead(403).end();
+      fail(403, errors.permissionDenied("本机管理"));
       return;
     }
     const attach = req.method === "POST" && req.url === "/attach";
     const shutdown = req.method === "POST" && req.url === "/stop";
     if (!attach && !shutdown && !(req.method === "GET" && req.url === "/status")) {
       if (!management) {
-        res.writeHead(404).end();
+        fail(404, errors.notFound("本机管理入口"));
         return;
       }
       if (stopping || req.headers["x-huhu-engine-instance"] !== endpoint.instance) {
-        res.writeHead(stopping ? 503 : 403).end();
+        if (stopping) fail(503, errors.engineClosing());
+        else fail(403, errors.permissionDenied("本机管理"));
         return;
       }
       try {
         const result = await manageHost(req, management);
-        if (result === undefined) res.writeHead(404).end();
-        else res.writeHead(200, { "content-type": "application/json", connection: "close" }).end(JSON.stringify({ status, result }));
+        if (result === undefined) fail(404, errors.notFound("本机管理入口"));
+        else
+          res
+            .writeHead(200, { "content-type": "application/json", connection: "close" })
+            .end(JSON.stringify({ status, result }));
       } catch (error) {
-        const message = error instanceof HuhuError ? error.message : "本机管理请求失败";
-        res.writeHead(error instanceof HuhuError && error.code === "INVALID_INPUT" ? 400 : 409, { "content-type": "application/json", connection: "close" }).end(JSON.stringify({ error: message }));
+        const failure =
+          error instanceof HuhuError
+            ? error
+            : new HuhuError("INTERNAL", "本机管理请求失败", { retryable: false, details: { outcome: "unknown" } });
+        fail(failure.code === "INVALID_INPUT" ? 400 : 409, failure);
       }
       return;
     }
     if (attach && stopping) {
-      res.writeHead(503).end();
+      fail(503, errors.engineClosing());
       return;
     }
     if (shutdown && !stopping) {
@@ -95,9 +114,14 @@ export async function startLocalControl(endpoint: EngineEndpointRecord, renderer
       res.once("finish", stop);
     }
     if (attach) {
-      await syncSkills();
+      try {
+        await syncSkills();
+      } catch {
+        fail(503, new HuhuError("INTERNAL", "同步技能失败"));
+        return;
+      }
       if (stopping || res.destroyed) {
-        res.writeHead(503).end();
+        if (!res.destroyed) fail(503, errors.engineClosing());
         return;
       }
     }

@@ -23,7 +23,11 @@ export interface CollapsibleHeaderProps {
 
 /** 原生滚动驱动动画（含 animation-range）可用时由 CSS 直接驱动，否则由脚本写入 --hu-fold。 */
 export function supportsScrollTimeline(): boolean {
-  return typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("(animation-timeline: scroll()) and (animation-range: 0% 100%)");
+  return (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("(animation-timeline: scroll()) and (animation-range: 0% 100%)")
+  );
 }
 
 /**
@@ -31,7 +35,17 @@ export function supportsScrollTimeline(): boolean {
  * 上滑正文时封面随滚动进度（0..1，写在 --hu-fold 上）从底部收起，标题栏吸顶、字号收紧；下拉恢复。
  * 滚动区域自己可聚焦，所以键盘滚动同样生效。减少动效时封面随内容自然滚走，只保留吸顶标题栏与返回按钮。
  */
-export function CollapsibleHeader({ cover, title, titleRef, backLabel, onBack, actions, children, ariaLabel, scrollerRef }: CollapsibleHeaderProps) {
+export function CollapsibleHeader({
+  cover,
+  title,
+  titleRef,
+  backLabel,
+  onBack,
+  actions,
+  children,
+  ariaLabel,
+  scrollerRef,
+}: CollapsibleHeaderProps) {
   const { reduced } = useMotionPolicy();
   const root = useRef<HTMLDivElement | null>(null);
   const coverBox = useRef<HTMLDivElement>(null);

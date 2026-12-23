@@ -1,5 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -22,7 +32,10 @@ describe.skipIf(process.platform !== "linux")("huhu host init-credentials", () =
   async function init(...options: string[]) {
     const output: string[] = [];
     const errors: string[] = [];
-    const code = await run(["host", "init-credentials", ...options], { out: (line) => output.push(line), err: (line) => errors.push(line) });
+    const code = await run(["host", "init-credentials", ...options], {
+      out: (line) => output.push(line),
+      err: (line) => errors.push(line),
+    });
     return { code, output: output.join("\n"), errors: errors.join("\n") };
   }
 

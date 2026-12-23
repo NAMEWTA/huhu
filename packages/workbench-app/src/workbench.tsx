@@ -3,21 +3,18 @@ import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
-import { contributions as automationsUi, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
-import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
-import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
-import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
-import { createMcpContributions } from "@huhu/plugin-mcp/ui";
-import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
-import { contributions as safeUi } from "@huhu/plugin-safe/ui";
+import { PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
+import { LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui";
+import { requestMailNotification } from "@huhu/plugin-mail/ui";
+import { DocumentSessionConnection } from "@huhu/plugin-notes/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
-import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
-import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { createTasksContributions, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
+import { SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
+import { bindTaskQuickDraftVault, TaskQuickDraftConnection, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
 import {
   AppShell,
   bindVaultExitScope,
-  ContributionRegistry,
+  type ContributionRegistry,
+  SshHostGrants,
   EngineProvider,
   focusOpenedModule,
   FocusPauseOnClose,
@@ -45,8 +42,6 @@ import {
   TaskAutomationViewsContext,
   queryKey,
   useCapability,
-  useEngineEvents,
-  useHasCapability,
   useEngine,
   useQueryClient,
   WorkbenchTourDialog,
@@ -54,40 +49,61 @@ import {
   type EngineEndpoint,
   type VaultHostState,
 } from "@huhu/workbench";
-import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Cable, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  Activity,
+  Bell,
+  Blocks,
+  HeartPulse,
+  House,
+  Monitor,
+  Cable,
+  Search,
+  Server,
+  Settings,
+  ShieldCheck,
+  SquareTerminal,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+
+import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
-/** 与邮件账号栏共用同一个查询。未启动、未授权或任一账号的摘要未知时不推测未读数。 */
-function useMailUnread() {
-  const plugins = useCapability<PluginStatus[]>("plugins.list");
-  const permitted = useHasCapability("mail.accounts.list");
-  const enabled = permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
-  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>("mail.accounts.list", { includeMailboxSummary: true }, { enabled });
-  useEngineEvents((event) => {
-    if (!enabled || event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    const { kind } = event.payload;
-    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache") void accounts.refetch({ cancelRefetch: false });
-  });
-  const rows = accounts.data?.accounts;
-  if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
-  return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);
-}
-
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ registry, resetList, onVaultName }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
-  const { vaultId } = useEngine();
+function PluginFilter({
+  ready,
+  registry,
+  resetList,
+  onVaultName,
+}: {
+  ready: boolean;
+  registry: ContributionRegistry;
+  resetList: RefObject<(() => void) | null>;
+  onVaultName(name: string): void;
+}) {
+  const { vaultId, endpoint } = useEngine();
   const qc = useQueryClient();
-  const vault = useCapability<{ name: string }>("vault.info");
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info");
   useLayoutEffect(() => onVaultName(vault.data?.name ?? "HUHU"), [onVaultName, vault.data?.name]);
   const plugins = useCapability<PluginStatus[]>("plugins.list");
+  const [listGeneration, setListGeneration] = useState(0);
   useLayoutEffect(() => {
     resetList.current = () => {
       registry.setEnabledPlugins("pending");
       // Cancel a pre-disconnect request so its response cannot republish the previous list.
       void qc.resetQueries({ queryKey: queryKey(vaultId, "plugins.list"), exact: true });
+      // A fast reconnect may batch pending and success into a single render.
+      setListGeneration((generation) => generation + 1);
     };
     return () => {
       resetList.current = null;
@@ -95,9 +111,19 @@ function PluginFilter({ registry, resetList, onVaultName }: { registry: Contribu
     };
   }, [qc, registry, resetList, vaultId]);
   useLayoutEffect(() => {
-    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))));
+    registry.setEnabledPlugins(
+      plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending",
+      new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))),
+    );
   }, [plugins.data, registry]);
-  return null;
+  const canWriteDrafts =
+    ready &&
+    endpoint.host.kind === "desktop" &&
+    vault.isSuccess &&
+    vault.data.readOnly === false &&
+    plugins.isSuccess &&
+    plugins.data.some((plugin) => plugin.id === "tasks" && plugin.runtimeState === "active");
+  return canWriteDrafts ? <TaskQuickDraftConnection key={listGeneration} /> : null;
 }
 
 function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "registry" | "ui">) {
@@ -143,13 +169,27 @@ interface AppProps {
 
 export function WorkbenchApp(props: AppProps) {
   const endpoint = props.endpoint;
-  const scope = endpoint ? (endpoint.host.kind === "browser" ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}` : `desktop:${endpoint.vaultId}`) : undefined;
-  const currentScope = useRef(scope);
-  if (scope !== undefined) currentScope.current = scope;
-  const exitScope = currentScope.current;
+  const currentScope = useRef<{ key: string; desktopVaultId: string | undefined }>(undefined);
+  const exitScope = endpoint
+    ? endpoint.host.kind === "browser"
+      ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}`
+      : `desktop:${endpoint.vaultId}`
+    : currentScope.current?.key;
+  const desktopVaultId = endpoint
+    ? endpoint.host.kind === "desktop"
+      ? endpoint.vaultId
+      : undefined
+    : currentScope.current?.desktopVaultId;
   useInsertionEffect(() => {
-    if (exitScope) return bindVaultExitScope(exitScope);
-  }, [exitScope]);
+    if (!exitScope) return;
+    currentScope.current = { key: exitScope, desktopVaultId };
+    const releaseExit = bindVaultExitScope(exitScope);
+    const releaseDrafts = desktopVaultId === undefined ? undefined : bindTaskQuickDraftVault(desktopVaultId);
+    return () => {
+      releaseDrafts?.();
+      releaseExit();
+    };
+  }, [exitScope, desktopVaultId]);
   return (
     <>
       <WorkbenchToaster />
@@ -166,7 +206,15 @@ function WorkbenchView(props: AppProps) {
   if (!target) return <WorkbenchShell {...props} />;
   const { endpoint, state, onConnection } = props;
   if (!endpoint || target.vaultId !== endpoint.vaultId) {
-    return <EmptyState title={state === "starting" || (state === "ready" && !endpoint) ? "正在连接原 SSH 会话…" : "原 SSH 会话所在的 Vault 未连接"} />;
+    return (
+      <EmptyState
+        title={
+          state === "starting" || (state === "ready" && !endpoint)
+            ? "正在连接原 SSH 会话…"
+            : "原 SSH 会话所在的 Vault 未连接"
+        }
+      />
+    );
   }
   return (
     <EngineProvider endpoint={endpoint} {...(onConnection ? { onConnection } : {})}>
@@ -194,6 +242,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   const handleConnection = useCallback<NonNullable<AppProps["onConnection"]>>(
     (status) => {
       if (currentEndpoint.current !== endpoint) return;
+      notifyLedgerConnection(endpoint, status);
       if (!browser && status === "reconnecting") resetPluginList.current?.();
       onConnection?.(status);
     },
@@ -216,10 +265,14 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         const request = ++notificationRequest.current;
         void ui.getState().openModule("automations", {
           guardCurrent: true,
-          isCurrent: () => request === notificationRequest.current && currentEndpoint.current?.vaultId === source.vaultId && currentEndpoint.current.baseUrl === source.baseUrl,
+          isCurrent: () =>
+            request === notificationRequest.current &&
+            currentEndpoint.current?.vaultId === source.vaultId &&
+            currentEndpoint.current.baseUrl === source.baseUrl,
           onOpen: () => writeAutomationOccurrenceLink(source.vaultId, occurrence),
         });
-      } else if (module === "mail") void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open);
+      } else if (module === "mail")
+        void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open);
       else open();
     },
     [ui],
@@ -227,39 +280,11 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   const client = useMemo(() => (endpoint ? new EngineClient(endpoint) : null), [endpoint]);
   // A new endpoint has a fresh registry and query cache. The navigation store stays with the shell.
   const registry = useMemo(() => {
-    const r = new ContributionRegistry();
-    r.register(
-      createNotesContributions((onOpen) => {
-        void ui.getState().openModule("notes", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("notes") });
-      }),
-    );
-    r.register(
-      createTasksContributions((onOpen) => {
-        void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
-      }),
-    );
-    // 通过当前页的离开检查后，再让账本命令设置新记录标志。取消时不留下待打开的表单。
-    const ledger = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
-    r.register({
-      ...ledger,
-      commands: ledger.commands.map((command) => ({
-        ...command,
-        run: () => {
-          void ui.getState().openModule("ledger", {
-            isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("ledger"),
-            onOpen: command.run,
-          });
-        },
-      })),
-    });
-    const mail = createMailContributions(() => ui.getState().openModule("mail"));
-    r.register({ ...mail, modules: mail.modules.map((module) => ({ ...module, badge: useMailUnread })) });
-    r.register(safeUi);
-    r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
-    r.register(automationsUi);
-    r.register(sshUi);
-    r.register(versioningUi);
-    r.register(createMcpContributions());
+    const r = new BuiltinUiRegistry();
+    for (const entry of builtinUiModules(r, ui, client, () => currentEndpoint.current === endpoint))
+      r.registerBuiltin(entry);
+    // Gateway authorization stays inspectable and revocable while SSH is disabled.
+    r.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [
@@ -351,7 +376,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       ],
     });
     return r;
-  }, [endpoint, openNotification, ui]);
+  }, [client, endpoint, openNotification, ui]);
 
   useEffect(() => {
     if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {
@@ -376,7 +401,8 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     void client
       .call<{ appearance: Record<string, unknown> }>("settings.get", {}, { signal: appearanceRead.signal })
       .then((settings) => {
-        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance) appearance.setForVault(client.endpoint, settings.appearance);
+        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance)
+          appearance.setForVault(client.endpoint, settings.appearance);
       })
       .catch(() => undefined);
     return () => {
@@ -396,9 +422,23 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         {...(onRestartEngine ? { onRestartEngine } : {})}
         vaultName={vaultName}
         statusSlot={<ThemeToggle />}
-        notifications={<NotificationBell key={endpoint?.vaultId} onOpenCenter={() => ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })} onOpenNotification={openNotification} />}
+        notifications={
+          <NotificationBell
+            key={endpoint?.vaultId}
+            onOpenCenter={() =>
+              ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })
+            }
+            onOpenNotification={openNotification}
+          />
+        }
         statusBar={<ShellStatusBar ui={ui} />}
-        search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
+        search={
+          endpoint ? (
+            <WorkbenchCommandPalette registry={registry} ui={ui} />
+          ) : (
+            <CommandPalette registry={registry} ui={ui} />
+          )
+        }
         {...(onVaultChange && { onVaultChange })}
         onOpenTour={() => setTourOpen(true)}
       />
@@ -407,10 +447,18 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   );
   const withFilter = (
     <>
+      {endpoint ? <LedgerDeletionConnection /> : null}
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
-      {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} onVaultName={setVaultName} /> : null}
+      {endpoint ? (
+        <PluginFilter
+          ready={shellState === "ready"}
+          registry={registry}
+          resetList={resetPluginList}
+          onVaultName={setVaultName}
+        />
+      ) : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts

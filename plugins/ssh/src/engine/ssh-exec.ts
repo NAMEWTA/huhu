@@ -6,7 +6,13 @@ export class RemoteCommandError extends Error {
   }
 }
 
-export function captureSshCommand(client: Client, command: string, signal: AbortSignal, maxBytes: number, terminate = false): Promise<{ stdout: string; stderr: string; code: number | undefined }> {
+export function captureSshCommand(
+  client: Client,
+  command: string,
+  signal: AbortSignal,
+  maxBytes: number,
+  terminate = false,
+): Promise<{ stdout: string; stderr: string; code: number | undefined }> {
   return new Promise((resolve, reject) => {
     let channel: ClientChannel | undefined;
     let finished = false;
@@ -59,7 +65,11 @@ export function captureSshCommand(client: Client, command: string, signal: Abort
         stream.once("close", () => {
           if (finished) return;
           clear();
-          resolve({ stdout: Buffer.concat(stdout).toString("utf8").trim(), stderr: Buffer.concat(stderr).toString("utf8").trim(), code });
+          resolve({
+            stdout: Buffer.concat(stdout).toString("utf8").trim(),
+            stderr: Buffer.concat(stderr).toString("utf8").trim(),
+            code,
+          });
         });
       });
     } catch {

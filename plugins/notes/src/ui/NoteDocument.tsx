@@ -1,8 +1,40 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
-import { formatVaultInstant, Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  Banner,
+  Button,
+  controlMotion,
+  Dialog,
+  IconButton,
+  ReviewDiff,
+  Segmented,
+  Select,
+  useRetainedValue,
+} from "@huhu/ui";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
-import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Search, Star, Undo2 } from "lucide-react";
-import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ChevronRight,
+  MessageSquarePlus,
+  Download,
+  MoreHorizontal,
+  PanelRight,
+  Redo2,
+  Save,
+  Search,
+  Star,
+  Undo2,
+} from "lucide-react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import { documentSessions, useDocumentSession } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
@@ -67,7 +99,17 @@ function NoteLoading() {
 export function NoteDocument(props: NoteDocumentProps) {
   const { zone } = useWorkbenchTimeZone();
   const { path } = props;
-  const settings = useCapability<{ editor: { fontSize: number; lineHeight: number; autosave: boolean; lineNumbers: boolean; spellcheck: boolean; linkPreviews: boolean; readableWidth: "680" | "760" | "880" | "full" } }>("settings.get", {});
+  const settings = useCapability<{
+    editor: {
+      fontSize: number;
+      lineHeight: number;
+      autosave: boolean;
+      lineNumbers: boolean;
+      spellcheck: boolean;
+      linkPreviews: boolean;
+      readableWidth: "680" | "760" | "880" | "full";
+    };
+  }>("settings.get", {});
   const ed = settings.data?.editor;
   const vaultReadOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly === true;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
@@ -78,16 +120,30 @@ export function NoteDocument(props: NoteDocumentProps) {
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
   const readOnly = vaultReadOnly || encodingUnsupported;
-  const encodingNotice = encodingUnsupported ? <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} /> : null;
+  const encodingNotice = encodingUnsupported ? (
+    <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
+  ) : null;
   const deferredText = useDeferredValue(text);
   const memories = useSourceMemories(path);
   const passages = useMemo(
-    () => (memories.error || memories.isFetching ? [] : (memories.data?.hits ?? []).filter((hit) => hit.trust.status !== "candidate").flatMap(({ sourcePassages }) => sourcePassages ?? [])),
+    () =>
+      memories.error || memories.isFetching
+        ? []
+        : (memories.data?.hits ?? [])
+            .filter((hit) => hit.trust.status !== "candidate")
+            .flatMap(({ sourcePassages }) => sourcePassages ?? []),
     [memories.data, memories.error, memories.isFetching],
   );
   const located = useMemo(
-    () => (state === "saved" ? passages.flatMap((entry) => (entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : [])) : []),
-    [passages, state, text],
+    () =>
+      snap.state === "saved" && !snap.hasUnsaved && !snap.writeUnconfirmed
+        ? passages.flatMap((entry) =>
+            entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact
+              ? [entry.passage]
+              : [],
+          )
+        : [],
+    [passages, snap.state, snap.hasUnsaved, snap.writeUnconfirmed, text],
   );
   // 字数 / 行数：对延后的文本单遍统计（5,000 行文档每次按键都做正则 + split 会占掉输入延迟预算）
   const stats = useMemo(() => {
@@ -118,57 +174,11 @@ export function NoteDocument(props: NoteDocumentProps) {
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedText = useRef<string | null>(null); // 编辑器最近一次交给会话的全文：与之不同的文本变化 = 载入 / 合并 / 恢复草稿
   const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
-  const destination = useRef<{ request: NonNullable<NoteDocumentProps["sourceLocation"]>; line: number } | undefined>(undefined);
-  const [locationError, setLocationError] = useState<string>();
-  const [finding, setFinding] = useState(false);
-  const [phrase, setPhrase] = useState("");
-  const findLine = useRef<{ line: number; source: string } | null>(null);
-  const matches = useMemo(() => {
-    const rows: { line: number; preview: string }[] = [];
-    if (!finding || !phrase || !text) return rows;
-    const needle = phrase.toLowerCase();
-    let line = 0;
-    for (const content of text.split("\n")) {
-      line++;
-      const index = content.toLowerCase().indexOf(needle);
-      if (index < 0) continue;
-      rows.push({ line, preview: content.slice(Math.max(0, index - 36), index + needle.length + 48) });
-      if (rows.length === 100) break;
-    }
-    return rows;
-  }, [finding, phrase, text]);
-  const find = () => {
-    const selection = editor.current?.getSourceSelection()?.quote;
-    if (selection && !selection.includes("\n")) setPhrase(selection);
-    findLine.current = null;
-    setFinding(true);
-  };
-  const revealMatch = useCallback(
-    (port: RichEditorPort) => {
-      const target = findLine.current;
-      if (!target || !session) return;
-      requestAnimationFrame(() => {
-        if (findLine.current !== target || editor.current !== port) return;
-        findLine.current = null;
-        if (session.currentText() !== target.source) setLocationError("正文已变化，请重新查找。");
-        else {
-          setLocationError(undefined);
-          port.gotoLine(target.line);
-        }
-      });
-    },
-    [session],
+  const destination = useRef<{ request: NonNullable<NoteDocumentProps["sourceLocation"]>; line: number } | undefined>(
+    undefined,
   );
-  const locateLine = async () => {
-    const target = findLine.current;
-    if (!target || !session) return;
-    if (mode === "source") {
-      if (editor.current) revealMatch(editor.current);
-    } else if (!(await changeMode("source")) && findLine.current === target) {
-      findLine.current = null;
-      setLocationError("请先处理笔记保存或冲突，再定位匹配行。");
-    }
-  };
+  const [locationError, setLocationError] = useState<string>();
+  const find = () => editor.current?.openFind?.();
   useEffect(() => {
     if (!sourceLocation || text === null) return;
     setLocationError(undefined);
@@ -227,7 +237,10 @@ export function NoteDocument(props: NoteDocumentProps) {
   }, [session, snap.loaded, snap.text, setMode]);
 
   const save = useCallback((): Promise<boolean> => session?.flush() ?? Promise.resolve(true), [session]);
-  const flushForComments = useCallback((): Promise<boolean> => session?.flush({ untilClean: true }) ?? Promise.resolve(true), [session]);
+  const flushForComments = useCallback(
+    (): Promise<boolean> => session?.flush({ untilClean: true }) ?? Promise.resolve(true),
+    [session],
+  );
   useEffect(() => {
     registerFlush(flushForComments);
     return () => registerFlush(null);
@@ -238,7 +251,6 @@ export function NoteDocument(props: NoteDocumentProps) {
       detachDrainer.current = port && !port.readOnly ? session?.attachDrainer(() => port.flush(), port) : undefined;
       editor.current = port;
       registerEditor(port);
-      if (port && mode === "source") revealMatch(port);
       if (port && mode === "source" && destination.current) {
         const target = destination.current;
         requestAnimationFrame(() => {
@@ -249,7 +261,7 @@ export function NoteDocument(props: NoteDocumentProps) {
         });
       }
     },
-    [registerEditor, session, mode, onSourceLocationHandled, revealMatch],
+    [registerEditor, session, mode, onSourceLocationHandled],
   );
   useEffect(() => () => registerEditor(null), [registerEditor]);
   const [menuDocument] = useState(createRequestId);
@@ -323,7 +335,8 @@ export function NoteDocument(props: NoteDocumentProps) {
     setCanRedo(e?.canRedo() ?? false);
   }, [snap.text, mode]);
 
-  if (text === null) return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <NoteLoading />);
+  if (text === null)
+    return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <NoteLoading />);
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "根目录";
   const filename = path.split("/").at(-1) ?? path;
   const reading = mode === "preview";
@@ -333,14 +346,23 @@ export function NoteDocument(props: NoteDocumentProps) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([session?.currentText() ?? ""], { type: "text/markdown" }));
     link.download = filename;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    const url = link.href;
+    try {
+      link.click();
+    } finally {
+      // The browser can start consuming the download after the click returns.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
   };
   const undoDisabled = readOnly || !canUndo || reading;
   const redoDisabled = readOnly || !canRedo || reading;
   const secondaryActions = [
     { label: "查找文字", run: find },
-    { label: "选择附件", disabled: readOnly || reading || mode === "source", run: () => editor.current?.pickAttachment?.() },
+    {
+      label: "选择附件",
+      disabled: readOnly || reading || mode === "source",
+      run: () => editor.current?.pickAttachment?.(),
+    },
     { label: n.undoEdit, disabled: undoDisabled, run: undo },
     { label: n.redoEdit, disabled: redoDisabled, run: redo },
     { label: n.exportMd, run: exportMarkdown },
@@ -367,10 +389,21 @@ export function NoteDocument(props: NoteDocumentProps) {
           <IconButton icon={Download} label={n.exportMd} onClick={exportMarkdown} />
         </div>
         <div className="notes-toolbar-modes">
-          <Segmented<Mode> label="编辑模式" value={mode} onChange={changeMode} options={MODES.map((m) => ({ value: m, label: n.modes[m] }))} />
+          <Segmented<Mode>
+            label="编辑模式"
+            value={mode}
+            onChange={changeMode}
+            options={MODES.map((m) => ({ value: m, label: n.modes[m] }))}
+          />
         </div>
         <div className="notes-toolbar-mode-select">
-          <Select controlSize="compact" aria-label="编辑模式" title={n.modes[mode]} value={mode} onChange={(event) => changeMode(event.currentTarget.value as Mode)}>
+          <Select
+            controlSize="compact"
+            aria-label="编辑模式"
+            title={n.modes[mode]}
+            value={mode}
+            onChange={(event) => changeMode(event.currentTarget.value as Mode)}
+          >
             {MODES.map((option) => (
               <option key={option} value={option}>
                 {option === "live" ? n.compactLiveMode : n.modes[option]}
@@ -378,31 +411,32 @@ export function NoteDocument(props: NoteDocumentProps) {
             ))}
           </Select>
         </div>
-        <IconButton icon={MessageSquarePlus} label={n.addComment} disabled={reading || readOnly || !props.onAddComment} onClick={props.onAddComment} />
-        <IconButton icon={Star} label={props.favorite ? n.unstar : n.star} aria-pressed={props.favorite} onClick={props.onToggleFavorite} />
-        <IconButton icon={PanelRight} label={n.inspector} aria-expanded={props.inspectorOpen} aria-controls={props.inspectorOpen ? props.inspectorId : undefined} onClick={(event) => props.onToggleInspector(event.currentTarget)} />
-        <IconButton icon={MoreHorizontal} label={n.noteActions} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
+        <IconButton
+          icon={MessageSquarePlus}
+          label={n.addComment}
+          disabled={reading || readOnly || !props.onAddComment}
+          onClick={props.onAddComment}
+        />
+        <IconButton
+          icon={Star}
+          label={props.favorite ? n.unstar : n.star}
+          aria-pressed={props.favorite}
+          onClick={props.onToggleFavorite}
+        />
+        <IconButton
+          icon={PanelRight}
+          label={n.inspector}
+          aria-expanded={props.inspectorOpen}
+          aria-controls={props.inspectorOpen ? props.inspectorId : undefined}
+          onClick={(event) => props.onToggleInspector(event.currentTarget)}
+        />
+        <IconButton
+          icon={MoreHorizontal}
+          label={n.noteActions}
+          aria-haspopup="menu"
+          onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))}
+        />
       </div>
-      <Dialog open={finding} title="查找文字" description={path} onClose={() => setFinding(false)} onClosed={() => void locateLine()} actions={<Button onClick={() => setFinding(false)}>关闭</Button>}>
-        <SearchBox label="文内查找" placeholder="输入要查找的文字" value={phrase} onChange={setPhrase} />
-        <p className="small muted" role="status">
-          {phrase ? (matches.length ? `显示前 ${matches.length} 个匹配行，选择后在源码中定位。` : "没有匹配的文字") : "按正文和 Markdown 源码查找"}
-        </p>
-        {matches.map(({ line, preview }) => (
-          <Button
-            key={line}
-            variant="ghost"
-            layout="item"
-            onClick={() => {
-              findLine.current = { line, source: text };
-              setFinding(false);
-            }}
-          >
-            <span>{line}</span>
-            <span className="hu-flex-fill">{preview}</span>
-          </Button>
-        ))}
-      </Dialog>
       {state === "conflict" || snap.writeUnconfirmed ? (
         <Banner
           data-testid="note-save-conflict"
@@ -410,7 +444,10 @@ export function NoteDocument(props: NoteDocumentProps) {
           action={
             confirmReload ? (
               <>
-                <Button variant="danger" onClick={() => (setConfirmReload(false), void session?.discardEditsAndReload())}>
+                <Button
+                  variant="danger"
+                  onClick={() => (setConfirmReload(false), void session?.discardEditsAndReload())}
+                >
                   {n.discardReload}
                 </Button>
                 <Button onClick={() => setConfirmReload(false)}>{n.keepEditing}</Button>
@@ -418,7 +455,12 @@ export function NoteDocument(props: NoteDocumentProps) {
             ) : (
               <>
                 {snap.writeUnconfirmed ? (
-                  <Button variant="primary" data-testid="note-verify-save" disabled={verifying} onClick={() => void verifySave()}>
+                  <Button
+                    variant="primary"
+                    data-testid="note-verify-save"
+                    disabled={verifying}
+                    onClick={() => void verifySave()}
+                  >
                     {verifying ? n.verifyingSave : n.verifySave}
                   </Button>
                 ) : null}
@@ -435,7 +477,9 @@ export function NoteDocument(props: NoteDocumentProps) {
                     </Button>
                   </>
                 ) : null}
-                {state === "conflict" ? <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button> : null}
+                {state === "conflict" ? (
+                  <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
+                ) : null}
               </>
             )
           }
@@ -444,8 +488,22 @@ export function NoteDocument(props: NoteDocumentProps) {
           {snap.writeUnconfirmed && flushError ? <small className="notes-save-detail">{flushError}</small> : null}
         </Banner>
       ) : null}
-      <Dialog open={diffOf !== null} wide title={n.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}>
-        {presentedDiff !== null && <ReviewDiff before={presentedDiff} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />}
+      <Dialog
+        open={diffOf !== null}
+        wide
+        title={n.diffTitle}
+        onClose={() => setDiffOf(null)}
+        testId="note-diff-dialog"
+        actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}
+      >
+        {presentedDiff !== null && (
+          <ReviewDiff
+            before={presentedDiff}
+            after={session?.currentText() ?? ""}
+            path={path}
+            writeClipboard={host()?.copyText}
+          />
+        )}
       </Dialog>
       {draft ? (
         <Banner
@@ -497,7 +555,11 @@ export function NoteDocument(props: NoteDocumentProps) {
         >
           <Suspense fallback={<NoteLoading />}>
             {/* 阅读视图 = 同一个编辑器 editable:false；保留既有的阅读区测试标识 */}
-            <div className="notes-editor-surface" {...(reading ? { "data-testid": "notes-reading-pane" } : {})} data-editor-mode={mode}>
+            <div
+              className="notes-editor-surface"
+              {...(reading ? { "data-testid": "notes-reading-pane" } : {})}
+              data-editor-mode={mode}
+            >
               <NoteEditorSurface
                 path={path}
                 value={text}
@@ -524,16 +586,32 @@ export function NoteDocument(props: NoteDocumentProps) {
       </div>
       <div className="notes-document-status">
         {located.length > 0 && <span role="status">已记住 {located.length} 处正文</span>}
-        {state === "saved" && passages.some(({ state }) => state === "unavailable") && <span role="status">部分已记住的正文选区已无法定位</span>}
-        <span aria-hidden className={`notes-save-dot ${controlMotion.highlight}`} data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state} />
+        {state === "saved" && passages.some(({ state }) => state === "unavailable") && (
+          <span role="status">部分已记住的正文选区已无法定位</span>
+        )}
+        <span
+          aria-hidden
+          className={`notes-save-dot ${controlMotion.highlight}`}
+          data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state}
+        />
         <span role="status" data-testid="save-state">
-          {snap.writeUnconfirmed ? n.status.unknown : flushError && state === "dirty" ? n.status.error : n.status[state]}
+          {snap.writeUnconfirmed
+            ? n.status.unknown
+            : flushError && state === "dirty"
+              ? n.status.error
+              : n.status[state]}
         </span>
         <span>{n.words(stats.chars)}</span>
         <span>{n.lines(stats.lines)}</span>
         <span className="hu-flex-fill" />
         {ed?.autosave === false && !readOnly ? (
-          <Button variant="primary" icon={Save} disabled={state !== "dirty" || snap.writeUnconfirmed} data-testid="note-save" onClick={() => void save()}>
+          <Button
+            variant="primary"
+            icon={Save}
+            disabled={state !== "dirty" || snap.writeUnconfirmed}
+            data-testid="note-save"
+            onClick={() => void save()}
+          >
             {t.save}
           </Button>
         ) : null}

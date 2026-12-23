@@ -8,7 +8,13 @@ import { SshKeySummary, type AddSshKey } from "../shared/key-library.js";
 import { fingerprintSha256 } from "./known-hosts.js";
 import type { ConnectionAuth, SshCredentialHost } from "./host-configurations.js";
 
-const KeyDefinition = SshKeySummary.pick({ name: true, keyType: true, publicKey: true, fingerprint: true, encrypted: true });
+const KeyDefinition = SshKeySummary.pick({
+  name: true,
+  keyType: true,
+  publicKey: true,
+  fingerprint: true,
+  encrypted: true,
+});
 type KeyDefinition = z.infer<typeof KeyDefinition>;
 const keysModule = "ssh.keys";
 
@@ -40,17 +46,22 @@ function normalizePrivateKey(value: string): string {
     .map((line) => line.trim())
     .join("\n")
     .trim();
-  if (!text.includes("PRIVATE KEY") && !text.startsWith("PuTTY-User-Key-File-")) throw errors.invalidInput("请选择或粘贴私钥内容");
+  if (!text.includes("PRIVATE KEY") && !text.startsWith("PuTTY-User-Key-File-"))
+    throw errors.invalidInput("请选择或粘贴私钥内容");
   return text + "\n";
 }
 
 async function generate(passphrase: string | undefined): Promise<string> {
   // ssh2 emits the OpenSSH format and handles the optional key passphrase.
   return new Promise((resolve, reject) => {
-    ssh2.utils.generateKeyPair("ed25519", passphrase ? { passphrase, cipher: "aes256-ctr", rounds: 16 } : {}, (error, pair) => {
-      if (error) reject(new HuhuError("INTERNAL", "无法生成 Ed25519 密钥"));
-      else resolve(pair.private);
-    });
+    ssh2.utils.generateKeyPair(
+      "ed25519",
+      passphrase ? { passphrase, cipher: "aes256-ctr", rounds: 16 } : {},
+      (error, pair) => {
+        if (error) reject(new HuhuError("INTERNAL", "无法生成 Ed25519 密钥"));
+        else resolve(pair.private);
+      },
+    );
   });
 }
 
@@ -75,7 +86,9 @@ export class KeyLibrary {
 
   async list(): Promise<Omit<SshKeySummary, "referenced">[]> {
     const rows = (await this.owner?.list().catch(translate)) ?? [];
-    return rows.map(({ definition, ...row }) => this.summary(definition, row)).sort((a, b) => a.name.localeCompare(b.name));
+    return rows
+      .map(({ definition, ...row }) => this.summary(definition, row))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private summary(definition: KeyDefinition, row: CredentialSummary): Omit<SshKeySummary, "referenced"> {
@@ -83,27 +96,42 @@ export class KeyLibrary {
       ...definition,
       id: row.entityId,
       revision: row.revision,
-      available: row.authState.privateKey === "configured" && (!definition.encrypted || row.authState.passphrase === "configured"),
+      available:
+        row.authState.privateKey === "configured" &&
+        (!definition.encrypted || row.authState.passphrase === "configured"),
     };
   }
 
   async add(input: AddSshKey, signal: AbortSignal): Promise<Omit<SshKeySummary, "referenced">> {
     signal.throwIfAborted();
     const owner = this.credentials();
-    const privateKey = input.action === "generate" ? await generate(input.passphrase) : normalizePrivateKey(input.privateKey);
+    const privateKey =
+      input.action === "generate" ? await generate(input.passphrase) : normalizePrivateKey(input.privateKey);
     const prepared = await prepareSshPrivateKey(privateKey, input.passphrase);
     const key = ssh2.utils.parseKey(prepared.privateKey, prepared.passphrase);
-    if (key instanceof Error || Array.isArray(key) || !key.isPrivateKey()) throw errors.invalidInput("无法读取私钥，请核对格式与口令");
+    if (key instanceof Error || Array.isArray(key) || !key.isPrivateKey())
+      throw errors.invalidInput("无法读取私钥，请核对格式与口令");
     const publicBytes = key.getPublicSSH();
     // A supplied passphrase need not be persisted when an imported key is already unencrypted.
     const encrypted = prepared.encrypted ?? ssh2.utils.parseKey(privateKey) instanceof Error;
-    const definition = { name: input.name, publicKey: `${key.type} ${publicBytes.toString("base64")}`, keyType: key.type, fingerprint: fingerprintSha256(publicBytes), encrypted };
+    const definition = {
+      name: input.name,
+      publicKey: `${key.type} ${publicBytes.toString("base64")}`,
+      keyType: key.type,
+      fingerprint: fingerprintSha256(publicBytes),
+      encrypted,
+    };
     const saved = await owner
       .save({
         entityId: randomUUID(),
         expectedRevision: null,
         definition,
-        actions: [{ purpose: "privateKey", action: "replace", value: privateKey }, ...(encrypted && input.passphrase ? [{ purpose: "passphrase", action: "replace" as const, value: input.passphrase }] : [])],
+        actions: [
+          { purpose: "privateKey", action: "replace", value: privateKey },
+          ...(encrypted && input.passphrase
+            ? [{ purpose: "passphrase", action: "replace" as const, value: input.passphrase }]
+            : []),
+        ],
         signal,
       })
       .catch(translate);
@@ -112,13 +140,20 @@ export class KeyLibrary {
 
   async use(id: string, connect: (auth: ConnectionAuth) => Promise<void>) {
     const key = (await this.list()).find((candidate) => candidate.id === id);
-    if (!key?.available) throw new HuhuError("SSH_AUTH_FAILED", "所选密钥在本机不可用", { details: { reason: "stored-key-unavailable" } });
+    if (!key?.available)
+      throw new HuhuError("SSH_AUTH_FAILED", "所选密钥在本机不可用", { details: { reason: "stored-key-unavailable" } });
     const result = await this.credentials()
       .use(id, key.encrypted ? ["privateKey", "passphrase"] : ["privateKey"], async (_definition, values, revision) => {
         try {
           if (key.revision !== revision) throw errors.versionConflict(revision);
-          const prepared = await prepareSshPrivateKey(values.get("privateKey")!, key.encrypted ? values.get("passphrase") : undefined);
-          await connect({ privateKey: prepared.privateKey, ...(prepared.passphrase !== undefined && { passphrase: prepared.passphrase }) });
+          const prepared = await prepareSshPrivateKey(
+            values.get("privateKey")!,
+            key.encrypted ? values.get("passphrase") : undefined,
+          );
+          await connect({
+            privateKey: prepared.privateKey,
+            ...(prepared.passphrase !== undefined && { passphrase: prepared.passphrase }),
+          });
           return null;
         } catch (error) {
           return error instanceof HuhuError ? error : new HuhuError("SSH_AUTH_FAILED", "所选密钥认证失败");

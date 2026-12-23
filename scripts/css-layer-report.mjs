@@ -49,7 +49,8 @@ function analyse(selector) {
         else if (n.type === "id") compound.add("#" + n.value);
         else if (n.type === "tag") compound.add(n.value.toLowerCase());
         else if (n.type === "attribute") compound.add("[" + n.attribute + "]");
-        else if (n.type === "pseudo" && (n.value.startsWith("::") || [":before", ":after"].includes(n.value))) compound.add(n.value);
+        else if (n.type === "pseudo" && (n.value.startsWith("::") || [":before", ":after"].includes(n.value)))
+          compound.add(n.value);
       }
       for (const t of compound) lastTokens.add(t);
       out.push({ text: String(sel).trim(), spec: [a, b, c], tokens: lastTokens });
@@ -134,7 +135,13 @@ for (const [prop, list] of byProp) {
       const n = newWins(a, b);
       if (o === 0 || n === 0 || Math.sign(o) === Math.sign(n)) continue;
       const key = `${a.selector}  vs  ${b.selector}`;
-      const f = flips.get(key) ?? { a, b, props: new Set(), oldWinner: o > 0 ? "a" : "b", newWinner: n > 0 ? "a" : "b" };
+      const f = flips.get(key) ?? {
+        a,
+        b,
+        props: new Set(),
+        oldWinner: o > 0 ? "a" : "b",
+        newWinner: n > 0 ? "a" : "b",
+      };
       f.props.add(prop);
       flips.set(key, f);
     }
@@ -151,11 +158,29 @@ for (const e of entries) {
 }
 
 const list = [...flips.values()];
-const label = (e) => `${e.selector}  [${e.file}:${e.line}${e.ctx ? " " + e.ctx : ""}] 层=${e.layerOld ?? "无"}→${e.layerNew ?? "无"} 特异性=${e.spec.join(",")}${e.important ? " !important" : ""}`;
+const label = (e) =>
+  `${e.selector}  [${e.file}:${e.line}${e.ctx ? " " + e.ctx : ""}] 层=${e.layerOld ?? "无"}→${e.layerNew ?? "无"} 特异性=${e.spec.join(",")}${e.important ? " !important" : ""}`;
 if (flags.includes("--json")) {
-  console.log(JSON.stringify({ flips: list.map((f) => ({ a: label(f.a), b: label(f.b), props: [...f.props], oldWinner: f.oldWinner, newWinner: f.newWinner })), thirdPartyRules: [...thirdPartyRules.keys()] }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        flips: list.map((f) => ({
+          a: label(f.a),
+          b: label(f.b),
+          props: [...f.props],
+          oldWinner: f.oldWinner,
+          newWinner: f.newWinner,
+        })),
+        thirdPartyRules: [...thirdPartyRules.keys()],
+      },
+      null,
+      2,
+    ),
+  );
 } else {
-  console.log(`扫描 ${entries.length} 条声明；输赢翻转的规则对 ${list.length} 组；位于层内但选择器命中第三方运行时样式的规则 ${thirdPartyRules.size} 条（应进不分层白名单）\n`);
+  console.log(
+    `扫描 ${entries.length} 条声明；输赢翻转的规则对 ${list.length} 组；位于层内但选择器命中第三方运行时样式的规则 ${thirdPartyRules.size} 条（应进不分层白名单）\n`,
+  );
   for (const f of list.slice(0, MAX)) {
     console.log(`● ${[...f.props].slice(0, 6).join(", ")}${f.props.size > 6 ? " …" : ""}`);
     console.log(`   旧赢家：${f.oldWinner === "a" ? "A" : "B"}   新赢家：${f.newWinner === "a" ? "A" : "B"}`);

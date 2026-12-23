@@ -35,7 +35,10 @@ export function CopyFeedbackButton({
   successMessage?: string;
   errorMessage?: string | ((cause: unknown) => string);
   rowAction?: IconButtonProps["rowAction"];
-} & ({ value: string | (() => string); writeText?: ClipboardWriter | undefined; onCopy?: never } | { value?: never; writeText?: never; onCopy(): void | boolean | Promise<void | boolean> })) {
+} & (
+  | { value: string | (() => string); writeText?: ClipboardWriter | undefined; onCopy?: never }
+  | { value?: never; writeText?: never; onCopy(): void | boolean | Promise<void | boolean> }
+)) {
   const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [failure, setFailure] = useState("");
   const operation = useRef<symbol | null>(null);
@@ -60,7 +63,10 @@ export function CopyFeedbackButton({
     let succeeded: boolean;
     let cause: unknown;
     try {
-      succeeded = value === undefined ? (await onCopy()) !== false : (await clipboard.copy(typeof value === "function" ? value() : value)) === "copied";
+      succeeded =
+        value === undefined
+          ? (await onCopy()) !== false
+          : (await clipboard.copy(typeof value === "function" ? value() : value)) === "copied";
     } catch (error) {
       succeeded = false;
       cause = error;
@@ -82,7 +88,11 @@ export function CopyFeedbackButton({
   };
   const showStatus = status === "error" || (status === "success" && successMessage !== undefined);
   return (
-    <div className="hu-copy-feedback" data-status={status} data-local-feedback={text !== undefined || successMessage !== undefined || undefined}>
+    <div
+      className="hu-copy-feedback"
+      data-status={status}
+      data-local-feedback={text !== undefined || successMessage !== undefined || undefined}
+    >
       {text === undefined ? (
         <IconButton {...button} {...(rowAction && { rowAction })} controlSize="micro" label={label} />
       ) : (
@@ -94,7 +104,13 @@ export function CopyFeedbackButton({
         </Button>
       )}
       <span role="status" className="hu-copy-feedback-status" data-visible={showStatus || undefined}>
-        {status === "error" ? failure : status === "success" ? (successMessage ?? "已复制") : pending ? "正在复制…" : ""}
+        {status === "error"
+          ? failure
+          : status === "success"
+            ? (successMessage ?? "已复制")
+            : pending
+              ? "正在复制…"
+              : ""}
       </span>
       {clipboard.dialog}
     </div>
@@ -102,7 +118,11 @@ export function CopyFeedbackButton({
 }
 
 /** Workbench feedback for operations that outlive the calling pane. */
-export function showWorkbenchFeedback(message: string, kind: FeedbackKind = "success", options: Omit<ExternalToast, "toasterId"> = {}) {
+export function showWorkbenchFeedback(
+  message: string,
+  kind: FeedbackKind = "success",
+  options: Omit<ExternalToast, "toasterId"> = {},
+) {
   const method = ["success", "error", "warning", "info"].includes(kind) ? kind : "info";
   return sonnerToast[method](message, { duration: kind === "error" ? 7000 : options.action ? 5000 : 3500, ...options });
 }
@@ -120,21 +140,24 @@ export function useWorkbenchFeedback(scope?: string) {
     },
     [scope],
   );
-  return useCallback((message: string, kind: FeedbackKind = "success", options: Omit<ExternalToast, "toasterId"> = {}) => {
-    const id = showWorkbenchFeedback(message, kind, {
-      ...options,
-      onDismiss: (item) => {
-        owned.current.delete(item.id);
-        options.onDismiss?.(item);
-      },
-      onAutoClose: (item) => {
-        owned.current.delete(item.id);
-        options.onAutoClose?.(item);
-      },
-    });
-    owned.current.add(id);
-    return id;
-  }, []);
+  return useCallback(
+    (message: string, kind: FeedbackKind = "success", options: Omit<ExternalToast, "toasterId"> = {}) => {
+      const id = showWorkbenchFeedback(message, kind, {
+        ...options,
+        onDismiss: (item) => {
+          owned.current.delete(item.id);
+          options.onDismiss?.(item);
+        },
+        onAutoClose: (item) => {
+          owned.current.delete(item.id);
+          options.onAutoClose?.(item);
+        },
+      });
+      owned.current.add(id);
+      return id;
+    },
+    [],
+  );
 }
 
 export function WorkbenchToaster({ scope }: { scope?: string } = {}) {
@@ -147,8 +170,15 @@ export function WorkbenchToaster({ scope }: { scope?: string } = {}) {
       duration={3500}
       visibleToasts={3}
       gap={8}
-      offset={{ right: "max(20px, env(safe-area-inset-right, 0px))", bottom: "calc(44px + env(safe-area-inset-bottom, 0px))" }}
-      mobileOffset={{ right: "max(12px, env(safe-area-inset-right, 0px))", bottom: "calc(40px + env(safe-area-inset-bottom, 0px))", left: "max(12px, env(safe-area-inset-left, 0px))" }}
+      offset={{
+        right: "max(20px, env(safe-area-inset-right, 0px))",
+        bottom: "calc(44px + env(safe-area-inset-bottom, 0px))",
+      }}
+      mobileOffset={{
+        right: "max(12px, env(safe-area-inset-right, 0px))",
+        bottom: "calc(40px + env(safe-area-inset-bottom, 0px))",
+        left: "max(12px, env(safe-area-inset-left, 0px))",
+      }}
       closeButton
       expand={false}
       containerAriaLabel="操作反馈"

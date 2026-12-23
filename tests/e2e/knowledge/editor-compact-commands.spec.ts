@@ -94,7 +94,9 @@ test("OP-D18 紧凑任务描述保留文本命令和 @，隐藏文档级命令�
     const scope = page.getByTestId("task-body");
     const body = scope.locator(".ProseMirror");
     await expect(body).toBeVisible();
-    expect(await scope.locator(".tiptap-editor").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await scope.locator(".tiptap-editor").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+      1,
+    );
     await body.click();
     await page.keyboard.type("/");
     const second = page.locator('[data-slash-command="heading2"]');
@@ -108,7 +110,11 @@ test("OP-D18 紧凑任务描述保留文本命令和 @，隐藏文档级命令�
     await expect(selected).toHaveAttribute("data-slash-command", "heading3");
     await expect(selected).toHaveCSS("background-color", active);
     await expect(second).not.toHaveCSS("background-color", active);
-    await expect(page.locator('[data-slash-command="component-File"], [data-slash-command^="embed-starter-"], [data-slash-command="footnote"]')).toHaveCount(0);
+    await expect(
+      page.locator(
+        '[data-slash-command="component-File"], [data-slash-command^="embed-starter-"], [data-slash-command="footnote"]',
+      ),
+    ).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Backspace");
     await page.keyboard.type("参考 @Resea");
@@ -142,10 +148,15 @@ test("OP-D18 紧凑任务描述保留文本命令和 @，隐藏文档级命令�
           stop();
           return { point, samples };
         });
-        await testInfo.attach("compact-task-selection", { body: JSON.stringify(selectionTrace, null, 2), contentType: "application/json" });
+        await testInfo.attach("compact-task-selection", {
+          body: JSON.stringify(selectionTrace, null, 2),
+          contentType: "application/json",
+        });
       } catch (error) {
         traceErrors.push(error);
-        await testInfo.attach("compact-task-selection-unavailable", { body: String(error), contentType: "text/plain" }).catch(() => undefined);
+        await testInfo
+          .attach("compact-task-selection-unavailable", { body: String(error), contentType: "text/plain" })
+          .catch(() => undefined);
       } finally {
         await probe.dispose().catch((error: unknown) => {
           traceErrors.push(error);

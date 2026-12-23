@@ -12,7 +12,14 @@ import { testSshDraft } from "../src/engine/draft-connection.js";
 import { HostConfigurations } from "../src/engine/host-configurations.js";
 import { KnownHosts, knownHostRouteScope } from "../src/engine/known-hosts.js";
 import { SshManager } from "../src/engine/manager.js";
-import { appendPane, MAX_WORKSPACE_PANES, paneCount, removePaneAt, WorkspaceLayout, type SplitTree } from "../src/shared/workspace.js";
+import {
+  appendPane,
+  MAX_WORKSPACE_PANES,
+  paneCount,
+  removePaneAt,
+  WorkspaceLayout,
+  type SplitTree,
+} from "../src/shared/workspace.js";
 import { genHostKey, startFakeSsh } from "./fake-server.js";
 
 // ssh2 captures the Node crypto functions when its CommonJS module loads.
@@ -21,10 +28,17 @@ const { generateKeyPair, generateKeyPairSync } = await vi.hoisted(async () => {
   type DerOptions = ED25519KeyPairOptions<"der", "der">;
   type DerKey = Buffer<ArrayBuffer>;
   const generators: {
-    generateKeyPair(type: "ed25519", options: DerOptions, callback: (error: Error | null, publicKey: DerKey, privateKey: DerKey) => void): void;
+    generateKeyPair(
+      type: "ed25519",
+      options: DerOptions,
+      callback: (error: Error | null, publicKey: DerKey, privateKey: DerKey) => void,
+    ): void;
     generateKeyPairSync(type: "ed25519", options: DerOptions): KeyPairSyncResult<DerKey, DerKey>;
   } = crypto;
-  return { generateKeyPair: vi.spyOn(generators, "generateKeyPair"), generateKeyPairSync: vi.spyOn(generators, "generateKeyPairSync") };
+  return {
+    generateKeyPair: vi.spyOn(generators, "generateKeyPair"),
+    generateKeyPairSync: vi.spyOn(generators, "generateKeyPairSync"),
+  };
 });
 afterAll(() => {
   generateKeyPair.mockRestore();
@@ -35,7 +49,10 @@ function ed25519DerPair(counter: number) {
   const seed = Buffer.alloc(32);
   seed.writeUInt32BE(counter, 28);
   const privateKey = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]);
-  const publicKey = createPublicKey(createPrivateKey({ key: privateKey, format: "der", type: "pkcs8" })).export({ format: "der", type: "spki" });
+  const publicKey = createPublicKey(createPrivateKey({ key: privateKey, format: "der", type: "pkcs8" })).export({
+    format: "der",
+    type: "spki",
+  });
   return { privateKey, publicKey };
 }
 
@@ -81,27 +98,58 @@ async function setup() {
   mkdirSync(localRoot);
   const vault = await Vault.open(volume, { create: true });
   cleanups.push(() => vault.close());
-  const hosts = new HostConfigurations({ vault, localRoot, localVaultInstanceId: "fixture", protection: new TestProtection(localRoot) });
+  const hosts = new HostConfigurations({
+    vault,
+    localRoot,
+    localVaultInstanceId: "fixture",
+    protection: new TestProtection(localRoot),
+  });
   const knownHostsFile = path.join(root, "known_hosts");
-  const manager = new SshManager({ hosts, knownHostsFile, auditDir: path.join(root, "audit"), now: () => new Date(), withManagedAuth: (host, connect) => hosts.withAuthentication(host, connect), publish: () => undefined });
+  const manager = new SshManager({
+    hosts,
+    knownHostsFile,
+    auditDir: path.join(root, "audit"),
+    now: () => new Date(),
+    withManagedAuth: (host, connect) => hosts.withAuthentication(host, connect),
+    publish: () => undefined,
+  });
   cleanups.push(() => manager.disposeAll());
-  const run = (input: ConfigureHost, signal = new AbortController().signal) => testSshDraft(hosts, manager, input, signal);
+  const run = (input: ConfigureHost, signal = new AbortController().signal) =>
+    testSshDraft(hosts, manager, input, signal);
   const remember = async (port: number, hostKey: string, routeScope?: string) => {
     const key = ssh2.utils.parseKey(hostKey);
     if (key instanceof Error) throw key;
-    await new KnownHosts(knownHostsFile).approve("127.0.0.1", port, key.type, key.getPublicSSH(), true, new AbortController().signal, routeScope);
+    await new KnownHosts(knownHostsFile).approve(
+      "127.0.0.1",
+      port,
+      key.type,
+      key.getPublicSSH(),
+      true,
+      new AbortController().signal,
+      routeScope,
+    );
   };
   return { root, vault, hosts, manager, run, remember };
 }
 
-const configuration = (port: number) => ConfigureHost.parse({ name: "loopback fixture", host: "127.0.0.1", port, user: "fixture", expectedRevision: null, authKind: "password" });
+const configuration = (port: number) =>
+  ConfigureHost.parse({
+    name: "loopback fixture",
+    host: "127.0.0.1",
+    port,
+    user: "fixture",
+    expectedRevision: null,
+    authKind: "password",
+  });
 
 test("密钥库只列公开摘要，引用的加密 Ed25519 密钥可认证且禁止删除", async () => {
   const { hosts, vault, manager, run, remember } = await setup();
   const signal = new AbortController().signal;
   const passphrase = "synthetic test passphrase";
   const der = ed25519DerPair(218);
-  generateKeyPair.mockImplementationOnce((_type, _options, callback) => queueMicrotask(() => callback(null, der.publicKey, der.privateKey)));
+  generateKeyPair.mockImplementationOnce((_type, _options, callback) =>
+    queueMicrotask(() => callback(null, der.publicKey, der.privateKey)),
+  );
   const key = await hosts.addKey({ action: "generate", name: "loopback key", passphrase }, signal);
   expect(key).toMatchObject({ keyType: "ssh-ed25519", encrypted: true, available: true, referenced: false });
   expectEd25519PublicBlob(key.publicKey, der.publicKey.subarray(-32));
@@ -113,9 +161,13 @@ test("密钥库只列公开摘要，引用的加密 Ed25519 密钥可认证且�
   const { hostId, revision } = await hosts.configure(draft, signal);
   expect(await hosts.listKeys()).toEqual([{ ...key, referenced: true }]);
   await expect(hosts.removeKey(key.id, key.revision, signal)).rejects.toThrow("引用");
-  await expect(run({ ...configuration(server.port), authKind: "key", hostId, expectedRevision: revision })).resolves.toEqual({ state: "authenticated" });
+  await expect(
+    run({ ...configuration(server.port), authKind: "key", hostId, expectedRevision: revision }),
+  ).resolves.toEqual({ state: "authenticated" });
   await manager.connect(hostId, signal);
-  expect(manager.connectionStatuses()).toMatchObject([{ hostId, state: "connected", route: [{ auth: "key-library" }] }]);
+  expect(manager.connectionStatuses()).toMatchObject([
+    { hostId, state: "connected", route: [{ auth: "key-library" }] },
+  ]);
   manager.disconnect(hostId);
   const portable = path.join(vault.root, ".huhu", "module-credentials");
   const serialized = readdirSync(portable)
@@ -130,10 +182,24 @@ test("密钥库只列公开摘要，引用的加密 Ed25519 密钥可认证且�
 test("导入的公钥匹配，公钥或带错误口令的私钥无法导入", async () => {
   const { hosts } = await setup();
   const signal = new AbortController().signal;
-  const pair = ssh2.utils.generateKeyPairSync("ed25519", { passphrase: "synthetic passphrase", cipher: "aes256-ctr", rounds: 16 });
+  const pair = ssh2.utils.generateKeyPairSync("ed25519", {
+    passphrase: "synthetic passphrase",
+    cipher: "aes256-ctr",
+    rounds: 16,
+  });
   await expect(hosts.addKey({ action: "import", name: "public", privateKey: pair.public }, signal)).rejects.toThrow();
-  await expect(hosts.addKey({ action: "import", name: "wrong", privateKey: pair.private, passphrase: "wrong" }, signal)).rejects.toThrow();
-  const imported = await hosts.addKey({ action: "import", name: "imported", privateKey: pair.private.replaceAll("\n", "\r\n  "), passphrase: "synthetic passphrase" }, signal);
+  await expect(
+    hosts.addKey({ action: "import", name: "wrong", privateKey: pair.private, passphrase: "wrong" }, signal),
+  ).rejects.toThrow();
+  const imported = await hosts.addKey(
+    {
+      action: "import",
+      name: "imported",
+      privateKey: pair.private.replaceAll("\n", "\r\n  "),
+      passphrase: "synthetic passphrase",
+    },
+    signal,
+  );
   expect(imported.publicKey).toBe(pair.public.trim());
   expect(await hosts.listKeys()).toHaveLength(1);
 });
@@ -143,13 +209,22 @@ test("草稿测试区分待核对、成功、待认证和拒绝，不写入信�
   const hostKey = genHostKey();
   const server = await startFakeSsh({ hostKey, password: "fixture password" });
   cleanups.push(server.close);
-  const input = { ...configuration(server.port), credentials: [{ action: "replace" as const, purpose: "password" as const, value: "fixture password" }] };
+  const input = {
+    ...configuration(server.port),
+    credentials: [{ action: "replace" as const, purpose: "password" as const, value: "fixture password" }],
+  };
   await expect(run(input)).resolves.toEqual({ state: "reachable", hop: 0, reason: "host-key" });
   expect(manager.knownHosts()).toEqual([]);
   await remember(server.port, hostKey);
   await expect(run(input)).resolves.toEqual({ state: "authenticated" });
-  await expect(run(configuration(server.port))).resolves.toEqual({ state: "reachable", hop: 0, reason: "authentication-required" });
-  await expect(run({ ...input, credentials: [{ action: "replace", purpose: "password", value: "wrong" }] })).resolves.toMatchObject({ state: "failed", hop: 0 });
+  await expect(run(configuration(server.port))).resolves.toEqual({
+    state: "reachable",
+    hop: 0,
+    reason: "authentication-required",
+  });
+  await expect(
+    run({ ...input, credentials: [{ action: "replace", purpose: "password", value: "wrong" }] }),
+  ).resolves.toMatchObject({ state: "failed", hop: 0 });
   expect(await hosts.list()).toEqual([]);
   expect(manager.connectionStatuses()).toEqual([]);
   expect(manager.listShells()).toEqual([]);
@@ -191,8 +266,15 @@ test("停用路由只影响下次拨号，现有连接保留实际跳点", async
   await remember(jump.port, jumpKey);
   await remember(target.port, targetKey);
   const credentials = [{ action: "replace" as const, purpose: "password" as const, value: "pw" }];
-  const jumpHost = await hosts.configure({ ...configuration(jump.port), vaultPassphrase: "ssh-fixture-wrap", credentials }, signal);
-  await remember(target.port, targetKey, knownHostRouteScope([{ id: jumpHost.hostId, host: "127.0.0.1", port: jump.port }], 1));
+  const jumpHost = await hosts.configure(
+    { ...configuration(jump.port), vaultPassphrase: "ssh-fixture-wrap", credentials },
+    signal,
+  );
+  await remember(
+    target.port,
+    targetKey,
+    knownHostRouteScope([{ id: jumpHost.hostId, host: "127.0.0.1", port: jump.port }], 1),
+  );
   const profile = { ...configuration(target.port), jumpHostIds: [jumpHost.hostId] };
   const host = await hosts.configure({ ...profile, credentials }, signal);
   await manager.connect(host.hostId, signal);
@@ -201,9 +283,24 @@ test("停用路由只影响下次拨号，现有连接保留实际跳点", async
     [jumpHost.hostId, "connected"],
     [host.hostId, "connected"],
   ]);
-  await expect(hosts.configure({ ...configuration(jump.port), hostId: jumpHost.hostId, expectedRevision: jumpHost.revision, jumpHostIds: [host.hostId] }, signal)).rejects.toThrow("循环");
-  await hosts.configure({ ...profile, hostId: host.hostId, expectedRevision: host.revision, routeDisabled: true }, signal);
-  expect(await hosts.list()).toContainEqual(expect.objectContaining({ id: host.hostId, routeDisabled: true, jumpHostIds: [jumpHost.hostId] }));
+  await expect(
+    hosts.configure(
+      {
+        ...configuration(jump.port),
+        hostId: jumpHost.hostId,
+        expectedRevision: jumpHost.revision,
+        jumpHostIds: [host.hostId],
+      },
+      signal,
+    ),
+  ).rejects.toThrow("循环");
+  await hosts.configure(
+    { ...profile, hostId: host.hostId, expectedRevision: host.revision, routeDisabled: true },
+    signal,
+  );
+  expect(await hosts.list()).toContainEqual(
+    expect.objectContaining({ id: host.hostId, routeDisabled: true, jumpHostIds: [jumpHost.hostId] }),
+  );
   expect(manager.connectionStatuses()).toEqual([active]);
   await manager.connect(host.hostId, signal);
   expect(manager.connectionStatuses()[0]?.route?.map(({ id }) => id)).toEqual([host.hostId]);
@@ -221,7 +318,11 @@ test("OpenSSH 同步保留两侧冲突，按版本写回并保留无关命令文
   writeFileSync(file, "Host target\n    ProxyJump jump\n    ServerAliveInterval 30\n" + unrelated, { mode: 0o600 });
   const sync = new SshConfigSync(hosts, vault.files);
   const source = { path: file, hostId: saved.hostId, alias: "target" };
-  const apply = (preview: Awaited<ReturnType<typeof sync.preview>>, field: "ProxyJump" | "ServerAliveInterval", direction: "file-to-huhu" | "huhu-to-file") => {
+  const apply = (
+    preview: Awaited<ReturnType<typeof sync.preview>>,
+    field: "ProxyJump" | "ServerAliveInterval",
+    direction: "file-to-huhu" | "huhu-to-file",
+  ) => {
     const { fingerprint, comparison, stateRevision, hostRevision } = preview;
     return sync.apply({ ...source, field, direction, fingerprint, comparison, stateRevision, hostRevision }, signal);
   };
@@ -230,10 +331,24 @@ test("OpenSSH 同步保留两侧冲突，按版本写回并保留无关命令文
   const next = await apply(first, "ProxyJump", "file-to-huhu");
   await expect(apply(first, "ServerAliveInterval", "file-to-huhu")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   const baseline = await apply(next, "ServerAliveInterval", "file-to-huhu");
-  expect((await hosts.list()).find(({ id }) => id === saved.hostId)).toMatchObject({ jumpHostIds: [jump.hostId], keepaliveIntervalSec: 30 });
+  expect((await hosts.list()).find(({ id }) => id === saved.hostId)).toMatchObject({
+    jumpHostIds: [jump.hostId],
+    keepaliveIntervalSec: 30,
+  });
   const fileChange = "Host target\n    ProxyJump jump\n    ServerAliveInterval 40\n" + unrelated;
   writeFileSync(file, fileChange);
-  await hosts.configure({ ...configuration(2202), name: "target", authKind: "agent", hostId: saved.hostId, expectedRevision: baseline.hostRevision, jumpHostIds: [jump.hostId], keepaliveIntervalSec: 60 }, signal);
+  await hosts.configure(
+    {
+      ...configuration(2202),
+      name: "target",
+      authKind: "agent",
+      hostId: saved.hostId,
+      expectedRevision: baseline.hostRevision,
+      jumpHostIds: [jump.hostId],
+      keepaliveIntervalSec: 60,
+    },
+    signal,
+  );
   const conflict = await sync.preview(source);
   expect(conflict.rows).toContainEqual({ field: "ServerAliveInterval", file: "40", huhu: "60", change: "conflict" });
   expect(readFileSync(file, "utf8")).toBe(fileChange);
@@ -274,7 +389,9 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
   const { rows, ...version } = await sync.preview(source);
   expect(rows).toContainEqual({ field: "ServerAliveInterval", file: "30", huhu: null, change: "unbound" });
   const identity = path.join(homedir(), ".ssh", "fixture-identity");
-  expect(rows).toContainEqual(expect.objectContaining({ field: "IdentityFile", file: identity, huhu: path.join(root, "original-key") }));
+  expect(rows).toContainEqual(
+    expect.objectContaining({ field: "IdentityFile", file: identity, huhu: path.join(root, "original-key") }),
+  );
   const input = { ...source, ...version, field: "IdentityFile" } as const;
   const preview = await sync.apply({ ...input, direction: "file-to-huhu" }, signal);
   expect(preview.rows).toContainEqual({ field: "IdentityFile", file: identity, huhu: identity, change: "same" });
@@ -306,10 +423,21 @@ test("辅助代理分享验证远端回环，通过 SSH 测试并清理监听", 
   const hostKey = genHostKey();
   const bindOutput = `LISTEN 0 128 127.0.0.1:${remotePort} 0.0.0.0:*\n`;
   expect(privateRemoteListeners(bindOutput + `LISTEN 0 128 [::]:${remotePort} [::]:*\n`, remotePort)).toBe(false);
-  const server = await startFakeSsh({ hostKey, remoteForwarding: true, onExec: (command) => (command.startsWith("ss ") ? { stdout: bindOutput } : undefined) });
+  const server = await startFakeSsh({
+    hostKey,
+    remoteForwarding: true,
+    onExec: (command) => (command.startsWith("ss ") ? { stdout: bindOutput } : undefined),
+  });
   cleanups.push(server.close);
   await remember(server.port, hostKey);
-  const { hostId } = await hosts.configure({ ...configuration(server.port), vaultPassphrase: "ssh-fixture-wrap", credentials: [{ purpose: "password", action: "replace", value: "pw" }] }, signal);
+  const { hostId } = await hosts.configure(
+    {
+      ...configuration(server.port),
+      vaultPassphrase: "ssh-fixture-wrap",
+      credentials: [{ purpose: "password", action: "replace", value: "pw" }],
+    },
+    signal,
+  );
   await manager.connect(hostId, signal);
   const connectionId = manager.connectionStatuses()[0]!.connectionId!;
   const share = new SshProxyShare(manager);
@@ -320,7 +448,12 @@ test("辅助代理分享验证远端回环，通过 SSH 测试并清理监听", 
   reply = "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n";
   await expect(share.test(signal)).resolves.toMatchObject({ state: "running", config, tested: "failed" });
   reply = "HTTP/1.1 200 Connection established\r\nX-Fixture: " + "x".repeat(12_000) + "\r\n\r\n";
-  await expect(share.test(signal)).resolves.toMatchObject({ state: "running", config, tested: "failed", message: "远端代理验证响应超限" });
+  await expect(share.test(signal)).resolves.toMatchObject({
+    state: "running",
+    config,
+    tested: "failed",
+    message: "远端代理验证响应超限",
+  });
   await expect(share.stop(signal)).resolves.toEqual({ state: "stopped" });
   await expect(share.test(signal)).rejects.toThrow("没有可测试");
   expect(manager.isConnected(hostId)).toBe(true);
@@ -332,7 +465,10 @@ test("自定义模板增减主机保留其他分割，十二个分栏仍可保�
   let tree: SplitTree = original;
   for (let count = 2; count < MAX_WORKSPACE_PANES; count++) tree = appendPane(tree);
   expect(paneCount(tree)).toBe(MAX_WORKSPACE_PANES);
-  expect(WorkspaceLayout.parse({ kind: "custom", tree })).toMatchObject({ kind: "custom", tree: { axis: "column", firstPercent: 69, first: leaf } });
+  expect(WorkspaceLayout.parse({ kind: "custom", tree })).toMatchObject({
+    kind: "custom",
+    tree: { axis: "column", firstPercent: 69, first: leaf },
+  });
   for (let index = MAX_WORKSPACE_PANES - 1; index >= 2; index--) tree = removePaneAt(tree, index)!;
   expect(tree).toEqual(original);
 });
@@ -351,7 +487,14 @@ test("工作区交换和关闭分栏保留原 Shell，拒绝过时或非法布�
     servers.push(server);
     cleanups.push(server.close);
     await remember(server.port, hostKey);
-    hostIds.push((await hosts.configure({ ...configuration(server.port), vaultPassphrase: "ssh-fixture-wrap", name, credentials }, signal)).hostId);
+    hostIds.push(
+      (
+        await hosts.configure(
+          { ...configuration(server.port), vaultPassphrase: "ssh-fixture-wrap", name, credentials },
+          signal,
+        )
+      ).hostId,
+    );
   }
   const templates = new WorkspaceTemplates(vault.files, hosts);
   const runs = new WorkspaceRuns(vault.files, hosts, templates, manager, () => undefined);
@@ -369,14 +512,33 @@ test("工作区交换和关闭分栏保留原 Shell，拒绝过时或非法布�
   await expect.poll(() => runs.list()[0]?.panes.map(({ phase }) => phase)).toEqual(["ready", "ready", "ready"]);
   const [a, b, c] = runs.list()[0]!.panes;
   const binding = { id: opened.id, expectedLayoutRevision: opened.id };
-  await expect(runs.changeLayout({ ...binding, change: { action: "layout", layout: { kind: "one" }, paneIds: [a!.paneId, a!.paneId, c!.paneId] } }, signal)).rejects.toThrow("必须包含");
+  await expect(
+    runs.changeLayout(
+      { ...binding, change: { action: "layout", layout: { kind: "one" }, paneIds: [a!.paneId, a!.paneId, c!.paneId] } },
+      signal,
+    ),
+  ).rejects.toThrow("必须包含");
   const leaf = { kind: "pane" } as const;
-  const preserved = { kind: "custom", tree: { kind: "split", axis: "column", firstPercent: 70, first: leaf, second: leaf } } as const;
-  const layout = { ...preserved, tree: { ...preserved.tree, first: { kind: "split", axis: "row", firstPercent: 35, first: leaf, second: leaf } } } as const;
-  const changed = await runs.changeLayout({ ...binding, change: { action: "layout", layout, paneIds: [b!.paneId, a!.paneId, c!.paneId] } }, signal);
+  const preserved = {
+    kind: "custom",
+    tree: { kind: "split", axis: "column", firstPercent: 70, first: leaf, second: leaf },
+  } as const;
+  const layout = {
+    ...preserved,
+    tree: { ...preserved.tree, first: { kind: "split", axis: "row", firstPercent: 35, first: leaf, second: leaf } },
+  } as const;
+  const changed = await runs.changeLayout(
+    { ...binding, change: { action: "layout", layout, paneIds: [b!.paneId, a!.paneId, c!.paneId] } },
+    signal,
+  );
   expect(changed.panes).toEqual([b, a, c]);
-  await expect(runs.changeLayout({ ...binding, change: { action: "close", paneId: b!.paneId } }, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-  const remaining = await runs.changeLayout({ ...binding, expectedLayoutRevision: changed.layoutRevision!, change: { action: "close", paneId: b!.paneId } }, signal);
+  await expect(
+    runs.changeLayout({ ...binding, change: { action: "close", paneId: b!.paneId } }, signal),
+  ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const remaining = await runs.changeLayout(
+    { ...binding, expectedLayoutRevision: changed.layoutRevision!, change: { action: "close", paneId: b!.paneId } },
+    signal,
+  );
   expect(remaining.panes).toEqual([a, c]);
   expect(remaining.layout).toEqual(preserved);
   expect(manager.shellInfo(b!.sessionId!)?.state).toBe("ended");
@@ -388,7 +550,12 @@ test("工作区交换和关闭分栏保留原 Shell，拒绝过时或非法布�
   cleanups.push(() => restored.dispose());
   expect((await restored.reconnect(opened.id, signal)).generation).toBe(opened.generation + 1);
   await expect.poll(() => restored.list()[0]?.panes.map(({ phase }) => phase)).toEqual(["ready", "ready"]);
-  await expect(restored.changeLayout({ ...binding, expectedLayoutRevision: remaining.layoutRevision!, change: { action: "close", paneId: a!.paneId } }, signal)).rejects.toMatchObject({
+  await expect(
+    restored.changeLayout(
+      { ...binding, expectedLayoutRevision: remaining.layoutRevision!, change: { action: "close", paneId: a!.paneId } },
+      signal,
+    ),
+  ).rejects.toMatchObject({
     code: "VERSION_CONFLICT",
   });
   expect(restored.list()[0]?.panes.map(({ paneId, phase }) => [paneId, phase])).toEqual([

@@ -10,7 +10,13 @@ async function checkViewport(page: Page) {
   const width = page.viewportSize()!.width;
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  for (const selector of [".shell-web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", ".hu-breadcrumb-bar", '[data-testid="notification-panel"]']) {
+  for (const selector of [
+    ".shell-web-access-card",
+    ".shell-window-titlebar-content",
+    ".shell-status-bar",
+    ".hu-breadcrumb-bar",
+    '[data-testid="notification-panel"]',
+  ]) {
     const element = page.locator(selector);
     if (!(await element.isVisible())) continue;
     const box = (await element.boundingBox())!;
@@ -48,7 +54,12 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
     const save = modal.getByRole("button", { name: "创建笔记" });
     let writes = 0;
     page.on("request", (request) => {
-      if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "notes.create") writes++;
+      if (
+        request.method() === "POST" &&
+        request.url().endsWith("/api/v1/call") &&
+        request.postDataJSON()?.capability === "notes.create"
+      )
+        writes++;
     });
     await save.dblclick();
     await expect(page.getByTestId("markdown-editor").first()).toContainText("下一步");
@@ -155,7 +166,11 @@ test("U16 触屏全局新建加号保持命中，短窗菜单末项可滚动选�
   const desktop = await openApp({}, withPluginChoices({ tasks: true, ledger: true }));
   try {
     await engineReady(desktop.page);
-    await call(desktop.page, "ledger.books.create", { name: "短窗", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+    await call(desktop.page, "ledger.books.create", {
+      name: "短窗",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "现金" },
+    });
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "短窗快捷操作");
     const browser = await chromium.launch();
     try {
@@ -175,7 +190,15 @@ test("U16 触屏全局新建加号保持命中，短窗菜单末项可滚动选�
             .poll(() =>
               control.evaluate((button) => {
                 const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
-                return width >= 44 && height >= 44 && [left + 2, (left + right) / 2, right - 2].every((x) => [top + 2, (top + bottom) / 2, bottom - 2].every((y) => button.contains(document.elementFromPoint(x, y))));
+                return (
+                  width >= 44 &&
+                  height >= 44 &&
+                  [left + 2, (left + right) / 2, right - 2].every((x) =>
+                    [top + 2, (top + bottom) / 2, bottom - 2].every((y) =>
+                      button.contains(document.elementFromPoint(x, y)),
+                    ),
+                  )
+                );
               }),
             )
             .toBe(true);
@@ -183,7 +206,11 @@ test("U16 触屏全局新建加号保持命中，短窗菜单末项可滚动选�
         await trigger.tap();
         await expect(menu.getByRole("button", { name: "新建任务" })).toBeFocused();
         await expect(menu.getByRole("button", { name: "记一笔" })).toBeVisible();
-        expect(await menu.getByRole("button").evaluateAll((items) => items.every((item) => item.getBoundingClientRect().height >= 44))).toBe(true);
+        expect(
+          await menu
+            .getByRole("button")
+            .evaluateAll((items) => items.every((item) => item.getBoundingClientRect().height >= 44)),
+        ).toBe(true);
         await page.keyboard.press("Escape");
         await expect(trigger).toBeFocused();
         await expect(menu).toBeHidden();

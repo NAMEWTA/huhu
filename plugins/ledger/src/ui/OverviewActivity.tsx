@@ -1,4 +1,5 @@
-import { Card, formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Card } from "@huhu/ui";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { Fragment } from "react";
@@ -14,7 +15,17 @@ import { useRecordDrill } from "./Reports.js";
 export type CycleTarget = "fixed" | "loan";
 
 type Category = ReportView["series"][number]["categories"][number];
-function Spending({ currency, title, entries, open }: { currency: Book["defaultCurrency"]; title: string; entries: Category[]; open(category: Category): void }) {
+function Spending({
+  currency,
+  title,
+  entries,
+  open,
+}: {
+  currency: Book["defaultCurrency"];
+  title: string;
+  entries: Category[];
+  open(category: Category): void;
+}) {
   // 引擎已按原始金额降序排列，筛选支出不改变顺序。
   const largest = BigInt(entries[0]?.amountMinor ?? "0");
   function list(rows: Category[]) {
@@ -27,7 +38,9 @@ function Spending({ currency, title, entries, open }: { currency: Book["defaultC
                 <span>{category.label}</span>
               </span>
               <small>{category.count} 笔</small>
-              {entries.length > 1 && largest > 0n && <progress aria-hidden max={10000} value={Number((BigInt(category.amountMinor) * 10000n) / largest)} />}
+              {entries.length > 1 && largest > 0n && (
+                <progress aria-hidden max={10000} value={Number((BigInt(category.amountMinor) * 10000n) / largest)} />
+              )}
               <span className="ledger-amount">{displayGroupedMoney(category.amountMinor, currency)}</span>
             </Button>
           </li>
@@ -47,11 +60,26 @@ function Spending({ currency, title, entries, open }: { currency: Book["defaultC
   );
 }
 
-export function OverviewReportCharts({ book, today, label, openReports }: { book: Book; today: string; label: string; openReports(): void }) {
+export function OverviewReportCharts({
+  book,
+  today,
+  label,
+  openReports,
+}: {
+  book: Book;
+  today: string;
+  label: string;
+  openReports(): void;
+}) {
   const { showDrill, drillDialog } = useRecordDrill(book);
   const month = today.slice(0, 7);
   const from = shiftMonth(month, -5) + "-01";
-  const result = useCapability<ReportView>("ledger.reports.query", { bookId: book.id, from, to: today, chartDetail: true });
+  const result = useCapability<ReportView>("ledger.reports.query", {
+    bookId: book.id,
+    from,
+    to: today,
+    chartDetail: true,
+  });
   if (result.isPending) return <p role="status">正在读取近六个月的报表…</p>;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const series = result.data.series.filter(({ count }) => count > 0);
@@ -78,14 +106,22 @@ export function OverviewReportCharts({ book, today, label, openReports }: { book
       {series.map(({ currency, charts }) => {
         if (!charts) return null;
         const latest = charts.periods.at(-1);
-        const open: OpenDrill = (title, filters) => showDrill({ title, filters: { ...filters, currency, offset: false } });
+        const open: OpenDrill = (title, filters) =>
+          showDrill({ title, filters: { ...filters, currency, offset: false } });
         return (
           <Fragment key={currency}>
             <Spending
               title={label + "支出分类 · " + currency}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
-              open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}
+              open={(category) =>
+                open(category.label, {
+                  from: month + "-01",
+                  to: today,
+                  types: ["expense"],
+                  ...categoryFilter(category.id),
+                })
+              }
             />
             <Card
               title={`近六个月收支趋势 · ${currency}`}
@@ -105,7 +141,15 @@ export function OverviewReportCharts({ book, today, label, openReports }: { book
   );
 }
 
-export function OverviewActivityCards({ book, openBudgets, openCycles }: { book: Book; openBudgets(): void; openCycles(target: CycleTarget): void }) {
+export function OverviewActivityCards({
+  book,
+  openBudgets,
+  openCycles,
+}: {
+  book: Book;
+  openBudgets(): void;
+  openCycles(target: CycleTarget): void;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const query = useCapability<z.infer<typeof OverviewActivity>>("ledger.overview.activity", { bookId: book.id });
   if (query.isPending) return <p role="status">正在读取预算和期次…</p>;

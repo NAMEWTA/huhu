@@ -3,7 +3,15 @@ import { errors, HuhuError, type Caller } from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext, type Dispatcher } from "@huhu/kernel";
 import { z } from "zod";
 import { displayMoney } from "../shared/money.js";
-import { ReviewNote, type DocumentRef, type Reference, type ReferenceOwner, type ReferenceView, type SaveReview, type SetReference } from "../shared/references.js";
+import {
+  ReviewNote,
+  type DocumentRef,
+  type Reference,
+  type ReferenceOwner,
+  type ReferenceView,
+  type SaveReview,
+  type SetReference,
+} from "../shared/references.js";
 import type { ReportQuery } from "../shared/reports.js";
 import { readBudget } from "./budgets.js";
 import { findRecord } from "./records.js";
@@ -36,7 +44,11 @@ function findReference(state: BookState, owner: ReferenceOwner, id: string) {
   return reference;
 }
 
-export function saveReference(state: BookState, { owner, replaceId }: z.infer<typeof SetReference>, resource: DocumentRef) {
+export function saveReference(
+  state: BookState,
+  { owner, replaceId }: z.infer<typeof SetReference>,
+  resource: DocumentRef,
+) {
   const previous = replaceId ? findReference(state, owner, replaceId) : undefined;
   const key = documentKey(resource);
   if (referencesFor(state, owner).some((row) => row.id !== replaceId && documentKey(row.resource) === key)) {
@@ -67,7 +79,16 @@ export function draftReview(state: BookState, input: z.infer<typeof ReportQuery>
   const { from, to, series } = report(state, input);
   const rows = series.map(({ currency, incomeMinor, expenseMinor, transferInMinor, transferOutMinor }) => {
     const net = (BigInt(incomeMinor) - BigInt(expenseMinor)).toString();
-    return "| " + [currency, ...[incomeMinor, expenseMinor, net, transferInMinor, transferOutMinor].map((amount) => displayMoney(amount, currency))].join(" | ") + " |";
+    return (
+      "| " +
+      [
+        currency,
+        ...[incomeMinor, expenseMinor, net, transferInMinor, transferOutMinor].map((amount) =>
+          displayMoney(amount, currency),
+        ),
+      ].join(" | ") +
+      " |"
+    );
   });
   const markdown = [
     "# 账本复盘",
@@ -88,9 +109,19 @@ export function draftReview(state: BookState, input: z.infer<typeof ReportQuery>
 export class LedgerReferences {
   constructor(private readonly dispatcher: () => Pick<Dispatcher, "call">) {}
 
-  private async call(context: CapabilityContext, capability: "notes.list" | "archives.list" | "notes.create", input: unknown, idempotencyKey?: string) {
+  private async call(
+    context: CapabilityContext,
+    capability: "notes.list" | "archives.list" | "notes.create",
+    input: unknown,
+    idempotencyKey?: string,
+  ) {
     context.assertCapabilityCurrent?.();
-    const reply = await this.dispatcher().call(context.caller as Caller, { capability, input, requestId: context.requestId, idempotencyKey }, context.signal, context.subject ?? context.caller);
+    const reply = await this.dispatcher().call(
+      context.caller as Caller,
+      { capability, input, requestId: context.requestId, idempotencyKey },
+      context.signal,
+      context.subject ?? context.caller,
+    );
     if (!reply.ok) throw new HuhuError(reply.error.code, reply.error.message);
     return reply.data;
   }
@@ -102,9 +133,12 @@ export class LedgerReferences {
         return rows.map(({ path, noteId }) => ({ kind, path, documentId: noteId }));
       }
       const rows = notes.parse(await this.call(context, "notes.list", { filter: "all" }));
-      return rows.filter(({ path }) => path.split("/")[0]?.toLowerCase() !== "archives").map(({ path, id }) => ({ kind, path, documentId: id }));
+      return rows
+        .filter(({ path }) => path.split("/")[0]?.toLowerCase() !== "archives")
+        .map(({ path, id }) => ({ kind, path, documentId: id }));
     } catch (error) {
-      if (error instanceof HuhuError && (error.code === "PLUGIN_DISABLED" || error.code === "CAPABILITY_NOT_FOUND")) return null;
+      if (error instanceof HuhuError && (error.code === "PLUGIN_DISABLED" || error.code === "CAPABILITY_NOT_FOUND"))
+        return null;
       throw error;
     }
   }
@@ -119,12 +153,16 @@ export class LedgerReferences {
 
   async resolve(context: CapabilityContext, rows: readonly Reference[]): Promise<ReferenceView[]> {
     const kinds = [...new Set(rows.map(({ resource }) => resource.kind))];
-    const directories = new Map(await Promise.all(kinds.map(async (kind) => [kind, await this.documents(context, kind)] as const)));
+    const directories = new Map(
+      await Promise.all(kinds.map(async (kind) => [kind, await this.documents(context, kind)] as const)),
+    );
     context.assertCapabilityCurrent?.();
     return rows.map((row) => {
       const documents = directories.get(row.resource.kind);
       if (!documents) return { ...row, status: "notes-disabled" };
-      const resource = documents.find(({ path, documentId }) => (row.resource.documentId === null ? path === row.resource.path : documentId === row.resource.documentId));
+      const resource = documents.find(({ path, documentId }) =>
+        row.resource.documentId === null ? path === row.resource.path : documentId === row.resource.documentId,
+      );
       return resource ? { ...row, resource, status: "available" } : { ...row, status: "missing" };
     });
   }
@@ -139,9 +177,13 @@ export class LedgerReferences {
     const key = context.parentOperationId ?? context.idempotencyKey;
     const idempotencyKey = key
       ? createHash("sha256")
-          .update(canonicalJson([context.caller, context.subject ?? null, context.delegatedBy ?? null, "ledger-review", key]))
+          .update(
+            canonicalJson([context.caller, context.subject ?? null, context.delegatedBy ?? null, "ledger-review", key]),
+          )
           .digest("hex")
       : undefined;
-    return ReviewNote.parse(await this.call(context, "notes.create", { name: input.name, body: markdown }, idempotencyKey));
+    return ReviewNote.parse(
+      await this.call(context, "notes.create", { name: input.name, body: markdown }, idempotencyKey),
+    );
   }
 }

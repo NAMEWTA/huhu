@@ -1,5 +1,20 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from "node:crypto";
-import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, unlinkSync, writeFileSync, type BigIntStats } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
+  fsyncSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+  type BigIntStats,
+} from "node:fs";
 import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -29,16 +44,21 @@ function codeOf(error: unknown): string | undefined {
 }
 
 export function serverCredentialPaths(stateDir?: string): { stateRoot: string; rootKeyFile: string } {
-  const stateRoot = stateDir ?? process.env["HUHU_STATE_DIR"] ?? path.join(process.env["XDG_STATE_HOME"] || path.join(homedir(), ".local", "state"), "huhu");
+  const stateRoot =
+    stateDir ??
+    process.env["HUHU_STATE_DIR"] ??
+    path.join(process.env["XDG_STATE_HOME"] || path.join(homedir(), ".local", "state"), "huhu");
   const rootKeyFile = process.env["HUHU_CREDENTIAL_KEY_FILE"] ?? path.join(stateRoot, "credential-root.key");
-  if (!path.isAbsolute(stateRoot) || !path.isAbsolute(rootKeyFile)) throw new Error("服务凭据目录和根文件需要使用绝对路径");
+  if (!path.isAbsolute(stateRoot) || !path.isAbsolute(rootKeyFile))
+    throw new Error("服务凭据目录和根文件需要使用绝对路径");
   return { stateRoot: path.normalize(stateRoot), rootKeyFile: path.normalize(rootKeyFile) };
 }
 
 function assertOutsideVault(directory: string): void {
   let existing = directory;
   while (!lstatSync(existing, { throwIfNoEntry: false })) existing = path.dirname(existing);
-  if (findVaultRoot(directory) || findVaultRoot(realpathSync.native(existing))) throw new Error("服务凭据必须保存在 Vault 外");
+  if (findVaultRoot(directory) || findVaultRoot(realpathSync.native(existing)))
+    throw new Error("服务凭据必须保存在 Vault 外");
 }
 
 /** Only the local administration command creates this root. A second publisher cannot replace it. */
@@ -51,7 +71,8 @@ export function initializeServerCredentials(stateDir?: string): void {
   assertOutsideVault(parent);
   mkdirSync(stateRoot, { mode: 0o700, recursive: true });
   const state = lstatSync(stateRoot);
-  if (!state.isDirectory() || state.uid !== uid || (state.mode & 0o022) !== 0) throw new Error("服务状态目录需由当前用户拥有且只允许该用户写入");
+  if (!state.isDirectory() || state.uid !== uid || (state.mode & 0o022) !== 0)
+    throw new Error("服务状态目录需由当前用户拥有且只允许该用户写入");
   if (lstatSync(rootKeyFile, { throwIfNoEntry: false })) throw new Error("凭据根文件已存在");
   const stage = path.join(parent, `.credential-root-${randomUUID()}.tmp`);
   const handle = openSync(stage, "wx", 0o600);
@@ -89,7 +110,8 @@ function readPrivateFile(file: string, uid: bigint, limit: number): { bytes: Buf
   }
   try {
     const stat = fstatSync(fd, { bigint: true });
-    if (!stat.isFile() || stat.uid !== uid || (stat.mode & 0o7777n & ~0o600n) !== 0n || stat.size > BigInt(limit)) throw unavailable();
+    if (!stat.isFile() || stat.uid !== uid || (stat.mode & 0o7777n & ~0o600n) !== 0n || stat.size > BigInt(limit))
+      throw unavailable();
     const size = Number(stat.size);
     const bytes = Buffer.alloc(size + 1);
     try {
@@ -109,12 +131,19 @@ function wrap(key: Buffer, wrappingKey: Buffer, context: Buffer): WrappedKey {
   const cipher = createCipheriv("aes-256-gcm", wrappingKey, nonce, { authTagLength: TAG_BYTES });
   cipher.setAAD(context);
   const ciphertext = Buffer.concat([cipher.update(key), cipher.final()]);
-  return { format: 1, nonce: nonce.toString("base64url"), tag: cipher.getAuthTag().toString("base64url"), ciphertext: ciphertext.toString("base64url") };
+  return {
+    format: 1,
+    nonce: nonce.toString("base64url"),
+    tag: cipher.getAuthTag().toString("base64url"),
+    ciphertext: ciphertext.toString("base64url"),
+  };
 }
 
 function unwrap(bytes: Buffer, wrappingKey: Buffer, context: Buffer): Buffer {
   const value = wrappedKeySchema.parse(JSON.parse(bytes.toString("utf8")));
-  const decipher = createDecipheriv("aes-256-gcm", wrappingKey, Buffer.from(value.nonce, "base64url"), { authTagLength: TAG_BYTES });
+  const decipher = createDecipheriv("aes-256-gcm", wrappingKey, Buffer.from(value.nonce, "base64url"), {
+    authTagLength: TAG_BYTES,
+  });
   decipher.setAAD(context);
   decipher.setAuthTag(Buffer.from(value.tag, "base64url"));
   const key = decipher.update(Buffer.from(value.ciphertext, "base64url"));
@@ -157,9 +186,17 @@ export class ServerCredentialProtection implements LocalCredentialProtection {
     if (vaultRoot) {
       // An empty directory selected for the first start has no Vault metadata yet.
       const vault = realpathSync.native(vaultRoot);
-      for (const resource of [protection.stateRoot, realpathSync.native(rootKeyFile), path.join(protection.stateRoot, "module-credentials")]) {
+      for (const resource of [
+        protection.stateRoot,
+        realpathSync.native(rootKeyFile),
+        path.join(protection.stateRoot, "module-credentials"),
+      ]) {
         const relative = path.relative(vault, resource);
-        if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))) throw new Error("模块凭据和根密钥需要保存在所选 Vault 外");
+        if (
+          relative === "" ||
+          (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))
+        )
+          throw new Error("模块凭据和根密钥需要保存在所选 Vault 外");
       }
     }
     return { stateRoot, protection };
@@ -180,7 +217,11 @@ export class ServerCredentialProtection implements LocalCredentialProtection {
       const { directory, target, bytes } = this.withWrappingKey(keyId, (entryId, wrappingKey, context) => {
         const directory = this.protectedDirectory(true);
         const envelope = wrap(key, wrappingKey, context);
-        return { directory, target: this.entryPath(directory, entryId), bytes: Buffer.from(JSON.stringify(envelope) + "\n") };
+        return {
+          directory,
+          target: this.entryPath(directory, entryId),
+          bytes: Buffer.from(JSON.stringify(envelope) + "\n"),
+        };
       });
       const stage = path.join(directory, `.wrapped-key-${randomUUID()}.tmp`);
       const handle = await open(stage, "wx", 0o600);

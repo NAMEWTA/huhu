@@ -1,15 +1,41 @@
 import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
-import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
+import {
+  _electron as electron,
+  chromium,
+  expect,
+  test,
+  type Browser,
+  type ElectronApplication,
+  type Page,
+} from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { nextPlanSlot } from "../../plugins/automations/src/engine/clock.js";
 import { AUTOMATION_DATABASE_PATH } from "../../packages/vault/src/paths.js";
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanSchema, PlanListPageSchema, PlanMutationResultSchema, type Occurrence } from "../../packages/contracts/src/index.js";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  TASK_AUTOMATION_ACTIONS,
+  PlanSchema,
+  PlanListPageSchema,
+  PlanMutationResultSchema,
+  type Occurrence,
+} from "../../packages/contracts/src/index.js";
 import type { CapabilityResult, PluginStatus, TaskDto } from "../../packages/contracts/src/index.js";
 import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-preferences.js";
 import { startCodexResponsesFixture } from "../../plugins/homecli/test/fixtures/codex-responses.js";
@@ -36,12 +62,23 @@ async function startShellProof(page: Page, marker: string) {
   await expect(page.locator(".xterm-rows")).toContainText(`${marker}-42`, { timeout: 10_000 });
 }
 
-async function launch(vault: string, extraEnv: Record<string, string> = {}, appRoot = root): Promise<ElectronApplication> {
+async function launch(
+  vault: string,
+  extraEnv: Record<string, string> = {},
+  appRoot = root,
+): Promise<ElectronApplication> {
   clearProfileZoom();
-  return electron.launch({ args: [appRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
+  return electron.launch({
+    args: [appRoot, "--no-sandbox", USER_DATA_ARG],
+    env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv },
+  });
 }
 
-async function closeHomecliFixture(vault: string, app: ElectronApplication | undefined, fixture = vault): Promise<void> {
+async function closeHomecliFixture(
+  vault: string,
+  app: ElectronApplication | undefined,
+  fixture = vault,
+): Promise<void> {
   try {
     if (app) {
       try {
@@ -68,7 +105,10 @@ async function launchBare(profile = USER_DATA_ARG): Promise<ElectronApplication>
 }
 async function stubPick(app: ElectronApplication, ...paths: string[]): Promise<void> {
   await app.evaluate(({ dialog }, queue) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [queue.shift() ?? ""] })) as typeof dialog.showOpenDialog;
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [queue.shift() ?? ""],
+    })) as typeof dialog.showOpenDialog;
   }, paths);
 }
 
@@ -99,7 +139,12 @@ test("启动页：重启自动恢复最后一次选择和只读状态，主动�
     await expect(page.getByTestId("vault-open")).toBeVisible();
     const note = path.join(vault, "手册.md");
     writeFileSync(note, "# 只读内容\n");
-    expect(await page.evaluate((directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }), vault)).toEqual({ ok: true });
+    expect(
+      await page.evaluate(
+        (directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }),
+        vault,
+      ),
+    ).toEqual({ ok: true });
     page = await launchAgain();
     await expect(page.getByTestId("vault-name")).toContainText("湖畔", { timeout: 30_000 });
     await page.getByTestId("rail-module-notes").click();
@@ -187,7 +232,8 @@ test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
-    for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import"]) await expect(page.getByTestId(id)).toBeEnabled();
+    for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import"])
+      await expect(page.getByTestId(id)).toBeEnabled();
 
     const trigger = page.getByTestId("vault-tour");
     await trigger.click();
@@ -222,7 +268,9 @@ test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(420, 700));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
     await expect(tourDots(page).nth(1)).toHaveAttribute("aria-current", "step");
-    await expect.poll(() => page.getByTestId("tour-pager").evaluate((pager) => Math.round(pager.scrollLeft / pager.clientWidth))).toBe(1);
+    await expect
+      .poll(() => page.getByTestId("tour-pager").evaluate((pager) => Math.round(pager.scrollLeft / pager.clientWidth)))
+      .toBe(1);
 
     // 跳过：回到触发按钮，不影响原路径
     await tourDialog(page).getByTestId("tour-skip").click();
@@ -311,7 +359,11 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await expect(page.getByTestId("task-row")).toHaveCount(1);
     const files = readdirSync(path.join(vault, ".huhu/tasks/items"));
     expect(files).toHaveLength(1);
-    const file = () => readFileSync(path.join(vault, ".huhu/tasks/items", readdirSync(path.join(vault, ".huhu/tasks/items"))[0] as string), "utf8");
+    const file = () =>
+      readFileSync(
+        path.join(vault, ".huhu/tasks/items", readdirSync(path.join(vault, ".huhu/tasks/items"))[0] as string),
+        "utf8",
+      );
     expect(file()).toContain("status: open");
     expect(file()).toContain("type: human");
 
@@ -322,7 +374,12 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await expect(page.getByTestId("task-row").getByTestId("task-status")).toHaveAttribute("data-status", "completed");
 
     // 杀死 Engine 进程 → 界面提示 → 重启恢复
-    const pid = Number(readFileSync(path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "engine.json"), "utf8").match(/"pid":(\d+)/)?.[1]);
+    const pid = Number(
+      readFileSync(
+        path.join(vault, ".huhu/runtime", readdirSync(path.join(vault, ".huhu/runtime"))[0] as string, "engine.json"),
+        "utf8",
+      ).match(/"pid":(\d+)/)?.[1],
+    );
     process.kill(pid, "SIGKILL");
     await expect(page.getByText("工作台引擎未连接")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "重启引擎" }).click();
@@ -439,7 +496,9 @@ test("外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确�
     await expect(card.getByRole("heading", { name: "快速剪藏" })).toBeVisible();
     await expect(card.getByRole("group", { name: "权限" }).locator("code")).toContainText("notes.write");
     await expect(card.getByRole("group", { name: "分类" })).toBeVisible();
-    expect(await card.getByRole("article").evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingInlineStart))).toBeGreaterThan(0);
+    expect(
+      await card.getByRole("article").evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingInlineStart)),
+    ).toBeGreaterThan(0);
     await card.getByTestId("plugin-example-install").click();
     const dialog = page.getByTestId("plugin-permission-dialog");
     await expect(dialog).toContainText("notes.write");
@@ -457,7 +516,9 @@ test("外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确�
     // 命令面板里也能运行扩展命令
     await page.keyboard.press("ControlOrMeta+K");
     await page.getByLabel("搜索模块、命令和内容").fill("快速剪藏");
-    await expect(page.getByRole("option", { name: "快速剪藏：收集一条想法 扩展 · quick-clip", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: "快速剪藏：收集一条想法 扩展 · quick-clip", exact: true }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
 
     writeFileSync(path.join(vault, ".huhu/plugins/data/quick-clip/keep.txt"), "保留");
@@ -591,7 +652,9 @@ test("点窗口 X 立即退出：防抖窗口里的编辑先落盘，不丢字",
     });
     // macOS 上关掉最后一个窗口应用不会退出（系统惯例），但窗口 close 时的落盘照样发生：此时直接检查文件，再退出应用
     if (process.platform === "darwin") {
-      await expect.poll(() => readFileSync(path.join(vault, "退出落盘.md"), "utf8")).toContain("立刻关闭窗口前输入的内容");
+      await expect
+        .poll(() => readFileSync(path.join(vault, "退出落盘.md"), "utf8"))
+        .toContain("立刻关闭窗口前输入的内容");
       await app.close(); // 应用还在运行：必须退出，否则下一个用例的单实例锁会让新实例直接退出
     } else await closed;
     expect(readFileSync(path.join(vault, "退出落盘.md"), "utf8")).toContain("立刻关闭窗口前输入的内容");
@@ -603,7 +666,10 @@ test("点窗口 X 立即退出：防抖窗口里的编辑先落盘，不丢字",
 test("ACC-KN-01：含 BOM、CRLF、GFM 表格与未知 HTML 块的笔记，打开并切换三种视图、不编辑、关闭后，文件字节与 mtime 不变", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const file = path.join(vault, "原样.md");
-  const raw = Buffer.from('\uFEFF# 原样\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n<custom-block data-x="1">未知块</custom-block>\r\n\r\n正文\r\n', "utf8");
+  const raw = Buffer.from(
+    '\uFEFF# 原样\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n<custom-block data-x="1">未知块</custom-block>\r\n\r\n正文\r\n',
+    "utf8",
+  );
   writeFileSync(file, raw);
   const before = statSync(file).mtimeMs;
   const app = await launch(vault);
@@ -650,7 +716,9 @@ test("ACC-SY-05：切换主题为 Vercel 深色，所有模块同时切换；重
       await expect(root).toHaveAttribute("data-theme", "vercel");
       expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(bg); // 各模块同一套令牌
     }
-    await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).appearance).toMatchObject({ theme: "vercel", mode: "dark" });
+    await expect
+      .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).appearance)
+      .toMatchObject({ theme: "vercel", mode: "dark" });
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
@@ -761,7 +829,9 @@ test("批注选区后编辑评论，移除原文后仍可删除失去锚点的�
     await editor.locator(".ProseMirror").click();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("全换成别的内容");
-    await expect.poll(() => readFileSync(path.join(dir, readdirSync(dir)[0] as string), "utf8"), { timeout: 10_000 }).toMatch(/state: orphaned/);
+    await expect
+      .poll(() => readFileSync(path.join(dir, readdirSync(dir)[0] as string), "utf8"), { timeout: 10_000 })
+      .toMatch(/state: orphaned/);
     await expect(page.getByTestId("comment-orphaned")).toBeVisible();
 
     await comment.hover();
@@ -811,7 +881,9 @@ test("任务与档案：直接创建任务；创建类型与档案并建立关�
     await expect(owner).toBeFocused();
     await expect(owner).toHaveValue("小王");
     await page.getByTestId("archive-values-save").click();
-    await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives/项目/乙/index.md"), "utf8")).toContain('负责人: "小王"');
+    await expect
+      .poll(() => readFileSync(path.join(vault, ".huhu/notes/archives/项目/乙/index.md"), "utf8"))
+      .toContain('负责人: "小王"');
     // 在档案里新建笔记（面包屑可回到档案视图）
     await page.getByTestId("archive-new-note").click();
     await page.getByLabel("笔记名称").fill("跟进记录");
@@ -881,7 +953,12 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
   try {
     const page = await app.firstWindow();
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await setupPersonalSafe(page);
     const entryName = "合成条目" + "长名称".repeat(22);
     const longUrl = "https://example.test/" + "a".repeat(120);
@@ -897,7 +974,8 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     const accounts = page.getByTestId("safe-accounts").getByTestId("safe-account-row");
     let reveals = 0;
     page.on("request", (request) => {
-      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "safe.accounts.reveal") reveals++;
+      if (request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "safe.accounts.reveal")
+        reveals++;
     });
     await newEntry.press("Enter");
     const name = dialog.getByLabel("名称（必填）");
@@ -998,7 +1076,7 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await page.getByRole("button", { name: "编辑账号" }).click();
     await dialog.getByLabel("新密码").fill("draft-secret-not-saved");
     await expect(dialog.getByRole("button", { name: "锁定保险箱" })).toHaveCount(0);
-    expect(await call(page, "safe.lock", {})).toMatchObject({ ok: true });
+    expect(await call(page, "safe.lock", {})).toMatchObject({ locked: true, generation: expect.any(Number) });
     await expect(page.getByTestId("safe-locked")).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(row).toHaveCount(0);
@@ -1022,7 +1100,15 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     });
     await expect(secret).toHaveCount(0);
 
-    const markers = [firstPassword.trim(), secondPassword, "e2e-added-then-cleared", "draft-secret-not-saved", entryName, changedUrl, longNote];
+    const markers = [
+      firstPassword.trim(),
+      secondPassword,
+      "e2e-added-then-cleared",
+      "draft-secret-not-saved",
+      entryName,
+      changedUrl,
+      longNote,
+    ];
     const all: string[] = [];
     const walk = (d: string) => {
       for (const n of readdirSync(d)) {
@@ -1096,7 +1182,10 @@ test("保险箱：按指定账号删除，最后一个账号单独确认并可�
 });
 
 test("保险箱：本机 Web 邀请加入后可初始化、锁定并解锁", async () => {
-  const chrome = process.platform === "win32" ? path.join(process.env["ProgramFiles"] ?? "C:/Program Files", "Google/Chrome/Application/chrome.exe") : "";
+  const chrome =
+    process.platform === "win32"
+      ? path.join(process.env["ProgramFiles"] ?? "C:/Program Files", "Google/Chrome/Application/chrome.exe")
+      : "";
   const executablePath = [chrome, chromium.executablePath()].find((file) => file && existsSync(file));
   test.skip(!executablePath, "需要本机 Chrome 或 Playwright Chromium");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -1148,7 +1237,12 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     const page = await app.firstWindow();
     cleanupPage = page;
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([390, 844]);
     await setupPersonalSafe(page);
     const dialog = page.getByTestId("safe-item-dialog");
@@ -1206,7 +1300,9 @@ test("保险箱：窄窗创建三账号，保存回执丢失与编辑冲突", as
     await expect(row).toBeFocused();
     await row.press("Enter");
     await expect(page.getByTestId("safe-unlocked")).toBeVisible();
-    await expect.poll(() => page.getByTestId("safe-unlocked").evaluate((grid) => grid.scrollWidth - grid.clientWidth)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => page.getByTestId("safe-unlocked").evaluate((grid) => grid.scrollWidth - grid.clientWidth))
+      .toBeLessThanOrEqual(1);
     await page.screenshot({ path: test.info().outputPath("safe-narrow-detail.png") });
 
     const endpoint = await page.evaluate(() => window.huhuHost.engine());
@@ -1272,7 +1368,9 @@ test("设置与通知：切换主题立即生效并持久化，重启后仍保�
     await page.getByRole("tab", { name: "深色" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "vercel");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
-    await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).appearance).toMatchObject({ theme: "vercel", mode: "dark" });
+    await expect
+      .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).appearance)
+      .toMatchObject({ theme: "vercel", mode: "dark" });
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
@@ -1337,7 +1435,9 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
     await expect(notesPane.getByTestId("plugin-open")).toBeVisible();
     await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0, { timeout: 5000 });
-    await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/plugins.json"), "utf8")).overrides?.notes?.enabled).toBe(false);
+    await expect
+      .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/plugins.json"), "utf8")).overrides?.notes?.enabled)
+      .toBe(false);
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
@@ -1377,7 +1477,10 @@ test("首页与健康中心：卡片反映真实数据；坏文件出现在健�
     await page.getByTestId("health-run").click();
     // 总体状态取最差的一项：坏文件是 warning；本机 Herdr Core 偶尔没来得及拉起时还会有 error，这里只断言不是“正常”
     await expect(page.getByTestId("health-overall")).toHaveText(/有需要(留意的项目|处理的问题)/);
-    await expect(page.getByTestId("health-check").filter({ hasText: "broken.md" })).toHaveAttribute("data-status", "warning");
+    await expect(page.getByTestId("health-check").filter({ hasText: "broken.md" })).toHaveAttribute(
+      "data-status",
+      "warning",
+    );
   } finally {
     await app.close();
     rmTree(vault);
@@ -1495,14 +1598,24 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
   const cwd = realpathSync(vault);
   const bucket = path.join(cfg, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
   mkdirSync(bucket, { recursive: true });
-  writeFileSync(path.join(bucket, "claude-sess-1.jsonl"), `${JSON.stringify({ type: "user", cwd, sessionId: "claude-sess-1", message: { role: "user", content: "梳理发布清单" } })}\n`);
+  writeFileSync(
+    path.join(bucket, "claude-sess-1.jsonl"),
+    `${JSON.stringify({ type: "user", cwd, sessionId: "claude-sess-1", message: { role: "user", content: "梳理发布清单" } })}\n`,
+  );
   mkdirSync(path.join(cx, "sessions", "2026", "11", "09"), { recursive: true });
   const row = (r: unknown) => `${JSON.stringify(r)}\n`;
   writeFileSync(
     path.join(cx, "sessions", "2026", "11", "09", "rollout-2026-11-09T10-00-00-codex-1.jsonl"),
-    row({ type: "session_meta", payload: { id: "codex-1", cwd } }) + row({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "修复登录页" }] } }),
+    row({ type: "session_meta", payload: { id: "codex-1", cwd } }) +
+      row({
+        type: "response_item",
+        payload: { type: "message", role: "user", content: [{ type: "input_text", text: "修复登录页" }] },
+      }),
   );
-  writeFileSync(path.join(cx, "sessions", "2026", "11", "09", "rollout-2026-11-09T11-00-00-codex-2.jsonl"), row({ type: "session_meta", payload: { id: "codex-2", cwd: tmpdir() } })); // 不在这个 Space
+  writeFileSync(
+    path.join(cx, "sessions", "2026", "11", "09", "rollout-2026-11-09T11-00-00-codex-2.jsonl"),
+    row({ type: "session_meta", payload: { id: "codex-2", cwd: tmpdir() } }),
+  ); // 不在这个 Space
   let app: ElectronApplication | undefined;
   try {
     seedPluginPreferences(vault, { homecli: true });
@@ -1534,7 +1647,12 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
           await fetch(`${ep.baseUrl}/api/v1/call`, {
             method: "POST",
             headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
-            body: JSON.stringify({ capability: "homecli.workspaces.local.list", input: {}, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+            body: JSON.stringify({
+              capability: "homecli.workspaces.local.list",
+              input: {},
+              requestId: crypto.randomUUID(),
+              idempotencyKey: crypto.randomUUID(),
+            }),
           })
         ).json()
       ).data as { id: string; revision: number }[];
@@ -1544,7 +1662,13 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
         headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
         body: JSON.stringify({
           capability: "homecli.history.resume",
-          input: { spaceId: sp.id, spaceRevision: sp.revision, provider: "claude", nativeSessionId: "不存在的会话", requestId: crypto.randomUUID() },
+          input: {
+            spaceId: sp.id,
+            spaceRevision: sp.revision,
+            provider: "claude",
+            nativeSessionId: "不存在的会话",
+            requestId: crypto.randomUUID(),
+          },
           requestId: crypto.randomUUID(),
           idempotencyKey: crypto.randomUUID(),
         }),
@@ -1588,7 +1712,9 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
     await expect(rows).toHaveCount(52);
     await expect(more).toHaveCount(0);
     await expect(history.getByRole("status").filter({ hasText: /^已显示 52 条$/ })).toBeVisible();
-    expect(new Set((await rows.allTextContents()).slice(0, 50))).toEqual(new Set(Array.from({ length: 50 }, (_, i) => `较新记录 ${i}`)));
+    expect(new Set((await rows.allTextContents()).slice(0, 50))).toEqual(
+      new Set(Array.from({ length: 50 }, (_, i) => `较新记录 ${i}`)),
+    );
     for (const title of ["Codex 原有记录", "Pi 原有记录"]) {
       const toggle = page.getByRole("button", { name: `查看记录 ${title}`, exact: true });
       await toggle.click();
@@ -1605,20 +1731,43 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
     mkdirSync(pi);
     const old = new Date("2026-09-01T00:00:00Z");
     const original = path.join(codex, "rollout-2026-09-01T00-00-00-f09-codex.jsonl");
-    writeFileSync(original, jsonl({ type: "session_meta", payload: { id: "f09-codex", cwd } }, { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "Codex 原有记录" }] } }));
+    writeFileSync(
+      original,
+      jsonl(
+        { type: "session_meta", payload: { id: "f09-codex", cwd } },
+        {
+          type: "response_item",
+          payload: { type: "message", role: "user", content: [{ type: "input_text", text: "Codex 原有记录" }] },
+        },
+      ),
+    );
     const originalPi = path.join(pi, "original.jsonl");
-    const writePi = (file: string, id: string, dir: string, title: string) => writeFileSync(file, jsonl({ type: "session", version: 3, id, cwd: dir }, { type: "message", message: { role: "user", content: title } }));
+    const writePi = (file: string, id: string, dir: string, title: string) =>
+      writeFileSync(
+        file,
+        jsonl(
+          { type: "session", version: 3, id, cwd: dir },
+          { type: "message", message: { role: "user", content: title } },
+        ),
+      );
     writePi(originalPi, "f09-pi", cwd, "Pi 原有记录");
     utimesSync(original, old, old);
     utimesSync(originalPi, old, old);
     for (let i = 0; i < 2001; i++) {
-      writeFileSync(path.join(codex, `rollout-outside-${i}.jsonl`), jsonl({ type: "session_meta", payload: { id: `outside-${i}`, cwd: outside } }));
+      writeFileSync(
+        path.join(codex, `rollout-outside-${i}.jsonl`),
+        jsonl({ type: "session_meta", payload: { id: `outside-${i}`, cwd: outside } }),
+      );
       writePi(path.join(pi, `outside-${i}.jsonl`), `outside-${i}`, outside, "不相关记录");
     }
     for (let i = 0; i < 50; i++) writePi(path.join(pi, `inside-${i}.jsonl`), `inside-${i}`, cwd, `较新记录 ${i}`);
 
     seedPluginPreferences(vault, { homecli: true });
-    app = await launch(vault, { CODEX_HOME: profile, PI_CODING_AGENT_SESSION_DIR: pi, CLAUDE_CONFIG_DIR: path.join(fixture, "empty") });
+    app = await launch(vault, {
+      CODEX_HOME: profile,
+      PI_CODING_AGENT_SESSION_DIR: pi,
+      CLAUDE_CONFIG_DIR: path.join(fixture, "empty"),
+    });
     const page = await app.firstWindow();
     await engineReady(page);
     await checkHistory(page);
@@ -1656,7 +1805,8 @@ test("homecli 历史：Claude 与 Codex 在原目录创建独立分支，恢复�
   const codexChild = "01998fe4-0316-7140-97c3-74965ba41746";
   const codexPath = (id: string) => path.join(rollouts, `rollout-2026-11-21T10-00-00-${id}.jsonl`);
   const claudeSource = path.join(bucket, claudeId + ".jsonl");
-  const claudeOriginal = JSON.stringify({ type: "user", cwd, message: { role: "user", content: "Claude 原始历史" } }) + "\n";
+  const claudeOriginal =
+    JSON.stringify({ type: "user", cwd, message: { role: "user", content: "Claude 原始历史" } }) + "\n";
   const codexOriginal =
     [
       { type: "session_meta", payload: { id: codexId, cwd } },
@@ -1725,7 +1875,11 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
     { mode: 0o755 },
   );
   seedPluginPreferences(vault, { homecli: true });
-  const app = await launch(vault, { CLAUDE_CONFIG_DIR: cc, CODEX_HOME: cx, PI_CODING_AGENT_SESSION_DIR: path.join(base, "no-pi-history") });
+  const app = await launch(vault, {
+    CLAUDE_CONFIG_DIR: cc,
+    CODEX_HOME: cx,
+    PI_CODING_AGENT_SESSION_DIR: path.join(base, "no-pi-history"),
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1746,17 +1900,29 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       expect(result.ok, JSON.stringify(result)).toBe(true);
       return (result as { data: T }).data;
     }
-    await call("homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { claude: { command: claude }, codex: { command: codex }, pi: { enabled: false } } });
+    await call("homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: { claude: { command: claude }, codex: { command: codex }, pi: { enabled: false } },
+    });
     const [space] = await call<{ id: string; name: string; revision: number }[]>("homecli.workspaces.local.list");
     expect(space).toBeDefined();
-    await call("homecli.workspaces.local.save", { id: space!.id, name: space!.name, root: cwd, expectedRevision: space!.revision });
+    await call("homecli.workspaces.local.save", {
+      id: space!.id,
+      name: space!.name,
+      root: cwd,
+      expectedRevision: space!.revision,
+    });
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await openAgentHistory(page);
     const confirm = page.getByTestId("history-launch");
     const historyRow = (title: string) => page.getByTestId("history-item").filter({ hasText: title });
     const search = page.getByRole("searchbox", { name: "搜索会话历史" });
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${id}"]`));
-    const sessions = () => call<{ id: string; nativeSessionId?: string; state: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space!.id });
+    const sessions = () =>
+      call<{ id: string; nativeSessionId?: string; state: string; cwd: string }[]>("homecli.sessions.list", {
+        spaceId: space!.id,
+      });
     for (const original of [
       { title: "Claude 原始历史", id: claudeId },
       { title: "Codex 原始历史", id: codexId },
@@ -1768,12 +1934,15 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       await confirm.getByRole("button", { name: "创建分支" }).click();
       let childId = codexChild;
       if (original.id === claudeId) {
-        const children = () => readdirSync(bucket).filter((name) => name.endsWith(".jsonl") && name !== claudeId + ".jsonl");
+        const children = () =>
+          readdirSync(bucket).filter((name) => name.endsWith(".jsonl") && name !== claudeId + ".jsonl");
         await expect.poll(children).toHaveLength(1);
         childId = path.basename(children()[0]!, ".jsonl");
       }
       expect(childId).not.toBe(original.id);
-      await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId)).toMatchObject({ state: "running", cwd });
+      await expect
+        .poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId))
+        .toMatchObject({ state: "running", cwd });
       const child = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === childId)!;
       // 分支启动后，当前分栏的历史面板可能已重新挂载。
       const transcript = page.getByTestId("history-transcript");
@@ -1781,7 +1950,9 @@ else if (a[0] === "resume" && [source.id, child.id].includes(a[1])) {
       await transcript.getByTestId("history-resume").click();
       await confirm.getByLabel("打开位置").selectOption("pane");
       await confirm.getByRole("button", { name: "恢复会话" }).click();
-      await expect.poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)).toMatchObject({ state: "running", cwd });
+      await expect
+        .poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id))
+        .toMatchObject({ state: "running", cwd });
       const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === original.id)!;
       expect(restored.id).not.toBe(child.id);
       const restoredPane = pane(restored.id);
@@ -1821,17 +1992,36 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
   const agentDir = path.join(base, "pi-config");
   const historyDir = path.join(base, "pi history");
   for (const dir of [vault, other, agentDir, historyDir]) mkdirSync(dir);
-  writeFileSync(path.join(agentDir, "settings.json"), JSON.stringify({ cacheWarming: "off", defaultProjectTrust: "never", enableInstallTelemetry: false, httpProxy: "http://127.0.0.1:9" }));
+  writeFileSync(
+    path.join(agentDir, "settings.json"),
+    JSON.stringify({
+      cacheWarming: "off",
+      defaultProjectTrust: "never",
+      enableInstallTelemetry: false,
+      httpProxy: "http://127.0.0.1:9",
+    }),
+  );
   const source = path.join(historyDir, "origin 中文.jsonl");
   const time = "2026-11-01T10:00:00.000Z";
   const rows = [
     { type: "session", version: 3, id: "history-original-a", timestamp: time, cwd: vault },
-    { type: "message", id: "p1", parentId: null, timestamp: time, message: { role: "user", content: "Pi 原始消息", timestamp: Date.parse(time) } },
+    {
+      type: "message",
+      id: "p1",
+      parentId: null,
+      timestamp: time,
+      message: { role: "user", content: "Pi 原始消息", timestamp: Date.parse(time) },
+    },
   ];
   const original = rows.map((item) => JSON.stringify(item)).join("\n") + "\n";
   writeFileSync(source, original);
   seedPluginPreferences(vault, { homecli: true });
-  const app = await launch(vault, { CLAUDE_CONFIG_DIR: agentDir, CODEX_HOME: agentDir, PI_CODING_AGENT_DIR: agentDir, PI_CODING_AGENT_SESSION_DIR: historyDir });
+  const app = await launch(vault, {
+    CLAUDE_CONFIG_DIR: agentDir,
+    CODEX_HOME: agentDir,
+    PI_CODING_AGENT_DIR: agentDir,
+    PI_CODING_AGENT_SESSION_DIR: historyDir,
+  });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1851,7 +2041,11 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
         { capability, input },
       );
     }
-    const set = await call("homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { pi: { command: piCommand, args: ["--no-extensions", "--no-tools"] } } });
+    const set = await call("homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: { pi: { command: piCommand, args: ["--no-extensions", "--no-tools"] } },
+    });
     expect(set.ok, set.error?.message).toBe(true);
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await openAgentHistory(page);
@@ -1869,9 +2063,15 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     const confirm = page.getByTestId("history-launch");
     await expect(confirm.getByLabel("打开位置")).toHaveValue("tab");
     await confirm.getByRole("button", { name: "创建分支" }).click();
-    await expect.poll(() => readdirSync(historyDir).filter((name) => name.endsWith(".jsonl")).length, { timeout: 20_000 }).toBe(2);
+    await expect
+      .poll(() => readdirSync(historyDir).filter((name) => name.endsWith(".jsonl")).length, { timeout: 20_000 })
+      .toBe(2);
     const forkFile = readdirSync(historyDir).find((name) => name.endsWith(".jsonl") && name !== path.basename(source));
-    const fork = JSON.parse(readFileSync(path.join(historyDir, forkFile!), "utf8").split("\n")[0]!) as { id: string; cwd: string; parentSession: string };
+    const fork = JSON.parse(readFileSync(path.join(historyDir, forkFile!), "utf8").split("\n")[0]!) as {
+      id: string;
+      cwd: string;
+      parentSession: string;
+    };
     expect(fork.id).toMatch(/^huhu-/);
     expect(path.relative(vault, fork.cwd)).toBe("");
     expect(path.relative(source, fork.parentSession)).toBe("");
@@ -1892,7 +2092,9 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect(spaces.data.some((space) => space.id === originalSpaceId)).toBe(true);
     type AgentSession = { id: string; state: string; terminalId: string; nativeSessionId?: string };
     const list = () => call<AgentSession[]>("homecli.sessions.list", { spaceId: originalSpaceId });
-    await expect.poll(async () => (await list()).data.find((x) => x.nativeSessionId === "history-original-a")?.state).toBe("running");
+    await expect
+      .poll(async () => (await list()).data.find((x) => x.nativeSessionId === "history-original-a")?.state)
+      .toBe("running");
     const originalBinding = (await list()).data.find((x) => x.nativeSessionId === "history-original-a")!;
     const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${originalBinding.id}"]`));
     await expect(pane).toBeVisible();
@@ -1907,7 +2109,10 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     await newSpace.getByLabel("工作空间名称").fill("验证其他空间");
     await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
     await newSpace.getByTestId("space-save").click();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "验证其他空间" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "验证其他空间" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     // Space selection keeps the active tool while its new directory is checked.
     await openAgentHistory(page);
     await expect(page.getByTestId("homecli-history")).toBeVisible();
@@ -1925,7 +2130,10 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
           await expect(entries).toHaveCount(1);
           await entries.getByTestId("history-view").click();
           await expect(originalPreview.getByText("history-original-a", { exact: true })).toBeVisible();
-          const status = await originalPreview.getByRole("alert").or(originalPreview.getByTestId("transcript-message").first()).innerText({ timeout: 5000 });
+          const status = await originalPreview
+            .getByRole("alert")
+            .or(originalPreview.getByTestId("transcript-message").first())
+            .innerText({ timeout: 5000 });
           if (status === "文件已被修改" || status === "来源已变化，请刷新历史。") {
             await originalPreview.getByRole("button", { name: "返回历史" }).click();
             await panel.getByRole("button", { name: "刷新历史" }).click();
@@ -1948,35 +2156,110 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
 
     const child = relocated.find(({ nativeSessionId }) => nativeSessionId === fork.id)!;
     expect(child.state).toBe("running");
-    type HistoryRow = { historyId: string; revision: string; title: string; active: boolean; possiblyActive: boolean; canResume: boolean; canFork: boolean };
-    const forkSnapshot = async () => (await call<{ entries: HistoryRow[] }>("homecli.history.local.list", { spaceId: originalSpaceId, provider: "pi", query: fork.id })).data.entries[0];
+    type HistoryRow = {
+      historyId: string;
+      revision: string;
+      title: string;
+      active: boolean;
+      possiblyActive: boolean;
+      canResume: boolean;
+      canFork: boolean;
+    };
+    const forkSnapshot = async () =>
+      (
+        await call<{ entries: HistoryRow[] }>("homecli.history.local.list", {
+          spaceId: originalSpaceId,
+          provider: "pi",
+          query: fork.id,
+        })
+      ).data.entries[0];
     await expect.poll(forkSnapshot).toBeDefined();
     const originalFork = (await forkSnapshot())!;
     const childPath = path.join(historyDir, forkFile!);
     renameSync(childPath, childPath + ".saved");
-    writeFileSync(childPath, [fork, { ...rows[1], message: { ...rows[1]!.message, content: "Pi 替换分支样本" } }].map((row) => JSON.stringify(row)).join("\n") + "\n");
-    await expect.poll(forkSnapshot, { timeout: 8_000 }).toMatchObject({ title: "Pi 替换分支样本", active: false, possiblyActive: true, canResume: false, canFork: false });
+    writeFileSync(
+      childPath,
+      [fork, { ...rows[1], message: { ...rows[1]!.message, content: "Pi 替换分支样本" } }]
+        .map((row) => JSON.stringify(row))
+        .join("\n") + "\n",
+    );
+    await expect.poll(forkSnapshot, { timeout: 8_000 }).toMatchObject({
+      title: "Pi 替换分支样本",
+      active: false,
+      possiblyActive: true,
+      canResume: false,
+      canFork: false,
+    });
     const replacement = (await forkSnapshot())!;
     expect(replacement.historyId).not.toBe(originalFork.historyId);
-    const ref = { spaceId: originalSpaceId, provider: "pi", nativeSessionId: fork.id, historyId: replacement.historyId, historyRevision: replacement.revision };
+    const ref = {
+      spaceId: originalSpaceId,
+      provider: "pi",
+      nativeSessionId: fork.id,
+      historyId: replacement.historyId,
+      historyRevision: replacement.revision,
+    };
     expect(await call("homecli.history.locate", ref)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    const launch = { ...ref, spaceRevision: spaces.data.find(({ id }) => id === originalSpaceId)!.revision, requestId: crypto.randomUUID() };
-    expect(await call("homecli.history.resume", { ...launch, action: "resume" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await call("homecli.history.resume", { ...launch, requestId: crypto.randomUUID(), action: "fork" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect((await list()).data.map(({ id, terminalId }) => ({ id, terminalId }))).toEqual(relocated.map(({ id, terminalId }) => ({ id, terminalId })));
+    const launch = {
+      ...ref,
+      spaceRevision: spaces.data.find(({ id }) => id === originalSpaceId)!.revision,
+      requestId: crypto.randomUUID(),
+    };
+    expect(await call("homecli.history.resume", { ...launch, action: "resume" })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(
+      await call("homecli.history.resume", { ...launch, requestId: crypto.randomUUID(), action: "fork" }),
+    ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect((await list()).data.map(({ id, terminalId }) => ({ id, terminalId }))).toEqual(
+      relocated.map(({ id, terminalId }) => ({ id, terminalId })),
+    );
 
-    const ordinaryInput = { spaceId: originalSpaceId, spaceRevision: launch.spaceRevision, provider: "pi", requestId: crypto.randomUUID() };
+    const ordinaryInput = {
+      spaceId: originalSpaceId,
+      spaceRevision: launch.spaceRevision,
+      provider: "pi",
+      requestId: crypto.randomUUID(),
+    };
     const ordinary = await call<AgentSession>("homecli.sessions.launch", ordinaryInput);
-    expect(ordinary).toMatchObject({ ok: true, data: { state: "running", nativeSessionId: expect.stringMatching(/^huhu-[a-f0-9]{64}$/) } });
+    expect(ordinary).toMatchObject({
+      ok: true,
+      data: { state: "running", nativeSessionId: expect.stringMatching(/^huhu-[a-f0-9]{64}$/) },
+    });
     const ordinaryId = ordinary.data.nativeSessionId!;
     const same = await call<AgentSession>("homecli.sessions.launch", ordinaryInput);
-    expect(same.data).toMatchObject({ id: ordinary.data.id, terminalId: ordinary.data.terminalId, nativeSessionId: ordinaryId });
+    expect(same.data).toMatchObject({
+      id: ordinary.data.id,
+      terminalId: ordinary.data.terminalId,
+      nativeSessionId: ordinaryId,
+    });
     // Model traffic is disabled in this fixture. Simulate later native history becoming visible.
-    writeFileSync(path.join(historyDir, "ordinary-later.jsonl"), [{ ...rows[0], id: ordinaryId }, { ...rows[1] }].map((row) => JSON.stringify(row)).join("\n") + "\n");
-    const ordinarySnapshot = async () => (await call<{ entries: HistoryRow[] }>("homecli.history.local.list", { spaceId: originalSpaceId, provider: "pi", query: ordinaryId })).data.entries[0];
-    await expect.poll(ordinarySnapshot, { timeout: 8_000 }).toMatchObject({ active: false, possiblyActive: true, canResume: false, canFork: false });
+    writeFileSync(
+      path.join(historyDir, "ordinary-later.jsonl"),
+      [{ ...rows[0], id: ordinaryId }, { ...rows[1] }].map((row) => JSON.stringify(row)).join("\n") + "\n",
+    );
+    const ordinarySnapshot = async () =>
+      (
+        await call<{ entries: HistoryRow[] }>("homecli.history.local.list", {
+          spaceId: originalSpaceId,
+          provider: "pi",
+          query: ordinaryId,
+        })
+      ).data.entries[0];
+    await expect
+      .poll(ordinarySnapshot, { timeout: 8_000 })
+      .toMatchObject({ active: false, possiblyActive: true, canResume: false, canFork: false });
     const ordinaryHistory = (await ordinarySnapshot())!;
-    expect(await call("homecli.history.resume", { ...ordinaryInput, requestId: crypto.randomUUID(), nativeSessionId: ordinaryId, historyId: ordinaryHistory.historyId, historyRevision: ordinaryHistory.revision })).toMatchObject({
+    expect(
+      await call("homecli.history.resume", {
+        ...ordinaryInput,
+        requestId: crypto.randomUUID(),
+        nativeSessionId: ordinaryId,
+        historyId: ordinaryHistory.historyId,
+        historyRevision: ordinaryHistory.revision,
+      }),
+    ).toMatchObject({
       ok: false,
       error: { code: "INVALID_INPUT" },
     });
@@ -1996,7 +2279,16 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
   const secret = crypto.randomUUID();
   const configDir = path.join(vault, ".huhu", "sync");
   mkdirSync(configDir, { recursive: true });
-  writeFileSync(path.join(configDir, "config.json"), JSON.stringify({ remote: first, branch: "main", mode: "off", credential: retiredReference, credentialUser: "previous-user" }));
+  writeFileSync(
+    path.join(configDir, "config.json"),
+    JSON.stringify({
+      remote: first,
+      branch: "main",
+      mode: "off",
+      credential: retiredReference,
+      credentialUser: "previous-user",
+    }),
+  );
   let app: ElectronApplication | undefined;
   try {
     seedPluginPreferences(vault, { safe: true, versioning: true });
@@ -2015,7 +2307,12 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
       const response = await fetch(`${ep.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability: "plugins.setEnabled", input: { id: "safe", enabled: false }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability: "plugins.setEnabled",
+          input: { id: "safe", enabled: false },
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
       });
       if (!(await response.json()).ok) throw new Error("Synthetic Vault could not disable Safe");
     });
@@ -2048,7 +2345,9 @@ test("同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明�
     expect(stored).toMatchObject({ remote: second, branch: "main" });
     expect(stored).not.toHaveProperty("mode");
     await expect(page.getByTestId("sync-mode-off")).toBeChecked();
-    expect([secret, retiredReference, "previous-user", "new-fixture-user"].some((material) => cfg.includes(material))).toBe(false);
+    expect(
+      [secret, retiredReference, "previous-user", "new-fixture-user"].some((material) => cfg.includes(material)),
+    ).toBe(false);
     expect(calls).not.toContain("safe.items.list");
     await remote.fill(first);
     await page.getByTestId("sync-save").click();
@@ -2100,7 +2399,10 @@ test("设置：当前 Vault 改名与描述（写入 vault.json）、快捷键�
     await page.getByTestId("svault-description").fill("工作与学习");
     await page.getByTestId("svault-save").click();
     await expect(page.getByTestId("svault-note")).toHaveText("已保存");
-    expect(JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8"))).toMatchObject({ name: "我的第二大脑", description: "工作与学习" });
+    expect(JSON.parse(readFileSync(path.join(vault, ".huhu/vault.json"), "utf8"))).toMatchObject({
+      name: "我的第二大脑",
+      description: "工作与学习",
+    });
     await expect(page.getByTestId("svault-counts")).toContainText("Markdown 笔记");
     await page.getByTestId("svault-name").fill("   ");
     await expect(page.getByTestId("svault-save")).toBeDisabled(); // 空名称不能保存
@@ -2214,7 +2516,9 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
     await page.getByTestId("storage-export").click();
     await expect(page.getByTestId("storage-export-result")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("export-path")).toHaveText(zip);
-    expect(await page.getByTestId("export-sha").textContent()).toBe(createHash("sha256").update(readFileSync(zip)).digest("hex"));
+    expect(await page.getByTestId("export-sha").textContent()).toBe(
+      createHash("sha256").update(readFileSync(zip)).digest("hex"),
+    );
 
     const target = path.join(out, "导入后");
     await page.getByTestId("storage-import-zip").fill(zip);
@@ -2222,7 +2526,9 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
     await page.getByTestId("storage-import").click();
     await expect(page.getByTestId("storage-import-result")).toContainText("已导入", { timeout: 20_000 });
     expect(existsSync(path.join(target, ".huhu/vault.json"))).toBe(true);
-    expect(readFileSync(path.join(target, "备份内容.md"), "utf8")).toBe(readFileSync(path.join(vault, "备份内容.md"), "utf8"));
+    expect(readFileSync(path.join(target, "备份内容.md"), "utf8")).toBe(
+      readFileSync(path.join(vault, "备份内容.md"), "utf8"),
+    );
     await page.getByTestId("storage-import").click(); // 目标不再为空
     await expect(page.getByTestId("storage-import-msg")).toBeVisible({ timeout: 10_000 });
   } finally {
@@ -2272,7 +2578,9 @@ test("设置：编辑器页的开关真正生效（关闭自动保存 → 只在
     await expect(page.getByRole("switch", { name: "显示行号" })).toBeChecked(); // 默认显示行号（US-KN-03）
     await page.getByLabel("正文字号").fill("20");
     await page.getByLabel("正文宽度").selectOption("680");
-    await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).editor).toMatchObject({ autosave: false, lineNumbers: true, fontSize: 20, readableWidth: "680" });
+    await expect
+      .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).editor)
+      .toMatchObject({ autosave: false, lineNumbers: true, fontSize: 20, readableWidth: "680" });
 
     await page.getByRole("button", { name: "知识库" }).first().click();
     await newNote(page, "手动保存");
@@ -2398,7 +2706,9 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
   try {
     let page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "home.focus.update", { action: "start" });
+    const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "home.focus.update", {
+      action: "start",
+    });
     const intentId = crypto.randomUUID();
     const scheduledFor = new Date(Date.now() + 3_000).toISOString();
     expect(
@@ -2423,7 +2733,9 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await expect(page.getByTestId("focus-pause")).toBeVisible();
     await page.getByTestId("focus-pause").click();
     await expect(page.getByTestId("focus-start")).toBeVisible();
-    await expect.poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/home/focus.json"), "utf8")).running).toBe(false);
+    await expect
+      .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/home/focus.json"), "utf8")).running)
+      .toBe(false);
 
     // 习惯：添加、勾选，重启后保持
     await page.getByTestId("home-customize").click();
@@ -2448,7 +2760,9 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await expect(page.getByTestId("card-focus")).toHaveCount(0);
     await page.getByTestId("home-dashboard-save").click();
     await expect(page.getByTestId("home-dashboard").getByRole("status")).toContainText("布局已保存");
-    expect(JSON.parse(readFileSync(path.join(vault, ".huhu/home/widgets.json"), "utf8")).instances).toContainEqual(expect.objectContaining({ instanceId: "default-focus", hidden: true }));
+    expect(JSON.parse(readFileSync(path.join(vault, ".huhu/home/widgets.json"), "utf8")).instances).toContainEqual(
+      expect.objectContaining({ instanceId: "default-focus", hidden: true }),
+    );
 
     // ACC-WB-08：停用任务插件，任务卡片隐藏
     await expect(page.getByTestId("card-open")).toBeVisible();
@@ -2472,7 +2786,9 @@ test("设置：时区改变后页面显示该时区的当前日期，非法时�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-date-time").click();
-    await expect(call(page, "settings.update", { patch: { dateTime: { zone: "Nowhere/Land" } } })).rejects.toThrow("IANA");
+    await expect(call(page, "settings.update", { patch: { dateTime: { zone: "Nowhere/Land" } } })).rejects.toThrow(
+      "IANA",
+    );
     await page.getByTestId("settings-zone").selectOption("Pacific/Kiritimati");
     await expect
       .poll(
@@ -2486,7 +2802,9 @@ test("设置：时区改变后页面显示该时区的当前日期，非法时�
         { timeout: 20_000 },
       )
       .toBe("Pacific/Kiritimati"); // 文件尚未写出时读取会 ENOENT：视为“还没有”，继续等
-    const expected = new Intl.DateTimeFormat("zh-CN", { timeZone: "Pacific/Kiritimati", dateStyle: "full" }).format(new Date());
+    const expected = new Intl.DateTimeFormat("zh-CN", { timeZone: "Pacific/Kiritimati", dateStyle: "full" }).format(
+      new Date(),
+    );
     await expect(page.getByTestId("settings-zone-now")).toContainText(expected);
   } finally {
     await app.close();
@@ -2510,7 +2828,9 @@ test("文件历史：保存后立即切出 Vault 或关闭，重开只记录一�
     };
     const history = async () => {
       const entries = await call<{ id: string }[]>(page, "history.timeline", { path: note });
-      return Promise.all(entries.map(({ id: entryId }) => call<{ text: string }>(page, "history.read", { path: note, entryId })));
+      return Promise.all(
+        entries.map(({ id: entryId }) => call<{ text: string }>(page, "history.read", { path: note, entryId })),
+      );
     };
 
     await page.getByRole("button", { name: "设置" }).first().click();
@@ -2553,7 +2873,12 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
         const r = await fetch(`${ep.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability,
+            input,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         const j = (await r.json()) as { ok: boolean; data: any; error?: unknown }; // eslint-disable-line
         if (!j.ok) throw new Error(JSON.stringify(j.error));
@@ -2589,7 +2914,11 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     await page.getByRole("button", { name: "初始化 Git 仓库" }).click();
     await expect(page.getByTestId("git-page")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("git-change").filter({ hasText: "历史笔记.md" })).toBeVisible();
-    await page.getByTestId("git-change").filter({ hasText: "历史笔记.md" }).getByRole("button", { name: "暂存" }).click();
+    await page
+      .getByTestId("git-change")
+      .filter({ hasText: "历史笔记.md" })
+      .getByRole("button", { name: "暂存" })
+      .click();
     await page.getByRole("button", { name: "暂存区", exact: true }).click();
     await expect(page.getByTestId("git-staged")).toHaveCount(1);
     await page.getByLabel("提交说明").fill("第一次提交");
@@ -2601,7 +2930,9 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     await expect(commit).toBeHidden();
     await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "提交历史", exact: true }).click();
-    await expect(page.getByRole("table", { name: "Git 提交历史" }).getByRole("button", { name: "第一次提交", exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.getByRole("table", { name: "Git 提交历史" }).getByRole("button", { name: "第一次提交", exact: true }),
+    ).toBeVisible({ timeout: 10_000 });
   } finally {
     await app.close();
     rmTree(vault);
@@ -2621,7 +2952,17 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
   writeFileSync(path.join(second, "same.txt"), "第二 Space 的实际内容");
   execFileSync("git", ["-C", first, "init", "--initial-branch=main", "-q"]);
   execFileSync("git", ["-C", first, "add", "--", "same.txt"]);
-  execFileSync("git", ["-C", first, "-c", "user.name=HUHU Fixture", "-c", "user.email=huhu@example.test", "commit", "-qm", "file fixture"]);
+  execFileSync("git", [
+    "-C",
+    first,
+    "-c",
+    "user.name=HUHU Fixture",
+    "-c",
+    "user.email=huhu@example.test",
+    "commit",
+    "-qm",
+    "file fixture",
+  ]);
   let app: ElectronApplication | undefined;
   try {
     seedPluginPreferences(vault, { homecli: true });
@@ -2634,7 +2975,10 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
       await page.getByLabel("工作空间名称").fill(name);
       await page.getByLabel("工作目录").fill(directory);
       await page.getByTestId("space-save").click();
-      await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     };
     const trigger = page.getByRole("button", { name: "工作区工具", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
@@ -2673,14 +3017,18 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await worktrees.getByLabel("新分支").fill("review-fixture");
     await worktrees.getByRole("button", { name: "建立 worktree" }).click();
     await expect(worktrees).toBeHidden();
-    expect(execFileSync("git", ["-C", first, "worktree", "list", "--porcelain"], { encoding: "utf8" })).toContain("branch refs/heads/review-fixture");
+    expect(execFileSync("git", ["-C", first, "worktree", "list", "--porcelain"], { encoding: "utf8" })).toContain(
+      "branch refs/heads/review-fixture",
+    );
     await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
     await verify(checkout, "第一 Space 的实际内容");
 
     await primarySpace.click();
     await trigger.click();
     await newWorktree.click();
-    const linked = worktrees.locator(".homecli-tools-worktree").filter({ has: page.getByText(realpathSync(checkout), { exact: true }) });
+    const linked = worktrees
+      .locator(".homecli-tools-worktree")
+      .filter({ has: page.getByText(realpathSync(checkout), { exact: true }) });
     await linked.getByRole("button", { name: "打开工作树", exact: true }).click();
     await expect(primarySpace).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "review-fixture" })).toHaveCount(0);
@@ -2746,7 +3094,8 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
 
     const output = async (pane: ReturnType<Page["locator"]>, expression: string, expected: string) => {
       await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
-      if (process.platform === "win32") await expect(pane.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+      if (process.platform === "win32")
+        await expect(pane.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
       await pane.locator(".xterm-helper-textarea").focus();
       await page.keyboard.type(expression);
       await page.keyboard.press("Enter");
@@ -2765,7 +3114,9 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
     await startFromMenu(panes.last(), "left", 5);
     await start(panes.first().getByTestId("workspace-split-down"), 6);
     expect(await attached?.evaluate((element) => element.isConnected)).toBe(true);
-    const idsBefore = await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")));
+    const idsBefore = await panes.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-pane-id")),
+    );
     await expect(panes).toHaveCount(6);
     expect(new Set(idsBefore).size).toBe(6);
 
@@ -2779,7 +3130,9 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
     await start(newTerminal, 1);
     await spaces.filter({ hasNotText: "分栏的另一工作区" }).click();
     await expect(panes).toHaveCount(6);
-    expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore);
+    expect(
+      await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id"))),
+    ).toEqual(idsBefore);
 
     await expect(first.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await first.locator(".xterm-helper-textarea").focus();
@@ -2807,7 +3160,11 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
     await reopened.getByRole("button", { name: "HomeCLI" }).first().click();
     await reopened.getByTestId("homecli-space-item").filter({ hasNotText: "分栏的另一工作区" }).click();
     await expect(reopened.getByTestId("workspace-pane")).toHaveCount(5);
-    expect(await reopened.getByTestId("workspace-pane").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore.filter((id) => id !== firstId));
+    expect(
+      await reopened
+        .getByTestId("workspace-pane")
+        .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id"))),
+    ).toEqual(idsBefore.filter((id) => id !== firstId));
     const restoredDivider = reopened.getByRole("separator", { name: "左右分栏宽度" }).first();
     await expect(restoredDivider).toHaveAttribute("data-saved-ratio", "60");
     const max = Number(await restoredDivider.getAttribute("aria-valuemax"));
@@ -2862,13 +3219,18 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(source).toBeHidden();
     const targetId = await panes.first().getAttribute("data-pane-id");
     await panes.first().getByRole("button", { name: "分栏更多操作" }).click();
-    const moveLeft = page.getByRole("menu", { name: "分栏更多操作" }).getByRole("menuitem", { name: "向左移动", exact: true });
+    const moveLeft = page
+      .getByRole("menu", { name: "分栏更多操作" })
+      .getByRole("menuitem", { name: "向左移动", exact: true });
     await moveLeft.focus();
     await page.keyboard.press("Enter");
     await expect(source).toBeVisible();
     expect(await terminal?.evaluate((element) => element.isConnected)).toBe(true);
     await expect(source).toHaveAttribute("data-session-id", sessionId!);
-    expect(await panes.evaluateAll((items) => items.map((item) => item.getAttribute("data-pane-id")))).toEqual([sourceId, targetId]);
+    expect(await panes.evaluateAll((items) => items.map((item) => item.getAttribute("data-pane-id")))).toEqual([
+      sourceId,
+      targetId,
+    ]);
     await expect(page.getByTestId("workspace-tab")).toHaveCount(2);
     await other.click({ button: "right" });
     await page.getByRole("menuitem", { name: "左移标签" }).click();
@@ -2902,9 +3264,15 @@ test("homecli 关窗等待终止并关闭的回执，重开后保持空布局", 
     await page.route("**/api/v1/call", async (route) => {
       const body = route.request().postDataJSON() as { capability?: string; input?: unknown } | null;
       if (body?.capability !== "homecli.layout.local.close") return route.continue();
-      expect(body.input).toMatchObject({ selection: { kind: "tabs", ids: [expect.any(String)] }, confirmation: expect.any(String) });
+      expect(body.input).toMatchObject({
+        selection: { kind: "tabs", ids: [expect.any(String)] },
+        confirmation: expect.any(String),
+      });
       const result = await route.fetch();
-      expect(await result.json()).toMatchObject({ ok: true, data: { layout: { tabs: [] }, results: [{ state: "ended" }] } });
+      expect(await result.json()).toMatchObject({
+        ok: true,
+        data: { layout: { tabs: [] }, results: [{ state: "ended" }] },
+      });
       kept.resolve();
       await release.promise;
       return route.fulfill({ response: result });
@@ -2956,8 +3324,14 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
       requests.push(body.input.requestId);
       if (requests.length > 1) return route.continue();
       const original = await route.fetch();
-      const reply = (await original.json()) as { ok: boolean; data: { sessionId: string; placement: { leaf: string } } };
-      expect(reply).toMatchObject({ ok: true, data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } } });
+      const reply = (await original.json()) as {
+        ok: boolean;
+        data: { sessionId: string; placement: { leaf: string } };
+      };
+      expect(reply).toMatchObject({
+        ok: true,
+        data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } },
+      });
       placedLeaf = reply.data.placement.leaf;
       await route.abort("connectionreset");
     });
@@ -2966,7 +3340,10 @@ test("homecli 的启动响应丢失后，用原请求找回原终端及目标分
     // 空 Space 没有预建分栏：从标签栏发起启动，之后用原请求找回的终端必须落在丢失响应里的那个目标分栏。
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
-    await expect(page.getByTestId("workspace-launch-recovery")).toContainText("启动结果待核对。可使用原请求找回终端。", { timeout: 20_000 });
+    await expect(page.getByTestId("workspace-launch-recovery")).toContainText(
+      "启动结果待核对。可使用原请求找回终端。",
+      { timeout: 20_000 },
+    );
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
     await page.getByRole("button", { name: "核对原启动" }).click();
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
@@ -2996,7 +3373,11 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
       await expectHomecliCoreConnected(page);
     }
     await page.getByTestId("workspace-tab").first().click();
-    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute(
+      "data-state",
+      "open",
+      { timeout: 15_000 },
+    );
     await page.getByTestId("workspace-pane").locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("exit 7");
     await page.keyboard.press("Enter");
@@ -3083,14 +3464,20 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const remote = mkdtempSync(path.join(tmpdir(), "huhu-e2e-remote-"));
   const clone = path.join(mkdtempSync(path.join(tmpdir(), "huhu-e2e-clone-")), "c");
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.autocrlf=false", "-c", "user.name=远端", "-c", "user.email=r@r", ...args], { encoding: "utf8" });
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-C", cwd, "-c", "core.autocrlf=false", "-c", "user.name=远端", "-c", "user.email=r@r", ...args],
+      { encoding: "utf8" },
+    );
   execFileSync("git", ["init", "--bare", "-q", "--initial-branch=main", remote]);
   seedPluginPreferences(vault, { versioning: true });
   const app = await launch(vault);
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const lines = (edit: Record<number, string> = {}) => Array.from({ length: 12 }, (_, i) => `${edit[i] ?? `第${i}行`}\n`).join("");
+    const lines = (edit: Record<number, string> = {}) =>
+      Array.from({ length: 12 }, (_, i) => `${edit[i] ?? `第${i}行`}\n`).join("");
     // 界面之外的前置步骤：初始化仓库并写一篇 12 行的笔记
     await page.evaluate(async (text) => {
       const ep = await window.huhuHost.engine();
@@ -3098,7 +3485,12 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
         const r = await fetch(`${ep.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability,
+            input,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         const j = (await r.json()) as { ok: boolean; data: any; error?: unknown }; // eslint-disable-line
         if (!j.ok) throw new Error(JSON.stringify(j.error));
@@ -3197,13 +3589,19 @@ test("任务扫描预览列出跳过原因且零写入，手动提醒产生原�
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-row")).toHaveCount(1);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    const list = (actionId: string) => call(page, "automations.plans.list", { managementKind: "user", actionId, limit: 20 }).then((result) => PlanListPageSchema.parse(result).plans);
+    const list = (actionId: string) =>
+      call(page, "automations.plans.list", { managementKind: "user", actionId, limit: 20 }).then(
+        (result) => PlanListPageSchema.parse(result).plans,
+      );
     expect(await list(TASK_AUTOMATION_ACTIONS.scan)).toEqual([]);
     const scan = await newWorkbenchPlan(page, TASK_AUTOMATION_ACTIONS.scan);
     await scan.getByLabel("触发方式", { exact: true }).selectOption({ label: "高级 Cron" });
     await scan.getByLabel("Cron 表达式").fill("0 0 1 1 *");
     await scan.getByRole("button", { name: "预览计划" }).click();
-    const skipped = scan.getByRole("region", { name: "候选与跳过" }).getByRole("listitem").filter({ hasText: "手动事项" });
+    const skipped = scan
+      .getByRole("region", { name: "候选与跳过" })
+      .getByRole("listitem")
+      .filter({ hasText: "手动事项" });
     await expect(skipped).toContainText("执行方式非 Agent");
     expect(await list(TASK_AUTOMATION_ACTIONS.scan)).toEqual([]);
     expect(await call(page, "automations.plans.history", { limit: 20 })).toMatchObject({ occurrences: [] });
@@ -3219,7 +3617,8 @@ test("任务扫描预览列出跳过原因且零写入，手动提醒产生原�
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
     const [plan] = await list(DOMAIN_AUTOMATION_ACTIONS.reminder);
-    const history = () => call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId, limit: 20 });
+    const history = () =>
+      call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan!.planId, limit: 20 });
     await expect.poll(history).toMatchObject({ occurrences: [{ state: "completed", timing: { trigger: "manual" } }] });
     const [occurrence] = (await history()).occurrences;
     await inspector.getByRole("button", { name: "查看触发记录" }).click();
@@ -3240,7 +3639,13 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
     app = await launch(vault);
     const page = await app.firstWindow();
     await engineReady(page);
-    const builtin = PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", limit: 2 })).plans;
+    const builtin = PlanListPageSchema.parse(
+      await call(page, "automations.plans.list", {
+        actionId: TASK_AUTOMATION_ACTIONS.scan,
+        managementKind: "builtin",
+        limit: 2,
+      }),
+    ).plans;
     expect(builtin).toHaveLength(1);
     const trigger = { kind: "cron", expression: "* * * * *" } as const;
     const result = PlanMutationResultSchema.parse(
@@ -3263,12 +3668,19 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
     const last = nextPlanSlot(trigger, settings.dateTime.zone, new Date(Date.now() - 70 * 86_400_000))!;
     const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH));
     try {
-      expect(db.prepare("UPDATE plans SET next_at = ?, next_at_ms = ?, next_slot_key = ? WHERE plan_id = ? AND revision = ?").run(last.scheduledFor, Date.parse(last.scheduledFor), last.slotKey, planId, revision).changes).toBe(1);
+      expect(
+        db
+          .prepare("UPDATE plans SET next_at = ?, next_at_ms = ?, next_slot_key = ? WHERE plan_id = ? AND revision = ?")
+          .run(last.scheduledFor, Date.parse(last.scheduledFor), last.slotKey, planId, revision).changes,
+      ).toBe(1);
     } finally {
       db.close();
     }
     const recovered = async (window: Page) => {
-      const { occurrences } = await call<{ occurrences: Occurrence[] }>(window, "automations.plans.history", { planId, limit: 20 });
+      const { occurrences } = await call<{ occurrences: Occurrence[] }>(window, "automations.plans.history", {
+        planId,
+        limit: 20,
+      });
       return occurrences.filter(({ timing }) => timing.trigger === "scheduled" && timing.slotKey === last.slotKey);
     };
     app = await launch(vault);
@@ -3276,7 +3688,11 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
     await engineReady(reopened);
     await expect.poll(() => recovered(reopened)).toHaveLength(1);
     const [missed] = await recovered(reopened);
-    expect(missed).toMatchObject({ plan: { planId, revision }, state: "missed", timing: { scheduledFor: last.scheduledFor } });
+    expect(missed).toMatchObject({
+      plan: { planId, revision },
+      state: "missed",
+      timing: { scheduledFor: last.scheduledFor },
+    });
     await reopened.getByRole("button", { name: "自动化", exact: true }).first().click();
     await reopened.locator(`tr[data-plan-id="${planId}"]`).getByTestId("rule-row").click();
     await reopened.getByTestId("rule-detail").getByRole("button", { name: "查看触发记录" }).click();
@@ -3303,7 +3719,11 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     const page = await app.firstWindow();
     await engineReady(page);
     // A fresh machine can edit a fixed prompt only after its selected provider is available in this Vault.
-    await call(page, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { codex: { command: provider } } });
+    await call(page, "homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: { codex: { command: provider } },
+    });
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const editor = await newWorkbenchPlan(page, DOMAIN_AUTOMATION_ACTIONS.prompt);
@@ -3319,7 +3739,9 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     await expect(editor.locator("ol time")).toHaveCount(3);
     await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(editor).toBeHidden();
-    const plans = PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.prompt, limit: 20 })).plans;
+    const plans = PlanListPageSchema.parse(
+      await call(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.prompt, limit: 20 }),
+    ).plans;
     expect(plans).toHaveLength(1);
     const inspector = page.getByTestId("rule-detail");
     const time = inspector.getByRole("group", { name: "本地时间", exact: true });
@@ -3336,10 +3758,16 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
         db.close();
       }
     };
-    expect(stored()).toMatchObject({ intent: "paused", target: { id: space!.id }, trigger: { kind: "calendar", frequency: "daily", time: "09:30" }, params: { provider: "codex", prompt: "请整理本周的工作记录，写成周报。" } });
+    expect(stored()).toMatchObject({
+      intent: "paused",
+      target: { id: space!.id },
+      trigger: { kind: "calendar", frequency: "daily", time: "09:30" },
+      params: { provider: "codex", prompt: "请整理本周的工作记录，写成周报。" },
+    });
     await inspector.getByLabel("提示词", { exact: true }).fill("改成：只列出已完成的事项。");
     await inspector.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每周" });
-    for (const day of ["周一", "周二", "周三", "周四", "周五"]) await inspector.getByRole("checkbox", { name: day, exact: true }).check();
+    for (const day of ["周一", "周二", "周三", "周四", "周五"])
+      await inspector.getByRole("checkbox", { name: day, exact: true }).check();
     await fillTime(time, "18:00");
     await expectTime(time, "18:00");
     await inspector.getByRole("button", { name: "保存调整" }).click();
@@ -3347,7 +3775,13 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     await expect.poll(stored).toMatchObject({
       intent: "paused",
       target: { id: space!.id },
-      trigger: { kind: "calendar", frequency: "weekly", startOn: "2099-04-13", weekdays: [1, 2, 3, 4, 5], time: "18:00" },
+      trigger: {
+        kind: "calendar",
+        frequency: "weekly",
+        startOn: "2099-04-13",
+        weekdays: [1, 2, 3, 4, 5],
+        time: "18:00",
+      },
       params: { provider: "codex", prompt: "改成：只列出已完成的事项。" },
     });
     verified = true;
@@ -3370,7 +3804,8 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
   void browserName;
   test.setTimeout(100_000);
   const provider = process.env["HUHU_CODEX_DISPATCH_BIN"];
-  if (!provider || !path.isAbsolute(provider)) throw new Error("HUHU_CODEX_DISPATCH_BIN 需要指向验收固定的 Codex 可执行文件");
+  if (!provider || !path.isAbsolute(provider))
+    throw new Error("HUHU_CODEX_DISPATCH_BIN 需要指向验收固定的 Codex 可执行文件");
   const sandbox = mkdtempSync(path.join(process.platform === "win32" ? tmpdir() : "/tmp", "huhu-auto-"));
   const vault = path.join(sandbox, "vault");
   const home = path.join(sandbox, "home");
@@ -3401,7 +3836,12 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
       const value = process.env[key];
       if (value !== undefined) env[key] = value;
     }
-    Object.assign(env, { LOCALAPPDATA: path.join(home, "local"), APPDATA: path.join(home, "roaming"), TEMP: sandbox, TMP: sandbox });
+    Object.assign(env, {
+      LOCALAPPDATA: path.join(home, "local"),
+      APPDATA: path.join(home, "roaming"),
+      TEMP: sandbox,
+      TMP: sandbox,
+    });
   } else {
     Object.assign(env, { SHELL: "/bin/sh", TMPDIR: sandbox });
   }
@@ -3425,7 +3865,12 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
           const response = await fetch(`${endpoint.baseUrl}/api/v1/call`, {
             method: "POST",
             headers: { authorization: `Bearer ${endpoint.host.token}`, "content-type": "application/json" },
-            body: JSON.stringify({ capability: cap, input: payload, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+            body: JSON.stringify({
+              capability: cap,
+              input: payload,
+              requestId: crypto.randomUUID(),
+              idempotencyKey: crypto.randomUUID(),
+            }),
           });
           return response.json();
         },
@@ -3446,21 +3891,39 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
       const capability = response.request().postDataJSON()?.capability;
       if (capability !== "tasks.dispatch.recent" && capability !== "tasks.read") return;
       const at = performance.now();
-      const reply = (await response.json().catch(() => undefined)) as CapabilityResult<RecentTaskRun[] | TaskDto> | undefined;
+      const reply = (await response.json().catch(() => undefined)) as
+        | CapabilityResult<RecentTaskRun[] | TaskDto>
+        | undefined;
       const data = reply?.ok ? reply.data : undefined;
       observed.push({
         at,
         capability,
         status: response.status(),
         ...(Array.isArray(data)
-          ? { runs: data.filter((run) => run.title === title).map(({ dispatch, run }) => ({ taskId: dispatch.taskId, runId: dispatch.runId, delivery: run?.result?.delivery })) }
-          : { taskId: data?.id, resultRuns: data?.comments.filter(({ event }) => event === "result").map(({ run }) => run) }),
+          ? {
+              runs: data
+                .filter((run) => run.title === title)
+                .map(({ dispatch, run }) => ({
+                  taskId: dispatch.taskId,
+                  runId: dispatch.runId,
+                  delivery: run?.result?.delivery,
+                })),
+            }
+          : {
+              taskId: data?.id,
+              resultRuns: data?.comments.filter(({ event }) => event === "result").map(({ run }) => run),
+            }),
       });
     });
 
     await pauseDefaultTaskScan(call);
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-    const sourceTask = await call<TaskDto>("tasks.create", { title, body: "请整理本周的工作记录。", type: "agent", execution: { spaceId: space!.id, provider: "codex" } });
+    const sourceTask = await call<TaskDto>("tasks.create", {
+      title,
+      body: "请整理本周的工作记录。",
+      type: "agent",
+      execution: { spaceId: space!.id, provider: "codex" },
+    });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const editor = await newWorkbenchPlan(page, TASK_AUTOMATION_ACTIONS.scan);
     await editor.getByLabel("触发方式", { exact: true }).selectOption({ label: "高级 Cron" });
@@ -3471,7 +3934,10 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
     await editor.getByRole("button", { name: "保存计划" }).click();
     await page.getByTestId("rule-detail").getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
-    await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "自动化导航" })
+      .getByRole("button", { name: "运行结果", exact: true })
+      .click();
     const row = page.getByTestId("run-row").filter({ hasText: title });
     await expect(row).toContainText("已完成", { timeout: 45_000 });
     await row.getByRole("button", { name: title, exact: true }).click();
@@ -3483,7 +3949,11 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
     } catch (error) {
       await testInfo.attach("自动化运行结果读取", {
         contentType: "application/json",
-        body: JSON.stringify({ observed, resultViews: await resultView.count(), readers: await resultView.locator(".ok-root, [data-ok-editor]").count() }),
+        body: JSON.stringify({
+          observed,
+          resultViews: await resultView.count(),
+          readers: await resultView.locator(".ok-root, [data-ok-editor]").count(),
+        }),
       });
       throw error;
     }
@@ -3497,7 +3967,9 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
     expect(receipts).toMatchObject([{ session: expect.any(String), body: result }]);
     const sessionId = receipts[0]!.session;
     expect(dispatch.session?.id).toBe(sessionId);
-    const originals = await call<{ id: string; name: string }[]>("homecli.sessions.list", { spaceId: dispatch.session!.spaceId });
+    const originals = await call<{ id: string; name: string }[]>("homecli.sessions.list", {
+      spaceId: dispatch.session!.spaceId,
+    });
     const original = originals.find(({ id }) => id === sessionId);
     expect(original).toBeDefined();
     await expect(detail.locator("[data-run-id]")).toHaveAttribute("data-run-id", dispatch.runId);
@@ -3531,7 +4003,9 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
       }
     }
     if (cleanupFailures.length) {
-      await testInfo.attach("automation-fixture-cleanup", { body: cleanupFailures.join("\n"), contentType: "text/plain" }).catch(() => {});
+      await testInfo
+        .attach("automation-fixture-cleanup", { body: cleanupFailures.join("\n"), contentType: "text/plain" })
+        .catch(() => {});
     }
   }
   if (!failed && cleanupFailures.length) throw new Error(`自动化夹具清理失败：${cleanupFailures.join("、")}`);
@@ -3692,7 +4166,9 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
       .poll(async () => {
         const expanded = await toggle.boundingBox();
         if (!expanded) return Infinity;
-        return Math.max(...(["x", "y", "width", "height"] as const).map((key) => Math.abs(expanded[key] - collapsed[key])));
+        return Math.max(
+          ...(["x", "y", "width", "height"] as const).map((key) => Math.abs(expanded[key] - collapsed[key])),
+        );
       })
       .toBeLessThanOrEqual(1);
     const field = (await panel.locator(".hu-palette-search").boundingBox())!;
@@ -3736,7 +4212,9 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
       win.setMinimumSize(480, 720);
       win.setContentSize(480, 720);
     });
-    await expect.poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width).toBeLessThanOrEqual(480);
+    await expect
+      .poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width)
+      .toBeLessThanOrEqual(480);
     // 输入框宽度在标题栏收缩后的下一次布局才跟上，按两者的最终几何判断。
     await expect
       .poll(async () => {
@@ -3809,12 +4287,18 @@ const recordMotion = (page: Page) =>
     const records: MotionRecord[] = [];
     (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion = records;
     const animate = Element.prototype.animate;
-    Element.prototype.animate = function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
-      if (this.matches(":is(.shell-page-surface,.shell-sidebar-surface,.ledger-sections) > [data-pane]")) records.push(this.dataset.pane ?? "");
+    Element.prototype.animate = function (
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      if (this.matches(":is(.shell-page-surface,.shell-sidebar-surface,.ledger-sections) > [data-pane]"))
+        records.push(this.dataset.pane ?? "");
       return animate.call(this, keyframes, options);
     } as typeof animate;
   });
-const motionRecords = (page: Page) => page.evaluate(() => (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion.splice(0));
+const motionRecords = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion.splice(0));
 
 test("工作台切换整页不叠印，连续切换只留最后意图，减少动效直达终态", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -3861,7 +4345,8 @@ test("工作台切换整页不叠印，连续切换只留最后意图，减少�
 
     // 连续快速切换后只有最后一次意图激活，活动 pane 可聚焦。
     await page.evaluate(() => {
-      for (const name of ["知识库", "任务", "知识库", "任务"]) document.querySelector<HTMLElement>(`[data-shell-rail-item][aria-label="${name}"]`)!.click();
+      for (const name of ["知识库", "任务", "知识库", "任务"])
+        document.querySelector<HTMLElement>(`[data-shell-rail-item][aria-label="${name}"]`)!.click();
     });
     await expect(leavingPane).toHaveCount(0, { timeout: 2_000 });
     await expect(activePane).toHaveAttribute("data-pane", "tasks");
@@ -3945,7 +4430,9 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await row.getByRole("switch").click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
     await filter.fill("access.keys.create");
-    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" }).getByRole("switch")).toHaveCount(0);
+    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" }).getByRole("switch")).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" })).toContainText("不可开放");
     await filter.fill("safe.accounts.reveal");
     const revealRow = page.locator('[data-cap="safe.accounts.reveal"]');
@@ -3954,7 +4441,10 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await revealRow.getByRole("checkbox").check();
     await expect(page.getByRole("button", { name: "开放所选" })).toBeDisabled();
     await page.getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("menu", { name: "批量策略" }).getByRole("menuitem", { name: "开启插件全部 · safe", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "批量策略" })
+      .getByRole("menuitem", { name: "开启插件全部 · safe", exact: true })
+      .click();
     const batch = page.getByRole("dialog", { name: "开启插件全部 · safe" });
     await expect(batch).toContainText("safe.entries.list");
     await expect(batch).not.toContainText("safe.accounts.reveal");
@@ -4032,7 +4522,10 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
     await expect(mcpToggle).not.toBeChecked();
     await mcpToggle.click();
-    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "启动 MCP 服务？" })
+      .getByRole("button", { name: "启动服务", exact: true })
+      .click();
     await expect(mcpToggle).toBeChecked();
     await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 目录来自协议真实权限，先开放内置资源所依赖的能力。
@@ -4056,7 +4549,8 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
 const pluginPreferences = (vault: string) => path.join(vault, ".huhu/plugins.json");
 const pluginList = (page: Page) => call<PluginStatus[]>(page, "plugins.list", {});
 const pluginRow = (page: Page, id: string) => page.getByTestId("plugin-row").and(page.locator(`[data-plugin="${id}"]`));
-const railButton = (page: Page, name: string) => page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true });
+const railButton = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true });
 async function openPlugin(page: Page, id: string, origin = "builtin") {
   const center = railButton(page, "插件中心");
   if ((await center.getAttribute("aria-current")) !== "page") await center.click();
@@ -4066,18 +4560,42 @@ async function openPlugin(page: Page, id: string, origin = "builtin") {
     .getByRole("tab", { name: origin === "external" ? /^外部 / : /^内置 / })
     .click();
   await pluginRow(page, id).click();
-  return page.getByTestId("plugin-center").locator(`[data-pane="plugin:${id}"][data-layer="active"]`).getByTestId("plugin-detail");
+  return page
+    .getByTestId("plugin-center")
+    .locator(`[data-pane="plugin:${id}"][data-layer="active"]`)
+    .getByTestId("plugin-detail");
 }
 
-function samplePackage(folder: string, id: string, options: { defaultEnabled?: boolean; dependsOn?: string[]; permissions?: string[] } = {}, marker?: string) {
+function samplePackage(
+  folder: string,
+  id: string,
+  options: { defaultEnabled?: boolean; dependsOn?: string[]; permissions?: string[] } = {},
+  marker?: string,
+) {
   const version = "1.0.0";
-  const manifest = JSON.stringify({ id, title: id, description: "测试扩展", version, origin: "external", main: "main.mjs", ...options });
-  const script = marker ? `import { appendFileSync } from "node:fs";\nexport function activate() { appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")}); }\n` : "export function activate() {}\n";
+  const manifest = JSON.stringify({
+    id,
+    title: id,
+    description: "测试扩展",
+    version,
+    origin: "external",
+    main: "main.mjs",
+    ...options,
+  });
+  const script = marker
+    ? `import { appendFileSync } from "node:fs";\nexport function activate() { appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(id + "\n")}); }\n`
+    : "export function activate() {}\n";
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, "huhu-plugin.json"), manifest);
   writeFileSync(path.join(folder, "main.mjs"), script);
   // Seed an already trusted two-file package before the first desktop launch.
-  const digest = createHash("sha256").update("huhu-plugin.json\0").update(manifest).update("\0main.mjs\0").update(script).update("\0").digest("hex");
+  const digest = createHash("sha256")
+    .update("huhu-plugin.json\0")
+    .update(manifest)
+    .update("\0main.mjs\0")
+    .update(script)
+    .update("\0")
+    .digest("hex");
   return { version, digest: `${version}:${digest}` };
 }
 
@@ -4093,7 +4611,12 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
   const records: Record<string, { version: string; grants: string[] }> = {};
   const trust: Record<string, string> = {};
   for (const [id, defaultEnabled] of samples) {
-    const { version, digest } = samplePackage(path.join(vault, ".huhu/plugins/external", id, "1.0.0"), id, { defaultEnabled }, marker);
+    const { version, digest } = samplePackage(
+      path.join(vault, ".huhu/plugins/external", id, "1.0.0"),
+      id,
+      { defaultEnabled },
+      marker,
+    );
     records[id] = { version, grants: [] };
     trust[id] = digest;
   }
@@ -4108,12 +4631,24 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
     for (const [id, declared] of samples) {
       const enabled = declared === true;
       const details = await openPlugin(page, id, "external");
-      await expect(details.getByRole("switch", { name: "在此资料库启用" })).toHaveAttribute("aria-checked", String(enabled));
-      const state = { id, defaultEnabled: enabled, desiredEnabled: enabled, selectionSource: "default", runtimeState: enabled ? "active" : "inactive" };
+      await expect(details.getByRole("switch", { name: "在此资料库启用" })).toHaveAttribute(
+        "aria-checked",
+        String(enabled),
+      );
+      const state = {
+        id,
+        defaultEnabled: enabled,
+        desiredEnabled: enabled,
+        selectionSource: "default",
+        runtimeState: enabled ? "active" : "inactive",
+      };
       expect((await pluginList(page)).find((entry) => entry.id === id)).toMatchObject(state);
       const source = path.join(vault, ".huhu/plugins/external", id, "1.0.0");
       for (let scan = 0; scan < 2; scan += 1) {
-        expect(await call(page, "plugins.inspect", { source })).toMatchObject({ manifest: { id }, contentDigest: trust[id] });
+        expect(await call(page, "plugins.inspect", { source })).toMatchObject({
+          manifest: { id },
+          contentDigest: trust[id],
+        });
       }
     }
     await page.getByRole("button", { name: "huhu workbench 首页" }).click();
@@ -4148,7 +4683,12 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
       window.fetch = async (input, init) => {
-        if (typeof input === "string" && input.endsWith("/api/v1/call") && typeof init?.body === "string" && JSON.parse(init.body).capability === "plugins.list") {
+        if (
+          typeof input === "string" &&
+          input.endsWith("/api/v1/call") &&
+          typeof init?.body === "string" &&
+          JSON.parse(init.body).capability === "plugins.list"
+        ) {
           await (window as Window & { holdPluginList(): Promise<void> }).holdPluginList();
         }
         return fetch(input, init);
@@ -4171,7 +4711,11 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
         .map(({ id }) => id)
         .sort(),
     ).toEqual(ids);
-    expect((await pluginList(page)).every(({ desiredEnabled, runtimeState }) => !desiredEnabled && runtimeState === "inactive")).toBe(true);
+    expect(
+      (await pluginList(page)).every(
+        ({ desiredEnabled, runtimeState }) => !desiredEnabled && runtimeState === "inactive",
+      ),
+    ).toBe(true);
     await expect(railButton(page, "知识库")).toHaveCount(0);
     await page.getByTestId("plugin-discover-open").click();
     await expect(page.getByTestId("plugin-example")).toHaveCount(3);
@@ -4179,7 +4723,9 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     const notes = await openPlugin(page, "notes");
     await notes.getByRole("switch", { name: "在此资料库启用" }).click();
     await expect(railButton(page, "知识库")).toBeVisible();
-    expect((await pluginList(page)).filter(({ desiredEnabled }) => desiredEnabled).map(({ id }) => id)).toEqual(["notes"]);
+    expect((await pluginList(page)).filter(({ desiredEnabled }) => desiredEnabled).map(({ id }) => id)).toEqual([
+      "notes",
+    ]);
     await app.close();
     app = await launch(second);
     const fresh = await app.firstWindow();
@@ -4188,7 +4734,12 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     expect(defaults.map(({ id }) => id).sort()).toEqual(ids);
     for (const plugin of defaults) {
       const enabled = ["tasks", "automations", "notes"].includes(plugin.id);
-      expect(plugin).toMatchObject({ defaultEnabled: enabled, desiredEnabled: enabled, selectionSource: "default", runtimeState: enabled ? "active" : "inactive" });
+      expect(plugin).toMatchObject({
+        defaultEnabled: enabled,
+        desiredEnabled: enabled,
+        selectionSource: "default",
+        runtimeState: enabled ? "active" : "inactive",
+      });
     }
     expect(existsSync(pluginPreferences(second))).toBe(false);
   } finally {
@@ -4208,7 +4759,9 @@ test("P39 插件开关与后台计数", async () => {
     const pinnedTasks = page.locator('[data-instance-id="default-tasks"]');
     const checkSurface = async (active: boolean) => {
       const results = page.getByRole("listbox", { name: "搜索结果" });
-      const command = results.getByRole("option", { name: "新建任务", exact: true }).and(page.locator('[data-group="command"]'));
+      const command = results
+        .getByRole("option", { name: "新建任务", exact: true })
+        .and(page.locator('[data-group="command"]'));
       const tasks = railButton(page, "任务");
       await expect(tasks).toHaveCount(active ? 1 : 0);
       await page.keyboard.press("ControlOrMeta+K");
@@ -4231,7 +4784,9 @@ test("P39 插件开关与后台计数", async () => {
         await expect(card).toBeVisible();
         await tasks.click();
         await expect(page.getByTestId("tasks-module")).toBeVisible();
-        expect(await call(page, "tasks.list", {})).toEqual(expect.arrayContaining([expect.objectContaining({ title: "启停计数任务" })]));
+        expect(await call(page, "tasks.list", {})).toEqual(
+          expect.arrayContaining([expect.objectContaining({ title: "启停计数任务" })]),
+        );
       } else {
         await expect(card).toHaveCount(0);
         await expect(pinnedTasks).toContainText("卡片所需的插件已停用");
@@ -4243,7 +4798,9 @@ test("P39 插件开关与后台计数", async () => {
       async (enabled) => {
         const detail = await openPlugin(page, "tasks");
         await detail.getByRole("switch", { name: "在此资料库启用" }).click();
-        await expect.poll(async () => (await pluginList(page)).find(({ id }) => id === "tasks")).toMatchObject({ desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive" });
+        await expect
+          .poll(async () => (await pluginList(page)).find(({ id }) => id === "tasks"))
+          .toMatchObject({ desiredEnabled: enabled, runtimeState: enabled ? "active" : "inactive" });
         await checkSurface(enabled);
       },
       () => checkSurface(true),
@@ -4272,7 +4829,11 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     const data = path.join(vault, ".huhu/plugins/data", id);
     mkdirSync(data, { recursive: true });
     writeFileSync(path.join(data, "business.txt"), id);
-    protectedPaths.push(path.join(dir, "main.mjs"), path.join(dir, "huhu-plugin.json"), path.join(data, "business.txt"));
+    protectedPaths.push(
+      path.join(dir, "main.mjs"),
+      path.join(dir, "huhu-plugin.json"),
+      path.join(data, "business.txt"),
+    );
   }
   const external = path.join(vault, ".huhu/plugins/external.json");
   const device = path.join(vault, ".huhu/local/external-trust.json");
@@ -4280,7 +4841,9 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
   writeFileSync(external, JSON.stringify(records, null, 2));
   writeFileSync(device, JSON.stringify(trust, null, 2));
   const preferences = pluginPreferences(vault);
-  const old = Buffer.from(JSON.stringify({ builtin: { notes: { enabled: false }, ledger: { enabled: true } } }, null, 2) + "\n");
+  const old = Buffer.from(
+    JSON.stringify({ builtin: { notes: { enabled: false }, ledger: { enabled: true } } }, null, 2) + "\n",
+  );
   writeFileSync(preferences, old);
   const noteFile = path.join(vault, "旧 Vault 笔记.md");
   writeFileSync(noteFile, "# 旧 Vault 数据\n\n原始正文。\n");
@@ -4293,10 +4856,29 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     await engineReady(page);
     expect(await call(page, "vault.info", {})).toMatchObject({ readOnly });
     const list = await pluginList(page);
-    expect(list).toContainEqual(expect.objectContaining({ id: "notes", selectionSource: "default", desiredEnabled: true }));
-    expect(list).toContainEqual(expect.objectContaining({ id: "ledger", selectionSource: "default", desiredEnabled: false }));
-    expect(list).toContainEqual(expect.objectContaining({ id: "old-default-on", selectionSource: "default", desiredEnabled: true, runtimeState: readOnly ? "inactive" : "active", ...(readOnly && { reasonCode: "read-only" }) }));
-    expect(list).toContainEqual(expect.objectContaining({ id: "old-default-off", selectionSource: "default", desiredEnabled: false, runtimeState: "inactive" }));
+    expect(list).toContainEqual(
+      expect.objectContaining({ id: "notes", selectionSource: "default", desiredEnabled: true }),
+    );
+    expect(list).toContainEqual(
+      expect.objectContaining({ id: "ledger", selectionSource: "default", desiredEnabled: false }),
+    );
+    expect(list).toContainEqual(
+      expect.objectContaining({
+        id: "old-default-on",
+        selectionSource: "default",
+        desiredEnabled: true,
+        runtimeState: readOnly ? "inactive" : "active",
+        ...(readOnly && { reasonCode: "read-only" }),
+      }),
+    );
+    expect(list).toContainEqual(
+      expect.objectContaining({
+        id: "old-default-off",
+        selectionSource: "default",
+        desiredEnabled: false,
+        runtimeState: "inactive",
+      }),
+    );
     expect(await call(page, "plugins.preferences.status", {})).toEqual({ state: "unrecognized", revision: 0 });
     expect(readFileSync(preferences)).toEqual(old);
     verifyBytes();
@@ -4307,7 +4889,12 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
       app = readOnly ? await launchBare() : await launch(vault);
       const page = await app.firstWindow();
       if (readOnly) {
-        expect(await page.evaluate((directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }), vault)).toEqual({ ok: true });
+        expect(
+          await page.evaluate(
+            (directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }),
+            vault,
+          ),
+        ).toEqual({ ok: true });
         await page.reload();
       }
       await verifyDefault(page, readOnly);
@@ -4325,7 +4912,9 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     expect(JSON.parse(readFileSync(preferences, "utf8"))).not.toHaveProperty("builtin");
     await notes.getByTestId("plugin-restore").click();
     await page.getByTestId("plugin-restore-confirm").click();
-    await expect.poll(() => pluginList(page).then((list) => list.find(({ id }) => id === "notes"))).toMatchObject({ selectionSource: "default", desiredEnabled: true });
+    await expect
+      .poll(() => pluginList(page).then((list) => list.find(({ id }) => id === "notes")))
+      .toMatchObject({ selectionSource: "default", desiredEnabled: true });
     expect(JSON.parse(readFileSync(preferences, "utf8")).overrides).toEqual({});
     verifyBytes();
   } finally {
@@ -4372,7 +4961,13 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     await review.getByTestId("plugin-dependency-confirm").click();
     await expect
       .poll(async () => (await pluginList(page)).filter(({ id: key }) => key === "ledger" || key === id))
-      .toEqual(expect.arrayContaining(["ledger", id].map((key) => expect.objectContaining({ id: key, desiredEnabled: true, runtimeState: "active" }))));
+      .toEqual(
+        expect.arrayContaining(
+          ["ledger", id].map((key) =>
+            expect.objectContaining({ id: key, desiredEnabled: true, runtimeState: "active" }),
+          ),
+        ),
+      );
 
     const ledger = await openPlugin(page, "ledger");
     const ledgerToggle = ledger.getByRole("switch", { name: "在此资料库启用" });
@@ -4382,14 +4977,20 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     await expect(ledgerToggle).toHaveAttribute("aria-checked", "true");
     await ledgerToggle.click();
     await review.getByTestId("plugin-dependency-confirm").click();
-    await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ desiredEnabled: true, runtimeState: "inactive", reasonCode: "dependency-disabled" });
+    await expect
+      .poll(async () => (await pluginList(page)).find((entry) => entry.id === id))
+      .toMatchObject({ desiredEnabled: true, runtimeState: "inactive", reasonCode: "dependency-disabled" });
 
     const installed = path.join(vault, ".huhu/plugins/external", id, "1.0.0", "main.mjs");
     await ledgerToggle.click();
-    await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ runtimeState: "active" });
+    await expect
+      .poll(async () => (await pluginList(page)).find((entry) => entry.id === id))
+      .toMatchObject({ runtimeState: "active" });
     const extension = await openPlugin(page, id, "external");
     await extension.getByRole("switch", { name: "在此资料库启用" }).click();
-    await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ runtimeState: "inactive", desiredEnabled: false });
+    await expect
+      .poll(async () => (await pluginList(page)).find((entry) => entry.id === id))
+      .toMatchObject({ runtimeState: "inactive", desiredEnabled: false });
     writeFileSync(installed, "export function activate() {}\n// changed after install\n");
     await extension.getByRole("switch", { name: "在此资料库启用" }).click();
     const trust = page.getByTestId("plugin-trust-dialog");
@@ -4400,7 +5001,9 @@ test("P29 确认依赖与外部内容，过期摘要必须重新核对", async (
     await expect(trust.getByTestId("plugin-trust-updated")).toBeVisible();
     await expect(trust.getByTestId("plugin-trust-digest")).not.toHaveText(firstDigest ?? "");
     await trust.getByTestId("plugin-trust-confirm").click();
-    await expect.poll(async () => (await pluginList(page)).find((entry) => entry.id === id)).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
+    await expect
+      .poll(async () => (await pluginList(page)).find((entry) => entry.id === id))
+      .toMatchObject({ desiredEnabled: true, runtimeState: "active" });
   } finally {
     await app.close();
     rmTree(vault);

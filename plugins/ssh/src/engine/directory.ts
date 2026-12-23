@@ -44,7 +44,13 @@ function validateGroupTree(groups: ReadonlyMap<string, Group>) {
 }
 
 function compareHosts(a: ManagedHost, b: ManagedHost): number {
-  return a.name.localeCompare(b.name) || a.user.localeCompare(b.user) || a.host.localeCompare(b.host) || a.port - b.port || a.id.localeCompare(b.id);
+  return (
+    a.name.localeCompare(b.name) ||
+    a.user.localeCompare(b.user) ||
+    a.host.localeCompare(b.host) ||
+    a.port - b.port ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 function projectDirectory(state: State, hosts: ManagedHost[], query: Query): View {
@@ -52,7 +58,8 @@ function projectDirectory(state: State, hosts: ManagedHost[], query: Query): Vie
   const ranks = new Map(state.manualOrder.map((id, index) => [id, index]));
   const words = hostSearchTerms(query.query ?? "");
   const groupId = query.groupId;
-  if (typeof groupId === "string" && !state.groups.some((group) => group.groupId === groupId)) throw errors.notFound("分组不存在");
+  if (typeof groupId === "string" && !state.groups.some((group) => group.groupId === groupId))
+    throw errors.notFound("分组不存在");
   const scope = typeof groupId === "string" ? groupsInScope(state.groups, groupId) : null;
 
   const rows = hosts
@@ -93,7 +100,11 @@ function applyOperation(state: State, hosts: ManagedHost[], operation: Update["o
   const liveHostIds = new Set(hosts.map((host) => host.id));
   const groups = new Map(state.groups.map((group) => [group.groupId, group]));
   // Only configured hosts occupy a group.
-  const placements = new Map(state.placements.filter((placement) => liveHostIds.has(placement.hostId)).map((placement) => [placement.hostId, placement]));
+  const placements = new Map(
+    state.placements
+      .filter((placement) => liveHostIds.has(placement.hostId))
+      .map((placement) => [placement.hostId, placement]),
+  );
   let manualOrder = state.manualOrder.filter((id) => liveHostIds.has(id));
   let sort = state.sort;
 
@@ -121,7 +132,10 @@ function applyOperation(state: State, hosts: ManagedHost[], operation: Update["o
     }
     case "group.delete": {
       requireGroup(operation.groupId);
-      if ([...groups.values()].some((group) => group.parentId === operation.groupId) || [...placements.values()].some((placement) => placement.groupId === operation.groupId)) {
+      if (
+        [...groups.values()].some((group) => group.parentId === operation.groupId) ||
+        [...placements.values()].some((placement) => placement.groupId === operation.groupId)
+      ) {
         throw errors.invalidInput("请先移出分组中的主机和子组");
       }
       groups.delete(operation.groupId);
@@ -133,7 +147,10 @@ function applyOperation(state: State, hosts: ManagedHost[], operation: Update["o
       for (const hostId of new Set(operation.hostIds)) {
         if (!liveHostIds.has(hostId)) throw errors.notFound("主机不存在");
         const previous: Placement = placements.get(hostId) ?? { hostId, groupId: null, pinned: false };
-        const next = operation.type === "hosts.move" ? { ...previous, groupId: operation.groupId } : { ...previous, pinned: operation.pinned };
+        const next =
+          operation.type === "hosts.move"
+            ? { ...previous, groupId: operation.groupId }
+            : { ...previous, pinned: operation.pinned };
         if (next.groupId === null && !next.pinned) placements.delete(hostId);
         else placements.set(hostId, next);
       }
@@ -143,7 +160,11 @@ function applyOperation(state: State, hosts: ManagedHost[], operation: Update["o
       if (operation.groupId !== null) requireGroup(operation.groupId);
       const inGroup = hosts.filter((host) => (placements.get(host.id)?.groupId ?? null) === operation.groupId);
       const orderedIds = new Set(operation.hostIds);
-      if (operation.hostIds.length !== inGroup.length || orderedIds.size !== inGroup.length || inGroup.some((host) => !orderedIds.has(host.id))) {
+      if (
+        operation.hostIds.length !== inGroup.length ||
+        orderedIds.size !== inGroup.length ||
+        inGroup.some((host) => !orderedIds.has(host.id))
+      ) {
         throw errors.invalidInput("排序须包含该组的全部直属主机，每台各一次");
       }
       const rankedHosts = new Set(manualOrder);
@@ -161,7 +182,14 @@ function applyOperation(state: State, hosts: ManagedHost[], operation: Update["o
   }
 
   validateGroupTree(groups);
-  return { ...state, version: randomUUID(), groups: [...groups.values()], placements: [...placements.values()], manualOrder, sort };
+  return {
+    ...state,
+    version: randomUUID(),
+    groups: [...groups.values()],
+    placements: [...placements.values()],
+    manualOrder,
+    sort,
+  };
 }
 
 export class HostDirectory {
@@ -174,7 +202,17 @@ export class HostDirectory {
     const file = this.files.read(DIRECTORY_FILE);
     if (!file) {
       if (this.files.exists(DIRECTORY_FILE)) throw errors.invalidInput("主机目录路径上应是普通文件");
-      return { state: { schemaVersion: 1, version: INITIAL_VERSION, sort: "name-asc", groups: [], placements: [], manualOrder: [] }, fileVersion: null };
+      return {
+        state: {
+          schemaVersion: 1,
+          version: INITIAL_VERSION,
+          sort: "name-asc",
+          groups: [],
+          placements: [],
+          manualOrder: [],
+        },
+        fileVersion: null,
+      };
     }
     let value: unknown;
     try {
@@ -205,7 +243,10 @@ export class HostDirectory {
     return projectDirectory({ ...state, groups }, visibleHosts, query);
   }
 
-  async organize({ expectedVersion, operation }: Update, scope?: { visible(): ReadonlySet<string>; assertCurrent(): void }): Promise<View> {
+  async organize(
+    { expectedVersion, operation }: Update,
+    scope?: { visible(): ReadonlySet<string>; assertCurrent(): void },
+  ): Promise<View> {
     this.files.assertWritable();
     const { state, fileVersion } = this.readState();
     if (state.version !== expectedVersion) throw errors.versionConflict(state.version);
@@ -213,14 +254,20 @@ export class HostDirectory {
     if (scope) {
       scope.assertCurrent();
       if (!("hostIds" in operation)) throw errors.permissionDenied("SSH 全库目录操作");
-      if ("groupId" in operation && operation.groupId !== null && !visibleGroups(state, scope.visible()).some(({ groupId }) => groupId === operation.groupId)) {
+      if (
+        "groupId" in operation &&
+        operation.groupId !== null &&
+        !visibleGroups(state, scope.visible()).some(({ groupId }) => groupId === operation.groupId)
+      ) {
         throw errors.notFound("SSH 分组不存在");
       }
     }
     const next = applyOperation(state, hosts, operation);
     const view = projectDirectory(next, hosts, {});
     try {
-      await this.files.write(DIRECTORY_FILE, Buffer.from(JSON.stringify(next, null, 2) + "\n"), { expectedVersion: fileVersion });
+      await this.files.write(DIRECTORY_FILE, Buffer.from(JSON.stringify(next, null, 2) + "\n"), {
+        expectedVersion: fileVersion,
+      });
     } catch (error) {
       // The first writer races on file creation. Expose the same conflict as later writes.
       if (error instanceof HuhuError && ["NAME_CONFLICT", "VERSION_CONFLICT", "NOT_FOUND"].includes(error.code)) {
@@ -237,17 +284,24 @@ export class HostDirectory {
       version: state.version,
       groups: visibleGroups(state, visible),
       assertCurrent: () => {
-        if (this.readState().state.version !== state.version) throw errors.invalidInput("SSH 导入预览已失效，请重新预览");
+        if (this.readState().state.version !== state.version)
+          throw errors.invalidInput("SSH 导入预览已失效，请重新预览");
       },
     };
   }
 
-  async placeImported(rows: readonly { hostId: string; group: readonly string[] }[], signal: AbortSignal, scope?: ImportScope, assertCurrent?: () => void): Promise<boolean> {
+  async placeImported(
+    rows: readonly { hostId: string; group: readonly string[] }[],
+    signal: AbortSignal,
+    scope?: ImportScope,
+    assertCurrent?: () => void,
+  ): Promise<boolean> {
     const placementsToAdd = rows.filter(({ group }) => group.length);
     if (!placementsToAdd.length) return false;
     this.files.assertWritable();
     const liveHosts = new Set((await this.hosts.list()).map(({ id }) => id));
-    if (placementsToAdd.some(({ hostId }) => !liveHosts.has(hostId))) throw errors.notFound("部分导入主机已移除，请重新预览");
+    if (placementsToAdd.some(({ hostId }) => !liveHosts.has(hostId)))
+      throw errors.notFound("部分导入主机已移除，请重新预览");
     const { state, fileVersion } = this.readState();
     scope?.assertCurrent();
     const next = { ...state, groups: [...state.groups], placements: [...state.placements] };
@@ -255,7 +309,9 @@ export class HostDirectory {
       if (next.placements.some(({ hostId }) => hostId === row.hostId)) continue;
       let parentId: string | null = null;
       for (const name of row.group) {
-        const matches = (scope?.groups ?? next.groups).filter((group) => group.parentId === parentId && group.name.toLowerCase() === name.toLowerCase());
+        const matches = (scope?.groups ?? next.groups).filter(
+          (group) => group.parentId === parentId && group.name.toLowerCase() === name.toLowerCase(),
+        );
         if (scope && matches.length !== 1) {
           parentId = null;
           break;
@@ -271,7 +327,9 @@ export class HostDirectory {
     signal.throwIfAborted();
     assertCurrent?.();
     next.version = randomUUID();
-    await this.files.write(DIRECTORY_FILE, Buffer.from(JSON.stringify(next, null, 2) + "\n"), { expectedVersion: fileVersion });
+    await this.files.write(DIRECTORY_FILE, Buffer.from(JSON.stringify(next, null, 2) + "\n"), {
+      expectedVersion: fileVersion,
+    });
     return true;
   }
 }

@@ -55,7 +55,10 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
     await begin();
     await page.mouse.up();
     await expect.poll(async () => (await read()).version).toBe(before.version + 1);
-    expect((await read()).layout.tabs.map(({ pane }) => pane)).toEqual([before.layout.tabs[1]?.pane, before.layout.tabs[0]?.pane]);
+    expect((await read()).layout.tabs.map(({ pane }) => pane)).toEqual([
+      before.layout.tabs[1]?.pane,
+      before.layout.tabs[0]?.pane,
+    ]);
     await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
   } finally {
     await close();
@@ -66,7 +69,8 @@ test("#19 08 标签菜单取消保留会话，批量关闭后真实退出", asyn
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { strip, tabs, spaceId, read } = await createTabs(page);
-    const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
+    const sessions = () =>
+      call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
     const original = await sessions();
     expect(original).toHaveLength(2);
     const before = await read();
@@ -87,7 +91,9 @@ test("#19 08 标签菜单取消保留会话，批量关闭后真实退出", asyn
     await tabs.last().press("Shift+F10");
     await closeAll.click();
     await expect(tabs).toHaveCount(0);
-    await expect.poll(sessions).toMatchObject(original.map(({ id, terminalId }) => ({ id, terminalId, state: "exited" })));
+    await expect
+      .poll(sessions)
+      .toMatchObject(original.map(({ id, terminalId }) => ({ id, terminalId, state: "exited" })));
     expect((await read()).version).toBe(before.version + 1);
     await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
   } finally {
@@ -116,7 +122,9 @@ test("mo10 HomeCLI 四个终端标签切回时保持原实例与会话", async (
     await expect(activeTerminal).toBeVisible();
     expect(await activeTerminal.evaluate((node, previous) => node === previous, original)).toBe(true);
     expect(await activeTerminal.evaluate((node) => Boolean(node.closest('[data-layer="leaving"]')))).toBe(false);
-    expect((await sessions()).map(({ id, terminalId }) => [id, terminalId])).toEqual(before.map(({ id, terminalId }) => [id, terminalId]));
+    expect((await sessions()).map(({ id, terminalId }) => [id, terminalId])).toEqual(
+      before.map(({ id, terminalId }) => [id, terminalId]),
+    );
   } finally {
     await close();
   }
@@ -193,7 +201,8 @@ test("A6 定位原 Shell 复用标签，中断前台后终止并关闭", async (
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { spaceId, tabs } = await createTabs(page, 1);
-    const sessions = () => call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
+    const sessions = () =>
+      call<{ id: string; terminalId: string; state: string }[]>(page, "homecli.sessions.list", { spaceId });
     const [original] = await sessions();
     const terminal = page.getByTestId("terminal-view");
     const rows = terminal.locator(".xterm-rows");
@@ -229,8 +238,12 @@ test("A6 定位原 Shell 复用标签，中断前台后终止并关闭", async (
     await menu.click();
     await page.getByRole("menuitem", { name: /^终止并关闭/ }).click();
     await expect(tabs).toHaveCount(0);
-    await expect.poll(sessions).toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "exited" }]);
-    await expect(page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`))).toBeVisible();
+    await expect
+      .poll(sessions)
+      .toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "exited" }]);
+    await expect(
+      page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`)),
+    ).toBeVisible();
   } finally {
     await close();
   }
@@ -258,7 +271,11 @@ test("A16 从非当前 Space 预览停止范围后取消，保留两个 Space �
   try {
     const { spaceId, read } = await createTabs(page, 2);
     const source = page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`));
-    const projects = await call<{ id: string; name: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
+    const projects = await call<{ id: string; name: string; root: string }[]>(
+      page,
+      "homecli.workspaces.local.list",
+      {},
+    );
     const sourceSpace = projects.find(({ id }) => id === spaceId)!;
     const before = await read();
     const directory = path.join(vault, "current-project");

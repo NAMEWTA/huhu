@@ -2,7 +2,13 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { expect, test, vi } from "vitest";
-import { MAX_CACHE, __resetCacheForTests, mountTiptapEditor, parkTiptapEditor, peekTiptap } from "../src/vendor/open-knowledge/app/src/editor/editor-cache";
+import {
+  MAX_CACHE,
+  __resetCacheForTests,
+  mountTiptapEditor,
+  parkTiptapEditor,
+  peekTiptap,
+} from "../src/vendor/open-knowledge/app/src/editor/editor-cache";
 import { mountTiptapEditorPromise } from "../src/vendor/open-knowledge/app/src/editor/mount-promise";
 import { acquireProvider, dropProvider, resetProviderPool } from "../src/host/provider-pool";
 
@@ -40,7 +46,9 @@ test("B01 同一文档共用挂载 Promise，停放后复用 DOM，容量满时�
   const ydoc = provider.document;
   const bundle = (editor: Editor) => ({ editor, provider, ydoc, ytext: ydoc.getText("source") });
   const name = "首个缓存";
-  const construct = vi.fn(() => bundle(new Editor({ element: null, extensions: [StarterKit], content: "<p>缓存正文</p>" })));
+  const construct = vi.fn(() =>
+    bundle(new Editor({ element: null, extensions: [StarterKit], content: "<p>缓存正文</p>" })),
+  );
   const container = document.createElement("div");
 
   try {

@@ -3,7 +3,19 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { TaskFolderTree } from "@huhu/contracts";
 import { IconButton } from "@huhu/ui";
 import { TaskCount } from "./TaskRows.js";
-import { ArrowUpRight, CalendarDays, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FolderPlus, History, ListChecks, Search, Workflow } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Ellipsis,
+  FolderPlus,
+  History,
+  ListChecks,
+  Search,
+  Workflow,
+} from "lucide-react";
 import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
 import type { FolderMenuOrigin } from "./TaskFolderMenu.js";
@@ -14,9 +26,29 @@ type Folder = TaskFolderTree["folders"][number];
 export type PageKey = "next" | "completed" | "calendar" | "folder";
 export const ROOT_KEY = "@root";
 
-function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: typeof ListChecks; label: string; count?: number | undefined; active: boolean; onClick(): void; testId: string }) {
+function NavLink({
+  icon: Icon,
+  label,
+  count,
+  active,
+  onClick,
+  testId,
+}: {
+  icon: typeof ListChecks;
+  label: string;
+  count?: number | undefined;
+  active: boolean;
+  onClick(): void;
+  testId: string;
+}) {
   return (
-    <ContentButton variant="navigation" data-control-hit-box="" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
+    <ContentButton
+      variant="navigation"
+      data-control-hit-box=""
+      aria-current={active ? "page" : undefined}
+      data-testid={testId}
+      onClick={onClick}
+    >
       <Icon size={16} aria-hidden />
       <span className="tasks-truncate">{label}</span>
       {count === undefined ? null : <TaskCount count={count} />}
@@ -33,7 +65,19 @@ interface FolderNavigation {
   activeMenuFolder: string | undefined;
 }
 
-function FolderBranch({ folder, count, children, depth, navigation }: { folder: Folder | null; count: number; children: FolderNode[]; depth: number; navigation: FolderNavigation }) {
+function FolderBranch({
+  folder,
+  count,
+  children,
+  depth,
+  navigation,
+}: {
+  folder: Folder | null;
+  count: number;
+  children: FolderNode[];
+  depth: number;
+  navigation: FolderNavigation;
+}) {
   const branchId = useId();
   const id = folder?.id ?? null;
   const key = id ?? ROOT_KEY;
@@ -58,19 +102,42 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
             : undefined
         }
         onKeyDown={(event) => {
-          if (!navigation.onMenu || event.nativeEvent.isComposing || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
-          const anchor = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget.querySelector<HTMLButtonElement>("[data-folder-menu]");
+          if (
+            !navigation.onMenu ||
+            event.nativeEvent.isComposing ||
+            (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
+          )
+            return;
+          const anchor =
+            event.target instanceof HTMLButtonElement
+              ? event.target
+              : event.currentTarget.querySelector<HTMLButtonElement>("[data-folder-menu]");
           if (!anchor) return;
           event.preventDefault();
           navigation.onMenu({ folder, anchor });
         }}
       >
         {children.length ? (
-          <IconButton icon={ChevronRight} controlSize="micro" disclosure="right" label={expanded ? t.nav.fold(path) : t.nav.unfold(path)} aria-expanded={expanded} aria-controls={branchId} onClick={() => navigation.toggle(key)} />
+          <IconButton
+            icon={ChevronRight}
+            controlSize="micro"
+            disclosure="right"
+            label={expanded ? t.nav.fold(path) : t.nav.unfold(path)}
+            aria-expanded={expanded}
+            aria-controls={branchId}
+            onClick={() => navigation.toggle(key)}
+          />
         ) : (
           <span className="tasks-fold-space" />
         )}
-        <ContentButton variant="navigation" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
+        <ContentButton
+          variant="navigation"
+          aria-current={active ? "page" : undefined}
+          aria-label={`${path}，未完成 ${count} 项`}
+          data-testid="task-folder-link"
+          title={path}
+          onClick={() => navigation.onFolder(id)}
+        >
           <FolderGlyph icon={folder?.icon ?? null} colorSlot={folder?.colorSlot ?? null} root={id === null} size={18} />
           <span className="tasks-truncate">{folder?.name ?? t.folderRoot}</span>
           <TaskCount count={count} />
@@ -97,7 +164,18 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
       </div>
       {children.length ? (
         <ul id={branchId} className="tasks-tree" hidden={!expanded}>
-          {expanded ? children.map((child) => <FolderBranch key={child.folder.id} folder={child.folder} count={child.folder.openCount} children={child.children} depth={depth + 1} navigation={navigation} />) : null}
+          {expanded
+            ? children.map((child) => (
+                <FolderBranch
+                  key={child.folder.id}
+                  folder={child.folder}
+                  count={child.folder.openCount}
+                  children={child.children}
+                  depth={depth + 1}
+                  navigation={navigation}
+                />
+              ))
+            : null}
         </ul>
       ) : null}
     </li>
@@ -202,13 +280,45 @@ export function TasksNav({
           }}
         />
       </form>
-      <NavLink icon={ListChecks} label={t.categories.next} count={nextCount} active={!searching && page === "next"} testId="task-nav-next" onClick={() => onPage("next")} />
-      <NavLink icon={History} label={t.categories.completed} count={completedCount} active={!searching && page === "completed"} testId="task-nav-completed" onClick={() => onPage("completed")} />
-      <NavLink icon={CalendarDays} label={t.categories.calendar} active={!searching && page === "calendar"} testId="task-nav-calendar" onClick={() => onPage("calendar")} />
+      <NavLink
+        icon={ListChecks}
+        label={t.categories.next}
+        count={nextCount}
+        active={!searching && page === "next"}
+        testId="task-nav-next"
+        onClick={() => onPage("next")}
+      />
+      <NavLink
+        icon={History}
+        label={t.categories.completed}
+        count={completedCount}
+        active={!searching && page === "completed"}
+        testId="task-nav-completed"
+        onClick={() => onPage("completed")}
+      />
+      <NavLink
+        icon={CalendarDays}
+        label={t.categories.calendar}
+        active={!searching && page === "calendar"}
+        testId="task-nav-calendar"
+        onClick={() => onPage("calendar")}
+      />
       <div className="tasks-nav-title">
         <span>{t.nav.folders}</span>
-        <IconButton icon={allFolded ? ChevronsUpDown : ChevronsDownUp} label={t.nav.toggleAll} disabled={!tree || folders.length === 0} onClick={() => onCollapsed(allFolded ? new Set() : new Set(parents))} />
-        <IconButton icon={FolderPlus} label={t.nav.newFolder} aria-haspopup="dialog" disabled={!tree || !writable} data-testid="task-folder-new" onClick={() => onNewFolder(navigation.activeId ?? null)} />
+        <IconButton
+          icon={allFolded ? ChevronsUpDown : ChevronsDownUp}
+          label={t.nav.toggleAll}
+          disabled={!tree || folders.length === 0}
+          onClick={() => onCollapsed(allFolded ? new Set() : new Set(parents))}
+        />
+        <IconButton
+          icon={FolderPlus}
+          label={t.nav.newFolder}
+          aria-haspopup="dialog"
+          disabled={!tree || !writable}
+          data-testid="task-folder-new"
+          onClick={() => onNewFolder(navigation.activeId ?? null)}
+        />
       </div>
       {tree ? (
         <ul className="tasks-tree" aria-label={t.nav.folders}>

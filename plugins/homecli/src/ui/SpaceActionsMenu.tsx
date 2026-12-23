@@ -1,5 +1,16 @@
 import { Button, ContextMenu, IconButton, identityColor, useCrossfadePaneActive } from "@huhu/ui";
-import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, FolderTree, Monitor, Pencil, Server, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  Ellipsis,
+  Eye,
+  Folder,
+  FolderOpen,
+  FolderTree,
+  Monitor,
+  Pencil,
+  Server,
+  Trash2,
+} from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
@@ -11,7 +22,12 @@ export function SpaceMark({ slot, open = false }: { slot: number; open?: boolean
   const [name, light, dark] = identityColor(slot);
   const Icon = open ? FolderOpen : Folder;
   return (
-    <span className="homecli-space-mark" data-color-slot={slot} title={name} style={{ "--space-light": light, "--space-dark": dark } as CSSProperties}>
+    <span
+      className="homecli-space-mark"
+      data-color-slot={slot}
+      title={name}
+      style={{ "--space-light": light, "--space-dark": dark } as CSSProperties}
+    >
       <Icon aria-hidden size={14} />
     </span>
   );
@@ -80,7 +96,12 @@ export function SpaceActionsMenu({
     show(event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
   }
   function keyboard(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10") && !(event.currentTarget === trigger.current && event.key === "ArrowDown")) return;
+    if (
+      event.key !== "ContextMenu" &&
+      !(event.shiftKey && event.key === "F10") &&
+      !(event.currentTarget === trigger.current && event.key === "ArrowDown")
+    )
+      return;
     event.preventDefault();
     show(event.currentTarget);
   }
@@ -90,7 +111,16 @@ export function SpaceActionsMenu({
   const version = remote ? targetMachine?.version : localHcVersion;
   const machineDetail = `机器管理 · ${version ? `服务版本 ${version}` : "服务版本待核对"}`;
   const menuTarget = (status: ReactNode) => (
-    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" controlSize="compact" layout="item" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(machineId, invoker.current))}>
+    <Button
+      role="menuitem"
+      tabIndex={-1}
+      icon={Device}
+      variant="ghost"
+      controlSize="compact"
+      layout="item"
+      aria-label={`管理机器 ${machineName}`}
+      onClick={() => run(() => actions.manage(machineId, invoker.current))}
+    >
       <span className="homecli-space-menu-machine">
         <span>
           <strong>{machineName}</strong>
@@ -140,21 +170,61 @@ export function SpaceActionsMenu({
             <code title={space.root}>{space.root || "目录待绑定"}</code>
           </div>
         </div>
-        <Button role="menuitem" tabIndex={-1} icon={Pencil} variant="ghost" data-testid="space-edit" disabled={!actionable} title={reason} onClick={() => run(() => actions.edit(space, invoker.current))}>
+        <Button
+          role="menuitem"
+          tabIndex={-1}
+          icon={Pencil}
+          variant="ghost"
+          data-testid="space-edit"
+          disabled={!actionable}
+          title={reason}
+          onClick={() => run(() => actions.edit(space, invoker.current))}
+        >
           编辑名称与目录…
         </Button>
         {branch && (
-          <Button role="menuitem" tabIndex={-1} icon={FolderTree} variant="ghost" disabled={!actionable} title={reason} onClick={() => run(() => actions.worktree(space))}>
+          <Button
+            role="menuitem"
+            tabIndex={-1}
+            icon={FolderTree}
+            variant="ghost"
+            disabled={!actionable}
+            title={reason}
+            onClick={() => run(() => actions.worktree(space))}
+          >
             新建 Git 工作树…
           </Button>
         )}
-        <Button role="menuitem" tabIndex={-1} icon={Eye} variant="ghost" disabled={!writable} title={writable ? undefined : reason} onClick={() => run(() => actions.visibility(space, true))}>
+        <Button
+          role="menuitem"
+          tabIndex={-1}
+          icon={Eye}
+          variant="ghost"
+          disabled={!writable}
+          title={writable ? undefined : reason}
+          onClick={() => run(() => actions.visibility(space, true))}
+        >
           从侧栏隐藏
         </Button>
         <hr />
-        <div className="homecli-space-menu-scope">{canMaintain && (!remote || targetMachine) ? <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} /> : menuTarget(<small>{machineDetail}</small>)}</div>
+        <div className="homecli-space-menu-scope">
+          {canMaintain && (!remote || targetMachine) ? (
+            <HcUpdateControl machine={targetMachine} menuTarget={menuTarget} fallback={machineDetail} />
+          ) : (
+            menuTarget(<small>{machineDetail}</small>)
+          )}
+        </div>
         <hr />
-        <Button role="menuitem" tabIndex={-1} icon={Trash2} variant="ghost" data-tone="danger" disabled={!actionable} title={reason} onClick={() => run(() => actions.remove(space, invoker.current))}>
+        <Button
+          role="menuitem"
+          tabIndex={-1}
+          icon={Trash2}
+          variant="ghost"
+          data-tone="danger"
+          disabled={!actionable}
+          title={reason}
+          onClick={() => run(() => actions.remove(space, invoker.current))}
+        >
           删除 Space 配置…
         </Button>
       </ContextMenu>

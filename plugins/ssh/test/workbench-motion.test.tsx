@@ -18,12 +18,21 @@ import { WorkspaceLibrary } from "../src/ui/WorkspaceLibrary.js";
 import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 import type { Host } from "../src/ui/host-record.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const fixtures = vi.hoisted(() => ({ data: new Map<string, unknown>(), call: vi.fn(async (_cap: string, _input?: unknown): Promise<unknown> => ({ ok: true })) }));
+const fixtures = vi.hoisted(() => ({
+  data: new Map<string, unknown>(),
+  call: vi.fn(async (_cap: string, _input?: unknown): Promise<unknown> => ({ ok: true })),
+}));
 vi.mock("@huhu/workbench", async (original) => {
-  const engine = { vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1", host: { kind: "desktop" as const, token: "fixture" } }, call: fixtures.call };
+  const engine = {
+    vaultId: "vault",
+    endpoint: { baseUrl: "http://127.0.0.1", host: { kind: "desktop" as const, token: "fixture" } },
+    call: fixtures.call,
+  };
   const refetch = async () => undefined;
   const qc = { invalidateQueries: refetch };
   return {
@@ -41,7 +50,9 @@ vi.mock("../src/ui/FileWorkspace.js", async (original) => ({
   AttachedFiles: () => null,
 }));
 vi.mock("../src/ui/SshTerminalWindow.js", () => ({
-  MovableSshTerminal: ({ toolbar }: { toolbar?(move: ReactNode): ReactNode }) => <div data-testid="ssh-pty">{toolbar?.(null)}</div>,
+  MovableSshTerminal: ({ toolbar }: { toolbar?(move: ReactNode): ReactNode }) => (
+    <div data-testid="ssh-pty">{toolbar?.(null)}</div>
+  ),
 }));
 
 const hosts: Host[] = ["a", "b"].map((id) => ({
@@ -61,10 +72,24 @@ const directory = {
   version: "v1",
   sort: "manual" as const,
   groups: [],
-  hosts: hosts.map(({ id, host, name, port, user, tags }) => ({ hostId: id, groupId: null, pinned: false, host, name, port, user, tags })),
+  hosts: hosts.map(({ id, host, name, port, user, tags }) => ({
+    hostId: id,
+    groupId: null,
+    pinned: false,
+    host,
+    name,
+    port,
+    user,
+    tags,
+  })),
 };
 const noop = () => {};
-const preferences = ["a", "b"].map((id) => ({ id, pattern: id.toUpperCase(), mode: "literal" as const, enabled: true }));
+const preferences = ["a", "b"].map((id) => ({
+  id,
+  pattern: id.toUpperCase(),
+  mode: "literal" as const,
+  enabled: true,
+}));
 
 function HighlightFixture({ change = noop }: { change?(next: typeof preferences): void }) {
   const [rules, setRules] = useState<typeof preferences>(preferences);
@@ -116,12 +141,16 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
+const button = (label: string, within: ParentNode = container) =>
+  [...within.querySelectorAll("button")].find(
+    (item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label,
+  )!;
 const click = (item: HTMLElement) => act(() => item.click());
 async function render(node: ReactNode) {
   await act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
 }
-const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
+const order = () =>
+  [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
 
 test("快捷文本与广播关闭时回焦，保留草稿并撤销上次预览", async () => {
@@ -132,7 +161,9 @@ test("快捷文本与广播关闭时回焦，保留草稿并撤销上次预览",
   const panel = () => document.querySelector<HTMLElement>('[role="group"][aria-label="快捷文本与广播"]')!;
   await click(button("选择 示例", panel()));
   expect(panel().querySelector("pre")?.textContent).toBe("pwd");
-  await act(() => void panel().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await act(
+    () => void panel().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
   expect(document.activeElement).toBe(trigger);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await click(trigger);
@@ -142,7 +173,9 @@ test("快捷文本与广播关闭时回焦，保留草稿并撤销上次预览",
 
 test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
   fixtures.data.set("ssh.hosts.list", hosts);
   fixtures.data.set("ssh.workspace.runs.list", []);
   fixtures.data.set("ssh.shells.list", [{ id: "shell", name: "终端", state: "running", hostId: "a" }]);
@@ -201,7 +234,11 @@ test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及�
   const terminal = session.querySelector("[data-testid='ssh-pty']");
   expect(terminal).not.toBeNull();
   const bar = session.querySelector(".ssh-session-bar")!;
-  expect([...bar.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual(["Shell", "并排", "SFTP"]);
+  expect([...bar.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual([
+    "Shell",
+    "并排",
+    "SFTP",
+  ]);
   await click(button("SFTP", bar));
   await click(button("连接信息", bar));
   const info = document.querySelector('[role="group"][aria-label="连接信息"]')!;
@@ -234,8 +271,23 @@ test("U10 跳板首次核对显示当前跳，忽略其他尝试或已改地址�
   const target = hosts[0]!;
   const server = hosts[1]!;
   fixtures.data.set("ssh.hosts.list", [target, server]);
-  const prompt = { target, server, attemptId: "a1", promptId: "p1", hop: 0, keyType: "ed25519", fingerprint: "SHA256:fixture", recorded: [] };
-  const status = { state: "waiting", hostId: target.id, attemptId: "a1", prompt, route: [{ ...server, stage: "trust", timeline: [] }] };
+  const prompt = {
+    target,
+    server,
+    attemptId: "a1",
+    promptId: "p1",
+    hop: 0,
+    keyType: "ed25519",
+    fingerprint: "SHA256:fixture",
+    recorded: [],
+  };
+  const status = {
+    state: "waiting",
+    hostId: target.id,
+    attemptId: "a1",
+    prompt,
+    route: [{ ...server, stage: "trust", timeline: [] }],
+  };
   fixtures.data.set("ssh.connections.status", [status]);
   await render(<SshModule />);
   const dialog = () => container.querySelector("[data-testid='hostkey-dialog']");
@@ -268,12 +320,18 @@ test("SSH 分栏关闭和主动断开核对运行中的终端，取消时保留�
   expect(document.activeElement).toBe(button("继续使用", confirmation()));
   await click(button("继续使用", confirmation()));
   expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
-  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close" || name === "ssh.disconnect")).toBe(false);
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close" || name === "ssh.disconnect")).toBe(
+    false,
+  );
   fixtures.call.mockResolvedValueOnce([shell]);
   await act(async () => button("断开连接").click());
   expect(confirmation().textContent).toContain("断开 SSH 连接？");
   await act(async () => button("断开并结束终端", confirmation()).click());
-  expect(fixtures.call).toHaveBeenCalledWith("ssh.disconnect", { hostId: "a", expected: { connection: "connection", ids: ["shell"] } }, { write: true });
+  expect(fixtures.call).toHaveBeenCalledWith(
+    "ssh.disconnect",
+    { hostId: "a", expected: { connection: "connection", ids: ["shell"] } },
+    { write: true },
+  );
   expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close")).toBe(false);
 });
 
@@ -296,7 +354,11 @@ test("U10 关闭标签只提交确认前的普通终端和连接代次，拒绝�
   fixtures.call.mockRejectedValueOnce(new Error("连接或运行中的终端已变化，请重新核对。"));
   await act(async () => button("关闭", confirm.querySelector(".hu-modal-footer")!).click());
   await vi.waitFor(() => expect(container.textContent).toContain("请重新核对"));
-  expect(fixtures.call).toHaveBeenCalledWith("ssh.disconnect", { hostId: "a", expected: { connection: "original", ids: ["first"] } }, { write: true });
+  expect(fixtures.call).toHaveBeenCalledWith(
+    "ssh.disconnect",
+    { hostId: "a", expected: { connection: "original", ids: ["first"] } },
+    { write: true },
+  );
   expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close")).toBe(false);
   expect(container.querySelector('[data-close-tab="a"]')).not.toBeNull();
 });
@@ -304,7 +366,16 @@ test("U10 关闭标签只提交确认前的普通终端和连接代次，拒绝�
 test("远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项", async () => {
   const key = "huhu.ssh.device-preferences.v1";
   const before = localStorage.getItem(key);
-  const session = { fileSessionId: "a1111111-1111-4111-8111-111111111111", connectionId: "connection", hostId: "a", name: "A", host: "a.test", user: "fixture", port: 22, state: "ready" } as const;
+  const session = {
+    fileSessionId: "a1111111-1111-4111-8111-111111111111",
+    connectionId: "connection",
+    hostId: "a",
+    name: "A",
+    host: "a.test",
+    user: "fixture",
+    port: 22,
+    state: "ready",
+  } as const;
   const roots = [
     { name: "home", type: "dir" },
     { name: ".hidden-dir", type: "dir" },
@@ -321,7 +392,8 @@ test("远端目录树保留唯一根节点，更多菜单同步切换目录与�
     await fixtures.call.withImplementation(
       async (capability, input) => {
         if (capability !== "ssh.sftp.list") return { ok: true };
-        if ((input as { path: string }).path === "/") return { path: "/", entries: roots.map((entry) => ({ ...entry, ...stats })) };
+        if ((input as { path: string }).path === "/")
+          return { path: "/", entries: roots.map((entry) => ({ ...entry, ...stats })) };
         return { path: "/home/test", entries: names.map((entry) => ({ ...entry, ...stats })) };
       },
       async () => {
@@ -336,7 +408,12 @@ test("远端目录树保留唯一根节点，更多菜单同步切换目录与�
         expect(rootRows()![0]!.getAttribute("aria-expanded")).toBe("true");
         expect(button(".hidden.txt")).toBeDefined();
 
-        const hiddenToggle = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="更多"] [role="menuitemcheckbox"]')].find(({ textContent }) => textContent?.includes("显示隐藏文件"))!;
+        const hiddenToggle = () =>
+          [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              '[role="menu"][aria-label="更多"] [role="menuitemcheckbox"]',
+            ),
+          ].find(({ textContent }) => textContent?.includes("显示隐藏文件"))!;
         await click(button("更多"));
         expect(hiddenToggle().getAttribute("aria-checked")).toBe("true");
         await act(async () => hiddenToggle().click());
@@ -349,7 +426,9 @@ test("远端目录树保留唯一根节点，更多菜单同步切换目录与�
         await vi.waitFor(() => expect(hiddenDir()).not.toBeNull());
         expect(button(".hidden.txt")).toBeDefined();
         expect(rootRows()).toHaveLength(1);
-        expect(fixtures.call.mock.calls.filter(([, input]) => (input as { path?: string } | undefined)?.path === "/")).toHaveLength(1);
+        expect(
+          fixtures.call.mock.calls.filter(([, input]) => (input as { path?: string } | undefined)?.path === "/"),
+        ).toHaveLength(1);
       },
     );
   } finally {
@@ -384,7 +463,13 @@ test("SSH 分栏的原生拖动句柄保留数据类型和交换目标", async (
   const types: string[] = [];
   const setData = vi.fn((type: string) => types.push(type));
   const dataTransfer = { types, dropEffect: "none", effectAllowed: "none", setData };
-  const drag = (element: HTMLElement, type: string) => act(() => void element.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })));
+  const drag = (element: HTMLElement, type: string) =>
+    act(
+      () =>
+        void element.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer }),
+        ),
+    );
 
   expect(handle.draggable).toBe(true);
   drag(handle, "dragstart");
@@ -429,7 +514,10 @@ test.each(["full", "reduced"] as const)("切离保活的 SSH 时立即退出模�
   await switchTo("other");
   expect(container.querySelector('[data-pane="other"][data-layer="active"]')).not.toBeNull();
   expect(modal()).toBeNull();
-  if (motion === "full") expect(animations.some(({ target, state }) => target.getAttribute("data-pane") === "ssh" && state === "running")).toBe(true);
+  if (motion === "full")
+    expect(
+      animations.some(({ target, state }) => target.getAttribute("data-pane") === "ssh" && state === "running"),
+    ).toBe(true);
   expect(terminal?.isConnected).toBe(true);
   await switchTo("ssh");
   expect(modal()?.textContent).toContain("传输中心");
@@ -466,28 +554,68 @@ function layoutRows() {
 
 function pointer(target: HTMLElement, type: string, clientY: number) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY });
-  Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: "touch" }, isPrimary: { value: true } });
+  Object.defineProperties(event, {
+    pointerId: { value: 1 },
+    pointerType: { value: "touch" },
+    isPrimary: { value: true },
+  });
   return act(() => {
     target.dispatchEvent(event);
   });
 }
 
-const lists: { name: string; mount(): Promise<void>; savedCapability?: string; ids?(input: unknown): readonly string[] }[] = [
+const lists: {
+  name: string;
+  mount(): Promise<void>;
+  savedCapability?: string;
+  ids?(input: unknown): readonly string[];
+}[] = [
   {
     name: "主机目录",
-    mount: () => render(<HostDirectory directory={directory} hosts={hosts} statuses={new Map()} onOpen={noop} onConnect={noop} onFiles={noop} onWorkspace={noop} onChanged={async () => {}} />),
+    mount: () =>
+      render(
+        <HostDirectory
+          directory={directory}
+          hosts={hosts}
+          statuses={new Map()}
+          onOpen={noop}
+          onConnect={noop}
+          onFiles={noop}
+          onWorkspace={noop}
+          onChanged={async () => {}}
+        />,
+      ),
     savedCapability: "ssh.hosts.organize",
     ids: (input) => (input as { operation: { hostIds: string[] } }).operation.hostIds,
   },
   {
     name: "工作区面板",
-    mount: () => render(<WorkspaceLibrary shown onHosts={noop} onFiles={noop} connections={[]} seed={{ ids: ["a", "b"], temporary: false }} />),
+    mount: () =>
+      render(
+        <WorkspaceLibrary
+          shown
+          onHosts={noop}
+          onFiles={noop}
+          connections={[]}
+          seed={{ ids: ["a", "b"], temporary: false }}
+        />,
+      ),
   },
   {
     name: "监控面板",
     async mount() {
-      fixtures.data.set("ssh.monitor.panels.list", [{ id: "panel", name: "主机监控", revision: 1, interval: 10, retention: 0, hostIds: ["a", "b"] }]);
-      await render(<MonitorDashboard directory={directory} initialPanelId="panel" onNavigate={undefined} onBack={noop} onReview={noop} />);
+      fixtures.data.set("ssh.monitor.panels.list", [
+        { id: "panel", name: "主机监控", revision: 1, interval: 10, retention: 0, hostIds: ["a", "b"] },
+      ]);
+      await render(
+        <MonitorDashboard
+          directory={directory}
+          initialPanelId="panel"
+          onNavigate={undefined}
+          onBack={noop}
+          onReview={noop}
+        />,
+      );
       await click(button("编辑面板"));
     },
   },
@@ -500,46 +628,55 @@ const lists: { name: string; mount(): Promise<void>; savedCapability?: string; i
   { name: "高亮规则", mount: () => render(<HighlightFixture />) },
 ];
 
-test.each(lists)("$name 触屏长按拖动、方向键和下移按钮产生相同顺序，取消不提交", async ({ mount, savedCapability, ids }) => {
-  vi.useFakeTimers();
-  fixtures.data.set("ssh.hosts.directory", directory);
-  fixtures.data.set("ssh.shortcuts.list", { revision: "v1", shortcuts: hosts.map(({ id, name }) => ({ id, name, text: name })) });
-  async function reset() {
-    await render(null);
-    await mount();
-    fixtures.call.mockClear();
-    layoutRows();
-    expect(order()).toEqual(["a", "b"]);
-  }
-  const result = () => (savedCapability ? fixtures.call.mock.calls.filter(([cap]) => cap === savedCapability).map(([, input]) => ids?.(input)) : [order()]);
-  await reset();
-  const grip = handle();
-  await pointer(grip, "pointerdown", 325);
-  await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS - 1));
-  expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(false);
-  await act(() => vi.advanceTimersByTime(1));
-  expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(true);
-  await pointer(grip, "pointermove", 406);
-  await act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  await pointer(grip, "pointerup", 406);
-  expect(result()).toEqual(savedCapability ? [] : [["a", "b"]]);
+test.each(lists)(
+  "$name 触屏长按拖动、方向键和下移按钮产生相同顺序，取消不提交",
+  async ({ mount, savedCapability, ids }) => {
+    vi.useFakeTimers();
+    fixtures.data.set("ssh.hosts.directory", directory);
+    fixtures.data.set("ssh.shortcuts.list", {
+      revision: "v1",
+      shortcuts: hosts.map(({ id, name }) => ({ id, name, text: name })),
+    });
+    async function reset() {
+      await render(null);
+      await mount();
+      fixtures.call.mockClear();
+      layoutRows();
+      expect(order()).toEqual(["a", "b"]);
+    }
+    const result = () =>
+      savedCapability
+        ? fixtures.call.mock.calls.filter(([cap]) => cap === savedCapability).map(([, input]) => ids?.(input))
+        : [order()];
+    await reset();
+    const grip = handle();
+    await pointer(grip, "pointerdown", 325);
+    await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS - 1));
+    expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(false);
+    await act(() => vi.advanceTimersByTime(1));
+    expect(grip.closest("[data-sortable-id]")?.hasAttribute("data-sortable-lifted")).toBe(true);
+    await pointer(grip, "pointermove", 406);
+    await act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await pointer(grip, "pointerup", 406);
+    expect(result()).toEqual(savedCapability ? [] : [["a", "b"]]);
 
-  await pointer(grip, "pointerdown", 325);
-  await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS));
-  await pointer(grip, "pointermove", 406);
-  await pointer(grip, "pointerup", 406);
-  expect(result()).toEqual([["b", "a"]]);
+    await pointer(grip, "pointerdown", 325);
+    await act(() => vi.advanceTimersByTime(SORTABLE_LONG_PRESS_MS));
+    await pointer(grip, "pointermove", 406);
+    await pointer(grip, "pointerup", 406);
+    expect(result()).toEqual([["b", "a"]]);
 
-  await reset();
-  await act(() => {
-    handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
-  });
-  expect(result()).toEqual([["b", "a"]]);
+    await reset();
+    await act(() => {
+      handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    });
+    expect(result()).toEqual([["b", "a"]]);
 
-  await reset();
-  await click(container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!);
-  expect(result()).toEqual([["b", "a"]]);
-});
+    await reset();
+    await click(container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-move="down"]')!);
+    expect(result()).toEqual([["b", "a"]]);
+  },
+);
 
 test("普通 HTTP 可以添加带 UUID v4 的高亮规则草稿", async () => {
   vi.stubGlobal("crypto", { getRandomValues: (bytes: Uint8Array) => bytes.fill(0xff) });
@@ -567,7 +704,9 @@ test("高亮规则的行尾入口要求确认，取消和 Esc 无写入", async 
   };
   await click(button("取消", await ask()));
   await act(() => {
-    (container.querySelector("dialog[open]") ?? row).dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+    (container.querySelector("dialog[open]") ?? row).dispatchEvent(
+      new Event("cancel", { bubbles: true, cancelable: true }),
+    );
   });
   expect(change).not.toHaveBeenCalled();
   const dialog = await ask();
@@ -583,7 +722,13 @@ test("高亮规则的行尾入口要求确认，取消和 Esc 无写入", async 
 
 test("主机导入保留选中的文件并通过 StepFlow 往返，关闭不发确认写入", async () => {
   const close = vi.fn();
-  fixtures.call.mockResolvedValueOnce({ format: "openssh", filename: "config", token: "preview", issues: [], rows: [] });
+  fixtures.call.mockResolvedValueOnce({
+    format: "openssh",
+    filename: "config",
+    token: "preview",
+    issues: [],
+    rows: [],
+  });
   await render(<HostImportDialog open onClose={close} onResult={async () => {}} />);
   const currentStep = () => container.querySelector('[aria-current="step"]')?.textContent;
   expect(currentStep()).toContain("选择文件");
@@ -616,11 +761,16 @@ test("主机目录命令保留分组待补齐请求，重试前后焦点回到�
     issues: [],
     rows: [{ index: 1, location: { kind: "line", index: 1 }, state: "ready", issues: [], profile: imported }],
   });
-  fixtures.call.mockResolvedValueOnce({ imported: [imported], groups: { state: "pending", message: "分组目录不可写" } });
+  fixtures.call.mockResolvedValueOnce({
+    imported: [imported],
+    groups: { state: "pending", message: "分组目录不可写" },
+  });
   fixtures.call.mockResolvedValueOnce({ imported: [imported], groups: { state: "saved" } });
   await render(<SshModule />);
 
-  const commands = [...container.querySelectorAll("button")].find((item) => item.textContent?.trim().startsWith("命令"))!;
+  const commands = [...container.querySelectorAll("button")].find((item) =>
+    item.textContent?.trim().startsWith("命令"),
+  )!;
   const dialog = () => container.querySelector<HTMLDialogElement>('[data-testid="ssh-import-dialog"][open]');
   commands.focus();
   await click(commands);

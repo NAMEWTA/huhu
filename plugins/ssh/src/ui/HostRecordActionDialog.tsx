@@ -54,7 +54,13 @@ export function HostRecordActionDialog({
         await onApplied(null);
       }
     } catch (e) {
-      setError(e instanceof CapabilityError ? (e.code === "VERSION_CONFLICT" ? "主机配置已更新。请关闭后重新核对。" : e.message) : "无法确认操作结果。请核对主机目录。");
+      setError(
+        e instanceof CapabilityError
+          ? e.code === "VERSION_CONFLICT"
+            ? "主机配置已更新。请关闭后重新核对。"
+            : e.message
+          : "无法确认操作结果。请核对主机目录。",
+      );
       await onRefresh();
     } finally {
       working.current = false;

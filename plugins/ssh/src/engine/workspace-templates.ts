@@ -37,7 +37,8 @@ export class WorkspaceTemplates {
     const parsed = State.safeParse(data);
     if (!parsed.success) throw errors.invalidInput("工作区模板文件格式无效");
     const templates = parsed.data.templates;
-    if (new Set(templates.map(({ id }) => id)).size !== templates.length) throw errors.invalidInput("工作区模板 ID 重复");
+    if (new Set(templates.map(({ id }) => id)).size !== templates.length)
+      throw errors.invalidInput("工作区模板 ID 重复");
     return { templates, fileVersion: file.version };
   }
 
@@ -53,10 +54,18 @@ export class WorkspaceTemplates {
 
   assertUnused(hostId: string): void {
     const references = this.list().filter(({ panes }) => panes.some((pane) => pane.hostId === hostId));
-    if (references.length) throw errors.invalidInput(`该主机仍被工作区模板引用：${references.map(({ name }) => name).join("、")}。请先移除模板中的引用。`);
+    if (references.length)
+      throw errors.invalidInput(
+        `该主机仍被工作区模板引用：${references.map(({ name }) => name).join("、")}。请先移除模板中的引用。`,
+      );
   }
 
-  save(input: z.infer<typeof SaveTemplate>, signal: AbortSignal, expectedTargets?: ReadonlyMap<string, string>, scope?: TemplateScope) {
+  save(
+    input: z.infer<typeof SaveTemplate>,
+    signal: AbortSignal,
+    expectedTargets?: ReadonlyMap<string, string>,
+    scope?: TemplateScope,
+  ) {
     return this.hosts.withStableDirectory(async () => {
       this.files.assertWritable();
       const { templates, fileVersion } = this.read();
@@ -65,7 +74,9 @@ export class WorkspaceTemplates {
       this.checkRevision(previous, input.previous);
       const problem = layoutProblem(input.panes, input.layout);
       if (problem) throw errors.invalidInput(problem);
-      const hosts = new Map<string, ManagedHost>(authorizedTargets ? [] : (await this.hosts.list()).map((host) => [host.id, host]));
+      const hosts = new Map<string, ManagedHost>(
+        authorizedTargets ? [] : (await this.hosts.list()).map((host) => [host.id, host]),
+      );
       const previousPanes = new Map(previous?.panes.map((pane) => [pane.hostId, pane]));
       const rebound = new Set(input.rebindHostIds);
       const panes = input.panes.map((pane) => {
@@ -73,15 +84,30 @@ export class WorkspaceTemplates {
         if (authorizedTargets) {
           const target = authorizedTargets.get(pane.hostId);
           if (!target) throw errors.permissionDenied("SSH 模板主机授权");
-          return { hostId: pane.hostId, target, ...(old?.loginCommand !== undefined && { loginCommand: old.loginCommand }) };
+          return {
+            hostId: pane.hostId,
+            target,
+            ...(old?.loginCommand !== undefined && { loginCommand: old.loginCommand }),
+          };
         }
-        const target = (rebound.has(pane.hostId) ? undefined : old?.target) ?? workspaceTarget(routeForHost(hosts, pane.hostId));
-        if (expectedTargets && expectedTargets.get(pane.hostId) !== target) throw new HuhuError("VERSION_CONFLICT", "运行所绑定的 SSH 主机身份已变更，请重新选择主机");
+        const target =
+          (rebound.has(pane.hostId) ? undefined : old?.target) ?? workspaceTarget(routeForHost(hosts, pane.hostId));
+        if (expectedTargets && expectedTargets.get(pane.hostId) !== target)
+          throw new HuhuError("VERSION_CONFLICT", "运行所绑定的 SSH 主机身份已变更，请重新选择主机");
         return { ...pane, target };
       });
-      const saved: WorkspaceTemplate = { id: previous?.id ?? randomUUID(), revision: randomUUID(), name: input.name, panes, layout: input.layout };
+      const saved: WorkspaceTemplate = {
+        id: previous?.id ?? randomUUID(),
+        revision: randomUUID(),
+        name: input.name,
+        panes,
+        layout: input.layout,
+      };
       signal.throwIfAborted();
-      await this.write(previous ? templates.map((entry) => (entry.id === saved.id ? saved : entry)) : [...templates, saved], fileVersion);
+      await this.write(
+        previous ? templates.map((entry) => (entry.id === saved.id ? saved : entry)) : [...templates, saved],
+        fileVersion,
+      );
       return saved;
     });
   }
@@ -109,6 +135,8 @@ export class WorkspaceTemplates {
   }
 
   private async write(templates: WorkspaceTemplate[], expectedVersion: string | null) {
-    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, templates }, null, 2) + "\n"), { expectedVersion });
+    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, templates }, null, 2) + "\n"), {
+      expectedVersion,
+    });
   }
 }

@@ -1,7 +1,14 @@
 import { HcObservationOption } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { machineAddInput, machineSelection, machineStatus, machineTerminalId, machineTerminalView, machineUpdateState } from "../shared/machines.js";
+import {
+  machineAddInput,
+  machineSelection,
+  machineStatus,
+  machineTerminalId,
+  machineTerminalView,
+  machineUpdateState,
+} from "../shared/machines.js";
 import type { HcMachineUpdates } from "./hc-machine-updates.js";
 import type { HcMachines } from "./hc-machines.js";
 import { hostPreparationTimeoutMs } from "./host-runtime-capabilities.js";
@@ -112,7 +119,10 @@ export const machineDescriptors = {
     name: "homecli.machines.change",
     title: "重命名或移除 HC 机器",
     description: "变更所选的机器条目，移除会忘记连接并保留远端终端。",
-    input: z.discriminatedUnion("action", [z.strictObject({ action: z.literal("rename"), target: machineSelection, name: machineSelection.shape.name }), z.strictObject({ action: z.literal("remove"), target: machineSelection })]),
+    input: z.discriminatedUnion("action", [
+      z.strictObject({ action: z.literal("rename"), target: machineSelection, name: machineSelection.shape.name }),
+      z.strictObject({ action: z.literal("remove"), target: machineSelection }),
+    ]),
     output: z.strictObject({ ok: z.literal(true) }),
   }),
   shell: defineCapabilityDescriptor({
@@ -147,7 +157,9 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines, updates: 
     bindCapability(d.list, async ({ signal, caller }) => {
       const local = caller === "desktop";
       const listing = await machines.list(false, signal, local);
-      return local ? listing : { ...listing, machines: listing.machines.map((machine) => ({ ...machine, target: "" })) };
+      return local
+        ? listing
+        : { ...listing, machines: listing.machines.map((machine) => ({ ...machine, target: "" })) };
     }),
   );
   api.defineCapability(bindCapability(d.observeTargets, ({ signal }) => machines.observationTargets(signal)));
@@ -159,7 +171,9 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines, updates: 
   );
   api.defineCapability(bindCapability(d.options, () => machines.connectionOptions()));
   api.defineCapability(bindCapability(d.inspect, ({ signal }, input) => machines.inspect(input, signal)));
-  api.defineCapability(bindCapability(d.add, ({ signal }, input) => machines.add(input.target, input.id, input.interactive, signal)));
+  api.defineCapability(
+    bindCapability(d.add, ({ signal }, input) => machines.add(input.target, input.id, input.interactive, signal)),
+  );
   api.defineCapability(bindCapability(d.connect, ({ signal }, input) => machines.connect(input, signal)));
   api.defineCapability(
     bindCapability(d.checkUpdate, (_context, { target }) => {
@@ -168,8 +182,20 @@ export function registerHcMachines(api: HuhuApi, machines: HcMachines, updates: 
     }),
   );
   api.defineCapability(bindCapability(d.updateState, () => updates.snapshot()));
-  api.defineCapability(bindCapability(d.maintenance, ({ signal }, input) => machines.maintain(input.action, input.target, input.id, signal)));
-  api.defineCapability(bindCapability(d.change, ({ signal }, input) => machines.change(input.action, input.target, input.action === "rename" ? input.name : undefined, signal)));
-  api.defineCapability(bindCapability(d.shell, ({ signal }, input) => machines.shell(input.target, input.cwd, input.id, signal)));
-  api.defineCapability(bindCapability(d.terminal, async ({ signal }, input) => (await machines.terminal(input.id, signal)).view));
+  api.defineCapability(
+    bindCapability(d.maintenance, ({ signal }, input) =>
+      machines.maintain(input.action, input.target, input.id, signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(d.change, ({ signal }, input) =>
+      machines.change(input.action, input.target, input.action === "rename" ? input.name : undefined, signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(d.shell, ({ signal }, input) => machines.shell(input.target, input.cwd, input.id, signal)),
+  );
+  api.defineCapability(
+    bindCapability(d.terminal, async ({ signal }, input) => (await machines.terminal(input.id, signal)).view),
+  );
 }

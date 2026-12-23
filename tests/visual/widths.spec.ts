@@ -32,7 +32,9 @@ function checkBreakpointCoverage(): string[] {
       if (name === "node_modules" || name === "dist") continue;
       const p = path.join(dir, name);
       if (fsx.statSync(p).isDirectory()) walk(p);
-      else if (p.endsWith(".css")) for (const m of readFileSync(p, "utf8").matchAll(/\((max|min)-width:\s*(\d+)px\)/g)) bps.set(`${m[1]}${m[2]}`, { kind: m[1]!, bp: Number(m[2]) });
+      else if (p.endsWith(".css"))
+        for (const m of readFileSync(p, "utf8").matchAll(/\((max|min)-width:\s*(\d+)px\)/g))
+          bps.set(`${m[1]}${m[2]}`, { kind: m[1]!, bp: Number(m[2]) });
     }
   };
   for (const r of roots) walk(path.resolve(import.meta.dirname, "../..", r));
@@ -40,7 +42,8 @@ function checkBreakpointCoverage(): string[] {
   for (const { kind, bp } of bps.values()) {
     // max-width: bp 命中 w ≤ bp；min-width: bp 命中 w ≥ bp。两侧各要有一个样本。
     const hit = (w: number) => (kind === "max" ? w <= bp : w >= bp);
-    if (!WIDTHS.some(hit) || !WIDTHS.some((w) => !hit(w))) missing.push(`断点 ${kind}-width ${bp}px 缺少一侧的宽度样本`);
+    if (!WIDTHS.some(hit) || !WIDTHS.some((w) => !hit(w)))
+      missing.push(`断点 ${kind}-width ${bp}px 缺少一侧的宽度样本`);
   }
   return missing;
 }
@@ -62,7 +65,12 @@ test("宽度矩阵 / compact / 减少动效的计算样式", async () => {
     for (const screen of SCREENS.filter((x) => !ONLY || ONLY.includes(x.id))) {
       await screen.enter(page);
       for (const v of variants) {
-        await cdp.send("Emulation.setDeviceMetricsOverride", { width: v.width, height: 900, deviceScaleFactor: 1, mobile: false });
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width: v.width,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await page.evaluate(
           ([attrs]) => {
             const d = document.documentElement.dataset;

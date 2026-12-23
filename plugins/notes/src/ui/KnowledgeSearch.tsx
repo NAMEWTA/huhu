@@ -1,6 +1,27 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
-import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Badge,
+  Banner,
+  Button,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  Field,
+  SearchBox,
+  Segmented,
+  Select,
+} from "@huhu/ui";
+import {
+  useWorkbenchTimeZone,
+  createPlanIntentId,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+} from "@huhu/workbench";
 import { ArrowUpRight, Clock3, Filter } from "lucide-react";
 import { useId, useState } from "react";
 import { TimeQueryField } from "./KnowledgeLifecycle.js";
@@ -31,7 +52,12 @@ const gaps = {
   index_lag: "索引待追平",
   no_manifest: "尚未生成 Wiki",
 };
-const sessionStatus = { exact: "窗口已核对", partial: "部分片段可用", truncated: "窗口已截断", missingSource: "来源不可达" };
+const sessionStatus = {
+  exact: "窗口已核对",
+  partial: "部分片段可用",
+  truncated: "窗口已截断",
+  missingSource: "来源不可达",
+};
 
 type Target = { ref: KnowledgeRef; historical?: boolean | undefined; cursor?: string | undefined };
 
@@ -41,7 +67,12 @@ export function KnowledgeReference({
   historical = false,
   close,
   open,
-}: { reference: KnowledgeRef; historical?: boolean | undefined; close(): void; open?: (path: string, locate?: string) => void } & { presentation?: DialogPresentation }) {
+}: {
+  reference: KnowledgeRef;
+  historical?: boolean | undefined;
+  close(): void;
+  open?: (path: string, locate?: string) => void;
+} & { presentation?: DialogPresentation }) {
   const { zone } = useWorkbenchTimeZone();
   const [trail, setTrail] = useState<Target[]>([{ ref: reference, historical }]);
   const target = trail.at(-1)!;
@@ -76,19 +107,27 @@ export function KnowledgeReference({
           <>
             <div className="notes-knowledge-memory-actions">
               <Badge tone="blue">{corpora[item.corpus]}</Badge>
-              {readOnly ? <Badge tone="warning">历史修订 · 只读</Badge> : <Badge>{freshness[item.freshness.state]}</Badge>}
+              {readOnly ? (
+                <Badge tone="warning">历史修订 · 只读</Badge>
+              ) : (
+                <Badge>{freshness[item.freshness.state]}</Badge>
+              )}
               <code>{item.revision}</code>
               <span className="notes-kn-meta">获知于 {formatVaultInstant(item.time.recordedAt, zone)}</span>
             </div>
             {item.path && <p className="notes-wiki-path">{item.path}</p>}
-            <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
+            <blockquote className="notes-kn-quote notes-knowledge-memory-text">
+              {item.content ?? "此版本的正文不可用。"}
+            </blockquote>
             {item.truncated && (
               <p role="status" className="notes-kn-meta">
                 仅显示预算内的内容。
               </p>
             )}
             <div className="notes-knowledge-memory-actions">
-              {item.nextCursor && <Button onClick={() => push({ ...target, cursor: item.nextCursor })}>继续读取</Button>}
+              {item.nextCursor && (
+                <Button onClick={() => push({ ...target, cursor: item.nextCursor })}>继续读取</Button>
+              )}
               {open && item.path && !readOnly && item.freshness.state === "current" && (
                 <Button
                   icon={ArrowUpRight}
@@ -124,7 +163,15 @@ const views: { value: View; label: string }[] = [
   { value: "sessions", label: "会话" },
 ];
 
-type SearchRequest = { view: View; query: string; scope?: { projectId: string }; validAt?: string; knownAt?: string; freshness: Query["freshness"]; cursor?: string };
+type SearchRequest = {
+  view: View;
+  query: string;
+  scope?: { projectId: string };
+  validAt?: string;
+  knownAt?: string;
+  freshness: Query["freshness"];
+  cursor?: string;
+};
 
 // The engine orders and deduplicates the complete visible result before slicing it into pages.
 export function visibleHits(data: Search, view: Query["view"]) {
@@ -181,25 +228,41 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
                 {hit.corpus === "memory" && <MemoryStateBadge item={hit} />}
                 {hit.historical && <Badge tone="warning">历史修订 · 只读</Badge>}
                 {hit.corpus === "wiki" && hit.trust.epistemic === "disputed" && <Badge tone="warning">争议</Badge>}
-                <Badge tone={hit.freshness.state === "current" ? "success" : "warning"}>{freshness[hit.freshness.state]}</Badge>
+                <Badge tone={hit.freshness.state === "current" ? "success" : "warning"}>
+                  {freshness[hit.freshness.state]}
+                </Badge>
                 <span className="notes-kn-meta">
                   {formatVaultInstant(hit.time.validFrom ?? hit.time.recordedAt, zone)}
-                  {hit.time.validTo ? " 至 " + formatVaultInstant(hit.time.validTo, zone) : ""} · {hit.rootEvidenceIds.length} 条独立证据
+                  {hit.time.validTo ? " 至 " + formatVaultInstant(hit.time.validTo, zone) : ""} ·{" "}
+                  {hit.rootEvidenceIds.length} 条独立证据
                 </span>
               </div>
               <h3>
-                <Button variant="ghost" onClick={() => select({ ref: hit.ref, historical: hit.historical || hit.freshness.state === "stale" })}>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    select({ ref: hit.ref, historical: hit.historical || hit.freshness.state === "stale" })
+                  }
+                >
                   {hit.title}
                 </Button>
               </h3>
-              {hit.snippet && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
+              {hit.snippet && (
+                <blockquote className="notes-kn-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>
+              )}
               <div className="notes-knowledge-memory-actions">
                 <span className="notes-kn-meta">命中依据</span>
                 {hit.relevance.lanes.map((lane) => (
                   <Badge key={lane}>{lanes[lane]}</Badge>
                 ))}
                 {hit.sourceRefs[0] && (
-                  <Button variant="ghost" icon={ArrowUpRight} onClick={() => select({ ref: hit.sourceRefs[0]!, historical: hit.historical || hit.freshness.state === "stale" })}>
+                  <Button
+                    variant="ghost"
+                    icon={ArrowUpRight}
+                    onClick={() =>
+                      select({ ref: hit.sourceRefs[0]!, historical: hit.historical || hit.freshness.state === "stale" })
+                    }
+                  >
                     打开证据
                   </Button>
                 )}
@@ -208,13 +271,27 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
           ))}
         </ul>
       ) : (
-        <EmptyState title={data.budget.budgetExceeded ? "本次预算内没有可显示的结果" : data.coverage.state === "complete" ? "没有匹配的知识" : "当前可用范围内没有匹配项"} />
+        <EmptyState
+          title={
+            data.budget.budgetExceeded
+              ? "本次预算内没有可显示的结果"
+              : data.coverage.state === "complete"
+                ? "没有匹配的知识"
+                : "当前可用范围内没有匹配项"
+          }
+        />
       )}
     </section>
   );
 }
 
-export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string | undefined; open(path: string, locate?: string): void }) {
+export function KnowledgeSearch({
+  initialQuery,
+  open,
+}: {
+  initialQuery?: string | undefined;
+  open(path: string, locate?: string): void;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const id = useId();
   const [term, setTerm] = useState(initialQuery ?? "");
@@ -223,7 +300,11 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const [allowStale, setStale] = useState(false);
   const [effective, setEffective] = useState<string | null>(null);
   const [known, setKnown] = useState<string | null>(null);
-  const [active, setActive] = useState<SearchRequest | undefined>(initialQuery?.trim() && initialQuery.trim() !== "*" ? { view: "auto", query: initialQuery.trim(), freshness: "required" } : undefined);
+  const [active, setActive] = useState<SearchRequest | undefined>(
+    initialQuery?.trim() && initialQuery.trim() !== "*"
+      ? { view: "auto", query: initialQuery.trim(), freshness: "required" }
+      : undefined,
+  );
   const [selected, select] = useState<Target>();
   const [invalid, setInvalid] = useState(initialQuery?.trim() === "*");
   useEngineEvents((event) => {
@@ -233,10 +314,22 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       setInvalid(false);
     }
   });
-  const history = useCapability<Session>("knowledge.sessions.search", active?.view === "sessions" ? { query: active.query, ...(active.scope && { scope: active.scope }), ...(active.cursor && { cursor: active.cursor }) } : {}, {
-    enabled: active?.view === "sessions",
+  const history = useCapability<Session>(
+    "knowledge.sessions.search",
+    active?.view === "sessions"
+      ? {
+          query: active.query,
+          ...(active.scope && { scope: active.scope }),
+          ...(active.cursor && { cursor: active.cursor }),
+        }
+      : {},
+    {
+      enabled: active?.view === "sessions",
+    },
+  );
+  const documents = useCapability<Search>("knowledge.search", active?.view === "sessions" ? {} : active, {
+    enabled: !!active && active.view !== "sessions",
   });
-  const documents = useCapability<Search>("knowledge.search", active?.view === "sessions" ? {} : active, { enabled: !!active && active.view !== "sessions" });
   const current = active?.view === "sessions" ? history : documents;
   const loading = !!active && current.isFetching;
   const error = active && current.error;
@@ -289,7 +382,8 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
         className="notes-kn-stack"
         aria-label="知识检索"
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229))
+            event.preventDefault();
         }}
         onSubmit={(event) => {
           event.preventDefault();
@@ -334,10 +428,21 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           </Button>
         </div>
         <div className="notes-kn-toolbar">
-          <KnowledgeFilter label="作用域" icon={Filter} active={!!project.trim()} value={{ project }} onApply={(next) => setProject(next.project)}>
+          <KnowledgeFilter
+            label="作用域"
+            icon={Filter}
+            active={!!project.trim()}
+            value={{ project }}
+            onApply={(next) => setProject(next.project)}
+          >
             {(draft, patch) => (
               <Field label="项目" htmlFor={id + "-project"}>
-                <input id={id + "-project"} className="hu-input" value={draft.project} onChange={(event) => patch({ project: event.target.value })} />
+                <input
+                  id={id + "-project"}
+                  className="hu-input"
+                  value={draft.project}
+                  onChange={(event) => patch({ project: event.target.value })}
+                />
               </Field>
             )}
           </KnowledgeFilter>
@@ -355,7 +460,10 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
               {view === "wiki" && (
                 <label className="notes-kn-freshness">
                   <span>新鲜度</span>
-                  <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
+                  <Select
+                    value={allowStale ? "allow_stale" : "required"}
+                    onChange={(event) => setStale(event.target.value === "allow_stale")}
+                  >
                     <option value="required">仅已核对的当前结论</option>
                     <option value="allow_stale">允许过期结论</option>
                   </Select>
@@ -373,7 +481,11 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
               >
                 {(draft, patch) => (
                   <>
-                    <TimeQueryField label="当时有效" value={draft.effective} set={(value) => patch({ effective: value })} />
+                    <TimeQueryField
+                      label="当时有效"
+                      value={draft.effective}
+                      set={(value) => patch({ effective: value })}
+                    />
                     <TimeQueryField label="记录时间" value={draft.known} set={(value) => patch({ known: value })} />
                   </>
                 )}
@@ -399,7 +511,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                     正在检索授权范围内的候选…
                   </p>
                 )}
-                {active?.view === "sessions" ? sessionResults : active && data && <DocumentResults data={data} view={active.view} select={select} />}
+                {active?.view === "sessions"
+                  ? sessionResults
+                  : active && data && <DocumentResults data={data} view={active.view} select={select} />}
               </>
             ),
           },
@@ -412,7 +526,18 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
         </div>
       )}
       <DialogPresence>
-        {(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected.ref} reference={selected.ref} historical={selected.historical} close={() => select(undefined)} open={open} />}
+        {(presentation) =>
+          selected && (
+            <KnowledgeReference
+              presentation={presentation}
+              key={selected.ref}
+              reference={selected.ref}
+              historical={selected.historical}
+              close={() => select(undefined)}
+              open={open}
+            />
+          )
+        }
       </DialogPresence>
     </div>
   );
@@ -427,7 +552,11 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const [selected, select] = useState<KnowledgeRef>();
   const cache = useQueryClient();
   const api = useEngine();
-  const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", {}, { enabled: open });
+  const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
+    "knowledge.context.get",
+    {},
+    { enabled: open },
+  );
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
     setOpen(false);
@@ -442,9 +571,20 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
     setNotice("");
     setError("");
     try {
-      const result = await api.call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>("knowledge.jobs.run", { stage: "promote" }, { write: true, intentKey: createPlanIntentId() });
+      const result = await api.call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>(
+        "knowledge.jobs.run",
+        { stage: "promote" },
+        { write: true, intentKey: createPlanIntentId() },
+      );
       if (result.state === "blocked") {
-        setError({ "scheduler-unavailable": "自动化中心不可用", "model-unconfigured": "尚未配置知识模型", "plan-unavailable": "未配置整理计划", "stage-unavailable": "核心评估当前不可用" }[result.reason]);
+        setError(
+          {
+            "scheduler-unavailable": "自动化中心不可用",
+            "model-unconfigured": "尚未配置知识模型",
+            "plan-unavailable": "未配置整理计划",
+            "stage-unavailable": "核心评估当前不可用",
+          }[result.reason],
+        );
       } else setNotice("已安排核心评估。完成后刷新核心记忆可查看结果。");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -472,10 +612,21 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   }
 
   const data = open && !snapshot.error ? snapshot.data : undefined;
-  const available = useCapability<Search>("knowledge.search", { view: "memory", query: "*", limit: 20, ...(cursor && { cursor }) }, { enabled: writable && !!data });
+  const available = useCapability<Search>(
+    "knowledge.search",
+    { view: "memory", query: "*", limit: 20, ...(cursor && { cursor }) },
+    { enabled: writable && !!data },
+  );
   const candidates = available.error
     ? []
-    : (available.data?.hits.filter((item) => item.trust.status === "active" && item.trust.confirmed && item.trust.epistemic !== "disputed" && item.evidenceStatus === "verified" && !data?.items.some(({ id }) => id === item.id)) ?? []);
+    : (available.data?.hits.filter(
+        (item) =>
+          item.trust.status === "active" &&
+          item.trust.confirmed &&
+          item.trust.epistemic !== "disputed" &&
+          item.evidenceStatus === "verified" &&
+          !data?.items.some(({ id }) => id === item.id),
+      ) ?? []);
   return (
     <section aria-label="核心记忆" className="notes-wiki-content">
       <header className="notes-kn-toolbar">
@@ -503,7 +654,13 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
             <ul className="notes-kn-core-list" aria-label="常驻条目">
               {data.items.map((item) => (
                 <li key={item.ref}>
-                  <Button variant="ghost" layout="item" controlSize="compact" title={item.summary || item.title} onClick={() => select(item.ref)}>
+                  <Button
+                    variant="ghost"
+                    layout="item"
+                    controlSize="compact"
+                    title={item.summary || item.title}
+                    onClick={() => select(item.ref)}
+                  >
                     <span>{item.title}</span>
                   </Button>
                   <span className="notes-kn-meta">
@@ -535,7 +692,13 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
                 <ul className="notes-kn-core-list" aria-label="可晋升的候选">
                   {candidates.map((item) => (
                     <li key={item.ref}>
-                      <Button variant="ghost" layout="item" controlSize="compact" title={item.title} onClick={() => select(item.ref)}>
+                      <Button
+                        variant="ghost"
+                        layout="item"
+                        controlSize="compact"
+                        title={item.title}
+                        onClick={() => select(item.ref)}
+                      >
                         <span>{item.title}</span>
                       </Button>
                       <span className="notes-kn-meta">已确认 · 来源可信 · 预算允许</span>
@@ -543,17 +706,33 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
                   ))}
                 </ul>
               ) : (
-                !available.error && !available.isLoading && <p className="notes-kn-meta">本页没有符合条件的条目。整理计划会核对使用情况、来源和预算。</p>
+                !available.error &&
+                !available.isLoading && (
+                  <p className="notes-kn-meta">本页没有符合条件的条目。整理计划会核对使用情况、来源和预算。</p>
+                )
               )}
               <div className="notes-kn-toolbar">
                 {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
-                {!available.error && available.data?.nextCursor && <Button onClick={() => setCursor(available.data?.nextCursor)}>下一页</Button>}
+                {!available.error && available.data?.nextCursor && (
+                  <Button onClick={() => setCursor(available.data?.nextCursor)}>下一页</Button>
+                )}
               </div>
             </>
           )}
         </>
       )}
-      <DialogPresence>{(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected} reference={selected} close={() => select(undefined)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          selected && (
+            <KnowledgeReference
+              presentation={presentation}
+              key={selected}
+              reference={selected}
+              close={() => select(undefined)}
+            />
+          )
+        }
+      </DialogPresence>
     </section>
   );
 }

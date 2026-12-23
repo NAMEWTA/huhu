@@ -2,9 +2,19 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
 import { errors } from "@huhu/contracts";
-import { AUTOMATION_DATABASE_FILES, CREATION_STAGE_PREFIX, directoryInstance, isAutomationDatabasePath, isVaultLocalPath, LOCAL_VAULT_DIR, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
+import {
+  AUTOMATION_DATABASE_FILES,
+  CREATION_STAGE_PREFIX,
+  directoryInstance,
+  isAutomationDatabasePath,
+  isVaultLocalPath,
+  LOCAL_VAULT_DIR,
+  normalizeRelPath,
+  protectedKindOf,
+  resolveInVault,
+} from "@huhu/vault";
 import { GitRunner } from "./git.js";
 
 export interface GitFileStatus {
@@ -40,15 +50,34 @@ export function assertToolPath(root: string, value: string): string {
   for (let i = 1; i <= parts.length; i++) {
     const prefix = parts.slice(0, i).join("/");
     const info = lstatSync(resolveInVault(root, prefix), { throwIfNoEntry: false });
-    if (info?.isSymbolicLink() || (info && (i === parts.length ? !info.isFile() : !info.isDirectory()))) throw errors.permissionDenied(rel);
+    if (info?.isSymbolicLink() || (info && (i === parts.length ? !info.isFile() : !info.isDirectory())))
+      throw errors.permissionDenied(rel);
   }
   return rel;
 }
 
-export const DEFAULT_GITIGNORE = ["/.huhu/local/", ".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`), ""].join("\n");
-const localExclusions = [...AUTOMATION_DATABASE_FILES, LOCAL_VAULT_DIR].map((file) => `:(top,literal,icase,exclude)${file}`);
+export const DEFAULT_GITIGNORE = [
+  "/.huhu/local/",
+  ".huhu/runtime/",
+  ".huhu/cache/",
+  ".huhu/ui/",
+  ".huhu/history/",
+  ".huhu/diagnostics/",
+  ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`),
+  "",
+].join("\n");
+const localExclusions = [...AUTOMATION_DATABASE_FILES, LOCAL_VAULT_DIR].map(
+  (file) => `:(top,literal,icase,exclude)${file}`,
+);
 // Git for Windows accepts /dev/null but rejects the Windows device path returned by os.devNull.
-const toolReadOptions = { env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: undefined, GIT_CONFIG_PARAMETERS: undefined } };
+const toolReadOptions = {
+  env: {
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_COUNT: undefined,
+    GIT_CONFIG_PARAMETERS: undefined,
+  },
+};
 
 /** Vault 根目录下用户自己的 Git 仓库（与文件历史的 shadow 仓库无关）。 */
 export class VaultGit {
@@ -69,24 +98,36 @@ export class VaultGit {
     const dir = path.join(this.root, ".git");
     const info = lstatSync(dir, { throwIfNoEntry: false });
     const instance = info?.isDirectory() && directoryInstance(dir);
-    if (!instance || existsSync(path.join(dir, "commondir"))) throw errors.permissionDenied("需要当前 Vault 的独立 Git 仓库");
+    if (!instance || existsSync(path.join(dir, "commondir")))
+      throw errors.permissionDenied("需要当前 Vault 的独立 Git 仓库");
     for (const entry of ["config", "index", "HEAD", "objects", "refs", "objects/info/alternates", "info/grafts"]) {
-      if (lstatSync(path.join(dir, entry), { throwIfNoEntry: false })?.isSymbolicLink()) throw errors.permissionDenied("Git 元数据指向其他位置");
+      if (lstatSync(path.join(dir, entry), { throwIfNoEntry: false })?.isSymbolicLink())
+        throw errors.permissionDenied("Git 元数据指向其他位置");
     }
     // Tool calls may not execute commands supplied by repository-local configuration.
     const config = await this.git.run(["config", "--local", "--no-includes", "--name-only", "--null", "--list"]);
-    if (config.stdout.split("\0").some((key) => /^(include(?:if)?\.|filter\.|merge\..*\.driver$|core\.(?:worktree|hookspath|sshcommand)$|remote\..*\.(?:uploadpack|receivepack|promisor)$)/i.test(key))) {
+    if (
+      config.stdout
+        .split("\0")
+        .some((key) =>
+          /^(include(?:if)?\.|filter\.|merge\..*\.driver$|core\.(?:worktree|hookspath|sshcommand)$|remote\..*\.(?:uploadpack|receivepack|promisor)$)/i.test(
+            key,
+          ),
+        )
+    ) {
       throw errors.permissionDenied("此仓库含仅供工作台使用的 Git 配置");
     }
     if (existsSync(path.join(dir, "objects/info/alternates"))) throw errors.permissionDenied("Git 对象来自其他仓库");
     const hooks = path.join(dir, "hooks");
-    if (existsSync(hooks) && readdirSync(hooks).some((name) => !name.endsWith(".sample"))) throw errors.permissionDenied("此仓库的 Git hooks 仅供工作台使用");
+    if (existsSync(hooks) && readdirSync(hooks).some((name) => !name.endsWith(".sample")))
+      throw errors.permissionDenied("此仓库的 Git hooks 仅供工作台使用");
     return JSON.stringify(instance);
   }
 
   async baseline(): Promise<RepositoryBaseline> {
     const id = await this.toolIdentity();
-    const head = (await this.git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { okCodes: [1] })).stdout.trim() || null;
+    const head =
+      (await this.git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { okCodes: [1] })).stdout.trim() || null;
     const indexFile = path.join(this.root, ".git", "index");
     const index = existsSync(indexFile) ? createHash("sha256").update(readFileSync(indexFile)).digest("hex") : null;
     return { id, head, index };
@@ -94,7 +135,8 @@ export class VaultGit {
 
   async assertBaseline(expected: RepositoryBaseline): Promise<void> {
     const actual = await this.baseline();
-    if (actual.id !== expected.id || actual.head !== expected.head || actual.index !== expected.index) throw errors.versionConflict(JSON.stringify(actual));
+    if (actual.id !== expected.id || actual.head !== expected.head || actual.index !== expected.index)
+      throw errors.versionConflict(JSON.stringify(actual));
   }
 
   private assertRepo(): void {
@@ -113,7 +155,19 @@ export class VaultGit {
 
   async status(tool = false): Promise<{ branch: string | null; files: GitFileStatus[] }> {
     this.assertRepo();
-    const out = (await this.git.run(["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all", ...(tool ? ["--ignore-submodules=all"] : [])], tool ? toolReadOptions : {})).stdout;
+    const out = (
+      await this.git.run(
+        [
+          "status",
+          "--porcelain=v1",
+          "-z",
+          "--branch",
+          "--untracked-files=all",
+          ...(tool ? ["--ignore-submodules=all"] : []),
+        ],
+        tool ? toolReadOptions : {},
+      )
+    ).stdout;
     const parts = out.split("\0").filter(Boolean);
     const head = parts.shift() ?? "";
     const branch = head.startsWith("## ")
@@ -131,12 +185,19 @@ export class VaultGit {
       if (x === "R" || x === "C") files.push({ path: p, index: x, worktree: y, from: parts[++i] as string });
       else files.push({ path: p, index: x, worktree: y });
     }
-    return { branch, files: files.filter(({ path, from }) => !isVaultLocalPath(path) && !(from && isVaultLocalPath(from))) };
+    return {
+      branch,
+      files: files.filter(({ path, from }) => !isVaultLocalPath(path) && !(from && isVaultLocalPath(from))),
+    };
   }
 
   async history(request: GitHistoryRequest, signal: AbortSignal) {
     this.assertRepo();
-    return readGitHistory((args) => this.git.run(args, { signal, env: gitHistoryEnvironment, okCodes: [1, 128] }), request, allowToolPath);
+    return readGitHistory(
+      (args) => this.git.run(args, { signal, env: gitHistoryEnvironment, okCodes: [1, 128] }),
+      request,
+      allowToolPath,
+    );
   }
 
   async log(limit = 50, ref = "HEAD", tool = false): Promise<GitCommit[]> {
@@ -147,7 +208,9 @@ export class VaultGit {
       () => false,
     );
     if (!has) return [];
-    const out = (await this.git.run(["log", `-n${Math.min(limit, 500)}`, "--format=%H%x1f%an%x1f%cI%x1f%s%x1e", ref], options)).stdout;
+    const out = (
+      await this.git.run(["log", `-n${Math.min(limit, 500)}`, "--format=%H%x1f%an%x1f%cI%x1f%s%x1e", ref], options)
+    ).stdout;
     return out
       .split("\u001e")
       .map((r) => r.trim())
@@ -164,26 +227,52 @@ export class VaultGit {
     if (opts.commit !== undefined && !/^[0-9a-f]{40,64}$/.test(opts.commit)) throw errors.invalidInput("提交 id 无效");
     const p = opts.path !== undefined ? normalizeRelPath(opts.path) : undefined;
     if (p && isVaultLocalPath(p)) throw errors.permissionDenied(p);
-    const flags = ["--no-color", ...(opts.tool ? ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--no-renames"] : [])];
-    const args = opts.commit ? ["show", "--format=", ...flags, opts.commit] : ["diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
+    const flags = [
+      "--no-color",
+      ...(opts.tool ? ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--no-renames"] : []),
+    ];
+    const args = opts.commit
+      ? ["show", "--format=", ...flags, opts.commit]
+      : ["diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
     return (
-      await this.git.run([...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"], {
-        ...(opts.tool ? toolReadOptions : {}),
-        env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
-      })
+      await this.git.run(
+        [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
+        {
+          ...(opts.tool ? toolReadOptions : {}),
+          env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
+        },
+      )
     ).stdout;
   }
 
   async stage(paths: string[]): Promise<void> {
     this.assertRepo();
-    const selected = paths.map(normalizeRelPath).filter((relative) => !isAutomationDatabasePath(relative) && !isVaultLocalPath(relative));
+    const selected = paths
+      .map(normalizeRelPath)
+      .filter((relative) => !isAutomationDatabasePath(relative) && !isVaultLocalPath(relative));
     // With only exclude pathspecs Git would stage everything else in the repository.
     if (selected.length === 0) return;
     // Git can report an ignored .huhu directory for an unrelated explicit add when an exclusion points inside it.
-    const coversLocalDatabase = selected.some((relative) => AUTOMATION_DATABASE_FILES.some((file) => file.startsWith(`${relative.toLowerCase()}/`)));
-    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...(coversLocalDatabase ? localExclusions : [])], {
-      env: { GIT_LITERAL_PATHSPECS: "0", GIT_GLOB_PATHSPECS: "0", GIT_NOGLOB_PATHSPECS: "0", GIT_ICASE_PATHSPECS: "0" },
-    });
+    const coversLocalDatabase = selected.some((relative) =>
+      AUTOMATION_DATABASE_FILES.some((file) => file.startsWith(`${relative.toLowerCase()}/`)),
+    );
+    await this.git.run(
+      [
+        "add",
+        "-A",
+        "--",
+        ...selected.map((relative) => `:(top,literal)${relative}`),
+        ...(coversLocalDatabase ? localExclusions : []),
+      ],
+      {
+        env: {
+          GIT_LITERAL_PATHSPECS: "0",
+          GIT_GLOB_PATHSPECS: "0",
+          GIT_NOGLOB_PATHSPECS: "0",
+          GIT_ICASE_PATHSPECS: "0",
+        },
+      },
+    );
   }
 
   async unstage(paths: string[]): Promise<void> {
@@ -194,7 +283,9 @@ export class VaultGit {
       () => false,
     );
     const ps = paths.map(normalizeRelPath);
-    await this.git.run(hasHead ? ["reset", "--quiet", "HEAD", "--", ...ps] : ["rm", "--cached", "--quiet", "-r", "--", ...ps]);
+    await this.git.run(
+      hasHead ? ["reset", "--quiet", "HEAD", "--", ...ps] : ["rm", "--cached", "--quiet", "-r", "--", ...ps],
+    );
   }
 
   async commit(message: string): Promise<GitCommit> {
@@ -208,23 +299,51 @@ export class VaultGit {
     const changes = await this.git.run(["diff", "--cached", "--name-only", "--no-renames", "-z"]);
     if (changes.stdout.split("\0").some(isVaultLocalPath)) throw errors.permissionDenied(LOCAL_VAULT_DIR);
     // 用 -F - 从 stdin 读说明：说明以 - 开头也不会被当成选项
-    await this.git.run(["-c", `user.name=${this.identity.name}`, "-c", `user.email=${this.identity.email}`, "commit", "--quiet", "-F", "-"], { input: message });
+    await this.git.run(
+      [
+        "-c",
+        `user.name=${this.identity.name}`,
+        "-c",
+        `user.email=${this.identity.email}`,
+        "commit",
+        "--quiet",
+        "-F",
+        "-",
+      ],
+      { input: message },
+    );
     return (await this.log(1))[0] as GitCommit;
   }
 
-  async commitExpected(message: string, expected: RepositoryBaseline, check: () => void): Promise<Omit<GitCommit, "subject">> {
+  async commitExpected(
+    message: string,
+    expected: RepositoryBaseline,
+    check: () => void,
+  ): Promise<Omit<GitCommit, "subject">> {
     if (!message.trim()) throw errors.invalidInput("提交说明不能为空");
     await this.assertBaseline(expected);
     if (!expected.index) throw errors.invalidInput("暂存区没有变更");
-    if (existsSync(path.join(this.root, ".git", "MERGE_HEAD"))) throw errors.invalidInput("请在工作台完成当前 Git 合并");
+    if (existsSync(path.join(this.root, ".git", "MERGE_HEAD")))
+      throw errors.invalidInput("请在工作台完成当前 Git 合并");
 
     const index = readFileSync(path.join(this.root, ".git", "index"));
     if (createHash("sha256").update(index).digest("hex") !== expected.index) throw errors.versionConflict("Git index");
     const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-commit-"));
-    const env = { GIT_INDEX_FILE: path.join(dir, "index"), GIT_AUTHOR_NAME: this.identity.name, GIT_AUTHOR_EMAIL: this.identity.email, GIT_COMMITTER_NAME: this.identity.name, GIT_COMMITTER_EMAIL: this.identity.email };
+    const env = {
+      GIT_INDEX_FILE: path.join(dir, "index"),
+      GIT_AUTHOR_NAME: this.identity.name,
+      GIT_AUTHOR_EMAIL: this.identity.email,
+      GIT_COMMITTER_NAME: this.identity.name,
+      GIT_COMMITTER_EMAIL: this.identity.email,
+    };
     try {
       writeFileSync(env.GIT_INDEX_FILE, index, { mode: 0o600 });
-      const out = (await this.git.run(["diff", "--cached", "--no-renames", "--raw", "-z", ...(expected.head ? [expected.head] : [])], { env })).stdout;
+      const out = (
+        await this.git.run(
+          ["diff", "--cached", "--no-renames", "--raw", "-z", ...(expected.head ? [expected.head] : [])],
+          { env },
+        )
+      ).stdout;
       if (!out) throw errors.invalidInput("暂存区没有变更");
       const changes = out.split("\0");
       for (let i = 0; i + 1 < changes.length; i += 2) {
@@ -233,7 +352,20 @@ export class VaultGit {
         if (mode !== "100644" && mode !== "100755" && mode !== "000000") throw errors.permissionDenied(rel);
       }
       const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
-      const id = (await this.git.run(["-c", "commit.gpgSign=false", "commit-tree", tree, ...(expected.head ? ["-p", expected.head] : []), "-F", "-"], { input: message, env })).stdout.trim();
+      const id = (
+        await this.git.run(
+          [
+            "-c",
+            "commit.gpgSign=false",
+            "commit-tree",
+            tree,
+            ...(expected.head ? ["-p", expected.head] : []),
+            "-F",
+            "-",
+          ],
+          { input: message, env },
+        )
+      ).stdout.trim();
       await this.assertBaseline(expected);
       check();
       await this.git.run(["update-ref", "-m", "huhu git commit", "HEAD", id, expected.head ?? "0".repeat(id.length)]);

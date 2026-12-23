@@ -5,7 +5,9 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ColumnSeparator } from "../src/ui/ColumnSeparator.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 let host: HTMLDivElement;
@@ -26,9 +28,23 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (column: "sidebar" | "detail", value: number, max: number) => act(() => root.render(<ColumnSeparator column={column} label="调整" controls="pane" value={value} max={max} onChange={onChange} onReset={onReset} />));
+const mount = (column: "sidebar" | "detail", value: number, max: number) =>
+  act(() =>
+    root.render(
+      <ColumnSeparator
+        column={column}
+        label="调整"
+        controls="pane"
+        value={value}
+        max={max}
+        onChange={onChange}
+        onReset={onReset}
+      />,
+    ),
+  );
 const edge = () => host.querySelector<HTMLElement>('[role="separator"]')!;
-const press = (key: string) => act(() => void edge().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+const press = (key: string) =>
+  act(() => void edge().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 
 test("分隔线是可聚焦的 separator，并公布当前、最小与最大宽度", async () => {
   await mount("detail", 400, 560);
@@ -65,7 +81,13 @@ test("双击还原标准宽度；指针拖动按位移改变宽度并夹在上�
   await mount("sidebar", 272, 400);
   act(() => void edge().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
   expect(onReset).toHaveBeenCalledOnce();
-  const pointer = (type: string, clientX: number) => act(() => void edge().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX }), { pointerId: 1 })));
+  const pointer = (type: string, clientX: number) =>
+    act(
+      () =>
+        void edge().dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX }), { pointerId: 1 }),
+        ),
+    );
   pointer("pointerdown", 300);
   pointer("pointermove", 340);
   expect(onChange).toHaveBeenLastCalledWith(312);

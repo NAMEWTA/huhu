@@ -1,8 +1,16 @@
 import type { IDisposable, Terminal } from "@xterm/xterm";
 import { terminalHighlightViewport } from "./terminal-content.js";
-import { matchTerminalHighlights, type HighlightMatch, type TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
+import {
+  matchTerminalHighlights,
+  type HighlightMatch,
+  type TerminalHighlightPattern,
+} from "./terminal-highlight-patterns.js";
 
-export function observeTerminalHighlights(term: Terminal, element: HTMLElement, rules: () => readonly TerminalHighlightPattern[]) {
+export function observeTerminalHighlights(
+  term: Terminal,
+  element: HTMLElement,
+  rules: () => readonly TerminalHighlightPattern[],
+) {
   // xterm's decoration API only supports the normal buffer. Its screen box
   // measures the active character grid independently of padding and scrollbars.
   const screen = term.element?.querySelector(".xterm-screen");
@@ -14,7 +22,9 @@ export function observeTerminalHighlights(term: Terminal, element: HTMLElement, 
   let worker: Worker | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let excludedRules: readonly TerminalHighlightPattern[] | undefined;
-  let cached: { rules: readonly TerminalHighlightPattern[]; row: number; cols: number; text: string; matches: HighlightMatch[] } | undefined;
+  let cached:
+    | { rules: readonly TerminalHighlightPattern[]; row: number; cols: number; text: string; matches: HighlightMatch[] }
+    | undefined;
 
   const clearDecorations = () => {
     for (const decoration of decorations) decoration.dispose();
@@ -42,7 +52,13 @@ export function observeTerminalHighlights(term: Terminal, element: HTMLElement, 
     const row = buffer.viewportY;
     const cols = term.cols;
     const viewport = terminalHighlightViewport(buffer, cols, row, term.rows);
-    if (!cached || cached.row !== row || cached.cols !== cols || cached.text !== viewport.text || cached.rules !== patterns) {
+    if (
+      !cached ||
+      cached.row !== row ||
+      cached.cols !== cols ||
+      cached.text !== viewport.text ||
+      cached.rules !== patterns
+    ) {
       if (excludedRules !== patterns && patterns.some(({ enabled, mode }) => enabled && mode === "regex")) {
         if (deadline !== undefined) return;
         const failed = () => {
@@ -67,7 +83,13 @@ export function observeTerminalHighlights(term: Terminal, element: HTMLElement, 
         return;
       }
       const safe = patterns.map((rule) => (rule.mode === "regex" ? { ...rule, enabled: false } : rule));
-      cached = { rules: patterns, row, cols, text: viewport.text, matches: matchTerminalHighlights(viewport.text, safe) };
+      cached = {
+        rules: patterns,
+        row,
+        cols,
+        text: viewport.text,
+        matches: matchTerminalHighlights(viewport.text, safe),
+      };
     }
     clearDecorations();
     const theme = getComputedStyle(element);
@@ -87,7 +109,13 @@ export function observeTerminalHighlights(term: Terminal, element: HTMLElement, 
       }
       const marker = term.registerMarker(start.y - cursorRow);
       if (!marker) continue;
-      const decoration = term.registerDecoration({ marker, x: start.x, width: end.x - start.x, ...(backgroundColor && { backgroundColor }), ...(foregroundColor && { foregroundColor }) });
+      const decoration = term.registerDecoration({
+        marker,
+        x: start.x,
+        width: end.x - start.x,
+        ...(backgroundColor && { backgroundColor }),
+        ...(foregroundColor && { foregroundColor }),
+      });
       decoration?.onRender((node) => {
         node.dataset.terminalHighlight = String(ruleIndex);
       });
@@ -96,7 +124,12 @@ export function observeTerminalHighlights(term: Terminal, element: HTMLElement, 
     if (alternate.childElementCount) screen?.append(alternate);
   }
 
-  const events = [term.onWriteParsed(schedule), term.onScroll(schedule), term.onResize(schedule), term.buffer.onBufferChange(schedule)];
+  const events = [
+    term.onWriteParsed(schedule),
+    term.onScroll(schedule),
+    term.onResize(schedule),
+    term.buffer.onBufferChange(schedule),
+  ];
   return {
     schedule,
     update() {

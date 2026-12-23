@@ -56,7 +56,8 @@ async function fakeWorkers() {
     }
 
     postMessage(message: { id: number; cmd: string; graph?: never }) {
-      const reply = (data: unknown) => this.onmessage?.(new MessageEvent("message", { data: { id: message.id, data } }));
+      const reply = (data: unknown) =>
+        this.onmessage?.(new MessageEvent("message", { data: { id: message.id, data } }));
       if (message.cmd === "register") reply(undefined);
       else this.answerLayout = async () => reply(await elk.layout(message.graph!));
     }
@@ -75,7 +76,10 @@ test("两个图有各自的 Worker，取消 A 会结算其 promise，B 仍能完
   const b = new AbortController();
   const leaving = layout(ids, edges, node, true, a.signal);
   const entering = layout(ids, edges, node, false, b.signal);
-  expect(workers.map(({ url }) => url)).toEqual([expect.stringContaining("elk-worker.min.js"), expect.stringContaining("elk-worker.min.js")]);
+  expect(workers.map(({ url }) => url)).toEqual([
+    expect.stringContaining("elk-worker.min.js"),
+    expect.stringContaining("elk-worker.min.js"),
+  ]);
   const cancelled = expect(leaving).rejects.toMatchObject({ name: "AbortError" });
   a.abort();
   await cancelled;

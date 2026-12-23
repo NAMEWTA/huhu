@@ -44,7 +44,12 @@ function stopGitGroup(child: ChildProcess) {
 }
 
 /** Private POSIX network commands own a process group that includes Git's transport helpers. */
-function spawnGitGroup(file: string, args: string[], env: NodeJS.ProcessEnv, complete: (error: Error | null, stdout: Buffer, stderr: Buffer) => void) {
+function spawnGitGroup(
+  file: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  complete: (error: Error | null, stdout: Buffer, stderr: Buffer) => void,
+) {
   const child = spawn(file, args, { env, detached: true });
   const stdout: Buffer[] = [];
   const stderr: Buffer[] = [];
@@ -67,7 +72,13 @@ function spawnGitGroup(file: string, args: string[], env: NodeJS.ProcessEnv, com
   child.once("error", (cause) => {
     error ??= cause;
   });
-  child.once("close", (code) => complete(error ?? (code === 0 ? null : Object.assign(new Error("Git process did not succeed"), { code })), Buffer.concat(stdout), Buffer.concat(stderr)));
+  child.once("close", (code) =>
+    complete(
+      error ?? (code === 0 ? null : Object.assign(new Error("Git process did not succeed"), { code })),
+      Buffer.concat(stdout),
+      Buffer.concat(stderr),
+    ),
+  );
   return child;
 }
 
@@ -75,7 +86,15 @@ function spawnGitGroup(file: string, args: string[], env: NodeJS.ProcessEnv, com
 export class GitRunner {
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly o: { gitDir?: string; workTree: string; env?: NodeJS.ProcessEnv; timeoutMs?: number; bin?: string }) {}
+  constructor(
+    private readonly o: {
+      gitDir?: string;
+      workTree: string;
+      env?: NodeJS.ProcessEnv;
+      timeoutMs?: number;
+      bin?: string;
+    },
+  ) {}
 
   run(args: string[], opts: RunOpts = {}): Promise<GitResult> {
     const job = this.tail.then(() => this.exec(args, opts, "utf8")) as Promise<GitResult>;
@@ -93,34 +112,100 @@ export class GitRunner {
   private exec(args: string[], opts: RunOpts, enc: "utf8" | "buffer"): Promise<GitResult | Buffer> {
     // core.quotepath=false：非 ASCII 路径（中文文件名）原样输出，不转义成八进制；
     // core.autocrlf=false：Windows 的系统 / 用户配置常把它设为 true，合并 / 检出时会改写用户笔记的换行符，Vault 里的文件必须字节保真
-    const base = ["-c", "core.quotepath=false", "-c", "core.autocrlf=false", "-c", "core.fsmonitor=false", ...(this.o.gitDir ? ["--git-dir", this.o.gitDir, "--work-tree", this.o.workTree] : ["-C", this.o.workTree])];
+    const base = [
+      "-c",
+      "core.quotepath=false",
+      "-c",
+      "core.autocrlf=false",
+      "-c",
+      "core.fsmonitor=false",
+      ...(this.o.gitDir ? ["--git-dir", this.o.gitDir, "--work-tree", this.o.workTree] : ["-C", this.o.workTree]),
+    ];
     return new Promise((resolve, reject) => {
       if (opts.signal?.aborted) return reject(gitCancelled());
       let timedOut = false;
       const file = this.o.bin ?? "git";
       const argv = [...base, ...args];
       const env = { ...process.env };
-      for (const name of ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete env[name];
-      Object.assign(env, { GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", GIT_LITERAL_PATHSPECS: "1", GIT_NO_LAZY_FETCH: "1" }, this.o.env, opts.env);
-      const privatePosixGroup = opts.privateNetwork === true && process.platform !== "win32" && opts.signal !== undefined;
+      for (const name of [
+        "GIT_DIR",
+        "GIT_COMMON_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_NAMESPACE",
+      ])
+        delete env[name];
+      Object.assign(
+        env,
+        { GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", GIT_LITERAL_PATHSPECS: "1", GIT_NO_LAZY_FETCH: "1" },
+        this.o.env,
+        opts.env,
+      );
+      const privatePosixGroup =
+        opts.privateNetwork === true && process.platform !== "win32" && opts.signal !== undefined;
       const complete = (err: Error | null, stdout: Buffer, stderr: Buffer) => {
         clearTimeout(timer);
         opts.signal?.removeEventListener("abort", stop);
         if (opts.signal?.aborted) return reject(gitCancelled());
         if (timedOut) return reject(new HuhuError("GIT_OFFLINE", "Git 命令超时"));
         const code = err ? (err as { code?: unknown }).code : 0;
-        if (code === "ENOENT") return reject(new HuhuError("INTERNAL", "没有找到 git：请先安装 Git，并确认它在 PATH 里", { retryable: false }));
-        if (typeof code === "number" && (!err || opts.okCodes?.includes(code))) return resolve(enc === "buffer" ? stdout : { stdout: stdout.toString("utf8"), stderr: stderr.toString("utf8"), code });
+        if (code === "ENOENT")
+          return reject(
+            new HuhuError("INTERNAL", "没有找到 git：请先安装 Git，并确认它在 PATH 里", { retryable: false }),
+          );
+        if (typeof code === "number" && (!err || opts.okCodes?.includes(code)))
+          return resolve(
+            enc === "buffer" ? stdout : { stdout: stdout.toString("utf8"), stderr: stderr.toString("utf8"), code },
+          );
         const msg = stderr.toString("utf8").trim() || err?.message || "Git 命令失败";
-        if (/index\.lock/.test(msg)) return reject(new HuhuError("INTERNAL", "另一个 Git 操作正在进行", { retryable: true }));
-        if (/not a git repository/i.test(msg)) return reject(new HuhuError("GIT_NOT_REPOSITORY", "此 Vault 不是 Git 仓库"));
-        if (/Authentication failed|could not read (Username|Password)|terminal prompts disabled|Permission denied \(publickey\)|returned error: (401|403)/i.test(msg))
-          return reject(new HuhuError("GIT_AUTH_FAILED", opts.privateNetwork ? "Git 远端认证失败" : `认证失败：${msg.split("\n")[0]}`));
-        if (/Could not resolve host|unable to access|Connection (refused|timed out)/i.test(msg)) return reject(new HuhuError("GIT_OFFLINE", opts.privateNetwork ? "无法连接 Git 远端" : `无法连接远端：${msg.split("\n")[0]}`));
-        if (/CONFLICT|Merge conflict/i.test(`${String(stdout)}\n${msg}`)) return reject(new HuhuError("GIT_CONFLICT", "存在冲突"));
-        reject(new HuhuError("INTERNAL", opts.privateNetwork ? "Git 远端操作失败" : `git ${args[0]} 失败：${msg.split("\n")[0]}`, { retryable: false }));
+        if (/index\.lock/.test(msg))
+          return reject(new HuhuError("INTERNAL", "另一个 Git 操作正在进行", { retryable: true }));
+        if (/not a git repository/i.test(msg))
+          return reject(new HuhuError("GIT_NOT_REPOSITORY", "此 Vault 不是 Git 仓库"));
+        if (
+          /Authentication failed|could not read (Username|Password)|terminal prompts disabled|Permission denied \(publickey\)|returned error: (401|403)/i.test(
+            msg,
+          )
+        )
+          return reject(
+            new HuhuError(
+              "GIT_AUTH_FAILED",
+              opts.privateNetwork ? "Git 远端认证失败" : `认证失败：${msg.split("\n")[0]}`,
+            ),
+          );
+        if (/Could not resolve host|unable to access|Connection (refused|timed out)/i.test(msg))
+          return reject(
+            new HuhuError(
+              "GIT_OFFLINE",
+              opts.privateNetwork ? "无法连接 Git 远端" : `无法连接远端：${msg.split("\n")[0]}`,
+            ),
+          );
+        if (/CONFLICT|Merge conflict/i.test(`${String(stdout)}\n${msg}`))
+          return reject(new HuhuError("GIT_CONFLICT", "存在冲突"));
+        reject(
+          new HuhuError(
+            "INTERNAL",
+            opts.privateNetwork ? "Git 远端操作失败" : `git ${args[0]} 失败：${msg.split("\n")[0]}`,
+            { retryable: false },
+          ),
+        );
       };
-      const p = privatePosixGroup ? spawnGitGroup(file, argv, env, complete) : execFile(file, argv, { ...(opts.signal ? {} : { timeout: this.o.timeoutMs ?? 120_000 }), maxBuffer, encoding: "buffer", windowsHide: true, env }, complete);
+      const p = privatePosixGroup
+        ? spawnGitGroup(file, argv, env, complete)
+        : execFile(
+            file,
+            argv,
+            {
+              ...(opts.signal ? {} : { timeout: this.o.timeoutMs ?? 120_000 }),
+              maxBuffer,
+              encoding: "buffer",
+              windowsHide: true,
+              env,
+            },
+            complete,
+          );
       const stop = () => {
         if (privatePosixGroup) stopGitGroup(p);
         else if (process.platform === "win32" && p.pid) {

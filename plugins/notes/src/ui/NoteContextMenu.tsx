@@ -6,7 +6,13 @@ import type { DialogState } from "./NotesModule.js";
 export type NoteMenuAction = Omit<MenuAction, "id">;
 
 export interface NoteContextMenuProps {
-  menu: { note: NoteRef; anchor: HTMLElement; open: boolean; point?: { x: number; y: number }; actions?: readonly NoteMenuAction[] } | null;
+  menu: {
+    note: NoteRef;
+    anchor: HTMLElement;
+    open: boolean;
+    point?: { x: number; y: number };
+    actions?: readonly NoteMenuAction[];
+  } | null;
   onOpen(path: string): void;
   onDialog(d: Exclude<DialogState, null>): void;
   onCreate(folder: string): void;
@@ -16,7 +22,16 @@ export interface NoteContextMenuProps {
   onFavorite(note: NoteRef): void;
 }
 
-export function NoteContextMenu({ menu, onOpen, onDialog, onCreate, onClose, onClosed, onDuplicate, onFavorite }: NoteContextMenuProps) {
+export function NoteContextMenu({
+  menu,
+  onOpen,
+  onDialog,
+  onCreate,
+  onClose,
+  onClosed,
+  onDuplicate,
+  onFavorite,
+}: NoteContextMenuProps) {
   const note = menu?.note;
   const items: MenuAction[] = menu?.actions?.map((action) => ({ ...action, id: action.label })) ?? [];
   if (note) {
@@ -37,7 +52,12 @@ export function NoteContextMenu({ menu, onOpen, onDialog, onCreate, onClose, onC
         { id: "favorite", label: note.favorite ? n.menu.unstar : n.menu.star, run: () => onFavorite(note) },
       );
     }
-    items.push({ id: "delete", label: n.menu.trash, tone: "danger", run: () => onDialog({ kind: "delete", paths: [note.path] }) });
+    items.push({
+      id: "delete",
+      label: n.menu.trash,
+      tone: "danger",
+      run: () => onDialog({ kind: "delete", paths: [note.path] }),
+    });
   }
   return (
     <ActionMenu

@@ -14,7 +14,16 @@ export function McpField({ label, children }: { label: string; children: ReactNo
 export interface McpImportPreview {
   previewId: string;
   sourcesRevision: number;
-  entries: { entryId: string; namespace: string | null; displayName: string | null; state: "ready" | "conflict" | "blocked" | "invalid"; diagnostic: string | null; sensitive?: boolean; sourceId?: string; sourceRevision?: number }[];
+  entries: {
+    entryId: string;
+    namespace: string | null;
+    displayName: string | null;
+    state: "ready" | "conflict" | "blocked" | "invalid";
+    diagnostic: string | null;
+    sensitive?: boolean;
+    sourceId?: string;
+    sourceRevision?: number;
+  }[];
 }
 type Operation = (name: string, input: unknown) => Promise<unknown>;
 
@@ -22,11 +31,21 @@ const transportLabels = { stdio: "stdio", "streamable-http": "Streamable HTTP", 
 
 type FormDialogProps = { open: boolean; busy: boolean; error: string | null; onClose(): void; onClosed(): void };
 
-export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, save }: FormDialogProps & { source?: McpSource; save: Operation }) {
+export function McpSourceEditor({
+  source,
+  open,
+  busy,
+  error,
+  onClose,
+  onClosed,
+  save,
+}: FormDialogProps & { source?: McpSource; save: Operation }) {
   const id = useId();
   const saved = source?.configuration;
   const [transport, setTransport] = useState<McpSource["configuration"]["transport"]>(saved?.transport ?? "stdio");
-  const [auth, setAuth] = useState(saved?.transport && saved.transport !== "stdio" ? saved.authentication.kind : "none");
+  const [auth, setAuth] = useState(
+    saved?.transport && saved.transport !== "stdio" ? saved.authentication.kind : "none",
+  );
   const [invalid, setInvalid] = useState<string | null>(null);
   const stdio = saved?.transport === "stdio" ? saved : undefined;
   const remote = saved && saved.transport !== "stdio" ? saved : undefined;
@@ -66,11 +85,16 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
       }
       setInvalid(null);
       const shared = { displayName: text("displayName"), configuration: configuration.data };
-      void save(source ? "mcp.sources.update" : "mcp.sources.create", source ? { ...shared, sourceId: source.sourceId, expectedRevision: source.revision } : { ...shared, namespace: text("namespace") }).then((result) => {
+      void save(
+        source ? "mcp.sources.update" : "mcp.sources.create",
+        source
+          ? { ...shared, sourceId: source.sourceId, expectedRevision: source.revision }
+          : { ...shared, namespace: text("namespace") },
+      ).then((result) => {
         if (result) onClose();
       });
     } catch {
-      setInvalid("参数、环境变量和 header 需要合法的 JSON。");
+      setInvalid("参数、环境变量和请求头 需要合法的 JSON。");
     }
   }
 
@@ -98,7 +122,14 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
           <input name="displayName" defaultValue={source?.displayName} required maxLength={128} autoFocus />
         </McpField>
         <McpField label="稳定命名空间">
-          <input name="namespace" defaultValue={source?.namespace} required readOnly={!!source} maxLength={32} pattern="[a-z][a-z0-9]*(?:(?:-|_)[a-z0-9]+)*" />
+          <input
+            name="namespace"
+            defaultValue={source?.namespace}
+            required
+            readOnly={!!source}
+            maxLength={32}
+            pattern="[a-z][a-z0-9]*(?:(?:-|_)[a-z0-9]+)*"
+          />
         </McpField>
         <McpField label="传输">
           <Select
@@ -128,34 +159,59 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
               <input name="cwd" defaultValue={stdio?.cwd} />
             </McpField>
             <McpField label="环境变量引用（JSON）">
-              <textarea name="environment" rows={3} defaultValue={JSON.stringify(stdio?.environment ?? {})} spellCheck={false} />
+              <textarea
+                name="environment"
+                rows={3}
+                defaultValue={JSON.stringify(stdio?.environment ?? {})}
+                spellCheck={false}
+              />
             </McpField>
-            <p className="small muted">命令由 Engine 所在主机执行，首次检查前需授予本机执行许可。</p>
+            <p className="small muted">
+              命令由引擎所在主机执行。首次检查或更改配置后需重新授权，请用环境变量引用传入密钥。
+            </p>
           </Fragment>
         ) : (
           <Fragment key="remote">
             <McpField label="远端 URL">
               <input name="url" type="url" defaultValue={remote?.url} required />
             </McpField>
-            <McpField label="非秘密 header（JSON）">
-              <textarea name="headers" rows={3} defaultValue={JSON.stringify(remote?.headers ?? {})} spellCheck={false} />
+            <McpField label="非敏感请求头（JSON）">
+              <textarea
+                name="headers"
+                rows={3}
+                defaultValue={JSON.stringify(remote?.headers ?? {})}
+                spellCheck={false}
+              />
             </McpField>
             <McpField label="认证方式">
               <Select value={auth} onChange={(event) => setAuth(event.currentTarget.value as typeof auth)}>
                 <option value="none">无认证</option>
                 <option value="environment">环境变量引用</option>
                 <option value="credential-needed">静态模块凭据</option>
-                {remote?.authentication.kind === "credential" ? <option value="credential">保留已绑定凭据</option> : null}
+                {remote?.authentication.kind === "credential" ? (
+                  <option value="credential">保留已绑定凭据</option>
+                ) : null}
                 {transport === "streamable-http" ? <option value="oauth">OAuth</option> : null}
               </Select>
             </McpField>
             {auth === "environment" ? (
               <>
                 <McpField label="环境变量名">
-                  <input name="environmentName" defaultValue={remote?.authentication.kind === "environment" ? remote.authentication.name : ""} required pattern="[A-Za-z_][A-Za-z0-9_]*" />
+                  <input
+                    name="environmentName"
+                    defaultValue={remote?.authentication.kind === "environment" ? remote.authentication.name : ""}
+                    required
+                    pattern="[A-Za-z_][A-Za-z0-9_]*"
+                  />
                 </McpField>
-                <McpField label="认证 header">
-                  <input name="header" defaultValue={remote?.authentication.kind === "environment" ? remote.authentication.header : "Authorization"} required />
+                <McpField label="认证请求头">
+                  <input
+                    name="header"
+                    defaultValue={
+                      remote?.authentication.kind === "environment" ? remote.authentication.header : "Authorization"
+                    }
+                    required
+                  />
                 </McpField>
               </>
             ) : null}
@@ -184,16 +240,29 @@ export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: F
     const next = (await run("mcp.sources.importPreview", { text: draft })) as McpImportPreview | null;
     if (next) {
       setPreview(next);
-      setChoices(Object.fromEntries(next.entries.map((entry) => [entry.entryId, entry.state === "ready" ? "create" : "skip"])));
+      setChoices(
+        Object.fromEntries(next.entries.map((entry) => [entry.entryId, entry.state === "ready" ? "create" : "skip"])),
+      );
     }
   }
   async function commit() {
     if (!preview) return;
     const selections = preview.entries.map((entry) => {
       const action = choices[entry.entryId] ?? "skip";
-      return { entryId: entry.entryId, action, ...(action === "update" && { sourceId: entry.sourceId, sourceRevision: entry.sourceRevision }) };
+      return {
+        entryId: entry.entryId,
+        action,
+        ...(action === "update" && { sourceId: entry.sourceId, sourceRevision: entry.sourceRevision }),
+      };
     });
-    if (await run("mcp.sources.importCommit", { previewId: preview.previewId, sourcesRevision: preview.sourcesRevision, selections })) onClose();
+    if (
+      await run("mcp.sources.importCommit", {
+        previewId: preview.previewId,
+        sourcesRevision: preview.sourcesRevision,
+        selections,
+      })
+    )
+      onClose();
   }
   return (
     <Dialog
@@ -212,7 +281,11 @@ export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: F
           <Button type="submit" form={id} disabled={busy}>
             预览导入
           </Button>
-          <Button variant="primary" disabled={busy || !preview || !Object.values(choices).some((value) => value !== "skip")} onClick={() => void commit()}>
+          <Button
+            variant="primary"
+            disabled={busy || !preview || !Object.values(choices).some((value) => value !== "skip")}
+            onClick={() => void commit()}
+          >
             提交所选变更
           </Button>
         </>
@@ -253,9 +326,16 @@ export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: F
                 {entry.sensitive ? <p>原始认证内容将转存到本机凭据。</p> : null}
                 {entry.state === "ready" || entry.state === "conflict" ? (
                   <McpField label={`处理 ${entry.namespace ?? "此来源"}`}>
-                    <Select value={choices[entry.entryId] ?? "skip"} onChange={(event) => setChoices({ ...choices, [entry.entryId]: event.currentTarget.value })}>
+                    <Select
+                      value={choices[entry.entryId] ?? "skip"}
+                      onChange={(event) => setChoices({ ...choices, [entry.entryId]: event.currentTarget.value })}
+                    >
                       <option value="skip">跳过</option>
-                      {entry.state === "ready" ? <option value="create">添加停用来源</option> : <option value="update">更新现有来源</option>}
+                      {entry.state === "ready" ? (
+                        <option value="create">添加停用来源</option>
+                      ) : (
+                        <option value="update">更新现有来源</option>
+                      )}
                     </Select>
                   </McpField>
                 ) : null}

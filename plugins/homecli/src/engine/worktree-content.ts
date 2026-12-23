@@ -47,11 +47,15 @@ export async function worktreeContent(target: TargetMachine, os: TargetPlatform,
   if (!paths.length) return [];
   const verified = paths.map(targetRelative);
   const content = await target.command(os, unix, windows, verified, root).catch((cause: unknown) => {
-    if (cause instanceof Error && "code" in cause && cause.code === "INVALID_INPUT") throw errors.invalidInput("无法核对待删除内容。请检查链接、子模块或超过 64 MiB 的未提交文件");
+    if (cause instanceof Error && "code" in cause && cause.code === "INVALID_INPUT")
+      throw errors.invalidInput("无法核对待删除内容。请检查链接、子模块或超过 64 MiB 的未提交文件");
     throw cause;
   });
   const fingerprints = content.split(/\r?\n/u).filter(Boolean);
-  if (verified.length !== fingerprints.length || fingerprints.some((item) => !/^(?:deleted|[fx]:[a-f0-9]{40}(?:[a-f0-9]{24})?)$/u.test(item))) {
+  if (
+    verified.length !== fingerprints.length ||
+    fingerprints.some((item) => !/^(?:deleted|[fx]:[a-f0-9]{40}(?:[a-f0-9]{24})?)$/u.test(item))
+  ) {
     throw errors.invalidInput("目标机未返回完整的待删除文件指纹");
   }
   return fingerprints;

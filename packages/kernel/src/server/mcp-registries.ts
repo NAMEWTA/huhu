@@ -47,7 +47,8 @@ export class McpSessionResources {
   private readonly inflight = new Map<string | AbortSignal, number>();
 
   constructor(private readonly options: McpSessionResourceOptions = {}) {
-    if (options.mcpRecovery && options.vaultInstance) this.recovery = new McpRecoveryStore(options.mcpRecovery.directory);
+    if (options.mcpRecovery && options.vaultInstance)
+      this.recovery = new McpRecoveryStore(options.mcpRecovery.directory);
   }
 
   get vaultInstance(): string | undefined {
@@ -58,13 +59,15 @@ export class McpSessionResources {
     const { vaultInstance, mcpRecovery } = this.options;
     if (credential.task || !vaultInstance || !this.recovery) return undefined;
     const generation = mcpRecovery?.generation();
-    if (generation) return { store: this.recovery, binding: { generation, vaultInstance, credentialId: credential.credentialId } };
+    if (generation)
+      return { store: this.recovery, binding: { generation, vaultInstance, credentialId: credential.credentialId } };
   }
 
   claimSession(credentialId: string, subject: string): SessionSlot {
     if (this.sessions.has(subject)) return { ok: false, reason: "already-active" };
     const siblings = [...this.sessions.values()].filter((id) => id === credentialId).length;
-    if (siblings >= maxSessionsPerCredential || this.sessions.size >= maxSessions) return { ok: false, reason: "quota" };
+    if (siblings >= maxSessionsPerCredential || this.sessions.size >= maxSessions)
+      return { ok: false, reason: "quota" };
     this.sessions.set(subject, credentialId);
     let released = false;
     return {

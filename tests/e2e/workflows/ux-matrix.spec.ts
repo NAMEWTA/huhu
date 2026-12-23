@@ -2,7 +2,11 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanListPageSchema } from "../../../packages/contracts/src/index.js";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  PlanDetailSchema,
+  PlanListPageSchema,
+} from "../../../packages/contracts/src/index.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { calendarTrigger, dateSegment, expectDate, expectTime, fillDate, fillTime } from "../helpers/date-fields.js";
@@ -85,7 +89,10 @@ async function applyRendererMetrics(page: Page, cell: MatrixCell) {
 async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: MatrixCell) {
   await engineReady(page);
   await call(page, "settings.update", {
-    patch: { appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "default" }, dateTime: { zone: "Asia/Taipei" } },
+    patch: {
+      appearance: { theme: "claude", mode: cell.mode, fontSize: 14, motion: "reduced", density: "default" },
+      dateTime: { zone: "Asia/Taipei" },
+    },
   });
   await page.reload();
   await engineReady(page);
@@ -93,10 +100,23 @@ async function configureMatrix({ app, page }: Desktop, info: TestInfo, cell: Mat
   await window.evaluate((native, { width, height }) => native.setContentSize(width, height), cell);
   await expect.poll(() => window.evaluate((native) => native.getContentSize())).toEqual([cell.width, cell.height]);
   const observed = await applyRendererMetrics(page, cell);
-  const runtime = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+  const runtime = await app.evaluate(() => ({
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+  }));
   const buildInfo = path.join(candidate!, "out", "build-info.json");
   await info.attach("matrix", {
-    body: JSON.stringify({ ...cell, ...runtime, observed, candidate, build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null }, null, 2),
+    body: JSON.stringify(
+      {
+        ...cell,
+        ...runtime,
+        observed,
+        candidate,
+        build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null,
+      },
+      null,
+      2,
+    ),
     contentType: "application/json",
   });
 }
@@ -117,7 +137,17 @@ function keyboardAppearance(action: Locator) {
     const paint = [element, element.parentElement, element.parentElement?.parentElement].flatMap((node) => {
       if (!node) return [];
       const css = getComputedStyle(node);
-      return [[css.outlineStyle, css.outlineWidth, css.outlineColor, css.boxShadow, css.borderColor, css.backgroundColor, css.textDecorationLine]];
+      return [
+        [
+          css.outlineStyle,
+          css.outlineWidth,
+          css.outlineColor,
+          css.boxShadow,
+          css.borderColor,
+          css.backgroundColor,
+          css.textDecorationLine,
+        ],
+      ];
     });
     return { keyboard: element.matches(":focus-visible"), paint };
   });
@@ -128,7 +158,8 @@ async function reachWithTab(page: Page, stop: TabStop) {
   const action = backwards ? stop.backwards : stop;
   await expect(action).toBeVisible();
   await expect(action).toBeEnabled();
-  if (await action.evaluate((element) => element.matches(":focus"))) await page.keyboard.press(backwards ? "Tab" : "Shift+Tab");
+  if (await action.evaluate((element) => element.matches(":focus")))
+    await page.keyboard.press(backwards ? "Tab" : "Shift+Tab");
   const before = await keyboardAppearance(action);
   const visited = new Set<string>();
   for (let index = 0; index < 80; index++) {
@@ -136,7 +167,12 @@ async function reachWithTab(page: Page, stop: TabStop) {
     const focus = await action.evaluate((element) => {
       if (element.matches(":focus")) return null;
       const active = element.ownerDocument.activeElement;
-      return [active?.tagName, active?.getAttribute("data-testid") ?? active?.getAttribute("aria-label") ?? active?.classList[0]].filter(Boolean).join(".");
+      return [
+        active?.tagName,
+        active?.getAttribute("data-testid") ?? active?.getAttribute("aria-label") ?? active?.classList[0],
+      ]
+        .filter(Boolean)
+        .join(".");
     });
     if (focus === null) break;
     visited.add(focus);
@@ -163,7 +199,9 @@ function checkpoint(page: Page, info: TestInfo): Checkpoint {
       await expect(surface).toBeVisible();
       const surfaces = [page.locator("html"), page.locator("body"), page.locator("#root"), shell(page), surface];
       for (const region of surfaces) {
-        await expect.poll(() => horizontalOverflow(region), { message: `${id} 横向边界 ${region}` }).toEqual({ scroll: 0, left: 0, right: 0 });
+        await expect
+          .poll(() => horizontalOverflow(region), { message: `${id} 横向边界 ${region}` })
+          .toEqual({ scroll: 0, left: 0, right: 0 });
       }
       for (const action of actions) await reachWithTab(page, action);
       await page.screenshot({ path: info.outputPath(`${id}.png`), animations: "disabled", caret: "hide" });
@@ -179,7 +217,11 @@ async function escapeTo(page: Page, overlay: Locator, trigger: Locator) {
 
 function noNativeDates(surface: Locator) {
   // React Aria adds a visually hidden, non-tabbable autofill input outside form submission.
-  return expect(surface.locator('input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):not([data-testid="hidden-dateinput-container"][aria-hidden="true"] > input[tabindex="-1"][form=""])')).toHaveCount(0);
+  return expect(
+    surface.locator(
+      'input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):not([data-testid="hidden-dateinput-container"][aria-hidden="true"] > input[tabindex="-1"][form=""])',
+    ),
+  ).toHaveCount(0);
 }
 
 async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string) {
@@ -191,17 +233,30 @@ async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string)
       target instanceof Element && {
         tag: target.tagName,
         role: target.getAttribute("role"),
-        label: target.getAttribute("aria-label") ?? target.getAttribute("data-testid") ?? (target.matches("button") ? target.textContent : null),
+        label:
+          target.getAttribute("aria-label") ??
+          target.getAttribute("data-testid") ??
+          (target.matches("button") ? target.textContent : null),
         layer: target.closest(".hu-anchored-popover")?.outerHTML.split(">")[0],
       };
     const record = (event: Event) => {
-      events.push({ time: performance.now(), type: event.type, key: event instanceof KeyboardEvent ? event.key : undefined, target: describe(event.target), active: describe(document.activeElement) });
+      events.push({
+        time: performance.now(),
+        type: event.type,
+        key: event instanceof KeyboardEvent ? event.key : undefined,
+        target: describe(event.target),
+        active: describe(document.activeElement),
+      });
     };
     const types = ["keydown", "keyup", "focusin", "focusout", "beforetoggle", "toggle"];
     for (const type of types) document.addEventListener(type, record, true);
     return () => {
       for (const type of types) document.removeEventListener(type, record, true);
-      return { events, active: describe(document.activeElement), layers: [...document.querySelectorAll(".hu-tabstrip-popup")].map((surface) => surface.parentElement?.outerHTML) };
+      return {
+        events,
+        active: describe(document.activeElement),
+        layers: [...document.querySelectorAll(".hu-tabstrip-popup")].map((surface) => surface.parentElement?.outerHTML),
+      };
     };
   });
   try {
@@ -232,7 +287,9 @@ async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string)
   } finally {
     const observed = await trace.evaluate((finish) => finish());
     await trace.dispose();
-    await test.info().attach(id + "-keyboard", { body: JSON.stringify(observed, null, 2), contentType: "application/json" });
+    await test
+      .info()
+      .attach(id + "-keyboard", { body: JSON.stringify(observed, null, 2), contentType: "application/json" });
   }
 }
 
@@ -277,7 +334,11 @@ async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
 }
 
 async function tasks({ page }: Desktop, save: Checkpoint) {
-  const { id } = await call<{ id: string }>(page, "tasks.create", { title: recordTitle, due: "2026-12-02", tags: ["发布", "核对"] });
+  const { id } = await call<{ id: string }>(page, "tasks.create", {
+    title: recordTitle,
+    due: "2026-12-02",
+    tags: ["发布", "核对"],
+  });
   await enter(page, "任务");
   const next = page.getByTestId("task-page").and(page.locator('[data-page="next"]'));
   await expect(next.getByTestId("task-page-title")).toHaveText("接下来");
@@ -378,7 +439,11 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
   await entry.press("Enter");
   const form = page.getByRole("dialog", { name: "记一笔", exact: true });
   await noNativeDates(form);
-  await save("D1-D3-S1-ledger-record", form, calendarTrigger(form.getByRole("group", { name: "业务日期", exact: true })));
+  await save(
+    "D1-D3-S1-ledger-record",
+    form,
+    calendarTrigger(form.getByRole("group", { name: "业务日期", exact: true })),
+  );
   await escapeTo(page, form, entry);
 
   await page.getByTestId("ledger-nav-accounts").click();
@@ -390,7 +455,12 @@ async function ledger({ page }: Desktop, save: Checkpoint) {
   await expect(accountHeader).toHaveAttribute("scope", "col");
   await expect(accountHeader).toBeInViewport({ ratio: 0.95 });
   await expect.poll(() => horizontalOverflow(accountsScroll)).toMatchObject({ left: 0, right: 0 });
-  await save("S1-ledger-data-table", module, module.getByRole("button", { name: "新增账户", exact: true }), accountsScroll);
+  await save(
+    "S1-ledger-data-table",
+    module,
+    module.getByRole("button", { name: "新增账户", exact: true }),
+    accountsScroll,
+  );
   if ((await horizontalOverflow(accountsScroll)).scroll > 0) {
     await accountsScroll.press("ArrowRight");
     await expect.poll(() => accountsScroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
@@ -432,10 +502,21 @@ async function mail({ page }: Desktop, save: Checkpoint, cell: MatrixCell) {
   try {
     const address = { host: "127.0.0.1", port: imap.port, security: "none" } as const;
     const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
-      settings: { provider: "custom_imap", email: "reader@example.test", label: "矩阵邮箱", auth: "password", imap: address, smtpEnabled: false, smtp: address },
+      settings: {
+        provider: "custom_imap",
+        email: "reader@example.test",
+        label: "矩阵邮箱",
+        auth: "password",
+        imap: address,
+        smtpEnabled: false,
+        smtp: address,
+      },
       password: "synthetic-loopback-password",
     });
-    const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+    const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", {
+      setupId,
+      folders: ["INBOX"],
+    });
     await call(page, "mail.sync.refresh", { accountId, folder: "INBOX" });
     await page.reload();
     await engineReady(page);
@@ -478,7 +559,10 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
   const text = "核对候选布局";
   const start = "2099-04-13";
   const next = ["2099-04-13T01:30:00.000Z", "2099-04-14T01:30:00.000Z", "2099-04-15T01:30:00.000Z"];
-  const list = async () => PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 })).plans;
+  const list = async () =>
+    PlanListPageSchema.parse(
+      await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 }),
+    ).plans;
   expect(await list()).toHaveLength(0);
 
   await enter(page, "自动化");
@@ -512,7 +596,8 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
   await preview.press("Enter");
   const previewTimes = dialog.locator("ol time");
   await expect(previewTimes).toHaveCount(next.length);
-  for (const [index, instant] of next.entries()) await expect(previewTimes.nth(index)).toHaveAttribute("datetime", instant);
+  for (const [index, instant] of next.entries())
+    await expect(previewTimes.nth(index)).toHaveAttribute("datetime", instant);
   expect(await list()).toHaveLength(0);
   await save("F2-D3-S1-automation", dialog, hour, submit);
   await submit.press("Enter");
@@ -522,7 +607,15 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
   const [created] = await list();
   expect(created).toBeDefined();
   const plan = PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: created!.planId }));
-  expect(plan).toMatchObject({ planId: created!.planId, revision: created!.revision, actionId, managementKind: "user", intent: "enabled", state: "scheduled", nextAt: next[0] });
+  expect(plan).toMatchObject({
+    planId: created!.planId,
+    revision: created!.revision,
+    actionId,
+    managementKind: "user",
+    intent: "enabled",
+    state: "scheduled",
+    nextAt: next[0],
+  });
   expect(plan.policy.fieldValues).toMatchObject({
     "trigger.kind": { safeValue: "calendar" },
     "trigger.frequency": { safeValue: "daily" },
@@ -540,7 +633,9 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
   await back.press("Enter");
   await page.getByRole("button", { name: "关闭详情" }).click();
   const row = directory.locator(`[data-plan-id="${plan.planId}"]`);
-  await expect(row.getByRole("button", { name: `打开计划 通用提醒 · ${path.basename(vault)}`, exact: true })).toBeVisible();
+  await expect(
+    row.getByRole("button", { name: `打开计划 通用提醒 · ${path.basename(vault)}`, exact: true }),
+  ).toBeVisible();
   await expect(row.locator("time")).toHaveAttribute("datetime", next[0]!);
 }
 
@@ -558,6 +653,7 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
   await escapeTo(page, permission, install);
 
   await enter(page, "MCP 管理");
+  await page.getByRole("tab", { name: "工具目录", exact: true }).click();
   const tools = page.getByTestId("mcp-module");
   const search = tools.getByRole("textbox", { name: "筛选能力", exact: true });
   await search.fill("tasks.create");
@@ -620,7 +716,11 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     await expect(terminal).toHaveAttribute("data-state", "open");
     await expect.poll(() => pane.evaluate((node) => node.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("F6");
-    await expect((await area(page).isVisible()) ? area(page).getByRole("button", { name: "HomeCLI", exact: true }) : page.getByTestId("workbench-nav-button")).toBeFocused();
+    await expect(
+      (await area(page).isVisible())
+        ? area(page).getByRole("button", { name: "HomeCLI", exact: true })
+        : page.getByTestId("workbench-nav-button"),
+    ).toBeFocused();
   }
   await tabMenu(page, strip, save, "W1-homecli");
 }
@@ -650,7 +750,11 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", { name: "矩阵 SSH 工作区", layout: { kind: "tabs" }, panes: [{ hostId }] });
+    const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", {
+      name: "矩阵 SSH 工作区",
+      layout: { kind: "tabs" },
+      panes: [{ hostId }],
+    });
     runId = started.id;
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /矩阵 SSH 工作区.*代次 1/ }).click();
@@ -662,7 +766,11 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
     await trust.press("Enter");
     await expect(pane).toHaveAttribute("data-phase", "ready");
     await page.keyboard.press("F6");
-    await expect((await area(page).isVisible()) ? area(page).getByRole("button", { name: "远程连接", exact: true }) : page.getByTestId("workbench-nav-button")).toBeFocused();
+    await expect(
+      (await area(page).isVisible())
+        ? area(page).getByRole("button", { name: "远程连接", exact: true })
+        : page.getByTestId("workbench-nav-button"),
+    ).toBeFocused();
     await tabMenu(page, run.locator(".hu-tabstrip"), save, "W1-ssh");
   } finally {
     try {
@@ -673,7 +781,13 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
   }
 }
 
-type Scene = { title: string; run: (desktop: Desktop, save: Checkpoint, cell: MatrixCell) => Promise<void>; plugins?: Readonly<Record<string, boolean>>; seed?: (vault: string) => void; needsCore?: true };
+type Scene = {
+  title: string;
+  run: (desktop: Desktop, save: Checkpoint, cell: MatrixCell) => Promise<void>;
+  plugins?: Readonly<Record<string, boolean>>;
+  seed?: (vault: string) => void;
+  needsCore?: true;
+};
 
 const scenes: Scene[] = [
   { title: "K1–K4 W1 知识库", run: knowledge, seed: seedNotes },
@@ -681,7 +795,11 @@ const scenes: Scene[] = [
   { title: "L1–L2 D1 D3 S1 账本总览与报表", run: ledger, plugins: { ledger: true } },
   { title: "M1 S1 邮件", run: mail, plugins: { mail: true } },
   { title: "F2 D3 S1 自动化表单", run: automation, plugins: { automations: true, notes: false, tasks: false } },
-  { title: "X1 G1 W1 S1 扩展、网关与模块标签栏", run: extensionsAndGateway, plugins: { ledger: true, mail: true, automations: true, ssh: true } },
+  {
+    title: "X1 G1 W1 S1 扩展、网关与模块标签栏",
+    run: extensionsAndGateway,
+    plugins: { ledger: true, mail: true, automations: true, ssh: true },
+  },
   { title: "W1 HomeCLI 工作台", run: homecli, needsCore: true, plugins: { homecli: true } },
   { title: "W1 S1 SSH 工作台", run: ssh, plugins: { ssh: true } },
 ];
@@ -707,11 +825,17 @@ for (const scene of scenes) {
         const core = scene.needsCore ? await coreFixture() : undefined;
         let desktop: Desktop | undefined;
         try {
-          desktop = await openApp({ ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" }, withPluginChoices(scene.plugins ?? {}, scene.seed), candidate);
+          desktop = await openApp(
+            { ...core?.env, HUHU_HOMECLI_CORE_ENDPOINT: "" },
+            withPluginChoices(scene.plugins ?? {}, scene.seed),
+            candidate,
+          );
           await configureMatrix(desktop, info, cell);
           await scene.run(desktop, checkpoint(desktop.page, info), cell);
         } catch (error) {
-          await desktop?.page.screenshot({ path: info.outputPath("failure.png"), animations: "disabled", caret: "hide", timeout: 5_000 }).catch(() => undefined);
+          await desktop?.page
+            .screenshot({ path: info.outputPath("failure.png"), animations: "disabled", caret: "hide", timeout: 5_000 })
+            .catch(() => undefined);
           throw error;
         } finally {
           try {

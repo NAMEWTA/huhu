@@ -133,7 +133,10 @@ function checkHeader(file: string): void {
   const header = Buffer.alloc(100);
   const fd = openSync(file, "r");
   try {
-    if (readSync(fd, header, 0, header.length, 0) !== header.length || header.toString("ascii", 0, 16) !== "SQLite format 3\0") {
+    if (
+      readSync(fd, header, 0, header.length, 0) !== header.length ||
+      header.toString("ascii", 0, 16) !== "SQLite format 3\0"
+    ) {
       throw storageError("corrupt");
     }
     // Detect WAL before SQLite has a chance to open or create its shared-memory file.
@@ -185,7 +188,8 @@ export class PlanDatabase {
     for (const suffix of ["-journal", "-wal", "-shm"]) {
       const sidecar = lstatSync(file + suffix, { throwIfNoEntry: false });
       if (sidecar && !sidecar.isFile()) throw storageError("invalid-file");
-      if (sidecar && (suffix !== "-journal" || !entry)) throw storageError(suffix === "-journal" ? "missing-main-file" : "wal-format");
+      if (sidecar && (suffix !== "-journal" || !entry))
+        throw storageError(suffix === "-journal" ? "missing-main-file" : "wal-format");
     }
     if (!entry && !create) return undefined;
     if (entry) checkHeader(file);
@@ -193,13 +197,20 @@ export class PlanDatabase {
 
     const database = new DatabaseSync(file, { readOnly: this.readOnly });
     try {
-      const mode = database.prepare(this.readOnly ? "PRAGMA journal_mode" : "PRAGMA journal_mode=DELETE").get()?.["journal_mode"];
+      const mode = database.prepare(this.readOnly ? "PRAGMA journal_mode" : "PRAGMA journal_mode=DELETE").get()?.[
+        "journal_mode"
+      ];
       if (mode !== "delete") throw storageError("journal-mode");
       if (!entry) transaction(database, true, (db) => db.exec(schema));
-      if (database.prepare("PRAGMA application_id").get()?.["application_id"] !== applicationId || database.prepare("PRAGMA user_version").get()?.["user_version"] !== schemaVersion) {
+      if (
+        database.prepare("PRAGMA application_id").get()?.["application_id"] !== applicationId ||
+        database.prepare("PRAGMA user_version").get()?.["user_version"] !== schemaVersion
+      ) {
         throw storageError("invalid-schema");
       }
-      database.function("plan_domain_blocked", { directOnly: true }, (payload) => Number(this.domainBlocked(String(payload))));
+      database.function("plan_domain_blocked", { directOnly: true }, (payload) =>
+        Number(this.domainBlocked(String(payload))),
+      );
       if (this.observer && !this.readOnly) observePlanWrites(database);
       this.database = database;
       return database;

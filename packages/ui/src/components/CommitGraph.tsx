@@ -1,6 +1,6 @@
 import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { GitHistoryRequest, GitHistoryResponse } from "../git-history/read.js";
+import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { ChangeFileTree } from "./ChangeFileTree.js";
 import { commitSelection, graphRefs, graphRows } from "./commit-graph-model.js";
 import { CommitGraphTable, commitTime } from "./CommitGraphTable.js";
@@ -10,19 +10,32 @@ import { Button, IconButton, SearchBox, Select } from "./ui.js";
 
 export type LoadGitHistory = (request: GitHistoryRequest, signal: AbortSignal) => Promise<GitHistoryResponse>;
 
-function useGraphRead<T extends GitHistoryRequest["kind"]>(request: (GitHistoryRequest & { kind: T }) | null, load: LoadGitHistory) {
+function useGraphRead<T extends GitHistoryRequest["kind"]>(
+  request: (GitHistoryRequest & { kind: T }) | null,
+  load: LoadGitHistory,
+) {
   type Data = Extract<GitHistoryResponse, { kind: T }>;
-  const [result, setResult] = useState<{ request: typeof request; load: LoadGitHistory; data?: Data; error?: string }>();
+  const [result, setResult] = useState<{
+    request: typeof request;
+    load: LoadGitHistory;
+    data?: Data;
+    error?: string;
+  }>();
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     async function read(target: GitHistoryRequest) {
       try {
         const data = await load(target, controller.signal);
-        if (data.kind !== target.kind || (data.kind === "commit" && target.kind === "commit" && data.commit.id !== target.id)) throw new Error("提交图谱返回了不匹配的版本。");
+        if (
+          data.kind !== target.kind ||
+          (data.kind === "commit" && target.kind === "commit" && data.commit.id !== target.id)
+        )
+          throw new Error("提交图谱返回了不匹配的版本。");
         if (!controller.signal.aborted) setResult({ request, load, data: data as Data });
       } catch (error) {
-        if (!controller.signal.aborted) setResult({ request, load, error: error instanceof Error ? error.message : String(error) });
+        if (!controller.signal.aborted)
+          setResult({ request, load, error: error instanceof Error ? error.message : String(error) });
       }
     }
     void read(request);
@@ -34,7 +47,15 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(request: (GitHistoryR
 
 type CommitData = Extract<GitHistoryResponse, { kind: "commit" }>;
 
-function ChangePaths({ data, path, onSelect }: { data: CommitData; path: string | undefined; onSelect(path: string): void }) {
+function ChangePaths({
+  data,
+  path,
+  onSelect,
+}: {
+  data: CommitData;
+  path: string | undefined;
+  onSelect(path: string): void;
+}) {
   const files = useMemo(
     () =>
       data.changes.map((change) => ({
@@ -69,12 +90,29 @@ function ChangePaths({ data, path, onSelect }: { data: CommitData; path: string 
   );
 }
 
-function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string; load: LoadGitHistory; selected?: string | undefined; onSelect(path: string): void; onParent(id: string): void }) {
+function CommitDetails({
+  id,
+  load,
+  selected,
+  onSelect,
+  onParent,
+}: {
+  id: string;
+  load: LoadGitHistory;
+  selected?: string | undefined;
+  onSelect(path: string): void;
+  onParent(id: string): void;
+}) {
   const request = useMemo(() => ({ kind: "commit", id }) as const, [id]);
   const detail = useGraphRead<"commit">(request, load);
   const data = detail?.data;
-  const file = data?.comparisonError ? undefined : (data?.changes.find(({ path }) => path === selected) ?? data?.changes[0]);
-  const preview = useMemo(() => (file ? { kind: "file" as const, id, path: file.path, oldPath: file.oldPath } : null), [file, id]);
+  const file = data?.comparisonError
+    ? undefined
+    : (data?.changes.find(({ path }) => path === selected) ?? data?.changes[0]);
+  const preview = useMemo(
+    () => (file ? { kind: "file" as const, id, path: file.path, oldPath: file.oldPath } : null),
+    [file, id],
+  );
   const version = useGraphRead<"file">(preview, load);
   if (detail?.error) return <p role="alert">读取提交失败。{detail.error}</p>;
   if (!data) return <p role="status">正在读取提交…</p>;
@@ -96,18 +134,35 @@ function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string;
         <dd>
           {commit.parents.length
             ? commit.parents.map((parent) => (
-                <Button key={parent} variant="ghost" controlSize="micro" title={parent} aria-label={`跳转到父提交 ${parent}`} onClick={() => onParent(parent)}>
+                <Button
+                  key={parent}
+                  variant="ghost"
+                  controlSize="micro"
+                  title={parent}
+                  aria-label={`跳转到父提交 ${parent}`}
+                  onClick={() => onParent(parent)}
+                >
                   {parent.slice(0, 12)}
                 </Button>
               ))
             : "初始提交"}
         </dd>
       </dl>
-      {data.comparisonError ? <p role="status">{data.comparisonError}</p> : <ChangePaths data={data} path={file?.path} onSelect={onSelect} />}
+      {data.comparisonError ? (
+        <p role="status">{data.comparisonError}</p>
+      ) : (
+        <ChangePaths data={data} path={file?.path} onSelect={onSelect} />
+      )}
       {file && !version ? <p role="status">正在读取文件版本…</p> : null}
       {version?.error ? <p role="alert">读取文件失败。{version.error}</p> : null}
       {file && version?.data ? (
-        <GitFileComparison path={file.path} oldPath={file.oldPath} before={version.data.before} after={version.data.after} labels={[commit.parents[0] ? `第一父提交 ${commit.parents[0].slice(0, 12)}` : "空树", commit.id.slice(0, 12)]} />
+        <GitFileComparison
+          path={file.path}
+          oldPath={file.oldPath}
+          before={version.data.before}
+          after={version.data.after}
+          labels={[commit.parents[0] ? `第一父提交 ${commit.parents[0].slice(0, 12)}` : "空树", commit.id.slice(0, 12)]}
+        />
       ) : null}
     </>
   );
@@ -140,11 +195,27 @@ export interface CommitGraphProps {
 }
 
 export function CommitGraph(props: CommitGraphProps) {
-  const scope = JSON.stringify([props.scopeKey, props.root, props.source, props.context?.device.name, props.context?.name]);
+  const scope = JSON.stringify([
+    props.scopeKey,
+    props.root,
+    props.source,
+    props.context?.device.name,
+    props.context?.name,
+  ]);
   return <RepositoryGraph key={scope} {...props} scope={scope} />;
 }
 
-function RepositoryGraph({ root, source, context, returnLabel, load, selection, onSelectionChange, onClose, scope }: CommitGraphProps & { scope: string }) {
+function RepositoryGraph({
+  root,
+  source,
+  context,
+  returnLabel,
+  load,
+  selection,
+  onSelectionChange,
+  onClose,
+  scope,
+}: CommitGraphProps & { scope: string }) {
   const [uncontrolled, setSelection] = useState<CommitGraphSelection>({ scope, ref: "*", limit: 100, query: "" });
   const current = selection?.scope === scope ? selection : uncontrolled;
   const { ref, limit, commit: requested, file } = current;
@@ -160,7 +231,8 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
   const restore = useRef(false);
   const reveal = useRef(false);
   function select(commit: string) {
-    previousRow.current = list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button') ?? previousRow.current;
+    previousRow.current =
+      list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button') ?? previousRow.current;
     reveal.current = true;
     // A merge parent can lie several pages behind the selected node.
     const beyondPage = data?.more && !data.commits.some((item) => item.id === commit);
@@ -196,7 +268,8 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
     if (!query) return hits;
     for (const { commit } of rows) {
       const names = refsByCommit.get(commit.id)?.map((item) => item.name) ?? [];
-      if ([commit.subject, commit.author, commit.id, ...names].some((value) => value.toLowerCase().includes(query))) hits.add(commit.id);
+      if ([commit.subject, commit.author, commit.id, ...names].some((value) => value.toLowerCase().includes(query)))
+        hits.add(commit.id);
     }
     return hits;
   }, [rows, refsByCommit, query]);
@@ -279,7 +352,12 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
           <label>
             <ListFilter size={14} aria-hidden />
             范围{" "}
-            <Select value={ref} onChange={(event) => change({ ref: event.target.value, commit: undefined, expanded: undefined, file: undefined, limit: 100 })}>
+            <Select
+              value={ref}
+              onChange={(event) =>
+                change({ ref: event.target.value, commit: undefined, expanded: undefined, file: undefined, limit: 100 })
+              }
+            >
               <option value="*">全部分支</option>
               <option value="@head">当前分支</option>
               {refs.map(({ id, name }) => (
@@ -287,11 +365,20 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
                   {name}
                 </option>
               ))}
-              {ref !== "*" && ref !== "@head" && !refs.some(({ id }) => id === ref) ? <option value={ref}>{ref}</option> : null}
+              {ref !== "*" && ref !== "@head" && !refs.some(({ id }) => id === ref) ? (
+                <option value={ref}>{ref}</option>
+              ) : null}
             </Select>
           </label>
-          <SearchBox type="search" placeholder="查找提交、作者或哈希" value={current.query} onChange={(query) => change({ query })} />
-          {data ? <small role="status">{query ? `${matches.size} 条匹配` : `${data.commits.length} 个提交`}</small> : null}
+          <SearchBox
+            type="search"
+            placeholder="查找提交、作者或哈希"
+            value={current.query}
+            onChange={(query) => change({ query })}
+          />
+          {data ? (
+            <small role="status">{query ? `${matches.size} 条匹配` : `${data.commits.length} 个提交`}</small>
+          ) : null}
           {matches.size > 0 ? (
             <Button
               variant="ghost"
@@ -319,14 +406,24 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
             <div className="hu-graph-list" ref={list} role="region" aria-label="浏览提交" tabIndex={0}>
               {data ? (
                 <>
-                  <CommitGraphTable rows={rows} refsByCommit={refsByCommit} matches={matches} selected={selected} select={select} columnWidth={current.width} onWidthChange={(width) => change({ width })} />
+                  <CommitGraphTable
+                    rows={rows}
+                    refsByCommit={refsByCommit}
+                    matches={matches}
+                    selected={selected}
+                    select={select}
+                    columnWidth={current.width}
+                    onWidthChange={(width) => change({ width })}
+                  />
                   {data.more && limit < 1000 ? (
                     <Button variant="ghost" onClick={() => change({ limit: limit + 100 })}>
                       加载更多
                     </Button>
                   ) : null}
                   {data.more && limit >= 1000 ? <p role="status">已显示前 1,000 个提交，可按引用缩小范围。</p> : null}
-                  {requested && rows.length > 0 && !rows.some((row) => row.commit.id === requested) ? <p role="status">所选提交不在当前图谱范围内。</p> : null}
+                  {requested && rows.length > 0 && !rows.some((row) => row.commit.id === requested) ? (
+                    <p role="status">所选提交不在当前图谱范围内。</p>
+                  ) : null}
                   {!rows.length ? <p>当前范围没有提交。</p> : null}
                 </>
               ) : null}
@@ -334,7 +431,13 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
           }
           detail={
             selected && !collapsed ? (
-              <aside className="hu-graph-details" aria-label="所选提交详情" ref={detail} tabIndex={-1} data-detail-focus="">
+              <aside
+                className="hu-graph-details"
+                aria-label="所选提交详情"
+                ref={detail}
+                tabIndex={-1}
+                data-detail-focus=""
+              >
                 <div className="hu-graph-back">
                   <Button variant="ghost" icon={ArrowLeft} onClick={returnToGraph}>
                     返回图谱

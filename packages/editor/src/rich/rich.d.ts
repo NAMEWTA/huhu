@@ -13,6 +13,7 @@ export interface OutlineHeading {
 }
 
 export interface RichEditorPort extends EditorPort {
+  openFind?(): void;
   pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
@@ -60,7 +61,12 @@ export interface RichMarkdownEditorProps {
 }
 export function RichMarkdownEditor(props: RichMarkdownEditorProps): ReactElement;
 export function markdownSemanticallyUnchanged(baseline: string, current: string): boolean;
-export function ReadonlyPropertyPanel(props: { text: string; heading?: ReactNode; managedKeys?: readonly string[]; managedHint?: string }): ReactElement;
+export function ReadonlyPropertyPanel(props: {
+  text: string;
+  heading?: ReactNode;
+  managedKeys?: readonly string[];
+  managedHint?: string;
+}): ReactElement;
 export function ReadonlyMarkdown(props: Omit<RichMarkdownEditorProps, "mode" | "readOnly" | "onChange">): ReactElement;
 export function SourceMarkdownEditor(props: Omit<RichMarkdownEditorProps, "mode">): ReactElement;
 
@@ -85,7 +91,10 @@ export interface CoreRouteDeps {
     listBacklinks(docName: string): Promise<{ source: string; title: string }[]>;
   };
 }
-export type HostRoutes = Record<string, (req: { url: URL; method: string; body: unknown; signal: AbortSignal | undefined }) => Promise<unknown> | unknown>;
+export type HostRoutes = Record<
+  string,
+  (req: { url: URL; method: string; body: unknown; signal: AbortSignal | undefined }) => Promise<unknown> | unknown
+>;
 export function coreRoutes(deps: CoreRouteDeps): HostRoutes;
 export interface UploadRequest {
   file: File;
@@ -115,7 +124,13 @@ export interface OkRootProps {
   locale?: string;
   host?: Partial<OkHost>;
   routes?: HostRoutes;
-  config?: { wordWrap?: boolean; showHiddenFiles?: boolean; showOnlyMarkdownFiles?: boolean; linkPreviewsEnabled?: boolean; requestLinkPreview?(url: string): Promise<unknown> };
+  config?: {
+    wordWrap?: boolean;
+    showHiddenFiles?: boolean;
+    showOnlyMarkdownFiles?: boolean;
+    linkPreviewsEnabled?: boolean;
+    requestLinkPreview?(url: string): Promise<unknown>;
+  };
   poolKey?: string;
   commentScope?: string;
   acceptSidebarDrop?: boolean;
@@ -155,7 +170,14 @@ interface CompactBase {
 }
 export function CompactMarkdownView(props: CompactBase & { value: string }): ReactElement;
 export function CompactMarkdownInput(
-  props: CompactBase & { value: string; onChange(text: string): void; onPort?(port: RichEditorPort | null): void; placeholder?: string; ariaLabel?: string; referenceSearch?: (query: string) => readonly ReferenceCandidate[] },
+  props: CompactBase & {
+    value: string;
+    onChange(text: string): void;
+    onPort?(port: RichEditorPort | null): void;
+    placeholder?: string;
+    ariaLabel?: string;
+    referenceSearch?: (query: string) => readonly ReferenceCandidate[];
+  },
 ): ReactElement;
 
 // S4 评论宿主
@@ -182,7 +204,9 @@ export interface PassageInput {
 }
 export interface CommentsPort {
   list(path?: string): Promise<HuhuComment[]>;
-  create(input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string }): Promise<HuhuComment>;
+  create(
+    input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string },
+  ): Promise<HuhuComment>;
   update(id: string, text: string, expectedVersion: string): Promise<HuhuComment>;
   relocate(id: string, range: PassageInput): Promise<HuhuComment>;
   delete(id: string): Promise<void>;
@@ -203,7 +227,11 @@ export interface CommentRouteDeps {
 export function commentRoutes(deps: CommentRouteDeps): HostRoutes;
 export function notifyCommentsChanged(scope?: string): void;
 export function startComment(): void;
-export function registerCommentSelectionSource(docName: string, read: () => CommentSelectionRevision | undefined, scope?: string): () => void;
+export function registerCommentSelectionSource(
+  docName: string,
+  read: () => CommentSelectionRevision | undefined,
+  scope?: string,
+): () => void;
 export function useCommentsReadOnlySync(readOnly: boolean): void;
 export function onCommentPosted(handler: () => void): () => void;
 export function onCommentThreadOpened(handler: () => void): () => void;

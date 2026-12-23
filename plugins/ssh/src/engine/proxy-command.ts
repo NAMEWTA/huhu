@@ -52,7 +52,14 @@ function checkArguments(executable: string, argv: readonly string[]) {
 /** Validate the saved executable and argument template without running any program. */
 export function validateProxyCommand(command: ProxyCommand): void {
   const { executable } = command;
-  if (typeof executable !== "string" || executable.length > maxExecutableBytes || !posix.isAbsolute(executable) || control.test(executable) || Buffer.byteLength(executable) > maxExecutableBytes) invalid();
+  if (
+    typeof executable !== "string" ||
+    executable.length > maxExecutableBytes ||
+    !posix.isAbsolute(executable) ||
+    control.test(executable) ||
+    Buffer.byteLength(executable) > maxExecutableBytes
+  )
+    invalid();
   checkArguments(executable, command.arguments);
   for (const argument of command.arguments) {
     for (const [token] of argument.matchAll(/%[\s\S]?/gu)) {
@@ -62,12 +69,28 @@ export function validateProxyCommand(command: ProxyCommand): void {
 }
 
 /** Expand each saved argv slot in one pass, using the actual first SSH hop. */
-export function expandProxyCommand(command: ProxyCommand, target: ProxyCommandTarget): { executable: string; arguments: string[] } {
+export function expandProxyCommand(
+  command: ProxyCommand,
+  target: ProxyCommandTarget,
+): { executable: string; arguments: string[] } {
   validateProxyCommand(command);
   const { host, port, user } = target;
-  if (typeof host !== "string" || host.length > 254 || host.includes("%") || (!isIP(host) && !hostname.safeParse(host).success)) invalid();
+  if (
+    typeof host !== "string" ||
+    host.length > 254 ||
+    host.includes("%") ||
+    (!isIP(host) && !hostname.safeParse(host).success)
+  )
+    invalid();
   if (!Number.isInteger(port) || port < 1 || port > 65535) invalid();
-  if (typeof user !== "string" || user.length > maxUserBytes || user.startsWith("-") || !/^[\p{L}\p{M}\p{N}._@+:-]+$/u.test(user) || Buffer.byteLength(user) > maxUserBytes) invalid();
+  if (
+    typeof user !== "string" ||
+    user.length > maxUserBytes ||
+    user.startsWith("-") ||
+    !/^[\p{L}\p{M}\p{N}._@+:-]+$/u.test(user) ||
+    Buffer.byteLength(user) > maxUserBytes
+  )
+    invalid();
   const values: Record<string, string> = { "%h": host, "%p": String(port), "%r": user, "%%": "%" };
   const argv = command.arguments.map((argument) => argument.replace(/%[hpr%]/gu, (token) => values[token]!));
   checkArguments(command.executable, argv);
@@ -93,11 +116,17 @@ function stopGroup(child: ChildProcess) {
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH" && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH" && child.exitCode === null && child.signalCode === null)
+      child.kill("SIGKILL");
   }
 }
 
-export async function dialProxyCommand(command: ProxyCommand, target: ProxyCommandTarget, signal: AbortSignal, assertCurrent: () => void): Promise<Duplex> {
+export async function dialProxyCommand(
+  command: ProxyCommand,
+  target: ProxyCommandTarget,
+  signal: AbortSignal,
+  assertCurrent: () => void,
+): Promise<Duplex> {
   if (signal.aborted) throw proxyError(abortReason(signal));
   if (process.platform !== "linux") throw proxyError("unsupported-platform");
   const deadline = performance.now() + startupTimeoutMs;
@@ -215,7 +244,14 @@ export async function dialProxyCommand(command: ProxyCommand, target: ProxyComma
       const failure = approvalFailure(signal, assertCurrent);
       if (failure) return fail(failure);
       if (performance.now() >= deadline) return fail("timeout");
-      if (child.exitCode !== null || child.signalCode !== null || stdin.destroyed || stdout.destroyed || stream.destroyed) return fail("process-exited");
+      if (
+        child.exitCode !== null ||
+        child.signalCode !== null ||
+        stdin.destroyed ||
+        stdout.destroyed ||
+        stream.destroyed
+      )
+        return fail("process-exited");
       state = "ready";
       endStartup();
       resolve(stream);

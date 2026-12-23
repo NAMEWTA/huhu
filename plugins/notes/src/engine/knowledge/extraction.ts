@@ -26,16 +26,27 @@ export function sessionIdentity(source: KnowledgeSource, vault: string) {
   if (source.locator.kind !== "session") return null;
   const { coreId, machine, provider, profileId, sessionId } = source.locator.session;
   if (!sessionId || !machine || !provider || !profileId || !coreId) return null;
-  return hashKnowledgeBytes(JSON.stringify([vault, scopeIdentity(source.scope), coreId, machine, provider, profileId, sessionId]));
+  return hashKnowledgeBytes(
+    JSON.stringify([vault, scopeIdentity(source.scope), coreId, machine, provider, profileId, sessionId]),
+  );
 }
 
 export function extractionIdentity(source: KnowledgeSource, fragment: ExtractionMaterial, vault: string) {
   const roots = [...new Set(fragment.rootEvidenceIds)].sort();
-  const key = hashKnowledgeBytes(JSON.stringify([vault, scopeIdentity(source.scope), roots, hashKnowledgeBytes(fragment.text)]));
+  const key = hashKnowledgeBytes(
+    JSON.stringify([vault, scopeIdentity(source.scope), roots, hashKnowledgeBytes(fragment.text)]),
+  );
   return { roots, key, path: extractionPrefix + key + ".json" };
 }
 
-export function extractionWindow(view: KnowledgeSnapshot, source: KnowledgeSource, fragment: ExtractionMaterial, vault: string, remaining: number, limit: number) {
+export function extractionWindow(
+  view: KnowledgeSnapshot,
+  source: KnowledgeSource,
+  fragment: ExtractionMaterial,
+  vault: string,
+  remaining: number,
+  limit: number,
+) {
   const { roots, key, path } = extractionIdentity(source, fragment, vault);
   const prior = readKnowledgeRecord(view, path, ExtractionReceipt);
   if (prior?.data.complete) return;

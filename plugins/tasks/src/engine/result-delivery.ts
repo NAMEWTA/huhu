@@ -4,7 +4,7 @@ import { defineCapabilityDescriptor, type CapabilityContext } from "@huhu/kernel
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { fingerprint } from "./dispatch-store.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 
 export type CommittedResult = { receiptId: string; messageId: string; body: string };
 
@@ -39,10 +39,29 @@ type GitHubDelivery = z.infer<typeof githubDelivery>;
 const status = githubDelivery.extend({ state: z.enum(["unknown", "accepted"]) });
 const mailInput = resultKey.extend({ draftId: z.uuid(), expectedRevision: z.uuid() });
 const mailReceipt = z.object({ operationId: z.string(), messageId: z.string() });
-const mailLink = mailInput.extend({ schema: z.literal(1), resultMessageId: z.string(), outbox: mailReceipt.optional() });
+const mailLink = mailInput.extend({
+  schema: z.literal(1),
+  resultMessageId: z.string(),
+  outbox: mailReceipt.optional(),
+});
 
-const desktop = { plugin: "tasks", exposable: false, defaultExposed: false, desktopOnly: true, scope: "write", risk: "high" } as const;
-const connector = { plugin: "tasks", exposable: true, defaultExposed: false, individualExposure: true, scope: "write", risk: "high", idempotency: "handler" } as const;
+const desktop = {
+  plugin: "tasks",
+  exposable: false,
+  defaultExposed: false,
+  desktopOnly: true,
+  scope: "write",
+  risk: "high",
+} as const;
+const connector = {
+  plugin: "tasks",
+  exposable: true,
+  defaultExposed: false,
+  individualExposure: true,
+  scope: "write",
+  risk: "high",
+  idempotency: "handler",
+} as const;
 export const resultDeliveryDescriptors = {
   githubAllowDelivery: defineCapabilityDescriptor({
     ...desktop,
@@ -63,7 +82,11 @@ export const resultDeliveryDescriptors = {
   githubConfirmDelivery: defineCapabilityDescriptor({
     ...connector,
     name: "tasks.github.deliveries.confirm",
-    input: issueKey.extend({ deliveryId, proof: githubCommentProof.nullable(), verificationId: verificationId.optional() }),
+    input: issueKey.extend({
+      deliveryId,
+      proof: githubCommentProof.nullable(),
+      verificationId: verificationId.optional(),
+    }),
     output: status,
     title: "核实 GitHub 投递",
     description: "通过原 Issue 下已验证的评论确认投递。",
@@ -129,7 +152,13 @@ function view(record: GitHubDelivery) {
 }
 
 function sameIssue(record: GitHubDelivery, scope: GitHubScope) {
-  return record.sourceId === scope.sourceId && record.repositoryId === scope.repositoryId && record.issueId === scope.issueId && record.issueNumber === scope.issueNumber && record.repository === scope.repository;
+  return (
+    record.sourceId === scope.sourceId &&
+    record.repositoryId === scope.repositoryId &&
+    record.issueId === scope.issueId &&
+    record.issueNumber === scope.issueNumber &&
+    record.repository === scope.repository
+  );
 }
 
 export class GitHubDeliveries {
@@ -166,20 +195,35 @@ export class GitHubDeliveries {
     if (prior?.actorId === actorId) return prior;
     if (prior) throw errors.idempotencyMismatch();
     const grant = { sourceId: scope.sourceId, issueId: scope.issueId, actorId };
-    await this.files.write(this.grantFile(scope), Buffer.from(JSON.stringify(grant)), { expectedVersion: null, ...(beforeCommit && { beforeCommit }) });
+    await this.files.write(this.grantFile(scope), Buffer.from(JSON.stringify(grant)), {
+      expectedVersion: null,
+      ...(beforeCommit && { beforeCommit }),
+    });
     return grant;
   }
 
   async claim(key: GitHubKey, scope: GitHubScope, actualActor: number, beforeCommit: () => void) {
-    if (this.grant(scope)?.actorId !== actualActor) throw errors.permissionDenied("GitHub 结果投递未授权给此作者和 Issue");
+    if (this.grant(scope)?.actorId !== actualActor)
+      throw errors.permissionDenied("GitHub 结果投递未授权给此作者和 Issue");
     const id = this.key(key);
     const prior = this.load(key.sourceId, id);
     if (prior) return { ...view(prior.record), send: false };
     const result = this.result(key.taskId, key.receiptId);
     const body = `${result.body}\n\n${marker(id)}`;
     if (Array.from(body).length > 65_536) throw errors.invalidInput("任务结果超出 GitHub 评论长度限制");
-    const record = githubDelivery.parse({ ...key, ...scope, deliveryId: id, schema: 1, body, actorId: actualActor, messageId: result.messageId });
-    await this.files.write(this.file(key.sourceId, id), Buffer.from(JSON.stringify(record)), { expectedVersion: null, beforeCommit });
+    const record = githubDelivery.parse({
+      ...key,
+      ...scope,
+      deliveryId: id,
+      schema: 1,
+      body,
+      actorId: actualActor,
+      messageId: result.messageId,
+    });
+    await this.files.write(this.file(key.sourceId, id), Buffer.from(JSON.stringify(record)), {
+      expectedVersion: null,
+      beforeCommit,
+    });
     return { ...view(record), send: true };
   }
 
@@ -191,7 +235,13 @@ export class GitHubDeliveries {
 
   private matches(record: GitHubDelivery, scope: GitHubScope, proof: GitHubProof) {
     const url = `https://github.com/${scope.repository}/issues/${scope.issueNumber}#issuecomment-${proof.id}`;
-    return sameIssue(record, scope) && record.actorId === proof.actorId && (!record.comment || record.comment.id === proof.id) && record.body === proof.body && proof.url.toLowerCase() === url;
+    return (
+      sameIssue(record, scope) &&
+      record.actorId === proof.actorId &&
+      (!record.comment || record.comment.id === proof.id) &&
+      record.body === proof.body &&
+      proof.url.toLowerCase() === url
+    );
   }
 
   async confirm(scope: GitHubScope, id: string, proof: GitHubProof, beforeCommit: () => void) {
@@ -201,7 +251,10 @@ export class GitHubDeliveries {
     const { body: _body, ...comment } = proof;
     const { verification: _verification, ...original } = row.record;
     const record = { ...original, comment };
-    await this.files.write(row.file, Buffer.from(JSON.stringify(record)), { expectedVersion: row.version, beforeCommit });
+    await this.files.write(row.file, Buffer.from(JSON.stringify(record)), {
+      expectedVersion: row.version,
+      beforeCommit,
+    });
     return view(record);
   }
 
@@ -209,7 +262,8 @@ export class GitHubDeliveries {
     const row = this.load(key.sourceId, this.key(key));
     if (!row || !sameIssue(row.record, scope)) throw errors.notFound("GitHub 投递记录不存在");
     const { record } = row;
-    if (record.comment || record.verification?.state === "pending" || record.verification?.id === id) return view(record);
+    if (record.comment || record.verification?.state === "pending" || record.verification?.id === id)
+      return view(record);
     const next = { ...record, verification: { id, state: "pending" as const } };
     await this.files.write(row.file, Buffer.from(JSON.stringify(next)), { expectedVersion: row.version, beforeCommit });
     return view(next);
@@ -228,7 +282,13 @@ export class GitHubDeliveries {
       const id = name.slice(0, -5);
       if (!name.endsWith(".json") || !deliveryId.safeParse(id).success) continue;
       const record = this.load(sourceId, id)?.record;
-      if (record?.sourceId === sourceId && record.deliveryId === id && !record.comment && record.verification?.state === "pending") pending.push(view(record));
+      if (
+        record?.sourceId === sourceId &&
+        record.deliveryId === id &&
+        !record.comment &&
+        record.verification?.state === "pending"
+      )
+        pending.push(view(record));
       if (pending.length === 20) break;
     }
     return pending;
@@ -238,7 +298,8 @@ export class GitHubDeliveries {
     const row = this.load(scope.sourceId, id);
     if (!row || !sameIssue(row.record, scope)) throw errors.notFound("GitHub 投递记录不存在");
     const { record } = row;
-    if (record.comment || record.verification?.id !== requestId || record.verification.state !== "pending") return view(record);
+    if (record.comment || record.verification?.id !== requestId || record.verification.state !== "pending")
+      return view(record);
     const next = { ...record, verification: { id: requestId, state: "unconfirmed" as const } };
     await this.files.write(row.file, Buffer.from(JSON.stringify(next)), { expectedVersion: row.version, beforeCommit });
     return view(next);
@@ -255,7 +316,10 @@ export class GitHubDeliveries {
 }
 
 type MailOutbox = {
-  submit(input: { draftId: string; expectedRevision: string }, signal: AbortSignal): Promise<z.infer<typeof mailReceipt>>;
+  submit(
+    input: { draftId: string; expectedRevision: string },
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof mailReceipt>>;
 };
 
 export class TaskMailDeliveries {
@@ -286,8 +350,11 @@ export class TaskMailDeliveries {
       c.signal.throwIfAborted();
       c.assertCapabilityCurrent?.();
       const saved = this.files.read(path);
-      const record = saved ? mailLink.parse(JSON.parse(saved.bytes.toString("utf8"))) : { ...input, schema: 1 as const, resultMessageId: this.result(input.taskId, input.receiptId).messageId };
-      if (record.draftId !== input.draftId || record.expectedRevision !== input.expectedRevision) throw errors.idempotencyMismatch();
+      const record = saved
+        ? mailLink.parse(JSON.parse(saved.bytes.toString("utf8")))
+        : { ...input, schema: 1 as const, resultMessageId: this.result(input.taskId, input.receiptId).messageId };
+      if (record.draftId !== input.draftId || record.expectedRevision !== input.expectedRevision)
+        throw errors.idempotencyMismatch();
       if ("outbox" in record && record.outbox) return { ...record.outbox, resultMessageId: record.resultMessageId };
       const outbox = this.outbox();
       if (!outbox) throw errors.pluginDisabled("mail");
@@ -299,7 +366,10 @@ export class TaskMailDeliveries {
             ...(c.assertCapabilityCurrent && { beforeCommit: c.assertCapabilityCurrent }),
           })
         ).version;
-      const receipt = await outbox.submit({ draftId: input.draftId, expectedRevision: input.expectedRevision }, c.signal);
+      const receipt = await outbox.submit(
+        { draftId: input.draftId, expectedRevision: input.expectedRevision },
+        c.signal,
+      );
       await this.files.write(path, Buffer.from(JSON.stringify({ ...record, outbox: receipt })), { expectedVersion });
       return { ...receipt, resultMessageId: record.resultMessageId };
     });

@@ -2,11 +2,25 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
-const { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } = require("node:fs");
+const {
+  chmodSync,
+  closeSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  writeFileSync,
+} = require("node:fs");
 const { createServer } = require("node:net");
 const path = require("node:path");
 
-const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+const validText = (value, limit) =>
+  typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
 function executableSha256(file) {
   const handle = openSync(file, "r");
@@ -26,7 +40,8 @@ function main(file) {
   const digest = /^[a-f0-9]{64}$/;
   const validId = (value) => typeof value === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(value);
   const { secret, plan, attempt, vaultId, machineId, sessionId, coreId, mac } = JSON.parse(readFileSync(file, "utf8"));
-  if (![address, attempt, vaultId, machineId, sessionId, coreId].every(validId) || !digest.test(secret)) throw new Error("Invalid binding");
+  if (![address, attempt, vaultId, machineId, sessionId, coreId].every(validId) || !digest.test(secret))
+    throw new Error("Invalid binding");
   const owner = { address, pid: process.pid, attempt };
   const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
   const key = Buffer.from(secret, "hex");
@@ -34,8 +49,12 @@ function main(file) {
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
-  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
-  if (!authentic(mac, sign("launch", [vaultId, machineId, sessionId, coreId, attempt, plan]))) throw new Error("Invalid launch");
+  const authentic = (actual, expected) =>
+    typeof actual === "string" &&
+    digest.test(actual) &&
+    timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  if (!authentic(mac, sign("launch", [vaultId, machineId, sessionId, coreId, attempt, plan])))
+    throw new Error("Invalid launch");
   const save = (name, data) => {
     const target = path.join(directory, name + ".json");
     const temp = target + ".tmp";
@@ -48,7 +67,11 @@ function main(file) {
   function unchanged() {
     const stamp = (filePath) => {
       const s = lstatSync(filePath, { bigint: true });
-      return s.isFile() && realpathSync(filePath) === filePath && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
+      return (
+        s.isFile() &&
+        realpathSync(filePath) === filePath &&
+        hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)])
+      );
     };
     const home = lstatSync(plan.home, { bigint: true });
     const control = lstatSync(directory);
@@ -66,7 +89,14 @@ function main(file) {
     );
   }
   try {
-    if (typeof plan.nativeChoiceBridge !== "boolean" || !unchanged() || executableSha256(plan.command) !== plan.binarySha256 || executableSha256(__filename) !== plan.helperSha256 || !unchanged()) throw new Error("changed");
+    if (
+      typeof plan.nativeChoiceBridge !== "boolean" ||
+      !unchanged() ||
+      executableSha256(plan.command) !== plan.binarySha256 ||
+      executableSha256(__filename) !== plan.helperSha256 ||
+      !unchanged()
+    )
+      throw new Error("changed");
   } catch {
     save("startup-refusal", { ...owner, reason: "provider_binary_changed" });
     process.exitCode = 1;
@@ -82,19 +112,47 @@ function main(file) {
   const acp = !plan.nativeChoiceBridge;
   let command = plan.command;
   if (acp) {
-    if (process.platform !== "darwin" || (plan.args.length && plan.command !== plan.node) || plan.effort) throw new Error("Invalid ACP launch");
+    if (process.platform !== "darwin" || (plan.args.length && plan.command !== plan.node) || plan.effort)
+      throw new Error("Invalid ACP launch");
     // ACP permissions alone cannot enforce a read-only workspace. Restrict the
     // process tree to writes in the private profile, without granting shell access.
     command = "/usr/bin/sandbox-exec";
     env.TMPDIR = home;
-    const policy = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "HOME")) (literal "/dev/null"))(deny process-exec* (require-not (literal (param "AGY"))))';
-    args.push("-D", "HOME=" + home, "-D", "AGY=" + plan.command, "-p", policy, plan.command, ...plan.args, "acp", "--sandbox");
+    const policy =
+      '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "HOME")) (literal "/dev/null"))(deny process-exec* (require-not (literal (param "AGY"))))';
+    args.push(
+      "-D",
+      "HOME=" + home,
+      "-D",
+      "AGY=" + plan.command,
+      "-p",
+      policy,
+      plan.command,
+      ...plan.args,
+      "acp",
+      "--sandbox",
+    );
   } else {
-    args.push(...plan.args, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox", "--disable-slash-commands");
+    args.push(
+      ...plan.args,
+      "--print",
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--sandbox",
+      "--disable-slash-commands",
+    );
     if (plan.model) args.push("--model", plan.model);
     if (plan.effort) args.push("--effort", plan.effort);
   }
-  const app = spawn(command, args, { cwd: process.cwd(), env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "ignore"] });
+  const app = spawn(command, args, {
+    cwd: process.cwd(),
+    env,
+    windowsHide: true,
+    shell: false,
+    stdio: ["pipe", "pipe", "ignore"],
+  });
   const sockets = new Set();
   const seenTurns = new Set();
   let server, threadId, run, generation;
@@ -110,7 +168,8 @@ function main(file) {
     try {
       if (!ready) save("startup-refusal", { ...owner, reason: refusal });
       else {
-        if (run) save(runFile(run.execution, "unconfirmed"), { threadId, turnId: run.turnId, inputSha256: run.inputSha256 });
+        if (run)
+          save(runFile(run.execution, "unconfirmed"), { threadId, turnId: run.turnId, inputSha256: run.inputSha256 });
         save("closed", owner);
       }
     } finally {
@@ -141,7 +200,8 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
-  const sameExecution = (e) => run && e?.sessionBinding && hash(executionFields(e)) === hash(executionFields(run.execution));
+  const sameExecution = (e) =>
+    run && e?.sessionBinding && hash(executionFields(e)) === hash(executionFields(run.execution));
   const runFile = (e, name) => "run-" + hash(executionFields(e)) + "-" + name;
   function submit({ execution, input, resultMode }) {
     const b = execution?.sessionBinding;
@@ -209,7 +269,13 @@ function main(file) {
     const nativeRequestId = "agy-request-" + hash([threadId, turnId, id]);
     const requestId = "agy-question-" + hash([nativeRequestId, executionFields(execution)]);
     const receiptId = "agy-" + hash(["question", requestId]);
-    const receipt = { version: 1, kind: "question", execution, receiptId, payload: { mode: "native_deferred", nativeRequestId, requestId, requestVersion: 1, text, options } };
+    const receipt = {
+      version: 1,
+      kind: "question",
+      execution,
+      receiptId,
+      payload: { mode: "native_deferred", nativeRequestId, requestId, requestVersion: 1, text, options },
+    };
     save("report-" + receiptId, { threadId, turnId, receipt });
     run.question = { id, options, nativeRequestId, requestId };
     log("等待回答");
@@ -219,13 +285,23 @@ function main(file) {
     const q = run.question;
     if (q.requestId !== requestId || requestVersion !== 1 || q.nativeRequestId !== nativeRequestId) return "stale";
     if (!validText(replyId, 256) || !q.options.includes(answer)) return "unsupported";
-    const fingerprint = hash([...executionFields(execution), requestId, requestVersion, nativeRequestId, replyId, answer]);
+    const fingerprint = hash([
+      ...executionFields(execution),
+      requestId,
+      requestVersion,
+      nativeRequestId,
+      replyId,
+      answer,
+    ]);
     if (q.fingerprint) return q.fingerprint === fingerprint ? "unknown" : "stale";
     if (operation === "answer.inspect") return "not_sent";
     save("answer-write-" + nativeRequestId, { fingerprint });
     q.fingerprint = fingerprint;
     q.answer = answer;
-    send({ event: "control_response", response: { conversation_id: threadId, turn_id: run.turnId, request_id: q.id, answer, reply_id: replyId } });
+    send({
+      event: "control_response",
+      response: { conversation_id: threadId, turn_id: run.turnId, request_id: q.id, answer, reply_id: replyId },
+    });
     q.replyId = replyId;
     return "unknown";
   }
@@ -238,7 +314,10 @@ function main(file) {
     if (operation === "stop.inspect") return "not_sent";
     save(runFile(execution, "stop-write"), { fingerprint, threadId, turnId: run.turnId });
     run.stop = fingerprint;
-    send({ event: "control_request", request: { subtype: "interrupt", conversation_id: threadId, turn_id: run.turnId, request_id: fingerprint } });
+    send({
+      event: "control_request",
+      request: { subtype: "interrupt", conversation_id: threadId, turn_id: run.turnId, request_id: fingerprint },
+    });
     return "unknown";
   }
   function authorize(socket) {
@@ -284,7 +363,12 @@ function main(file) {
             status = "unknown";
             if (operation === "answer.submit") stop("无法核验原生回答");
           }
-          return socket.end(JSON.stringify({ status, mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]) }) + "\n");
+          return socket.end(
+            JSON.stringify({
+              status,
+              mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]),
+            }) + "\n",
+          );
         }
         try {
           submit(envelope.data);
@@ -301,7 +385,8 @@ function main(file) {
   // Never infer any of those from a prompt, an echoed user step, or EOF.
   function conversation(data) {
     if (!data || typeof data !== "object") return;
-    if (data.conversation_id !== undefined && data.session_id !== undefined && data.conversation_id !== data.session_id) return;
+    if (data.conversation_id !== undefined && data.session_id !== undefined && data.conversation_id !== data.session_id)
+      return;
     return data.conversation_id ?? data.session_id;
   }
   const rpc = (id, method, params) => send({ jsonrpc: "2.0", id, method, params });
@@ -312,12 +397,20 @@ function main(file) {
     if (method !== undefined) {
       // No filesystem, terminal or permission capability was granted to the agent.
       if (id !== undefined) {
-        if (method === "session/request_permission") return send({ jsonrpc: "2.0", id, result: { outcome: { outcome: "cancelled" } } });
+        if (method === "session/request_permission")
+          return send({ jsonrpc: "2.0", id, result: { outcome: { outcome: "cancelled" } } });
         return send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
       }
-      if (method !== "session/update" || !run || params?.sessionId !== threadId || params.update?.sessionUpdate !== "agent_message_chunk") return;
+      if (
+        method !== "session/update" ||
+        !run ||
+        params?.sessionId !== threadId ||
+        params.update?.sessionUpdate !== "agent_message_chunk"
+      )
+        return;
       const chunk = params.update.content;
-      if (chunk?.type !== "text" || typeof chunk.text !== "string" || run.response.length + chunk.text.length > 64000) return stop("无法核验 ACP 回复");
+      if (chunk?.type !== "text" || typeof chunk.text !== "string" || run.response.length + chunk.text.length > 64000)
+        return stop("无法核验 ACP 回复");
       run.response += chunk.text;
       return;
     }
@@ -345,13 +438,20 @@ function main(file) {
     // Exactly one prompt in flight. Only its correlated RPC result proves the
     // turn, never an update, local write, echoed prompt or process exit.
     if (!run || id !== run.clientId) return;
-    if (error || !["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"].includes(result?.stopReason)) return stop("ACP 回合未确认");
+    if (error || !["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"].includes(result?.stopReason))
+      return stop("ACP 回合未确认");
     if (result.sessionId !== undefined && result.sessionId !== threadId) return stop("ACP 会话不匹配");
     if (run.response.trim() === run.input.trim()) return stop("ACP 仅回显输入");
-    if (result.stopReason === "end_turn" && !validText(run.response, 64000) && run.resultMode !== "allow_no_update") return stop("ACP 未返回有效内容");
+    if (result.stopReason === "end_turn" && !validText(run.response, 64000) && run.resultMode !== "allow_no_update")
+      return stop("ACP 未返回有效内容");
     run.turnId = id;
     accept();
-    const done = { threadId, turnId: id, status: result.stopReason === "end_turn" ? "completed" : result.stopReason === "cancelled" ? "interrupted" : "failed" };
+    const done = {
+      threadId,
+      turnId: id,
+      status:
+        result.stopReason === "end_turn" ? "completed" : result.stopReason === "cancelled" ? "interrupted" : "failed",
+    };
     if (done.status === "completed") {
       if (validText(run.response, 64000)) done.message = run.response;
       else done.noUpdate = true;
@@ -387,13 +487,34 @@ function main(file) {
     if (frame.event === "init") return stop("会话标识已改变");
     if (!run || !ready || closing) return;
     const { event } = frame;
-    const p = event === "control_request" ? frame.request : event === "control_response" ? frame.response : event === "result" ? frame.result : event === "step_update" ? frame.step_update : null;
-    if (conversation(p) !== threadId || !validId(p.turn_id) || ((frame.conversation_id !== undefined || frame.session_id !== undefined) && conversation(frame) !== threadId) || (frame.turn_id !== undefined && frame.turn_id !== p.turn_id))
+    const p =
+      event === "control_request"
+        ? frame.request
+        : event === "control_response"
+          ? frame.response
+          : event === "result"
+            ? frame.result
+            : event === "step_update"
+              ? frame.step_update
+              : null;
+    if (
+      conversation(p) !== threadId ||
+      !validId(p.turn_id) ||
+      ((frame.conversation_id !== undefined || frame.session_id !== undefined) && conversation(frame) !== threadId) ||
+      (frame.turn_id !== undefined && frame.turn_id !== p.turn_id)
+    )
       return;
     if (event === "step_update") {
       if (!Number.isSafeInteger(p.step_index) || p.step_index < 0) return;
       if (p.step_type === "user_input") {
-        if (run.turnId || p.state !== "DONE" || p.step_index <= lastStep || p.client_message_id !== run.clientId || seenTurns.has(p.turn_id)) return;
+        if (
+          run.turnId ||
+          p.state !== "DONE" ||
+          p.step_index <= lastStep ||
+          p.client_message_id !== run.clientId ||
+          seenTurns.has(p.turn_id)
+        )
+          return;
         run.turnId = p.turn_id;
         seenTurns.add(p.turn_id);
         run.userStep = lastStep = p.step_index;
@@ -407,7 +528,8 @@ function main(file) {
           run.response = "";
         }
         if (p.text_delta !== undefined) {
-          if (typeof p.text_delta !== "string" || run.response.length + p.text_delta.length > 64000) return stop("无法核验回复");
+          if (typeof p.text_delta !== "string" || run.response.length + p.text_delta.length > 64000)
+            return stop("无法核验回复");
           run.response += p.text_delta;
         }
         // A streamed echo may span many deltas. A prefix alone proves nothing.
@@ -421,7 +543,14 @@ function main(file) {
     if (!run.accepted) return;
     if (event === "control_response") {
       const q = run.question;
-      if (!q?.fingerprint || p.request_id !== q.id || p.reply_id !== q.replyId || p.status !== "accepted" || p.answer !== q.answer) return;
+      if (
+        !q?.fingerprint ||
+        p.request_id !== q.id ||
+        p.reply_id !== q.replyId ||
+        p.status !== "accepted" ||
+        p.answer !== q.answer
+      )
+        return;
       save("answer-ack-" + q.fingerprint, { fingerprint: q.fingerprint, turnId });
       run.question = undefined;
       return;

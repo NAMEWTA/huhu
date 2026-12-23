@@ -26,7 +26,10 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await expect(sidebar.getByRole("button", { name: "端口转发", exact: true })).toHaveCount(0);
     await expect(module.getByRole("tab")).toHaveCount(0);
     await expect(module.getByRole("heading", { name: "连接信息", exact: true })).toBeVisible();
-    await expect(module.getByTestId("ssh-route").getByRole("listitem").locator("strong")).toHaveText(["服务端", "保真验收"]);
+    await expect(module.getByTestId("ssh-route").getByRole("listitem").locator("strong")).toHaveText([
+      "服务端",
+      "保真验收",
+    ]);
 
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await expect(module.getByTestId("ssh-session-tab")).toHaveCount(1);
@@ -77,7 +80,8 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
 
 test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
   const server = await startFakeSsh({ password: "pw" });
-  for (let index = 0; index < 14; index++) server.fs.files.set(`/home/test/item-${String(index).padStart(2, "0")}.txt`, Buffer.from("x"));
+  for (let index = 0; index < 14; index++)
+    server.fs.files.set(`/home/test/item-${String(index).padStart(2, "0")}.txt`, Buffer.from("x"));
   server.fs.dirs.add("/home/test/work");
   const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
@@ -125,7 +129,9 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
       expect(measured.list / measured.panel).toBeGreaterThanOrEqual(0.75);
       geometry.push({ width, ...measured, ratio: measured.list / measured.panel });
     }
-    await test.info().attach("p05-drawer-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
+    await test
+      .info()
+      .attach("p05-drawer-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
 
     // 单行工具栏保留单一 Tab 入口，混合输入设备也须提供 44px 触摸目标。
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
@@ -139,7 +145,9 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
       expect(box.width).toBeGreaterThanOrEqual(coarse ? 44 : 24);
     }
     await expect(toolbar.locator("button[tabindex='0']")).toHaveCount(1);
-    expect(await toolbar.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(coarse ? 46 : 40);
+    expect(await toolbar.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(
+      coarse ? 46 : 40,
+    );
     await expect(files.getByRole("button", { name: "后退", exact: true })).toBeDisabled();
     await expect(files.getByRole("navigation", { name: "远端路径导航" })).toBeVisible();
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
@@ -156,7 +164,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(1280);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
-    await expect(menu.getByRole("menuitemcheckbox", { name: "显示隐藏文件", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(menu.getByRole("menuitemcheckbox", { name: "显示隐藏文件", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     // 抽屉绑定了活动 Shell，目录跟随可用；默认偏好只开了 Shell → 文件一个方向，菜单显示混合态而不是未勾选。
     const follow = menu.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true });
     await expect(follow).toBeEnabled();
@@ -190,7 +201,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await expect(selectAll).toHaveJSProperty("indeterminate", true);
     await selectAll.check();
     await expect(batch).toContainText("已选 15 项");
-    await expect(files.getByTestId("files-row").filter({ hasText: "item-00.txt" })).toHaveAttribute("data-selected", "true");
+    await expect(files.getByTestId("files-row").filter({ hasText: "item-00.txt" })).toHaveAttribute(
+      "data-selected",
+      "true",
+    );
     await batch.getByRole("button", { name: "清除选择", exact: true }).click();
     await expect(batch).toHaveCount(0);
 
@@ -263,7 +277,8 @@ test("SSH 主机目录在 819 和 820px 可按 Escape 关闭，821px 恢复桌�
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const module = page.getByTestId("ssh-module");
     const cdp = await page.context().newCDPSession(page);
-    const resize = (width: number) => cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 660, deviceScaleFactor: 1, mobile: false });
+    const resize = (width: number) =>
+      cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 660, deviceScaleFactor: 1, mobile: false });
     await resize(821);
     const drawer = module.getByRole("button", { name: "主机目录", exact: true });
     await expect(drawer).toHaveCount(0);
@@ -329,7 +344,9 @@ test("SSH 设置分别保存主机使用范围和 CLI 配置管理权", async ()
     const revoke = page.getByRole("dialog", { name: "撤销 Vault SSH 配置管理权", exact: true });
     await revoke.getByRole("button", { name: "确认撤销", exact: true }).click();
     await expect(revoke).toBeHidden();
-    expect(await desktopCall(page, "gateway.get")).toMatchObject({ toolAccess: { resources: { "ssh.hosts": [hostId], "ssh.management": [] } } });
+    expect(await desktopCall(page, "gateway.get")).toMatchObject({
+      toolAccess: { resources: { "ssh.hosts": [hostId], "ssh.management": [] } },
+    });
   } finally {
     await close();
   }

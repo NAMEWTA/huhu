@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Vault, exportPackage, importPackage } from "@huhu/vault";
@@ -13,7 +23,8 @@ const prefix = "huhu-space-package-";
 const temporary: string[] = [];
 afterEach(() => {
   for (const root of temporary.splice(0)) {
-    if (path.dirname(root) !== parent || !path.basename(root).startsWith(prefix)) throw new Error("Unexpected test directory");
+    if (path.dirname(root) !== parent || !path.basename(root).startsWith(prefix))
+      throw new Error("Unexpected test directory");
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -125,7 +136,13 @@ test("ZIP 保留业务 Space、本地重开和原布局，按目的地复原并�
 
   const { files } = await exportPackage(source, zip);
   const entries = files.map(({ path: entry }) => entry);
-  expect(entries).toEqual(expect.arrayContaining([`.huhu/homecli/spaces/${root.id}.json`, ".huhu/homecli/spaces/.default-created", "Projects/资料/readme.md"]));
+  expect(entries).toEqual(
+    expect.arrayContaining([
+      `.huhu/homecli/spaces/${root.id}.json`,
+      ".huhu/homecli/spaces/.default-created",
+      "Projects/资料/readme.md",
+    ]),
+  );
   expect(entries.some((entry) => entry.startsWith(".huhu/runtime/"))).toBe(false);
   importPackage(zip, target);
   for (const space of [root, relative, external, emptySpace]) {
@@ -138,14 +155,23 @@ test("ZIP 保留业务 Space、本地重开和原布局，按目的地复原并�
 
   const restored = store(target);
   expect(restored.ensureDefault(target)).toMatchObject({ id: root.id, revision: root.revision, root: target });
-  expect(restored.get(relative.id)).toMatchObject({ revision: relative.revision, root: path.join(target, "Projects", "资料") });
+  expect(restored.get(relative.id)).toMatchObject({
+    revision: relative.revision,
+    root: path.join(target, "Projects", "资料"),
+  });
   expect(readFileSync(path.join(target, "Projects", "资料", "readme.md"), "utf8")).toBe("# work");
-  expect(store(target, "m2").get(relative.id)).toMatchObject({ machineId: "m2", root: path.join(target, "Projects", "资料") });
+  expect(store(target, "m2").get(relative.id)).toMatchObject({
+    machineId: "m2",
+    root: path.join(target, "Projects", "资料"),
+  });
   const pending = SpaceSchema.parse(restored.get(external.id));
   expect(pending).toMatchObject({ root: "", binding: { status: "needs-binding", reason: "external" } });
   expect(spaceCanLaunch(pending)).toBe(false);
   expect(spaceCanLaunch(restored.get(relative.id))).toBe(true);
-  expect(restored.get(emptySpace.id)).toMatchObject({ root: "", binding: { status: "needs-binding", reason: "missing" } });
+  expect(restored.get(emptySpace.id)).toMatchObject({
+    root: "",
+    binding: { status: "needs-binding", reason: "missing" },
+  });
   expect(existsSync(runtime(target))).toBe(false);
 
   const core = vi.fn(async () => {
@@ -162,24 +188,48 @@ test("ZIP 保留业务 Space、本地重开和原布局，按目的地复原并�
     now: () => new Date(),
   });
   for (const space of [external, emptySpace]) {
-    await expect(sessions.launch({ spaceId: space.id, spaceRevision: space.revision, provider: "shell", requestId: `launch-${space.id}` })).rejects.toMatchObject({ code: "SPACE_INVALID" });
+    await expect(
+      sessions.launch({
+        spaceId: space.id,
+        spaceRevision: space.revision,
+        provider: "shell",
+        requestId: `launch-${space.id}`,
+      }),
+    ).rejects.toMatchObject({ code: "SPACE_INVALID" });
   }
   expect(core).not.toHaveBeenCalled();
 
   const replacement = path.join(base, "replacement");
   mkdirSync(replacement);
-  const rebound = restored.save({ id: external.id, name: external.name, root: replacement, expectedRevision: external.revision });
-  expect(rebound).toMatchObject({ id: external.id, revision: external.revision + 1, root: replacement, binding: { status: "bound" } });
+  const rebound = restored.save({
+    id: external.id,
+    name: external.name,
+    root: replacement,
+    expectedRevision: external.revision,
+  });
+  expect(rebound).toMatchObject({
+    id: external.id,
+    revision: external.revision + 1,
+    root: replacement,
+    binding: { status: "bound" },
+  });
   expect(store(target).validateForLaunch(rebound.id, rebound.revision)).toEqual(rebound);
-  expect(() => restored.validateForLaunch(external.id, external.revision)).toThrowError(expect.objectContaining({ code: "SPACE_INVALID" }));
+  expect(() => restored.validateForLaunch(external.id, external.revision)).toThrowError(
+    expect.objectContaining({ code: "SPACE_INVALID" }),
+  );
   expect(store(target, "m2").get(external.id)).toMatchObject({ root: "", binding: { status: "needs-binding" } });
   expect(store(source).get(external.id)).toEqual(external);
   expect(readFileSync(layout, "utf8")).toBe("original-layout");
 
   renameSync(replacement, path.join(base, "former-replacement"));
   mkdirSync(replacement);
-  expect(store(target).get(external.id)).toMatchObject({ root: "", binding: { status: "needs-binding", reason: "unsafe" } });
-  expect(() => store(target).validateForLaunch(rebound.id, rebound.revision)).toThrowError(expect.objectContaining({ code: "SPACE_INVALID" }));
+  expect(store(target).get(external.id)).toMatchObject({
+    root: "",
+    binding: { status: "needs-binding", reason: "unsafe" },
+  });
+  expect(() => store(target).validateForLaunch(rebound.id, rebound.revision)).toThrowError(
+    expect.objectContaining({ code: "SPACE_INVALID" }),
+  );
 });
 
 test("恢复后目录联接与相对路径穿越都不能指回仍存在的源 Vault", async () => {
@@ -194,23 +244,41 @@ test("恢复后目录联接与相对路径穿越都不能指回仍存在的源 V
   expect(restored.validateForLaunch(relative.id, relative.revision).root).toBe(path.join(target, "projects", "work"));
 
   renameSync(path.join(target, "projects"), path.join(target, "original-projects"));
-  symlinkSync(path.join(source, "projects"), path.join(target, "projects"), process.platform === "win32" ? "junction" : "dir");
+  symlinkSync(
+    path.join(source, "projects"),
+    path.join(target, "projects"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
   const unsafe = { root: "", binding: { status: "needs-binding", reason: "unsafe" } };
   expect(restored.get(relative.id)).toMatchObject(unsafe);
-  expect(() => restored.validateForLaunch(relative.id, relative.revision)).toThrowError(expect.objectContaining({ code: "SPACE_INVALID" }));
-  expect(() => restored.save({ name: "联接", root: path.join(target, "projects", "work") })).toThrowError(expect.objectContaining({ code: "PATH_OUTSIDE_VAULT" }));
+  expect(() => restored.validateForLaunch(relative.id, relative.revision)).toThrowError(
+    expect.objectContaining({ code: "SPACE_INVALID" }),
+  );
+  expect(() => restored.save({ name: "联接", root: path.join(target, "projects", "work") })).toThrowError(
+    expect.objectContaining({ code: "PATH_OUTSIDE_VAULT" }),
+  );
   if (process.platform === "win32") {
-    expect(() => restored.save({ name: "联接", root: path.join(target.toUpperCase(), "projects", "work") })).toThrowError(expect.objectContaining({ code: "PATH_OUTSIDE_VAULT" }));
+    expect(() =>
+      restored.save({ name: "联接", root: path.join(target.toUpperCase(), "projects", "work") }),
+    ).toThrowError(expect.objectContaining({ code: "PATH_OUTSIDE_VAULT" }));
   }
 
   const file = rowFile(target, relative.id);
   const record = JSON.parse(readFileSync(file, "utf8"));
-  for (const directory of ["../source/projects/work", "projects/../../source/projects/work", "C:/source/projects/work"]) {
+  for (const directory of [
+    "../source/projects/work",
+    "projects/../../source/projects/work",
+    "C:/source/projects/work",
+  ]) {
     writeFileSync(file, JSON.stringify({ ...record, directory: { kind: "relative", path: directory } }));
     expect(restored.get(relative.id)).toMatchObject(unsafe);
-    expect(() => restored.validateForLaunch(relative.id, relative.revision)).toThrowError(expect.objectContaining({ code: "SPACE_INVALID" }));
+    expect(() => restored.validateForLaunch(relative.id, relative.revision)).toThrowError(
+      expect.objectContaining({ code: "SPACE_INVALID" }),
+    );
   }
-  expect(sourceStore.validateForLaunch(relative.id, relative.revision).root).toBe(path.join(source, "projects", "work"));
+  expect(sourceStore.validateForLaunch(relative.id, relative.revision).root).toBe(
+    path.join(source, "projects", "work"),
+  );
 });
 
 test("Vault 根目录经符号链接打开时，SpaceStore 接受 VaultFiles.abs 解析后的规范目录", async () => {
@@ -219,7 +287,10 @@ test("Vault 根目录经符号链接打开时，SpaceStore 接受 VaultFiles.abs
   symlinkSync(source, alias, process.platform === "win32" ? "junction" : "dir");
   const vault = await Vault.open(alias, { create: false });
   try {
-    const readOnlyStore = new SpaceStore(vault.files.abs(".huhu/homecli/spaces"), "m1", undefined, { vaultRoot: vault.files.root, readOnly: true });
+    const readOnlyStore = new SpaceStore(vault.files.abs(".huhu/homecli/spaces"), "m1", undefined, {
+      vaultRoot: vault.files.root,
+      readOnly: true,
+    });
     expect(readOnlyStore.packageFiles().size).toBe(0);
   } finally {
     await vault.close();
@@ -232,8 +303,14 @@ test("只读打开时从资料库读取已有 Space，并拒绝更新和默认�
   const vault = await Vault.open(source, { readOnly: true });
   try {
     const spaces = openWorkspaceSpaces(vault.files);
-    expect(spaces.ensureDefault(source)).toMatchObject({ id: original.id, name: original.name, revision: original.revision });
-    expect(() => spaces.setHidden(original.id, original.revision, true)).toThrowError(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
+    expect(spaces.ensureDefault(source)).toMatchObject({
+      id: original.id,
+      name: original.name,
+      revision: original.revision,
+    });
+    expect(() => spaces.setHidden(original.id, original.revision, true)).toThrowError(
+      expect.objectContaining({ code: "READ_ONLY_VAULT" }),
+    );
     expect(existsSync(path.join(catalog(source), ".default-created"))).toBe(false);
   } finally {
     await vault.close();
@@ -254,15 +331,35 @@ test("同一 Vault 按写入顺序跨机器分色，隐藏、改名、重绑及�
 
   const hidden = local.setHidden(first.id, first.revision, true);
   expect(hidden).toMatchObject({ hidden: true, colorSlot: first.colorSlot, revision: first.revision + 1 });
-  const others = await Promise.all(Array.from({ length: 9 }, (_, index) => Promise.resolve().then(() => store(source).saveRemote({ name: "同名" }, { ...remote, root: `/srv/project-${index}` }, true))));
+  const others = await Promise.all(
+    Array.from({ length: 9 }, (_, index) =>
+      Promise.resolve().then(() =>
+        store(source).saveRemote({ name: "同名" }, { ...remote, root: `/srv/project-${index}` }, true),
+      ),
+    ),
+  );
   expect(new Set([first, second, ...others].map(({ colorSlot }) => colorSlot)).size).toBe(11);
   expect(others.map(({ colorSlot }) => colorSlot)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
   const reopened = store(source);
   expect(reopened.list(true)).toEqual(expect.arrayContaining([hidden, second]));
-  expect(() => reopened.setHidden(first.id, first.revision, false)).toThrowError(expect.objectContaining({ code: "VERSION_CONFLICT" }));
-  expect(() => store(source, "m1", true).setHidden(hidden.id, hidden.revision, false)).toThrowError(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
+  expect(() => reopened.setHidden(first.id, first.revision, false)).toThrowError(
+    expect.objectContaining({ code: "VERSION_CONFLICT" }),
+  );
+  expect(() => store(source, "m1", true).setHidden(hidden.id, hidden.revision, false)).toThrowError(
+    expect.objectContaining({ code: "READ_ONLY_VAULT" }),
+  );
   const shown = reopened.setHidden(hidden.id, hidden.revision, false);
-  expect(reopened.save({ id: shown.id, name: "新名称", root: source, expectedRevision: shown.revision })).toMatchObject({ id: first.id, name: "新名称", colorSlot: first.colorSlot, hidden: false });
-  expect(store(source, "other-device").listRemote()).toEqual(expect.arrayContaining([expect.objectContaining({ id: second.id, colorSlot: second.colorSlot, binding: { status: "needs-binding", reason: "external" } })]));
+  expect(reopened.save({ id: shown.id, name: "新名称", root: source, expectedRevision: shown.revision })).toMatchObject(
+    { id: first.id, name: "新名称", colorSlot: first.colorSlot, hidden: false },
+  );
+  expect(store(source, "other-device").listRemote()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: second.id,
+        colorSlot: second.colorSlot,
+        binding: { status: "needs-binding", reason: "external" },
+      }),
+    ]),
+  );
 });

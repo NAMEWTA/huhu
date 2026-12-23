@@ -27,7 +27,13 @@ const git = (root: string, ...args: string[]) =>
   execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "-c", "core.autocrlf=false", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    },
   });
 
 async function twoVaults(hooks = {}) {
@@ -46,7 +52,10 @@ async function twoVaults(hooks = {}) {
 }
 
 /** 制造一个冲突：返回 B（冲突方）。 */
-async function conflicted(files: Record<string, [base: string | Buffer, mine: string | Buffer, theirs: string | Buffer]>, hooks = {}) {
+async function conflicted(
+  files: Record<string, [base: string | Buffer, mine: string | Buffer, theirs: string | Buffer]>,
+  hooks = {},
+) {
   const v = await twoVaults(hooks);
   for (const [p, [base]] of Object.entries(files)) put(v.a.root, p, base);
   await v.a.sync.run("sync");
@@ -62,7 +71,8 @@ async function conflicted(files: Record<string, [base: string | Buffer, mine: st
   return { ...v, sessionId: err.details?.sessionId as string };
 }
 
-const lines = (n: number, edit: Record<number, string> = {}) => Array.from({ length: n }, (_, i) => `${edit[i] ?? `行${i}`}\n`).join("");
+const lines = (n: number, edit: Record<number, string> = {}) =>
+  Array.from({ length: n }, (_, i) => `${edit[i] ?? `行${i}`}\n`).join("");
 
 describe("同步冲突解决", () => {
   test("冲突时工作区没有冲突标记、没有 MERGE_HEAD，会话只存 OID 不存内容，重启后状态仍为 conflict", async () => {
@@ -78,7 +88,9 @@ describe("同步冲突解决", () => {
   });
 
   test("逐块解决：多个冲突块各选不同，生成合并提交并推送；远端副本拿到结果", async () => {
-    const v = await conflicted({ "n.md": [lines(20), lines(20, { 1: "L1", 15: "L15" }), lines(20, { 1: "R1", 15: "R15" })] });
+    const v = await conflicted({
+      "n.md": [lines(20), lines(20, { 1: "L1", 15: "L15" }), lines(20, { 1: "R1", 15: "R15" })],
+    });
     const view = await v.b.sync.conflictFile("n.md");
     expect(view.kind).toBe("blocks");
     if (view.kind !== "blocks") return;
@@ -87,7 +99,9 @@ describe("同步冲突解决", () => {
       { index: 1, base: "行15\n", ours: "L15\n", theirs: "R15\n" },
     ]);
     expect(v.b.sync.status()).toMatchObject({ name: "conflict" });
-    const r = await v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["theirs", { custom: "手工合并\n" }] }]);
+    const r = await v.b.sync.resolveConflicts(v.sessionId, [
+      { path: "n.md", blocks: ["theirs", { custom: "手工合并\n" }] },
+    ]);
     expect(r.pushed).toBe(true);
     expect(read(v.b.root, "n.md")).toBe(lines(20, { 1: "R1", 15: "手工合并" }));
     expect(git(v.b.root, "rev-list", "--parents", "-n1", "HEAD").trim().split(" ")).toHaveLength(3); // 合并提交有两个父提交
@@ -120,7 +134,9 @@ describe("同步冲突解决", () => {
     const sessionId = (err as { details: { sessionId: string } }).details.sessionId;
     const view = await v.b.sync.conflictFile("d.md");
     expect(view).toMatchObject({ kind: "whole", ours: { exists: true }, theirs: { exists: false } });
-    await expect(v.b.sync.resolveConflicts(sessionId, [{ path: "d.md", blocks: [] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(v.b.sync.resolveConflicts(sessionId, [{ path: "d.md", blocks: [] }])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     await v.b.sync.resolveConflicts(sessionId, [{ path: "d.md", whole: "delete" }]);
     expect(existsSync(path.join(v.b.root, "d.md"))).toBe(false);
   });
@@ -128,7 +144,11 @@ describe("同步冲突解决", () => {
   test("二进制文件：整文件二选一，内容字节保真", async () => {
     const bin = (n: number) => Buffer.from([0, 1, 2, n, 255, 0]);
     const v = await conflicted({ "a.bin": [bin(1), bin(2), bin(3)] });
-    expect(await v.b.sync.conflictFile("a.bin")).toMatchObject({ kind: "whole", ours: { binary: true }, theirs: { binary: true } });
+    expect(await v.b.sync.conflictFile("a.bin")).toMatchObject({
+      kind: "whole",
+      ours: { binary: true },
+      theirs: { binary: true },
+    });
     await v.b.sync.resolveConflicts(v.sessionId, [{ path: "a.bin", whole: "theirs" }]);
     expect(readFileSync(path.join(v.b.root, "a.bin")).equals(bin(3))).toBe(true);
   });
@@ -136,7 +156,9 @@ describe("同步冲突解决", () => {
   test("过期：解决前本地又提交了 → VERSION_CONFLICT，会话作废", async () => {
     const v = await conflicted({ "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] });
     git(v.b.root, "-c", "user.name=u", "-c", "user.email=u@u", "commit", "-q", "--allow-empty", "-m", "又提交了一次");
-    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
     expect(existsSync(path.join(v.b.root, ".huhu/sync/conflict.json"))).toBe(false);
   });
 
@@ -144,7 +166,9 @@ describe("同步冲突解决", () => {
     const v = await conflicted({ "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] });
     const head = git(v.b.root, "rev-parse", "HEAD").trim();
     put(v.b.root, "n.md", lines(6, { 3: "L", 5: "解决期间又改了" }));
-    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["theirs"] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["theirs"] }])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
     expect(read(v.b.root, "n.md")).toBe(lines(6, { 3: "L", 5: "解决期间又改了" }));
     expect(existsSync(path.join(v.b.root, ".huhu/sync/conflict.json"))).toBe(true);
@@ -162,9 +186,15 @@ describe("同步冲突解决", () => {
 
   test("输入必须恰好覆盖冲突文件，块选择数量必须一致", async () => {
     const v = await conflicted({ "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] });
-    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "其他.md", blocks: [] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(v.b.sync.resolveConflicts("cf-bad", [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "其他.md", blocks: [] }])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [] }])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await expect(v.b.sync.resolveConflicts("cf-bad", [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
   });
 
   test("覆盖前调用检查点钩子；语义校验失败 → 拒绝并不改动", async () => {
@@ -180,7 +210,9 @@ describe("同步冲突解决", () => {
         },
       },
     );
-    await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [{ custom: "坏\n" }] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [{ custom: "坏\n" }] }]),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(seen).toEqual([]); // 校验先于覆盖
     await v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }]);
     expect(seen).toEqual([["n.md"]]);
