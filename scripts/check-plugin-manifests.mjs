@@ -61,33 +61,24 @@ export function extractDirectCapabilities(id, sources) {
   function identityCall(node) {
     return ts.isCallExpression(node) && kernelHelper(ts.skipOuterExpressions(node.expression)) === "defineCapability";
   }
-  function bindingValue(binding, initializer, seen) {
-    const initial = value(initializer, seen);
-    if (initial && (ts.isObjectLiteralExpression(initial) || ts.isConditionalExpression(initial) || identityCall(initial)) && !stableDefinition(binding)) return;
-    return initial;
-  }
-  function value(node, seen = new Set()) {
+  function value(node, kind = "definition", seen = new Set()) {
     if (!node || seen.has(node)) return;
     seen.add(node);
     node = ts.skipOuterExpressions(node);
     if (!ts.isIdentifier(node)) return node;
     const decl = declaration(node);
-    if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) return bindingValue(decl, decl.initializer, seen);
-    // SSH registers a pair returned by a factory. Follow the selected tuple
-    // member back to its binding rather than ignoring identifier arguments.
-    if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent) && localBinding(decl)) {
-      const init = decl.parent.parent.initializer;
-      const factory = init && ts.isCallExpression(init) && declaration(init.expression);
-      if (factory && ts.isFunctionDeclaration(factory) && factory.body) {
-        const returns = factory.body.statements.filter(ts.isReturnStatement);
-        const tuple = returns.length === 1 && value(returns[0].expression, seen);
-        if (tuple && ts.isArrayLiteralExpression(tuple)) return bindingValue(decl, tuple.elements[decl.parent.elements.indexOf(decl)], seen);
-      }
+    // An array binding cannot prove which definition a factory actually returned.
+    if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent)) return;
+    if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) {
+      const initial = value(decl.initializer, kind, seen);
+      if (kind === "definition" && initial && (ts.isObjectLiteralExpression(initial) || ts.isConditionalExpression(initial) || identityCall(initial)) && !stableDefinition(decl, initial)) return;
+      return initial;
     }
     return node;
   }
   function literal(node) {
-    const text = value(node);
+    // A computed key can reference the very object whose uses we are checking.
+    const text = value(node, "literal");
     if (text && ts.isStringLiteralLike(text)) return text.text;
   }
   function objectName(object) {
@@ -208,19 +199,33 @@ export function extractDirectCapabilities(id, sources) {
     }
   }
 
-  // A const protects the binding, not its object. Prove that every reference
-  // is a read or flows to a checked registration, including through the
-  // kernel's identity helper. Unknown consumers may mutate the same object.
-  function stableDefinition(binding, seen = new Set()) {
+  const isDataProperty = (prop) => ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop);
+  function ownDataProperty(object, key) {
+    if (!ts.isObjectLiteralExpression(object) || key === undefined || key === "__proto__") return false;
+    // A later spread or computed accessor can override an earlier data property.
+    for (const prop of object.properties.toReversed()) {
+      if (ts.isSpreadAssignment(prop)) return false;
+      const name = propertyName(prop.name);
+      if (name === undefined) return false;
+      if (name === key) return isDataProperty(prop);
+    }
+    return false;
+  }
+
+  // Even a read can rewrite the name through a getter. Follow the original
+  // object through aliases and the kernel's identity helper.
+  function stableDefinition(binding, initial, seen = new Set()) {
     if (!localBinding(binding) || seen.has(binding)) return false;
     seen.add(binding);
     function safeUse(ref) {
       const expression = outer(ref);
       const parent = expression.parent;
-      if (ts.isVariableDeclaration(parent) && parent.initializer === expression) return stableDefinition(parent, seen);
+      if (ts.isVariableDeclaration(parent) && parent.initializer === expression) return stableDefinition(parent, initial, seen);
       if (ts.isCallExpression(parent) && parent.arguments[0] === expression) return registrations.has(parent) || (identityCall(parent) && safeUse(parent));
-      if (ts.isSpreadAssignment(parent)) return !ts.isAssignmentTarget(expression);
+      if (ts.isSpreadAssignment(parent)) return !ts.isAssignmentTarget(expression) && ts.isObjectLiteralExpression(initial) && initial.properties.every(isDataProperty);
       if ((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === expression) {
+        const key = ts.isPropertyAccessExpression(parent) ? parent.name.text : literal(parent.argumentExpression);
+        if (!ownDataProperty(initial, key)) return false;
         const access = outer(parent);
         const use = access.parent;
         return !ts.isAssignmentTarget(access) && !ts.isDeleteExpression(use) && !(ts.isCallExpression(use) && use.expression === access) && !ts.isTaggedTemplateExpression(use);

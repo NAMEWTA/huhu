@@ -20,6 +20,13 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
   expect(declarations.manifests.notes.contributes.commands).not.toContain("notes.openDaily");
   expect(declarations.manifests.notes.contributes.capabilities).toContain("notes.openDaily");
   expect(declarations.manifests.tasks.contributes.capabilities).toContain("tasks.receipts.consume");
+  const capabilities = declarations.engine.flatMap((entry) => entry.capabilities);
+  for (const id of ["tasks.receipts.consume", "ssh.hosts.import.preview", "ssh.hosts.import.confirm"]) {
+    expect(
+      capabilities.filter((entry) => entry.id === id),
+      id,
+    ).toHaveLength(1);
+  }
   expect(declarations.manifests.homecli.contributes.capabilities).toContain("homecli.runs.dispatch");
   expect(declarations.manifests.versioning.contributes.capabilities).toEqual(expect.arrayContaining(["git.history", "sync.preview.file"]));
 });
@@ -224,8 +231,23 @@ test("follows the identity of a definition returned by the kernel helper", () =>
   expect(() => extractFixture('import {defineCapability as def} from "@huhu/kernel";', localCap, "const wrapped = def(cap); wrapped.name = chooseName();", "api.defineCapability(cap);")).toThrow(`${fixtureFile}:4:`);
 });
 
-test("rejects a changed definition destructured from a factory tuple at the registration line", () => {
-  expect(() => extractFixture('function makeCaps(): [{name:string}] { return [{ name: "homecli.original" }]; }', "const [cap] = makeCaps();", "cap.name = chooseName();", "api.defineCapability(cap);")).toThrow(
-    `${fixtureFile}:4: cannot statically resolve api.defineCapability name`,
-  );
+const literalFactory = 'function makeCaps(): [{ name: string }] { return [{ name: "homecli.original" }]; }';
+const tupleFactory = (statement) => `function makeCaps() { const defs = [{ name: "homecli.original" }]; ${statement} return defs; }`;
+const destructure = "const [cap] = makeCaps();";
+const accessor = 'const cap = { name: "homecli.original", get x() { this.name = "changed"; return 1; } };';
+
+test.each([
+  ["literal tuple", literalFactory, destructure, ""],
+  ["tuple item changed before return", tupleFactory('defs[0].name = "changed";'), destructure, ""],
+  ["tuple escaped before return", tupleFactory("mutate(defs);"), destructure, ""],
+  ["conditional early return", tupleFactory('if (condition) return [{ name: "changed" }];'), destructure, ""],
+  ["write after destructuring", literalFactory, destructure, "cap.name = chooseName();"],
+  ["getter read", accessor, "", "void cap.x;"],
+  ["getter read via alias", accessor, "const alias = cap;", 'void alias["x"];'],
+  ["getter read via spread", accessor, "", "const copy = {...cap};"],
+  ["unknown property", localCap, "", "void cap.unknown;"],
+  ["unknown computed key", localCap, "", "void cap[key];"],
+  ["definition used as its own computed key", localCap, "", "void cap[cap as unknown as string];"],
+])("rejects %s at the registration line", (_reason, setup, binding, use) => {
+  expect(() => extractFixture(setup, binding, use, "api.defineCapability(cap);")).toThrow(`${fixtureFile}:4: cannot statically resolve api.defineCapability name`);
 });
