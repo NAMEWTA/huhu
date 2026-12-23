@@ -266,8 +266,9 @@ test("T2 会话失效后按原 Key 显式恢复正文", async ({ page }) => {
     const body = page.getByTestId("task-detail-editor").locator(".ProseMirror");
     await expect(body).toContainText("初始正文");
     await body.fill("失效前的 T2 正文");
-    await page.getByTestId("detail-close").click();
-    await page.getByRole("button", { name: "继续编辑" }).click();
+    // 已有任务失焦或关闭即请求保存；在正文仍聚焦时从会话外使其失效。
+    await expect(page.getByTestId("task-save-state")).toHaveText("编辑中");
+    await expect(body).toBeFocused();
     const response = await page.request.delete(new URL("/api/v1/session", link.origin).href, {
       headers: { origin: link.origin },
     });
@@ -290,7 +291,10 @@ test("T2 会话失效后按原 Key 显式恢复正文", async ({ page }) => {
     await expect(page.getByRole("button", { name: "核对草稿与原操作" })).toHaveCount(0);
     link.pathname = url.pathname;
     await connectWebWorkbench(page, link.href);
-    await page.getByRole("button", { name: "核对草稿与原操作" }).click();
+    await expect(body).toContainText("初始正文");
+    const inspect = page.getByRole("button", { name: "核对草稿与原操作" });
+    await expect(inspect).toBeVisible();
+    await inspect.click();
     await page.getByRole("button", { name: "恢复到编辑器" }).click();
     await expect(body).toContainText("失效前的 T2 正文");
     expect(await call<TaskDto>(desktop, "tasks.read", { id: task.id })).toMatchObject({
