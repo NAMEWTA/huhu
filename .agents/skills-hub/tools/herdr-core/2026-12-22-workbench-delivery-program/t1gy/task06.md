@@ -1,0 +1,3 @@
+# t1gy · W1 F3 档案引用独立复审
+
+Windows 原 high Codex gpt-6.3-astra Standard，RAM 32 GiB，C/D 42/247 GiB，无验证名额。按 topic、manifest、根 AGENTS、dev-review 核对身份、git status；前端先 zh-modern-web-guidance search 和 retrieve。针对 D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration 固定 4dbcffb49..7c5ec87fc，不看未提交内容。按 ../t1h1/task03.md F3、report03.md F3 和 A06/A10 原票复核修改、所有消费者、同名模板和附件、嵌套目录、.huhu 内部路径边界及 E05 保存与回读，说明可达反例及仍待实跑项，区分本差异和其他范围。不运行测试、不改产品、不派发、不提交。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gy/report06.md，终端回告绝对路径。

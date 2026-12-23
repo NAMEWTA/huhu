@@ -1,0 +1,5 @@
+# t1gz · 整合修正的独立 Diff 复核
+
+上一单已收。本次复用 Windows Codex gpt-6.3-astra Standard high，RAM 33 GiB，C/D 42/247 GiB，无验证额度。先核对 ../topic.md、../manifest.tsv、身份、git status 和根 AGENTS、dev-review。只读审查 `D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration` 的 `a4a190e3e..cfcd785d1`，不含工作区及其他分支。不派发、不运行测试、不修改、提交任何代码或文档。
+
+1. 复核上轮 B1：`cfcd785d1` 恢复的供应商目录与 `48f5a830c` 逐字节相等、格式配置覆盖范围合理，无清单变更。主检出 temp/skills-hub/dev/2026-12-22-workbench-delivery-program/ 下 vendor-pre.log、vendor-post.log、vendor-format-02.log，另有 ../2026-12-22-product-perfection-overhaul/replay-format-01/out.log。2. 独立审 `e4ea3132a` 两项真实 E2E 修正是否符合 A06/A07、原规格和实际操作。原失败和复跑在主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/w1-alignment-{01,02}/out.log，确认非弱化或掩盖产品故障。请针对两项分别给出结论、实际证据、未运行限制。只在 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gz/report04.md 原子交回并在终端回告绝对路径。

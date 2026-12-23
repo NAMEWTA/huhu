@@ -1,0 +1,7 @@
+# t1h3 · A01/E1 与 E3 校准脚本（不运行实验）
+
+Windows，D:/Document/code/huhu，main 产品与 f5f3dffdc 一致（先核实，协调文档有改动，勿动）。核对 `../topic.md`、`../manifest.tsv`、自身地址、`git status --short --branch`。Codex gpt-6.3-astra Standard xhigh，已预留本会话，无验证/新 worktree 名额，RAM 33GiB，C/D 可用 42/247GiB，NTFS 无 inode。不得派发。按根 AGENTS、dev-benchmark，前端先 zh-modern-web-guidance search/retrieve。读 `.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md`、spec 第三节、breakthrough E1/E3、14 原票，见 `temp/skills-hub/worktree/wt-integration/` 同 Change A01 同名报告和更正。仅可写主检出 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e13/` 临时新脚本及本任务回执。不改原脚本、原结果、E2、任何跟踪文件、源码、测试、配置或依赖，不提交。
+
+复用 `baselines/measure-e{1,3}.mjs`、tests/e2e 和现成基准，校准**同一驱动**供 Lead 在指定检出根、主检出和整合树分阶段复测。E1 六起止点含正确的编辑、保存、回读，判定可搜、后台完成；Desktop/Web 四路径实际加载字节、字体/解析和首个有效操作（缺失入口应明确失败或不适用，非单看构建目录）；E3 交互、首次反馈/每轮 INP 分开，两个宿主六态 60s 唤醒/轮询、内存。旧 E3 单切设置页/启用 HomeCLI/切自动化页/reload 均不能代替真实场景。优先实现旧侧和新侧都能据实验证的状态，真实无法支持的明确注明，不能伪造成功。状态可独立选择、诊断短跑与 60s 正式结果分开。记录 SHA、build、规模与计时边界、原始样本、失败/超时/跳过、分位；出错也保存部分结果，不覆盖旧文件。
+
+严格只用隔离临时测试库和回环测试夹具，不用真实凭据、外发、访问真实终端、用户授权页面或改全局配置，禁止真实 OAuth 和发送邮件。桌面整个树由 Lead 在隔离桌面启动，Web 无头。不要泄露密钥、路径或正文。不得启动任何实验、测试、浏览器、Electron、构建、开发服务器、安装或其他重负载；可 `node --check` 静态检查。按 topic 在 `D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1h3/report01.md` 原子交回路径、准确命令、输入/成功条件及所有未验或受限项。回告绝对路径。

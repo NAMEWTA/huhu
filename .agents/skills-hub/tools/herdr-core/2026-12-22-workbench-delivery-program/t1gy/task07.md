@@ -1,0 +1,3 @@
+# t1gy · A13 第三轮独立 Diff 审查
+
+F3 静态复审已收。Windows 本机 gpt-6.3-astra Standard high，32 GiB 可用、C/D 42/247 GiB，已预留本会话，无验证名额。核身份、topic、manifest、根 AGENTS、git status 和 dev-review，前端先按 zh-modern-web-guidance 执行 search/retrieve。禁止派发、跑测试、改产品或 Git、写入其他文件。固定 D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-2，基线 a4a190e3e，增量 1ab421c1d..e230068aa658e0bbcab96e542def284c4819ec54。按 2026-12-22-product-perfection-overhaul/tasks/13、对应 spec、../t1gx/task03.md、../t1gz/report02.md、../t1h1/report01.md 核实未过项是否关闭与第三轮新增风险。核对实际实现、调用方和测试，再对照 ../t1gx/report03.md，重点覆盖失效/退出时序、结算期间编辑、同会话 resync 和切身份、跨日、停用指标卡、P06 与命令回读。区分真实可达反例、已关闭、理论和待实跑，按规格与规范给是否可合，附位置、严重程度、条件和建议。仅原子写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gy/report07.md 并回告路径。

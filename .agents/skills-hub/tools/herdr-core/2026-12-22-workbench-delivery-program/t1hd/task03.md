@@ -1,0 +1,5 @@
+# t1hd · A01 旧侧 E2 基线独立复核
+
+task02 回执已接收。Windows gpt-6.3-astra Standard high，复查 git status --short --branch、自身、topic.md、manifest.tsv、根 AGENTS。只读 dev-review、dev-benchmark，客户端先 zh-modern-web-guidance search/retrieve。不得派发、运行测试、改脚本、产品、Git 或任务之外文件。仅交 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hd/report03.md。
+
+核对 D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration 中 A01 票、报告 12:08 后的校准记录、../t1gy/report04.md、../t1h3/report02.md，具体对照主检出 D:/Document/code/huhu/temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated 的 e2-old04-driver、e2-old05-driver、e2-old06-driver 固定副本，仅检查 reads、restricted、dispatcher/index、package、watch 和 SFTP，e2/old04-ops*、old04-access*、old04-search*、old05-frame*、old06-geometry* 的 events.ndjson/report.json。不要读 e2 里的活动 editor 驱动，长文另派。评价真实性、公平、分母、指标准确、可否用于后续配对，特别是表格可见行与总数、外改到达与导入资源口径、五档权限和实际调度。需要修改只列有证据的具体影响和最小复测。禁止打印正文、隐私或凭据。两轴交回独立判断及未实跑项，停止并回告绝对路径。

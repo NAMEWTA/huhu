@@ -1,0 +1,5 @@
+# t1hg · A13 三项跨会话及预览问题升级只读顾问
+
+Windows 本机 Codex gpt-6.3-astra Standard max，32 GiB RAM，C/D 42/247 GiB，已预留本会话，无验证名额。核身份、git status、topic、manifest、根 AGENTS、dev-debug，前端先执行 zh-modern-web-guidance search/retrieve。限定只读 D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-2 A13 分支，禁止派发、实跑、改动代码、测试、配置、Git 或其他文档。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hg/report01.md 并回告绝对路径。
+
+暂停实现待你交回。按 A13 原票、../t1gy/report07.md 的三条复现逐项诊断，给最可能的根因、具体位置、最小修复建议和真实可区分的定向断言。基线 a4a190e3e，先从 105869133 尝试退出隔离和四槽保活，到 1ab421c1d 修复会话切换及保活结算；参见 ../t1gz/report02.md 与 ../t1h1/report01.md。再到 e230068aa658e0bbcab96e542def284c4819ec54 按页版本键和检查点、封存布局、只重置布局草稿，../t1gx/report03.md 的 24 文件 527 过 1 跳过，但仍有 A 页编辑 B 页换版后导出空稿，重连原件暂时不可读丢失布局与原意图，只预览隐藏或恢复默认后取消丢习惯输入及原键。重点确认可达性和失败路径，保留离线未决写、退出与授权撤回隔离，不跨身份，不能换意图重发。只分析这三项，不再重审已关闭项。
