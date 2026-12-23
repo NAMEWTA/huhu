@@ -9,3 +9,9 @@
 
 - 第三轮 `e230068aa658e0bbcab96e542def284c4819ec54`，父 `1ab421c1d`。增量 32 文件，累计 53 文件。Lead 核对 A12、A13 分支全量文件交集为空，两个工作树干净。t1gx/report03 报告 24 个文件按末次结果 527 过，0 失败，1 跳过（Windows IPv6 回环）。`A13-r3/{red,probe}-packages_kernel_test_workbench-event-delivery.test.ts.log` 复核 P06 先 3 失败再 3 过，独立复审交 t1gy/task07。仍待整合验证。
 - t1gy/report07 复核后仍有三个反例。t1hg/report01 只读诊断确认同一登录打开两页时后写版本可能使原页导出空集，同代重连暂时无法读原件可丢失未结写上下文，预览默认布局后取消可能卸载习惯输入与原键。已由 t1gx/task04 接手，要求真实双页、核对原键和保护登记。静态可达与实际复现分列，未合入。
+
+### Windows 第四轮复核
+
+t1gx/report04 提交 `dc39c7592d02148491ed586a62828e10ca68162b`，父 `e230068aa`，18 文件。Web 两页保留各自的草稿、同代布局读失败保留未结写、习惯预览取消保留原键与输入。A13-r4 首轮 web-logout 2 过 25 失败，keepalive-business 33 过 13 失败。修正测试前提后 web-logout 19 过 8 失败，browser-drafts 7 过 3 失败。Lead 对照 12 份 green 日志和 repro 的 ws-snapshot 日志，按每文件末次结果 13 个文件合计 417 过、0 失败、0 跳过。独立复审交 t1hd/task08。不能由单测推断双页、下载、真实焦点与首帧，未运行本版真实界面用例，未合并。
+t1hd/report08 覆盖 B5、M1、M2 的原时序。原路径静态关闭，登录时临时无法枚举草稿会阻止本页此后所有主动退出，刷新可能损害未保存内容，复审未通过。先在 dc39c7592 实跑原版，再由 t1gx/task05 补新反例，不能把其他页后来创建的版本视为原页可清理内容。
+Lead 于 Windows 在干净 wt-slot-2 `dc39c7592d02148491ed586a62828e10ca68162b` 上执行 `pnpm --config.verify-deps-before-run=false build`，退出 0，样式 A/B/C 为零，插件动静态重复导入警告留 A14。该槽未带 Electron 二进制，经相同依赖包核对后指向整合树同版本 Electron 44.9.1 dist，仅复用运行时。以独立桌面 `playwright test tests/e2e/workflows/keepalive-web-drafts.spec.ts tests/e2e/workflows/keepalive-lru-settle.spec.ts --workers=1`，11 过 0 失败 0 跳过，原件 a13-r4-build、a13-r4-keepalive。真实桌面第五页淘汰再打开和三种习惯预览 4/4。Web 四种双页退出和两种事件水印过期后同代恢复 6/6。四槽还焦与结算 1/1 为 AppShell 夹具，Vite 另报编辑器别名预扫描失败，未证明真实终端会话连续性。登录时短暂无法枚举的新增路径未跑。写权已交 t1gx/task05。

@@ -2,16 +2,22 @@
 
 ## 当前接续点
 
-**2026-12-23 12:38 UTC+8 · 继续执行。** 权威实施记录在主检出的 `temp/skills-hub/worktree/wt-integration`。本次 Codex 主会话为唯一 Lead，沿用同一 Herdr Core 共享根。四个检出和本机所有 Huhu 会话已核对。主检出 `5f5fa7f6c`，上次核对远端 `a00bde66f`，两者相对正式版 `81ed9dc1d` 只有 .agents 差异。最新正式版 `v0.0.23`，本批未升版、未推送产品、未发版。无须重复索取授权。
+**2026-12-23 13:47 UTC+8 · 继续执行。** 权威实施记录在主检出的 `temp/skills-hub/worktree/wt-integration`。本次 Codex 主会话为唯一 Lead，沿用同一 Herdr Core 共享根。四个检出和本机所有 Huhu 会话已核对。主检出 `5f5fa7f6c`，上次核对远端 `a00bde66f`，两者相对正式版 `81ed9dc1d` 只有 .agents 差异。最新正式版 `v0.0.23`，本批未升版、未推送产品、未发版。无须重复索取授权。
 
-- **当前交接**。A01 对照补采，A02–A11 在整合线，W1 补验未完。A12 `edd5c0005` 经 t1hd 复审，新增风险交 t1gw/task04，A13 `e230068aa` 的第三轮独立复审发现三种丢稿路径，经 t1hg 诊断后交 t1gx/task04。A14–24、B01–15 未验收。沿用两槽，先收回本批 A12/A13 的写权、独立审查和验证，逐一合入整合分支，才复用槽位。主检出继续承载旧版测量与协作回执，不切分支。此前无关 stash 保留。
-- **先看证据**。A01 桌面 L1 两轮诊断已过，详见[原票报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。整合线 `57dc4d911`、`4dbcffb49`、`7c5ec87fc` 分别处理 MCP、保险箱及档案。A05 第二次修正 `a9b99ddd4`。补齐整合树 react-aria 后，原依赖单测 A05 58/58、档案 4/4，pnpm build 含样式检查、全仓 typecheck 两阶段、check-css-classes 均已通过。Windows 独立桌面单 worker 的 w1-f123-e2e-01 共 11/11（档案 2、保险箱 5、MCP 4）。t1hd/report02 另有三种锁定时序待查，t1hh/report01 已诊断，t1hk/task01 待前一版验证结束后实施。Windows 邮件首轮 24 项中 7 成功、17 失败，7 项浏览器路径修正后复验通过，10 项于 12:45 复验均失败，详见 A04。此前凭据配额说法缺少原生错误码，保留为假设。Linux 实机未验。新结论覆盖下列历史接续点。
+- **13:47 新进展**。A12 第五轮 `f8ded41af` 交回，t1hp/task04 复审只读库改动，t1gw/task06 接手任务侧。A13 同页恢复由 t1gx/task05 继续。A05 四修 `3c2a178c8` 独立桌面 12/12，t1hd/report09 另见未知写加他端事件的组合，t1hr/task01 核实。A03 追加组合组 7/10，图谱 1、自动化 2 失败，另有一次收尾超时。整合树交 t1hk/task03 核实测试。A01 Web Notes 窗后模块源码匹配，D7 未补取响应体，原失败保留。下列接续项以新进展为准。
+
+- **当前交接**。A02–A11 的十条分支已双亲合入整合线，均未进入 main。A12 第五轮 S8 提交 `926c6af11`，t1hp/report03 通过。S4 在 t1gw/task05。同 ID 冲突、分类恢复、单任务确认和原生回答由 t1hn/report03 查证，待 S4 写者交回后接 t1gw/task06。A13 第四轮 `dc39c7592` 的 13 个单测文件末轮 417 过，Lead 在该提交构建并执行 keepalive 两份 spec，11/11。t1hd/report08 另见登录枚举失败会卡住同页退出，已通过 a13-r5-write-ready.txt 放行 t1gx/task05 修复。两槽交回写权、实跑及独立复审通过后，逐级合入。A14 两个薄入口有 t1hj/report01 的预研，未开工。A14–24、B01–15 未验收。主检出承载旧版测量与协作回执，原无关 stash 保留。
+- **W1**。整合线 `57dc4d911`、`4dbcffb49`、`7c5ec87fc` 分别处理 MCP、保险箱及档案。A05 二修 `a9b99ddd4`。补齐整合树 react-aria 后，单测 A05 58/58、档案 4/4，pnpm build 含样式检查、全仓 typecheck 两阶段、check-css-classes 均过。Windows 独立桌面单 worker 的 w1-f123-e2e-01 共 11/11（档案 2、保险箱 5、MCP 4）。A05 三修 `ac3a40bbc`，77 项单测、构建、10 项桌面实跑通过。四修 `3c2a178c8` 关闭前读与跨卸载两项，87/87 单测，构建通过，交 t1hd/task09 审查。Windows 邮件首轮 7 过 17 失败，浏览器 7 项复验通过，另 10 项桌面实跑仍失败。本机隔离单条凭据写入报错码 8，配额说法未证实。保留用户凭据，待干净 Windows 复验。Linux 实机仍缺。
+- **A01**。原件不覆盖，[报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)列出旧侧 E1 三档编辑回读、E2 五档和热操作结果。长文原窗口超时且未获保存回执，不作输入提速分母。E3 双端六态共 12 次合格，另有一次 Chromium 退出超时。Windows 策略拒绝删除留存的 270817 B 模拟目录，见报告。交互每端 20/20，INP p95 桌面 112 ms，Web 64 ms。目录 catalog-old-1336。t1hq/report01 确认 D6 Web Notes 的专用 Worker 窗内完成，但缺逐体证据。下列较早记录保留历史判断，以上新证据优先。
 
 - **12:15 本地补测**。旧端 E2 长文在真实直达路径定位超时。先前树入口也超时，暂停修改并交 t1hf/task01 只读诊断。其余独立场景继续。五档访问组 200/200。已验收并回收测量脚本协作者 t1h3、t1hc。主检出曾有 11:01 残留的空索引锁，核实无 Git 操作、无占用后移存本批临时目录 `stale-index-lock-110117`，索引原样保留。
 
 - **12:20 实跑**。旧端 E2 调度组 255、索引组 51 项均通过。整合树档案候选无隔离 4/4，待重建 E05。A12 新增 S1–8 以 t1hd/report01 为核对清单，未复现项不作实测结论。
 
 - **12:38 补采**。主检出 `5f5fa7f6c` 仅提交接续说明和协作回执，私人会话路径只留在本机。A01 旧端单读组 75/75、2,000 项外改组 11/11、64 MiB 原同步导入 1/1（中途取消不适用），SFTP 原两批各 5 轮首屏失败，核对真实行组间隙后 5 轮通过。t1hd/report03 允许分项保留，已更正表格口径和导入进程树采样边界，单次扫描不能代表峰值。长文两轮打开失败经 t1hf/report01 诊断后，t1h1/task05 修订临时驱动。E1 仍需 L2/L3 与各入口，E3 两端交互及六态仍待。未得出提速结论。
+
+- **13:06 接续**。整合线资料到 `5f879b47e`。A05 经 t1hh 诊断由 t1hk 独占修复，定向单测初步 76/76，需提交、独立审查、重建和实跑新增交错。A12 已提交四个修复，前三个独立复审中，未交回全部写权。A13 仍在修。A14 的入口和打包调用方核对见 t1hj/report01，尚未开工。A04 邮件适配器合成测试可复现 Windows code 8，未更动已有凭据，10 条仍失败。
+- **A01**。见原票报告各阶段原件。旧端冷恢复 L1/L2/L3 单轮均到达并回读，双端 16 项交互各 1 轮，无操作、脏稿状态各采满 60 s，余下状态顺次实跑。长文第三轮已到可编，原窗与保存超时，未取得合格输入 p95。old09-package 补采 8 次完整扫描。桌面入口改按协议实取逐字节复核，Web Notes 计量 1 条未归属，交 t1hm 只读复核。A01 未整票签收。
 
 ### 先前交接记录
 
@@ -42,8 +48,8 @@
 | `feat/a09-mcp-stderr-policy-reauth` | `feat/workbench-delivery-integration` | `045345f799c83da3c02671b7eaccbef58eac4e27` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `5c19896133c8aa3d34354a56b18e75524aaf9f0f` · 合并 `9edc7f0db19388e0c207ae8baf46c55a360d65d6` |
 | `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585` · 合并 `93f1da5fa9f119e61cad325baa9b2ee67411c31a` |
 | `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | `8087068201d5e5eab9fe4d6e467f7732ccc20293` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `064676183e4079acd23d28c24144c683cad50163` · 合并 `48f5a830c75279547f6d5261c0cb5d25e14bb65d` |
-| `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 第三轮 `edd5c0005` 复审要求修正，未合入 |
-| `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 第三轮 `e230068aa` 复审要求修正，未合入 |
+| `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 第四轮 `b393e917b` 复审要求修正，未合入 |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 第四轮 `dc39c7592` 复审要求补同页恢复，未合入 |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

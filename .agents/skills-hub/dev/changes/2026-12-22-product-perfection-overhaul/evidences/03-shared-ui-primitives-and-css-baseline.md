@@ -35,3 +35,10 @@
 ## 结论
 
 A03 全部交付与独立复审（`APPROVE`）达成，已双亲合入 `feat/workbench-delivery-integration`（`0169d534d`），正式解除 A05/A07/A09/A15/A22 前置依赖，**验收通过**。
+
+### 2026-12-23 Windows 整合补验
+
+Lead 对 `3c2a178c8ac55a0e7ced74eb0b75f715f180ec4d` 使用 w1-safe-r4-build 的产物，独立桌面运行 `playwright test tests/e2e/agents/hc10-change-graph.spec.ts tests/e2e/workflows/automation-forms.spec.ts tests/e2e/shell.spec.ts -g "hc10 |U07 |P02 设置变更|保险箱：窄窗创建|mo10 设置换页|MO06 工作台抽屉" --workers=1`，原件 w1-shared-graph-forms。10 项，7 过 3 失败 0 跳过，另有一次 worker 收尾超时，结束后未见 Electron 残留。
+- 图谱两项 Vault 同步和冲突通过。工作区首屏宽度期待 324，实为 310。历史 `0ab3f4b05` 已改默认与最大值，待沿现有入口核对键盘及提交断言。
+- 自动化 90 分钟间隔和设置切换重排通过。四种动作测试期待摘要包含时区，所见为“每天 09:30”。一次性提醒超时，trace 最后一步为选中任务之后的 Focus。待查控件与时区实际回读。
+- 工作台抽屉、窄窗三账号和设置草稿三项通过。未由此确认系统自动填充及真实 IME。三处失败交 t1hk/task03 核实，保留原测试断言的行为要求。

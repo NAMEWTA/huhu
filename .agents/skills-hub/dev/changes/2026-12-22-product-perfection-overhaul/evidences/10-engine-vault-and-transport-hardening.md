@@ -47,3 +47,7 @@
   - `tests/e2e/workflows/public-host-routing.spec.ts`（同端口与双 registry）：**1/1 通过**
   - `tests/e2e/workflows/plugin-cold-start.spec.ts`（旅程 1）：**1/1 通过**（同步 `mcp` 默认核心插件 Rail 预期）
   - `tests/e2e/workflows/acceptance.spec.ts`（关闭前提示导出数据包）：**1/1 通过**
+
+### 2026-12-23 整合复核修订
+
+上文为首轮历史判断。10 条邮件用例重跑仍失败，应用所用的独立凭据适配器测试同样返回 Windows 错误码 8。数量和错误码不足以确定具体配额或全部失败根因。未处置用户凭据，完整宿主覆盖仍须验证。详见 [A04](04-mail-richtext-oversized-and-outbox-recovery.md)。本轮档案、保险箱和 MCP 的实跑及新增风险分别见 A06、A05、A09。
