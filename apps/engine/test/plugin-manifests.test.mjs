@@ -90,8 +90,16 @@ const dispatchFile = "plugins/homecli/src/engine/dispatch-capabilities.ts";
 const dispatch = readFileSync(new URL("../../../" + dispatchFile, import.meta.url), "utf8");
 const target = "homecli.workspaces.targets";
 
-test.each(['"name": "homecli.workspaces.targets"', "[`name`]: `homecli.workspaces.targets`"])("extracts HomeCLI's aliased private registration with %s and rejects a missing manifest entry", (property) => {
-  const source = dispatch.replace(`name: "${target}"`, property);
+test.each([
+  [`name: "${target}"`, '"name": "homecli.workspaces.targets"'],
+  [`name: "${target}"`, "[`name`]: `homecli.workspaces.targets`"],
+  ["api.defineCapability(", "(api.defineCapability)("],
+  ["api.defineCapability(", "const register = api.defineCapability; register("],
+  ["api.defineCapability(", "const { defineCapability: reg } = api; reg("],
+  ["api.defineCapability(", 'const { ["defineCapability"]: reg } = api; const register = reg; register('],
+  ["api.defineCapability(", '((<typeof api.defineCapability>(api["defineCapability"]! as typeof api.defineCapability)) satisfies typeof api.defineCapability)('],
+])("rewriting %s as %s preserves all seven private registrations and detects the missing manifest entry", (before, after) => {
+  const source = dispatch.replace(before, after);
   expect(source).not.toBe(dispatch);
   const registrations = extractDirectCapabilities("homecli", new Map([[dispatchFile, source]]));
   expect(registrations).toHaveLength(7);
@@ -132,3 +140,92 @@ test.each(["defineCapability({name: chooseName()})", "defineCapability({name: `t
     expect(() => extractDirectCapabilities("tasks", new Map([["plugins/tasks/src/engine/fixture.ts", source]]))).toThrow("plugins/tasks/src/engine/fixture.ts:3: cannot statically resolve api.defineCapability name");
   },
 );
+
+const fixtureFile = "plugins/homecli/src/engine/fixture.ts";
+function extractFixture(...lines) {
+  return extractDirectCapabilities("homecli", new Map([[fixtureFile, lines.join("\n")]]));
+}
+
+test("preserves source order across direct calls, repeated aliases and nested scopes", () => {
+  const entries = extractFixture(
+    'import {defineCapability} from "@huhu/kernel";',
+    'const register = api["defineCapability"];',
+    "type Register = typeof api.defineCapability;",
+    'register(defineCapability({name:"homecli.first"}));',
+    'api.defineCapability({name:"homecli.second"});',
+    'function another() { const local = register; local({name:"homecli.third"}); }',
+  );
+  expect(entries.map(({ id }) => id)).toEqual(["homecli.first", "homecli.second", "homecli.third"]);
+});
+
+test("checks every use of a local method alias without treating type references, a shadow or the kernel helper as registrations", () => {
+  expect(
+    extractFixture(
+      'import {defineCapability as def} from "@huhu/kernel";',
+      "const {defineCapability} = api;",
+      "const reg = (defineCapability as typeof api.defineCapability)!;",
+      "type Register = typeof reg;",
+      "function unrelated(reg: Register) { return reg; }",
+      'reg(def({name: "homecli.first"}));',
+      'def({name: "homecli.helper"});',
+      '((reg satisfies Register))({name: "homecli.second"});',
+    ),
+  ).toEqual([
+    { plugin: "homecli", id: "homecli.first" },
+    { plugin: "homecli", id: "homecli.second" },
+  ]);
+});
+
+test.each([
+  ["", "(api.defineCapability)(runtimeDefinition());"],
+  ["const register = api.defineCapability; register({name: 'homecli.first'});", "register(runtimeDefinition());"],
+  ["", "consume(api.defineCapability);"],
+  ["", 'let register = api["defineCapability"];'],
+  ["", "const send = () => (api.defineCapability!);"],
+  ["", "api.defineCapability.bind(api);"],
+  ["const { defineCapability: reg } = api;", "consume(reg);"],
+  ["const { defineCapability } = api;", "const escaped = { defineCapability };"],
+  ["const reg = api.defineCapability; const other = reg;", "let escaped = other;"],
+  ["const reg = api.defineCapability;", "export {reg};"],
+  ["", "let { defineCapability: reg } = api;"],
+  ["", "({ defineCapability: reg } = api);"],
+  ["", "api[chooseKey()](runtimeDefinition());"],
+  ["const api = getApi();", "api[chooseKey()](runtimeDefinition());"],
+  ["", "export const register = api.defineCapability; register({name: 'homecli.first'});"],
+  ["const reg = api.defineCapability; reg({name: 'homecli.first'});", "returnValue(reg);"],
+  ["const {defineCapability} = api;", "const send = () => defineCapability;"],
+])("rejects unsafe registration use at the use site: %s %s", (setup, use) => {
+  expect(() => extractFixture(setup, "", use)).toThrow(`${fixtureFile}:3:`);
+});
+
+const localCap = 'const cap = { ...definition, name: "homecli.original" };';
+test("keeps a proven local definition and ignores writes to a different symbol", () => {
+  expect(extractFixture(localCap, "function mutateOther(cap) { cap.name = chooseName(); }", "const alias = cap; const label = alias.name;", "api.defineCapability(alias);")).toEqual([{ plugin: "homecli", id: "homecli.original" }]);
+});
+
+test.each([
+  "cap.name = chooseName();",
+  'cap["name"] = chooseName();',
+  "delete cap.name;",
+  "cap.handler = another;",
+  "(cap as CapabilityDefinition).name ||= chooseName();",
+  "({ value: cap.name } = updates);",
+  "Object.assign(cap, overrides);",
+  "mutate(cap);",
+  "const alias = (cap as CapabilityDefinition); mutate(alias);",
+  "const alter = () => { cap.name = chooseName(); };",
+  "const leaked = {cap};",
+  "const leak = () => cap;",
+])("rejects a mutable or escaped local definition at its registration: %s", (mutation) => {
+  expect(() => extractFixture("function registerAnother(api, definition, chooseName) {", localCap, mutation, "api.defineCapability(cap);", "}")).toThrow(`${fixtureFile}:4: cannot statically resolve api.defineCapability name`);
+});
+
+test("follows the identity of a definition returned by the kernel helper", () => {
+  expect(() => extractFixture('import {defineCapability as def} from "@huhu/kernel";', localCap, "const wrapped = def(cap); wrapped.name = chooseName();", "api.defineCapability(cap);")).toThrow(`${fixtureFile}:4:`);
+});
+
+test("rejects a changed definition destructured from a factory tuple at the registration line", () => {
+  expect(() => extractFixture('function makeCaps(): [{name:string}] { return [{ name: "homecli.original" }]; }', "const [cap] = makeCaps();", "cap.name = chooseName();", "api.defineCapability(cap);")).toThrow(
+    `${fixtureFile}:4: cannot statically resolve api.defineCapability name`,
+  );
+});

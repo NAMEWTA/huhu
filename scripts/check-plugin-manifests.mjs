@@ -39,30 +39,49 @@ export function extractDirectCapabilities(id, sources) {
   // means the registration is ambiguous and must fail the offline check.
   const bound = Symbol("catalog descriptor");
   function declaration(node) {
-    const symbol = ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
+    const symbol = ts.isShorthandPropertyAssignment(node.parent)
+      ? checker.getShorthandAssignmentValueSymbol(node.parent)
+      : ts.isExportSpecifier(node.parent)
+        ? checker.getExportSpecifierLocalTargetSymbol(node.parent)
+        : checker.getSymbolAtLocation(node);
     if (!symbol) return;
     return (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol).valueDeclaration;
   }
+  function kernelNamespace(node) {
+    const source = ts.skipOuterExpressions(node);
+    if (!ts.isIdentifier(source)) return false;
+    const decl = checker.getSymbolAtLocation(source)?.declarations?.[0];
+    return decl && ts.isNamespaceImport(decl) && decl.parent.parent.moduleSpecifier.text === "@huhu/kernel";
+  }
   function kernelHelper(node) {
+    if (ts.isPropertyAccessExpression(node) && kernelNamespace(node.expression)) return node.name.text;
     const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
     if (decl && ts.isImportSpecifier(decl) && decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel") return (decl.propertyName ?? decl.name).text;
+  }
+  function identityCall(node) {
+    return ts.isCallExpression(node) && kernelHelper(ts.skipOuterExpressions(node.expression)) === "defineCapability";
+  }
+  function bindingValue(binding, initializer, seen) {
+    const initial = value(initializer, seen);
+    if (initial && (ts.isObjectLiteralExpression(initial) || ts.isConditionalExpression(initial) || identityCall(initial)) && !stableDefinition(binding)) return;
+    return initial;
   }
   function value(node, seen = new Set()) {
     if (!node || seen.has(node)) return;
     seen.add(node);
-    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return value(node.expression, seen);
+    node = ts.skipOuterExpressions(node);
     if (!ts.isIdentifier(node)) return node;
     const decl = declaration(node);
-    if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) return value(decl.initializer, seen);
+    if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) return bindingValue(decl, decl.initializer, seen);
     // SSH registers a pair returned by a factory. Follow the selected tuple
     // member back to its binding rather than ignoring identifier arguments.
-    if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent)) {
+    if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent) && localBinding(decl)) {
       const init = decl.parent.parent.initializer;
       const factory = init && ts.isCallExpression(init) && declaration(init.expression);
       if (factory && ts.isFunctionDeclaration(factory) && factory.body) {
         const returns = factory.body.statements.filter(ts.isReturnStatement);
         const tuple = returns.length === 1 && value(returns[0].expression, seen);
-        if (tuple && ts.isArrayLiteralExpression(tuple)) return value(tuple.elements[decl.parent.elements.indexOf(decl)], seen);
+        if (tuple && ts.isArrayLiteralExpression(tuple)) return bindingValue(decl, tuple.elements[decl.parent.elements.indexOf(decl)], seen);
       }
     }
     return node;
@@ -83,7 +102,7 @@ export function extractDirectCapabilities(id, sources) {
         }
         return objectName(source);
       }
-      const key = ts.isComputedPropertyName(prop.name) ? literal(prop.name.expression) : prop.name.text;
+      const key = propertyName(prop.name);
       if (key === undefined) return;
       if (key === "name") return literal(ts.isShorthandPropertyAssignment(prop) ? prop.name : prop.initializer);
     }
@@ -97,29 +116,128 @@ export function extractDirectCapabilities(id, sources) {
       return;
     }
     if (!ts.isCallExpression(definition)) return objectName(definition);
-    const helper = definition.expression;
+    const helper = ts.skipOuterExpressions(definition.expression);
     const type = declaration(helper)?.type;
     const name = kernelHelper(helper) ?? (type && ts.isTypeQueryNode(type) && kernelHelper(type.exprName));
     if (name === "bindCapability") return bound;
-    if (name === "defineCapability" || helper.text === "defineCapability") return objectName(value(definition.arguments[0]));
+    if (identityCall(definition)) return objectName(value(definition.arguments[0]));
   }
-  function visit(node) {
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isElementAccessExpression(callee) ? literal(callee.argumentExpression) : undefined;
-      if (method === "defineCapability") {
-        const name = registration(node.arguments[0]);
-        if (!name) {
-          const file = node.getSourceFile();
-          const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
-          throw new Error(`${file.fileName}:${line + 1}: cannot statically resolve api.defineCapability name`);
-        }
-        if (name !== bound) result.push({ plugin: id, id: name });
-      }
+  // Index value references before following aliases. A use in a nested function
+  // may precede the binding in source order, and equal spellings can shadow it.
+  const identifiers = new Map();
+  const methods = [];
+  const sourceCalls = [];
+  const registrations = new Set();
+  function collect(node) {
+    if ((ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) || ts.isTypeOnlyImportOrExportDeclaration(node)) return;
+    if (ts.isIdentifier(node)) {
+      if (!identifiers.has(node.text)) identifiers.set(node.text, []);
+      identifiers.get(node.text).push(node);
+    } else if (ts.isCallExpression(node)) {
+      sourceCalls.push(node);
+    } else if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) || ts.isObjectBindingPattern(node) || (ts.isObjectLiteralExpression(node) && ts.isAssignmentTarget(node))) {
+      methods.push(node);
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, collect);
   }
-  for (const file of files.values()) visit(file);
+  function references(binding) {
+    return (identifiers.get(binding.name.text) ?? []).filter((ref) => ref !== binding.name && declaration(ref) === binding);
+  }
+  function localConst(decl) {
+    return ts.isVariableDeclaration(decl) && !!(decl.parent.flags & ts.NodeFlags.Const) && !(ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Export);
+  }
+  function outer(node) {
+    while (ts.isOuterExpression(node.parent) && node.parent.expression === node) node = node.parent;
+    return node;
+  }
+  function fail(node, message = "cannot verify api.defineCapability reference") {
+    const file = node.getSourceFile();
+    const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+    throw new Error(`${file.fileName}:${line + 1}: ${message}`);
+  }
+  function localBinding(binding) {
+    if (!ts.isIdentifier(binding.name)) return false;
+    if (ts.isBindingElement(binding)) return !binding.initializer && !binding.dotDotDotToken && localConst(binding.parent.parent);
+    return localConst(binding);
+  }
+  function followBinding(binding) {
+    if (!localBinding(binding)) fail(binding);
+    const uses = references(binding);
+    if (!uses.length) fail(binding);
+    for (const ref of uses) followMethod(ref);
+  }
+  function followMethod(ref) {
+    const expression = outer(ref);
+    const parent = expression.parent;
+    if (ts.isCallExpression(parent) && parent.expression === expression) registrations.add(parent);
+    else if (localConst(parent) && parent.initializer === expression) followBinding(parent);
+    else fail(ref);
+  }
+  function propertyName(name) {
+    return ts.isComputedPropertyName(name) ? literal(name.expression) : name.text;
+  }
+  function apiReceiver(node, seen = new Set()) {
+    if (!node || seen.has(node)) return false;
+    seen.add(node);
+    const receiver = ts.skipOuterExpressions(node);
+    if (!ts.isIdentifier(receiver)) return false;
+    if (receiver.text === "api") return true;
+    const decl = declaration(receiver);
+    if (!decl) return false;
+    if (decl.type && ts.isTypeReferenceNode(decl.type) && kernelHelper(decl.type.typeName) === "HuhuApi") return true;
+    return localConst(decl) && apiReceiver(decl.initializer, seen);
+  }
+  function inspectMethod(node) {
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const key = ts.isPropertyAccessExpression(node) ? node.name.text : literal(node.argumentExpression);
+      if (key === undefined && apiReceiver(node.expression)) fail(node);
+      if (key === "defineCapability" && !kernelNamespace(node.expression)) followMethod(node);
+      return;
+    }
+    const binding = ts.isObjectBindingPattern(node);
+    const source = binding ? node.parent.initializer : node.parent.right;
+    if (source && kernelNamespace(source)) return;
+    for (const element of binding ? node.elements : node.properties) {
+      const key = element.propertyName ?? element.name;
+      if (!key) continue;
+      const name = propertyName(key);
+      if (name === undefined && apiReceiver(source)) fail(element);
+      if (name !== "defineCapability") continue;
+      if (!binding) fail(element);
+      followBinding(element);
+    }
+  }
+
+  // A const protects the binding, not its object. Prove that every reference
+  // is a read or flows to a checked registration, including through the
+  // kernel's identity helper. Unknown consumers may mutate the same object.
+  function stableDefinition(binding, seen = new Set()) {
+    if (!localBinding(binding) || seen.has(binding)) return false;
+    seen.add(binding);
+    function safeUse(ref) {
+      const expression = outer(ref);
+      const parent = expression.parent;
+      if (ts.isVariableDeclaration(parent) && parent.initializer === expression) return stableDefinition(parent, seen);
+      if (ts.isCallExpression(parent) && parent.arguments[0] === expression) return registrations.has(parent) || (identityCall(parent) && safeUse(parent));
+      if (ts.isSpreadAssignment(parent)) return !ts.isAssignmentTarget(expression);
+      if ((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === expression) {
+        const access = outer(parent);
+        const use = access.parent;
+        return !ts.isAssignmentTarget(access) && !ts.isDeleteExpression(use) && !(ts.isCallExpression(use) && use.expression === access) && !ts.isTaggedTemplateExpression(use);
+      }
+      return false;
+    }
+    return references(binding).every(safeUse);
+  }
+  for (const file of files.values()) collect(file);
+  for (const node of methods) inspectMethod(node);
+  // Discovering all uses of an alias at its declaration must not reorder registrations.
+  for (const call of sourceCalls) {
+    if (!registrations.has(call)) continue;
+    const name = registration(call.arguments[0]);
+    if (!name) fail(call, "cannot statically resolve api.defineCapability name");
+    if (name !== bound) result.push({ plugin: id, id: name });
+  }
   return result;
 }
 
