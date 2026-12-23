@@ -43,6 +43,16 @@ type Lock = { session: Session; leave: boolean } & (
   | { phase: "rejected"; message: string }
 );
 type View = Session & { locked: boolean; refresh: () => Promise<void> };
+type Lookup = {
+  phase: "lookup";
+  command: Command;
+  message?: never;
+  observe(session: Session | undefined, refresh: View["refresh"]): void;
+};
+
+function sameSession(a: Session, b: Session) {
+  return a.instanceId === b.instanceId && a.generation === b.generation;
+}
 
 function covers(lock: Lock, session: Session) {
   if (lock.phase === "read" && lock.awaitGeneration !== undefined)
@@ -69,7 +79,11 @@ function createLockState() {
   const listeners = new Set<() => void>();
   const views = new Map<View, Promise<void>>();
   const recovering = new Set<View["refresh"]>();
-  let current: Lock | undefined;
+  const events = new Map<string, Session>();
+  const notify = () => {
+    for (const update of listeners) update();
+  };
+  let current: Lock | Lookup | undefined;
   return {
     views,
     recovering,
@@ -78,9 +92,25 @@ function createLockState() {
       listeners.add(update);
       return () => listeners.delete(update);
     },
-    publish(lock: Lock | undefined) {
+    publish(lock: Lock | Lookup | undefined) {
       current = lock;
-      for (const update of listeners) update();
+      notify();
+    },
+    // Keep validated lock events independent of the pane lifetime and any local write.
+    lastEvent: (instanceId: string) => events.get(instanceId),
+    recordEvent(session: Session) {
+      const last = events.get(session.instanceId);
+      if (last && invalidates(session, last)) return false;
+      events.set(session.instanceId, session);
+      notify();
+      return true;
+    },
+    acknowledge(status: SafeStatus) {
+      const last = events.get(status.instanceId);
+      if (!last || status.generation < last.generation || (status.generation === last.generation && !status.locked))
+        return;
+      events.delete(status.instanceId);
+      notify();
     },
     reconcile(request: Lock, latest: SafeStatus) {
       if (request !== current || request.phase !== "read" || request.awaitGeneration !== undefined) return;
@@ -120,7 +150,8 @@ async function requestLock(
   const session = { instanceId, generation };
   const cleared = [...state.views].filter(([view]) => invalidates(view, session)).map(([, cleared]) => cleared);
   const prior = state.snapshot();
-  if (prior && covers(prior, session) && prior.phase !== "rejected") {
+  if (prior?.phase === "lookup" && prior.command !== command) return;
+  if (prior && prior.phase !== "lookup" && covers(prior, session) && prior.phase !== "rejected") {
     if (prior.phase === "pending" && command) prior.queue(command);
     if (prior.phase === "read") {
       if (prior.form === "ready") {
@@ -226,6 +257,37 @@ async function requestLock(
   }
 }
 
+async function lockFromHome(command: Command, prior: Lock | undefined) {
+  const state = lockState(command.engine);
+  // A returning pane must stay covered even if it leaves again before the direct read completes.
+  const pane: { observed?: Session; refresh?: View["refresh"]; changed?: boolean } = {};
+  const lookup: Lookup = {
+    phase: "lookup",
+    command,
+    observe(session, refreshView) {
+      pane.refresh = refreshView;
+      if (!session) return;
+      if (pane.observed && !sameSession(pane.observed, session)) pane.changed = true;
+      pane.observed = session;
+    },
+  };
+  state.publish(lookup);
+  const latest = await command.engine.call<SafeStatus>("safe.status", {}).catch(() => null);
+  if (state.snapshot() !== lookup) return;
+  if (!command.isCurrent()) return state.publish(prior);
+  const { observed, changed, refresh } = pane;
+  if (!latest || changed || (observed && !sameSession(observed, latest))) {
+    if (latest && observed && latest.instanceId === observed.instanceId && latest.generation > observed.generation)
+      state.publish(waitForStatus(observed, latest));
+    else state.publish(prior);
+    showWorkbenchFeedback(readFailed, "error");
+    void refresh?.().catch(() => undefined);
+    return;
+  }
+  if (prior?.phase === "read" && covers(prior, latest)) return state.publish(prior);
+  await requestLock(command.engine, latest, { command, ...(refresh && { refresh }) });
+}
+
 export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
   const engine = getEngine();
   if (!engine) return;
@@ -237,6 +299,7 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
     // A hidden form may still be reconciling a write. A fresh direct read could authorize a second lock.
     if (!view) {
       const pending = state.snapshot();
+      if (pending?.phase === "lookup") return;
       if (pending?.phase === "pending") return pending.queue(command);
       const recover = state.recovering.values().next().value;
       if (recover) {
@@ -248,13 +311,9 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
         if (command.isCurrent()) state.reconcile(pending, latest);
         return;
       }
+      return await lockFromHome(command, pending);
     }
-    const session = view ?? (await engine.call<SafeStatus>("safe.status", {}));
-    if (getEngine() !== engine || (!view && state.views.size)) return;
-    await requestLock(engine, session, {
-      command,
-      ...(view && { readFirst: view.locked, refresh: view.refresh }),
-    });
+    await requestLock(engine, view, { command, readFirst: view.locked, refresh: view.refresh });
   } catch {
     if (getEngine() === engine) showWorkbenchFeedback(readFailed, "error");
   }
@@ -274,7 +333,7 @@ export function useSafeStatus() {
       const before = request?.phase === "read" ? qc.getQueryState<SafeStatus>(key) : undefined;
       if (refetch) await refetch();
       else await qc.invalidateQueries({ queryKey: key, exact: true });
-      if (!before || !request) return;
+      if (!before || request?.phase !== "read") return;
       const after = qc.getQueryState<SafeStatus>(key);
       if (after?.status === "success" && after.data && after.dataUpdateCount > before.dataUpdateCount)
         state.reconcile(request, after.data);
@@ -285,31 +344,36 @@ export function useSafeStatus() {
     (session: Session, leave = false) => requestLock(engine, session, { leave, refresh }),
     [engine, refresh],
   );
-  const [lastLock, updateLastLock] = useState<Session | null>(null);
+  const st = status.data;
+  const lastEvent = useSyncExternalStore(state.subscribe, () => st && state.lastEvent(st.instanceId));
+  const [ended, updateLastLock] = useState<Session | null>(null);
   function setLastLock(session: Session) {
     updateLastLock((last) => (last && invalidates(session, last) ? last : session));
   }
   useEngineEvents((event) => {
     if (event.type !== "safe.locked" || event.vaultId !== engine.vaultId || !status.data) return;
     const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
-    if (lock.success && invalidates(status.data, lock.data)) {
+    if (lock.success && invalidates(status.data, lock.data) && state.recordEvent(lock.data)) {
       const request = state.snapshot();
       if (request?.phase === "pending") request.observe(lock.data);
-      setLastLock(lock.data);
+      if (request?.phase === "lookup") request.observe(lock.data, refresh);
     }
   });
-  const st = status.data;
+  const lastLock = ended && (!lastEvent || invalidates(lastEvent, ended)) ? ended : lastEvent;
   const observed = st && lastLock && invalidates(st, lastLock) ? lastLock : null;
   const locked = !st || st.locked || !!observed;
   const session = observed ?? st;
   useLayoutEffect(() => {
+    if (st && lastEvent) state.acknowledge(st);
+    if (pending?.phase === "lookup") pending.observe(session, refresh);
     if (session && pending?.phase === "pending") pending.observe(session);
     if (st && pending?.phase === "read" && !covers(pending, st) && state.snapshot() === pending)
       state.publish(undefined);
-  }, [state, pending, session, st]);
+  }, [state, pending, session, st, refresh, lastEvent]);
   const formReady =
     pending?.phase === "read" && pending.form === "ready" && st?.locked && st.generation === pending.session.generation;
-  const lock = session && pending && covers(pending, session) && !formReady ? pending : undefined;
+  const lock =
+    pending?.phase === "lookup" || (session && pending && covers(pending, session) && !formReady) ? pending : undefined;
   const visible = !!st && !st.corrupt && !lock;
   const unlocked = visible && st.initialized && !locked;
   const awaitingStatus = !!observed && !!st && (!st.locked || st.generation < observed.generation);

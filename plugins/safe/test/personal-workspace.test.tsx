@@ -5,7 +5,7 @@ import { URL as FileURL } from "node:url";
 import type { EngineClient } from "@huhu/workbench";
 import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
 import * as ui from "@huhu/ui";
-import { act, type ReactNode } from "react";
+import { act, useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const SESSION = { instanceId: "11111111-1111-4111-8111-111111111111", generation: 1 };
@@ -39,6 +39,12 @@ const harness = vi.hoisted(() => ({
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
+  // SafeModule and its personal pane subscribe concurrently to the same event stream.
+  type Listener = NonNullable<typeof harness.listener>;
+  const listeners = new Set<Listener>();
+  harness.listener = (event) => {
+    for (const listener of listeners) listener(event);
+  };
   const engine = {
     vaultId: "vault-safe",
     endpoint: {
@@ -153,8 +159,16 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       dataUpdatedAt: Date.now(),
     }),
     useQueryClient: () => queries,
-    useEngineEvents: (listener: typeof harness.listener) => {
-      harness.listener = listener;
+    useEngineEvents: (listener: Listener) => {
+      const ref = useRef(listener);
+      ref.current = listener;
+      useEffect(() => {
+        const receive: Listener = (event) => ref.current(event);
+        listeners.add(receive);
+        return () => {
+          listeners.delete(receive);
+        };
+      }, []);
     },
   };
 });
@@ -229,7 +243,6 @@ beforeEach(() => {
     return { finished: hold ? new Promise(() => undefined) : Promise.resolve(), cancel() {}, finish() {} };
   };
   harness.calls = [];
-  harness.listener = undefined;
   harness.deleteImpl = undefined;
   harness.revealImpl = undefined;
   harness.lockImpl = undefined;
@@ -1419,6 +1432,98 @@ const manualLockEvent = (generation: number) =>
     }),
   );
 
+const personalReads = () =>
+  harness.calls.filter(
+    ({ capability }) => capability === "safe.entries.summaryList" || capability === "safe.tags.list",
+  );
+
+async function trackSensitiveMounts(
+  render: typeof renderSafe,
+  selector = '[data-testid="safe-unlocked"],input[type="password"]',
+) {
+  const added: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (node instanceof Element && (node.matches(selector) || node.querySelector(selector)))
+          added.push(node.tagName);
+  });
+  observer.observe(host, { subtree: true, childList: true });
+  try {
+    await render();
+    return added;
+  } finally {
+    observer.disconnect();
+  }
+}
+
+test.each(["个人页", "设置页", "连按"])("主页全局锁前读时快返%s，首帧清敏且原会话只写一次", async (target) => {
+  const session = { ...SESSION, generation: 73 };
+  const current = { ...unlockedStatus, ...session };
+  harness.status = current;
+  await renderSafe();
+  await act(() => root.render(<p>工作台</p>));
+  harness.calls = [];
+  const read = deferred<typeof current>();
+  const receipt = deferred<void>();
+  harness.readStatus = () => read.promise;
+  let cleared = false;
+  harness.lockImpl = async () => {
+    cleared = !host.querySelector('[data-testid="safe-unlocked"],input[type="password"]');
+    await receipt.promise;
+    return { locked: true, generation: 74 };
+  };
+  await runGlobalLock();
+  if (target === "连按") await runGlobalLock();
+  const render = target === "设置页" ? () => act(() => root.render(<SafeSettingsPage />)) : renderSafe;
+  const mounts = await trackSensitiveMounts(render);
+  const waiting = host.textContent?.includes("正在锁定保险箱");
+  expect(lockWrites()).toHaveLength(0);
+  await act(() => read.resolve(current));
+  expect({ mounts, waiting, cleared, calls: harness.calls }).toEqual({
+    mounts: [],
+    waiting: true,
+    cleared: true,
+    calls: [
+      { capability: "safe.status", input: {} },
+      { capability: "safe.lock", input: { session } },
+    ],
+  });
+  expect(personalReads()).toHaveLength(0);
+  await act(() => receipt.resolve());
+  expect(harness.invalidate.mock.calls).toEqual([[{ queryKey: ["vault-safe", "safe.status", {}], exact: true }]]);
+  harness.status = { ...current, generation: 74, locked: true };
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe("");
+  expect(lockWrites()).toHaveLength(1);
+});
+
+test.each(["换代", "换实例", "断线", "读失败"])("主页锁前读遇到%s，快返后离开也不能追锁", async (scenario) => {
+  const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
+  const current = { ...unlockedStatus, generation: 73 };
+  const read = deferred<void>();
+  harness.readStatus = async () => {
+    await read.promise;
+    if (scenario === "读失败") throw new TypeError("状态读取失败");
+    return current;
+  };
+  await runGlobalLock();
+  harness.status = current;
+  await renderSafe();
+  if (scenario === "换代" || scenario === "换实例") {
+    harness.status = scenario === "换代" ? { ...current, generation: 75 } : { ...current, instanceId: A2 };
+    await renderSafe();
+    await act(() => root.render(<p>工作台</p>));
+  }
+  if (scenario === "断线") harness.connected = false;
+  await act(() => read.resolve());
+  expect(lockWrites()).toHaveLength(0);
+  if (scenario === "断线") expect(feedback).not.toHaveBeenCalled();
+  else expect(feedback).toHaveBeenCalledWith("无法确认保险箱状态，请重试。", "error");
+  await renderSafe();
+  expect(rows()).toBe(2);
+});
+
 test.each(["跳过", "已锁", "未知", "换代", "换实例", "断开"])(
   "离场待决时合并主页与快返后的手动命令，仅同代明确跳过后执行一次（%s）",
   async (result) => {
@@ -1738,6 +1843,57 @@ test.each([true, false])(
     await renderSafe();
     expect(passwordFields()[0]!.value).toBe("new-draft");
     expect(lockWrites()).toHaveLength(1);
+  },
+);
+
+test.each(["同代回补", "回读失败", "切换实例"])(
+  "仅收到他端锁事件，重进首帧不挂旧个人页也不发旧代读取（%s）",
+  async (scenario) => {
+    const current = { ...unlockedStatus, generation: scenario === "同代回补" ? 128 : 127 };
+    harness.status = current;
+    await renderSafe();
+    expect(personalReads().map(({ capability }) => capability)).toEqual(["safe.entries.summaryList", "safe.tags.list"]);
+    if (scenario !== "同代回补") await manualLockEvent(128);
+    await manualLockEvent(129);
+    if (scenario !== "同代回补") await manualLockEvent(128);
+    expect(passwordFields()[0]?.value).toBe("");
+    await act(() => root.render(<p>工作台</p>));
+    harness.statusError = scenario === "回读失败";
+    const before = personalReads().length;
+    const mounts = await trackSensitiveMounts(renderSafe, '[data-testid="safe-unlocked"]');
+    expect({ mounts, reads: personalReads().slice(before), writes: lockWrites() }).toEqual({
+      mounts: [],
+      reads: [],
+      writes: [],
+    });
+    expect(passwordFields()[0]?.value).toBe("");
+    await typeFixture(passwordFields()[0]!, SECRET);
+    await submitAuth();
+    expect(harness.authenticate).not.toHaveBeenCalled();
+    await manualLockEvent(128);
+    await manualLockEvent(129);
+    harness.statusError = false;
+    if (scenario === "切换实例") {
+      harness.status = { ...current, instanceId: A2 };
+      await renderSafe();
+      expect(rows()).toBe(2);
+      harness.status = current;
+      await renderSafe();
+      expect(passwordFields()[0]?.value).toBe("");
+    } else {
+      harness.status = { ...current, locked: true, generation: 129 };
+      await renderSafe();
+      expect(passwordFields()[0]?.value).toBe(SECRET);
+      expect(button("解锁保险箱")?.disabled).toBe(false);
+      await manualLockEvent(129);
+      expect(passwordFields()[0]?.value).toBe(SECRET);
+      await submitAuth();
+      expect(harness.authenticate).toHaveBeenCalledOnce();
+      harness.status = { ...current, generation: 130 };
+      await renderSafe();
+      expect(rows()).toBe(2);
+    }
+    expect(lockWrites()).toHaveLength(0);
   },
 );
 

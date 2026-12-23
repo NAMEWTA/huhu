@@ -829,6 +829,135 @@ async function lockFromPalette(page: Page) {
     .click();
 }
 
+async function watchSafeReturn(page: Page) {
+  const monitor = await page.evaluateHandle(() => {
+    const selector = '[data-testid="safe-unlocked"]';
+    let mounts = 0;
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) mounts++;
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+    return {
+      stop() {
+        observer.disconnect();
+        return mounts;
+      },
+    };
+  });
+  const reads: string[] = [];
+  const writes: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+    const { capability, input } = request.postDataJSON();
+    if (capability === "safe.entries.summaryList" || capability === "safe.tags.list") reads.push(capability);
+    if (capability === "safe.lock") writes.push(input);
+  });
+  return {
+    writes,
+    async check() {
+      expect(await monitor.evaluate((tracker) => tracker.stop())).toBe(0);
+      await monitor.dispose();
+      expect(reads).toEqual([]);
+    },
+  };
+}
+
+test("A05 主页全局锁前读时快返，首帧不挂个人页且原代只写一次", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  const release = Promise.withResolvers<void>();
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    const session = { instanceId, generation };
+    const tabs = page.getByTestId("workbench-tabs");
+    await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
+    await expect(page.getByTestId("safe-module")).toHaveCount(0);
+    expect(await call("safe.status")).toMatchObject({ ...session, locked: false, lockOnLeave: false });
+    const watch = await watchSafeReturn(page);
+    let reads = 0;
+    let held = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON().capability !== "safe.status" || ++reads !== 1)
+        return route.continue();
+      const response = await route.fetch();
+      held = true;
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await lockFromPalette(page);
+    await expect.poll(() => held).toBe(true);
+    expect(reads).toBe(1);
+    await tabs.getByRole("tab", { name: "保险箱", exact: true }).click();
+    await expect(page.getByTestId("safe-module").getByRole("status")).toContainText("正在锁定保险箱");
+    expect(watch.writes).toEqual([]);
+    release.resolve();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    expect(await call("safe.status")).toMatchObject({ instanceId, generation: generation + 1, locked: true });
+    await watch.check();
+    expect(watch.writes).toEqual([{ session }]);
+  } finally {
+    release.resolve();
+    await close();
+  }
+});
+
+test("A05 他端锁事件后回读失败，快返首帧无旧代个人页和目录请求", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    let blocked = true;
+    let failures = 0;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (blocked && request.method() === "POST" && request.postDataJSON().capability === "safe.status") {
+        failures++;
+        return route.abort("failed");
+      }
+      await route.continue();
+    });
+    const watch = await watchSafeReturn(page);
+    expect(await call("safe.lock", { session: { instanceId, generation } })).toMatchObject({
+      locked: true,
+      generation: generation + 1,
+    });
+    const locked = page.getByTestId("safe-locked");
+    const failed = page.getByRole("alert").filter({ hasText: "读取保险箱状态失败" });
+    await expect(locked).toBeVisible();
+    await expect(failed).toBeVisible();
+    const tabs = page.getByTestId("workbench-tabs");
+    await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
+    await expect(page.getByTestId("safe-module")).toHaveCount(0);
+    const before = failures;
+    expect(before).toBeGreaterThan(0);
+    await tabs.getByRole("tab", { name: "保险箱", exact: true }).click();
+    await expect.poll(() => failures).toBeGreaterThan(before);
+    await expect(failed).toBeVisible();
+    const password = locked.getByLabel("主密码", { exact: true });
+    const submit = locked.getByRole("button", { name: "解锁保险箱" });
+    await expect(password).toHaveValue("");
+    await password.fill(master);
+    await expect(submit).toBeDisabled();
+    blocked = false;
+    await page.getByRole("button", { name: "重新读取状态", exact: true }).click();
+    await expect(submit).toBeEnabled();
+    await expect(password).toHaveValue(master);
+    expect(await call("safe.status")).toMatchObject({ instanceId, generation: generation + 1, locked: true });
+    await watch.check();
+    expect(watch.writes).toEqual([]);
+    await password.press("Enter");
+    await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+    expect(await call("safe.status")).toMatchObject({ instanceId, generation: generation + 2, locked: false });
+  } finally {
+    await close();
+  }
+});
+
 test("A05 解锁已进入下一代时，迟到的全局锁定回执不再提示已锁", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const release = Promise.withResolvers<void>();
