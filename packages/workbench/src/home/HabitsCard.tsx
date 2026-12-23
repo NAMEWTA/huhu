@@ -1,6 +1,8 @@
 import { Badge, Button, IconButton, showWorkbenchFeedback } from "@huhu/ui";
 import { CircleCheck, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useLayoutEffect } from "react";
+import type { ModuleProps } from "../contributions.js";
+import { createRequestId } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { registerExitParticipant } from "../state/exit-participants.js";
@@ -12,7 +14,7 @@ interface HabitsView {
 }
 
 /** 习惯（在专注卡片下方）：当日勾选；跨日（按设置的时区）自动清空勾选，习惯本身保留。 */
-export function HabitsCard() {
+export function HabitsCard({ registerProtection }: { registerProtection?: ModuleProps["registerProtection"] } = {}) {
   const engine = useEngine();
   const qc = useQueryClient();
   const habits = useCapability<HabitsView>("home.habits.get", {});
@@ -21,17 +23,52 @@ export function HabitsCard() {
   const [error, setError] = useState<string | null>(null);
   const pendingRemoval = useRef(new Set<string>());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+  const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "home.habits.get"] });
+  const draft = useRef({ title: "", key: "" });
+  const pending = useRef(0);
+  const clear = () => {
+    draft.current = { title: "", key: "" };
+    setTitle("");
+  };
+  async function add() {
+    const input = draft.current;
+    if (adding.current || !input.title.trim()) return false;
+    adding.current = true;
+    try {
+      const ok = await act({ action: "add", title: input.title.trim() }, input.key);
+      if (!ok || draft.current !== input) return false;
+      clear();
+      return true;
+    } finally {
+      adding.current = false;
+    }
+  }
+  useLayoutEffect(() => {
+    const busy = () => adding.current || !!pending.current || !!pendingRemoval.current.size;
+    return registerProtection?.({
+      isProtected: () => busy() || !!draft.current.title,
+      version: () => draft.current.key,
+      save: () => (busy() ? false : add()),
+      discard: () => {
+        if (busy()) return false;
+        clear();
+        return true;
+      },
+    });
+  }, [registerProtection, engine, qc]);
 
-  async function act(input: Record<string, unknown>): Promise<boolean> {
+  async function act(input: Record<string, unknown>, key?: string): Promise<boolean> {
+    pending.current++;
     setError(null);
     try {
-      await engine.call("home.habits.update", input, { write: true });
+      await engine.call("home.habits.update", input, { write: true, ...(key && { idempotencyKey: key }) });
       await refresh();
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       return false;
+    } finally {
+      pending.current--;
     }
   }
 
@@ -114,12 +151,7 @@ export function HabitsCard() {
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!title.trim() || adding.current) return;
-          adding.current = true;
-          void act({ action: "add", title: title.trim() }).then((ok) => {
-            adding.current = false;
-            if (ok) setTitle((current) => (current === title ? "" : current));
-          });
+          void add();
         }}
       >
         <input
@@ -127,7 +159,10 @@ export function HabitsCard() {
           placeholder={tHome.habits.newLabel}
           value={title}
           maxLength={60}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            draft.current = { title: e.target.value, key: createRequestId() };
+            setTitle(e.target.value);
+          }}
         />
         <Button type="submit" icon={Plus} controlSize="compact" disabled={!title.trim()}>
           {tHome.habits.add}

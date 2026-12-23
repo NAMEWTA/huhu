@@ -147,14 +147,12 @@ export function WebLogout({
   busy,
   error,
   close,
-  onClosed,
   logout,
 }: {
   count: number | null;
   busy: boolean;
   error: string;
   close(): void;
-  onClosed(): void;
   logout(policy: LogoutDraftPolicy): void;
 }) {
   const [policy, setPolicy] = useState<LogoutDraftPolicy>("keep");
@@ -167,7 +165,6 @@ export function WebLogout({
       open={count !== null}
       title="退出 Web 工作台？"
       onClose={close}
-      onClosed={onClosed}
       busy={busy}
       actions={
         <>

@@ -73,13 +73,19 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     ws.send(frame.text);
   };
   const resync = (journal: EventReplay) => eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch });
-  const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null => {
+  const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null | undefined => {
     if (principal.signal.aborted) return null;
     try {
       return options.filterEvent ? options.filterEvent(principal.caller, event, principal) : event;
     } catch {
-      return null;
+      // A failed projection cannot certify that the event was invisible.
+      return undefined;
     }
+  };
+  const resetScope = (scope: EventJournal) => {
+    scope.replay = new EventReplay();
+    const frame = resync(scope.replay);
+    for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
   };
   const canAttachTerminal = (id: string, principal: WorkbenchStreamPrincipal) => {
     try {
@@ -109,10 +115,13 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         scope.principal = replacement;
       }
       const filtered = project(scope.principal, event);
-      if (!filtered && !reset) continue;
-      if (reset) scope.replay = new EventReplay();
+      if (reset || filtered === undefined) {
+        resetScope(scope);
+        continue;
+      }
+      if (!filtered) continue;
       const journal = scope.replay;
-      const frame = reset ? resync(journal) : (journal.push(filtered!).frame ?? resync(journal));
+      const frame = journal.push(filtered).frame ?? resync(journal);
       for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
     }
   });
@@ -269,8 +278,12 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
         let bytes = 0;
         for (const { seq, event, frame } of result.events) {
           const visible = project(principal, event);
+          if (visible === undefined) {
+            const scope = scoped.get(journalKey(principal));
+            if (scope) return resetScope(scope);
+          }
           if (!visible) return send(ws, resync(journal));
-          const authorized = visible === event ? frame : eventFrame({ seq, ...visible });
+          const authorized = visible === event ? frame : journal.frame(seq, visible);
           bytes += authorized.bytes;
           if (bytes > EVENT_SOCKET_BYTES) return send(ws, resync(journal));
           frames.push(authorized);

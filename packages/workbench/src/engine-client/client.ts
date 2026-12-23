@@ -74,6 +74,17 @@ let nextConnectionGeneration = 0;
 /** Engine HTTP 客户端：调用能力；业务错误抛 CapabilityError。 */
 export class EngineClient {
   readonly connectionGeneration = ++nextConnectionGeneration;
+  // Imperative readers (notably open document sessions) are not QueryCache entries.
+  private readonly snapshots = new Set<ObserveCursor>();
+  onSnapshot(check: ObserveCursor) {
+    this.snapshots.add(check);
+    return () => {
+      this.snapshots.delete(check);
+    };
+  }
+  reconcileSnapshot(hello?: EventCursor) {
+    for (const check of [...this.snapshots]) check(hello);
+  }
 
   constructor(
     readonly endpoint: EngineEndpoint,

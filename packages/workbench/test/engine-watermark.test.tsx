@@ -7,11 +7,13 @@ import { browserSessionLifetime, EngineClient, type EngineEndpoint } from "../sr
 import {
   EngineProvider,
   useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useEngineEvents,
   useQueryClient,
 } from "../src/engine-client/react.js";
 import { queryKey } from "../src/engine-client/query.js";
+import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -179,7 +181,7 @@ test("换代、断连后焦点、重连、撤权 resync 与退出均清敏", asy
   await emit(Socket.all[1]!, "resync");
   cleared();
   expect(element.textContent).toBe("3/3");
-  expect(policy).toHaveBeenCalledTimes(4);
+  expect(policy).toHaveBeenCalledTimes(2);
   put();
   await act(async () => browserSessionLifetime(endpoint)!.abort());
   cleared();
@@ -197,4 +199,147 @@ test("心跳过期后可见性恢复立即重拉，旧连接迟到消息无效",
   expect(element.textContent).toBe("5/5");
   await emit(socket, "resync");
   expect(calls).toHaveLength(4);
+});
+
+test.each(["unchanged", "pending", "clean", "dirty"])("首连门控真实 DocumentSession 和首页摘要 %s", async (mode) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const engine = new EngineClient(endpoint, async (_url, init) => {
+    const { capability } = JSON.parse(String(init?.body));
+    calls.push(capability);
+    const version = String(seq);
+    const data =
+      capability === "notes.read" ? { text: "content" + version, path: "one.md", version } : "content" + version;
+    if (capability === "notes.read" && version === "4") await gate;
+    return new Response(JSON.stringify({ ok: true, data }), {
+      headers: { "x-huhu-event-epoch": epoch, "x-huhu-event-seq": version },
+    });
+  });
+  function Summary() {
+    return <output>{useCapability<string>("home.summary").data}</output>;
+  }
+  const doc = new DocumentSession({
+    engine,
+    id: { vaultId: "v", path: "one.md", epoch: 1 },
+    autosave: () => false,
+    pollMs: 0,
+    browserDraft: { read: () => null, write: () => "d", discard: () => {} },
+  });
+  try {
+    const loading = doc.load();
+    await act(async () =>
+      root.render(
+        <EngineProvider client={engine}>
+          <Summary />
+        </EngineProvider>,
+      ),
+    );
+    await act(tick);
+    if (mode !== "pending") {
+      release();
+      await loading;
+      expect(doc.getSnapshot().text).toBe("content4");
+    }
+    if (mode === "dirty") doc.setText("local draft");
+    if (mode !== "unchanged") seq++;
+    await emit(Socket.all[0]!, "hello");
+    release();
+    await loading;
+    await act(tick);
+    expect(element.textContent).toBe("content" + seq);
+    expect(calls.filter((name) => name === "notes.read")).toHaveLength(mode === "unchanged" ? 1 : 2);
+    if (mode === "dirty")
+      expect(doc.getSnapshot()).toMatchObject({ text: "local draft", hasUnsaved: true, state: "conflict" });
+    else expect(doc.getSnapshot().text).toBe("content" + seq);
+  } finally {
+    doc.releaseResources();
+  }
+});
+
+test("N+1 插件事件在无初值首读后补读一次，未证明事件覆盖的查询同水印仍定向读取", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const engine = new EngineClient(endpoint, async (url, init) => {
+    const name = new URL(String(url)).pathname.endsWith("/capabilities")
+      ? "capabilities.discovered"
+      : JSON.parse(String(init?.body)).capability;
+    calls.push(name);
+    const mark = seq;
+    if (name !== "storage.stats" && mark === 4) await gate;
+    const data = name === "capabilities.discovered" ? [{ name: "active" + mark }] : { ok: true, data: mark };
+    return new Response(JSON.stringify(data), {
+      headers: { "x-huhu-event-epoch": epoch, "x-huhu-event-seq": String(mark) },
+    });
+  });
+  function List() {
+    const list = useCapability<number>("plugins.list");
+    const disco = useDiscoveredCapabilities();
+    const storage = useCapability<number>("storage.stats");
+    return (
+      <output>
+        {list.data}/{disco.data?.[0]?.name}/{storage.data}
+      </output>
+    );
+  }
+  await act(async () =>
+    root.render(
+      <EngineProvider client={engine}>
+        <List />
+      </EngineProvider>,
+    ),
+  );
+  await act(tick);
+  const socket = Socket.all[0]!;
+  await emit(socket, "hello");
+  expect(calls.filter((x) => x === "storage.stats")).toHaveLength(2);
+  seq++;
+  await emit(socket, "plugin.stateChanged");
+  await act(async () => {
+    release();
+    await tick();
+  });
+  expect(element.textContent).toBe("5/active5/4");
+  for (const name of ["plugins.list", "capabilities.discovered"])
+    expect(calls.filter((c) => c === name)).toHaveLength(2);
+});
+
+test("hello 后保险箱解锁，仍在等待的首次状态读取只追加一次新读", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const client = new EngineClient(endpoint, async () => {
+    const mark = seq;
+    calls.push(String(mark));
+    if (mark === 4) await gate;
+    return new Response(JSON.stringify({ ok: true, data: { locked: mark === 4 } }), {
+      headers: { "x-huhu-event-epoch": epoch, "x-huhu-event-seq": String(mark) },
+    });
+  });
+  function Status() {
+    const safe = useCapability<{ locked: boolean }>("safe.status");
+    return <output>{safe.data && (safe.data.locked ? "locked" : "unlocked")}</output>;
+  }
+  await act(async () =>
+    root.render(
+      <EngineProvider client={client}>
+        <Status />
+      </EngineProvider>,
+    ),
+  );
+  await act(tick);
+  const socket = Socket.all[0]!;
+  await emit(socket, "hello");
+  seq++;
+  await emit(socket, "safe.unlocked");
+  await act(async () => {
+    release();
+    await tick();
+  });
+  expect(calls).toEqual(["4", "5"]);
+  expect(element.textContent).toBe("unlocked");
 });

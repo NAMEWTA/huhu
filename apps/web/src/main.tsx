@@ -11,6 +11,7 @@ import {
 import { WorkbenchApp } from "@huhu/workbench-app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { PreviousDrafts, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
 import {
   browserEndpoint,
@@ -23,7 +24,7 @@ import {
 import { trackWebViewport } from "./viewport.js";
 import "./session-screen.css";
 
-function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) {
+export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) {
   useEffect(() => trackWebViewport(document.getElementById("root")!), []);
   const [loading, setLoading] = useState(true);
   const [endpoint, setEndpoint] = useState<BrowserEndpoint | null>(null);
@@ -35,7 +36,6 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
   const [discardPrevious, setDiscardPrevious] = useState<(() => void) | undefined>();
   const active = useRef<BrowserEndpoint | null>(null);
   const pending = useRef<AbortController | null>(null);
-  const exiting = useRef<{ endpoint: BrowserEndpoint; policy: LogoutDraftPolicy } | null>(null);
 
   const authenticated = useCallback((current: BrowserEndpoint | null) => {
     active.current = current;
@@ -54,19 +54,38 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     );
     if (error instanceof WebLoginError && error.clearKey) setKeyRejected((value) => value + 1);
   }, []);
-  const freeze = useCallback((current: BrowserEndpoint, reason: string) => {
+  const freeze = useCallback((current: BrowserEndpoint, reason: string, policy: LogoutDraftPolicy = "keep") => {
     if (current !== active.current) return;
     active.current = null;
-    browserSessionLifetime(current)?.abort();
-    try {
-      checkpointBrowserDrafts();
-    } finally {
-      switchBrowserDraftScope(null);
-      setDiscardPrevious(undefined);
-      setEndpoint(null);
-      setLogoutCount(null);
-      setMessage(reason);
-    }
+    flushSync(() => {
+      try {
+        // Capture edits made while the logout request was in flight, before abort tears down editors.
+        checkpointBrowserDrafts();
+        if (policy === "export") {
+          const url = URL.createObjectURL(
+            new Blob([JSON.stringify(browserDraftEntries(current), null, 2)], { type: "application/json" }),
+          );
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "huhu-drafts.json";
+          try {
+            link.click();
+          } finally {
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+        }
+        if (policy === "clear") clearBrowserDrafts(current);
+      } catch {
+        reason = "浏览器草稿处理失败，请检查本机存储。";
+      } finally {
+        switchBrowserDraftScope(null);
+        setDiscardPrevious(undefined);
+        setEndpoint(null);
+        setLogoutCount(null);
+        setMessage(reason);
+        browserSessionLifetime(current)?.abort();
+      }
+    });
   }, []);
 
   const login = useCallback(
@@ -118,15 +137,14 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
 
   const verify = useCallback(() => {
     const previous = active.current;
-    if (!previous || exiting.current?.endpoint === previous) return;
+    if (!previous) return;
     void browserEndpoint().then(
       (current) => {
         if (
-          exiting.current?.endpoint !== previous &&
-          (!current ||
-            current.host.generation !== previous.host.generation ||
-            current.host.sessionId !== previous.host.sessionId ||
-            current.vaultInstance !== previous.vaultInstance)
+          !current ||
+          current.host.generation !== previous.host.generation ||
+          current.host.sessionId !== previous.host.sessionId ||
+          current.vaultInstance !== previous.vaultInstance
         )
           freeze(previous, "浏览器会话已失效。未保存的草稿保留在此浏览器，请使用原网页访问密钥重新登录。");
       },
@@ -146,7 +164,7 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     const cleanup = installBrowserDraftGuard();
     const lifetime = browserSessionLifetime(endpoint)!;
     const ended = () => {
-      if (exiting.current?.endpoint !== endpoint) freeze(endpoint, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
+      freeze(endpoint, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
     };
     const visible = () => {
       if (document.visibilityState === "visible") verify();
@@ -173,33 +191,13 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     setBusy(true);
     try {
       checkpointBrowserDrafts();
-      if (policy === "export") {
-        const entries = browserDraftEntries(endpoint);
-        const url = URL.createObjectURL(new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "huhu-drafts.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
       await logoutBrowserSession(AbortSignal.timeout(10_000));
-      if (policy === "clear") clearBrowserDrafts(endpoint);
-      if (active.current !== endpoint) return;
-      exiting.current = { endpoint, policy };
-      setLogoutCount(null);
+      freeze(endpoint, "", policy);
     } catch {
       setMessage("未能确认退出，请检查网络后重试。");
     } finally {
       setBusy(false);
     }
-  }
-
-  function finishLogout() {
-    const result = exiting.current;
-    exiting.current = null;
-    if (!result || result.endpoint !== active.current) return;
-    freeze(result.endpoint, "");
-    if (result.policy === "clear") clearBrowserDrafts();
   }
 
   if (loading)
@@ -222,14 +220,7 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
           setDiscardPrevious(undefined);
         }}
       />
-      <WebLogout
-        count={logoutCount}
-        busy={busy}
-        error={message}
-        close={() => setLogoutCount(null)}
-        onClosed={finishLogout}
-        logout={logout}
-      />
+      <WebLogout count={logoutCount} busy={busy} error={message} close={() => setLogoutCount(null)} logout={logout} />
     </BrowserLogoutContext.Provider>
   );
 }
@@ -242,4 +233,4 @@ function startWorkbench() {
   createRoot(document.getElementById("root")!).render(<BrowserRoot initial={initial} />);
 }
 
-startWorkbench();
+if (document.getElementById("root")) startWorkbench();

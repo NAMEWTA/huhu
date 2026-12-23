@@ -31,7 +31,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
+import type { ContributionRegistry, HomeWidgetContribution, ModuleProps } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { workbenchSourceName } from "../notifications/NotificationList.js";
@@ -54,7 +54,7 @@ export const HomeTaskCardContext = createContext<{
 } | null>(null);
 
 type Navigate = (id: string) => void;
-type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry };
+type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry } & Pick<ModuleProps, "registerProtection">;
 
 export function HomeModule(props: HomeProps) {
   const { vaultId } = useEngine();
@@ -83,13 +83,14 @@ const HomeDashboard = memo(function HomeDashboard({
   ui,
   registry,
   onEditingSession,
+  registerProtection,
 }: HomeProps & { onEditingSession(): void }) {
   const {
     homeWidgets: contributed,
     modules,
     pluginsPending,
   } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
-  const dashboard = useDashboard(ui, onEditingSession);
+  const dashboard = useDashboard(ui, onEditingSession, registerProtection);
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
@@ -195,7 +196,7 @@ const HomeDashboard = memo(function HomeDashboard({
       case "widget:kernel:habits":
         return (
           <section className="hu-panel-frame">
-            <HabitsCard />
+            <HabitsCard registerProtection={registerProtection} />
           </section>
         );
       case "widget:kernel:activity":
@@ -304,13 +305,14 @@ const HomeDashboard = memo(function HomeDashboard({
 });
 
 interface Summary {
+  status: Record<"tasksOpen" | "notes" | "plansEnabled", "ok" | "unavailable" | "disabled" | "denied">;
   tasksOpen: number;
   notes: number;
   plansEnabled: number;
   enabled: { tasks: boolean; notes: boolean; automations: boolean };
 }
 
-function MetricsCard({
+export function MetricsCard({
   title,
   onNavigate,
   tasksOpen,
@@ -329,34 +331,39 @@ function MetricsCard({
         retry={() => void summary.refetch()}
       />
     );
-  if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations)
-    return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (
     testId: string,
     icon: LucideIcon,
     [label, unit]: readonly [string, string],
     value: number,
-    target: string,
-  ) => (
-    <MetricButton
-      tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
-      icon={icon}
-      label={label}
-      unit={unit}
-      value={value}
-      data-testid={testId}
-      onClick={() => onNavigate(target)}
-    />
-  );
+    target: keyof Summary["enabled"],
+    field: keyof Summary["status"],
+  ) => {
+    const status = data.enabled[target] ? data.status[field] : "disabled";
+    if (status !== "ok")
+      return (
+        <div data-testid={testId}>
+          {label} · {status === "denied" ? "无读取权限" : status === "disabled" ? "已停用" : "暂不可用"}
+          {status === "unavailable" && <Button onClick={() => void summary.refetch()}>重试</Button>}
+        </div>
+      );
+    return (
+      <MetricButton
+        tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
+        icon={icon}
+        label={label}
+        unit={unit}
+        value={value}
+        data-testid={testId}
+        onClick={() => onNavigate(target)}
+      />
+    );
+  };
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
-      {data.enabled.tasks
-        ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks")
-        : null}
-      {data.enabled.notes ? metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.automations
-        ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations")
-        : null}
+      {metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks", "tasksOpen")}
+      {metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes", "notes")}
+      {metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations", "plansEnabled")}
     </div>
   );
 }

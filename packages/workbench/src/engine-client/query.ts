@@ -39,8 +39,9 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "ssh-outbound-proxy": ["ssh.outboundProxies.", "ssh.hosts.list"],
   "ssh-shortcuts": ["ssh.shortcuts."],
   "home-dashboard": ["home.dashboard.get"],
+  "home-habits": ["home.habits.get"],
   "home-focus": ["home.focus.get", "automations.plans."],
-  "tool-access": ["gateway.get", "capabilities.list", "mcp.catalog."],
+  "tool-access": ["gateway.get", "capabilities.", "mcp.catalog."],
   "mcp-source": ["mcp.sources.", "mcp.catalog.", "mcp.diagnostics."],
   ledger: ["ledger."],
   gateway: ["gateway.get", "host.status", "access.keys.list"],
@@ -155,6 +156,21 @@ export async function observeRead<T>(
   }
 }
 
+// Only skip a read when both the producing writes and the receiving invalidations are known.
+// Unknown plugin reads (and e.g. storage, time-dependent reports and drafts) keep their own fallback.
+const eventBacked = new Set([
+  "settings.get",
+  "tasks.list",
+  "notes.list",
+  "notes.read",
+  "home.summary",
+  "home.notes.recent",
+  "home.habits.get",
+  "home.focus.get",
+  "home.dashboard.get",
+  "plugins.list",
+  "capabilities.discovered",
+]);
 export function reconcileSnapshots(
   qc: QueryClient,
   vaultId: string,
@@ -167,16 +183,17 @@ export function reconcileSnapshots(
   for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
     if (query.state.fetchStatus === "idle" && query.state.status === "pending") continue;
     const observed = observations.get(query);
+    const covered = eventBacked.has(String(query.queryKey[1]));
     if (observed?.pending) {
       observed.compare = () => {
         if (signal.aborted || observations.get(query) !== observed || qc.getQueryCache().get(query.queryHash) !== query)
           return;
         if (observed.cursor && observed.cursor.epoch !== hello.epoch) reset();
-        else if (observed.cursor?.seq !== hello.seq)
+        else if (!covered || observed.cursor?.seq !== hello.seq)
           void refreshQueries(qc, { predicate: (candidate) => candidate === query }, [signal]);
       };
     } else if (observed?.cursor && observed.cursor.epoch !== hello.epoch) resetNeeded = true;
-    else if (observed?.cursor?.seq !== hello.seq) stale.add(query);
+    else if (!covered || observed?.cursor?.seq !== hello.seq) stale.add(query);
   }
   if (resetNeeded) reset();
   else if (stale.size) void refreshQueries(qc, { predicate: (query) => stale.has(query) }, [signal]);
@@ -260,7 +277,10 @@ export function invalidateForEvent(
   }
   if (signal?.aborted) return Promise.resolve();
   if (e.type === "safe.locked" || e.type === "safe.unlocked") {
-    return waitForRefresh(qc.invalidateQueries({ queryKey: queryKey(vaultId, "safe.status"), exact: true }), signal);
+    return waitForRefresh(
+      refreshQueries(qc, { queryKey: queryKey(vaultId, "safe.status"), exact: true }, [signal]),
+      signal,
+    );
   }
   const prefixes: string[] = [];
   const p = e.payload as Record<string, unknown>;
@@ -285,7 +305,7 @@ export function invalidateForEvent(
     };
     // A pre-change response must not replace results derived from the current zone.
     const refresh = qc.cancelQueries(filters).then(() => {
-      if (!signal?.aborted) return qc.invalidateQueries(filters);
+      if (!signal?.aborted) return refreshQueries(qc, filters, [signal]);
     });
     return waitForRefresh(refresh, signal);
   }
@@ -351,12 +371,11 @@ export function invalidateForEvent(
     e.type === "plugin.stateChanged" ||
     (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))
   ) {
-    const permissions = qc.invalidateQueries(matches(prefixes));
-    const derived = refreshQueries(qc, matches(["home.", "health."]), [signal]);
-    return waitForRefresh(
-      Promise.all([permissions, derived]).then(() => {}),
-      signal,
-    );
+    // Cancel a background permission read immediately. An initial read without a previous value
+    // must finish with a trailing read, even when TanStack shares its pending promise.
+    const permissions = matches(prefixes);
+    void qc.cancelQueries({ predicate: (q) => q.state.data !== undefined && permissions.predicate!(q) });
+    return waitForRefresh(refreshQueries(qc, matches([...prefixes, "home.", "health."]), [signal]), signal);
   }
   return waitForRefresh(
     refreshQueries(qc, matches(planEvent ? [...prefixes, "home.summary"] : [...prefixes, ...summaries]), [signal]),

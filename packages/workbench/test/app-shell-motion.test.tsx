@@ -6,6 +6,7 @@ import { act, useLayoutEffect, useEffect, useState, type ReactNode } from "react
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   AppShell,
+  CommandPalette,
   ContributionRegistry,
   createUiStore,
   EngineProvider,
@@ -136,7 +137,7 @@ afterEach(async () => {
 const mount = ({
   vaultId,
   ...props
-}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour">> & { vaultId?: string } = {}) =>
+}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search">> & { vaultId?: string } = {}) =>
   act(async () => {
     const shell = (
       <AppShell
@@ -508,7 +509,18 @@ test("四槽全受保护先走守卫，取消和 Esc 还焦；保存失败不丢
   const save = vi.fn(() => false);
   const discard = vi.fn(() => true);
   function Protected({ registerProtection }: ModuleProps) {
-    useLayoutEffect(() => registerProtection?.({ isProtected: () => true, save, discard }), [registerProtection]);
+    useLayoutEffect(() => {
+      let dirty = true;
+      const finish = (ok: boolean) => {
+        if (ok) dirty = false;
+        return ok;
+      };
+      return registerProtection?.({
+        isProtected: () => dirty,
+        save: () => finish(save()),
+        discard: () => finish(discard()),
+      });
+    }, [registerProtection]);
     return <input aria-label="未保存" />;
   }
   registry.register({
@@ -528,7 +540,7 @@ test("四槽全受保护先走守卫，取消和 Esc 还焦；保存失败不丢
   expect(prompt()).toBeNull();
   release();
   for (const mode of ["取消", "Esc", "保存"]) {
-    await act(async () => trigger.focus());
+    await act(async () => host.querySelector<HTMLInputElement>('[data-pane="丁"] input')!.focus());
     await click(trigger);
     await settle();
     expect(prompt()?.open).toBe(true);
@@ -564,6 +576,116 @@ test("四槽全受保护先走守卫，取消和 Esc 还焦；保存失败不丢
   await settle();
   expect(discard).toHaveBeenCalledTimes(1);
   expect(panes()).toEqual({ 乙: "hidden", 丙: "hidden", 丁: "hidden", tasks: "active" });
+});
+
+test("结算等待新增登记、部分成功和重试均重核，成功步骤不重发", async () => {
+  let release!: (ok: boolean) => void;
+  const gate = new Promise<boolean>((resolve) => {
+    release = resolve;
+  });
+  let extra!: () => void;
+  const saves = [
+    vi.fn(() => gate),
+    vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+    vi.fn(async () => true),
+  ];
+  function Draft({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => {
+      const offs: (() => void)[] = [];
+      const add = (i: number) => {
+        let dirty = true;
+        offs.push(
+          registerProtection!({
+            isProtected: () => dirty,
+            save: async () => {
+              const success = await saves[i]!();
+              if (success) dirty = false;
+              return success;
+            },
+          }),
+        );
+      };
+      add(0);
+      add(1);
+      extra = () => add(2);
+      return () => offs.forEach((off) => off());
+    }, [registerProtection]);
+    return null;
+  }
+  function Other({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => registerProtection?.({ isProtected: () => true }), [registerProtection]);
+    return null;
+  }
+  registry.register({
+    modules: ["first", "second", "third", "fourth"].map((id, i) => ({
+      ...module(id, id, i + 11),
+      component: i ? Other : Draft,
+    })),
+  });
+  await mount();
+  for (const id of ["first", "second", "third", "fourth", "任务"]) await click(rail(id));
+  await settle();
+  const save = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "保存并释放first")!;
+  await click(save());
+  await act(async () => {
+    extra();
+    release(true);
+  });
+  expect(ui.getState().activeModule).toBe("fourth");
+  expect(saves[1]).not.toHaveBeenCalled();
+  await click(save());
+  expect(saves[1]).toHaveBeenCalledTimes(1);
+  await click(save());
+  await settle();
+  expect(saves.map((s) => s.mock.calls.length)).toEqual([1, 2, 1]);
+  expect(ui.getState().activeModule).toBe("tasks");
+});
+
+test.each(["palette", "drawer"])("从 %s 触发四槽结算 Esc 回到常驻控件", async (origin) => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", (q: string) =>
+    q === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
+  function Guard({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => registerProtection?.({ isProtected: () => true }), [registerProtection]);
+    return null;
+  }
+  registry.register({
+    modules: ["a", "b", "c", "d"].map((id, i) => ({ ...module(id, id, i + 12), component: Guard })),
+  });
+  await mount({ search: <CommandPalette ui={ui} registry={registry} /> });
+  for (const id of ["a", "b", "c", "d"]) await click(rail(id));
+  const trigger = host.querySelector<HTMLButtonElement>(
+    origin === "palette" ? '[data-testid="search-toggle"]' : '[data-testid="workbench-nav-button"]',
+  )!;
+  if (origin === "drawer")
+    await act(async () => {
+      media.matches = true;
+      media.dispatchEvent(new Event("change"));
+    });
+  await click(trigger);
+  await settle();
+  if (origin === "drawer") await click(drawer()!.querySelector('[data-module-id="tasks"]')!);
+  else {
+    const input = host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "任务");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+  }
+  await settle();
+  await settle();
+  const dialog = host.querySelector<HTMLDialogElement>('[data-testid="keepalive-settle"]')!;
+  expect(dialog?.open).toBe(true);
+  await act(async () => {
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  await settle();
+  expect(ui.getState().activeModule).toBe("d");
+  expect(document.activeElement).toBe(trigger);
 });
 
 test("第五页会等待编辑器交付，跳过尚有草稿的知识库，不自动保存或丢弃", async () => {
@@ -614,6 +736,47 @@ test("隐藏的 MCP 页释放轮询，重新进入恢复，未订阅的面板开
   expect(poll.mock.calls).toEqual([[true], [false], [true]]);
 });
 
+test("跟随外观从 260 起拖，预览和显式 220 不跳变，取消、切页和重置保持正确宽度", async () => {
+  document.documentElement.style.setProperty("--sidebar-w", "260px");
+  try {
+    registry.register({
+      modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
+      settingsPages: [
+        { id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null },
+      ],
+    });
+    ui.getState().openModule("settings");
+    await mount();
+    const bar = () => host.querySelector<HTMLElement>('[role="separator"][aria-label="调整导航栏宽度"]')!;
+    const width = () => bar().getAttribute("aria-valuenow");
+    const pointer = async (type: string, x: number) =>
+      act(async () => {
+        const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true, clientX: x });
+        bar().dispatchEvent(Object.assign(event, { pointerId: 1, isPrimary: true }));
+      });
+    expect(width()).toBe("260");
+    await pointer("pointerdown", 100);
+    await pointer("pointermove", 101);
+    expect(width()).toBe("261");
+    await pointer("pointermove", 60);
+    expect(width()).toBe("220");
+    await pointer("pointercancel", 60);
+    expect(width()).toBe("260");
+    await pointer("pointerdown", 100);
+    await pointer("pointermove", 60);
+    await pointer("pointerup", 60);
+    await click(rail("首页"));
+    await click(rail("设置"));
+    expect(width()).toBe("220");
+    await act(async () => {
+      bar().dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(width()).toBe("260");
+  } finally {
+    document.documentElement.style.removeProperty("--sidebar-w");
+  }
+});
+
 test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", (query: string) =>
@@ -623,7 +786,7 @@ test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存",
     modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
     settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null }],
   });
-  ui.setState({ activeModule: "settings", sidebarWidth: 240 });
+  ui.setState({ activeModule: "settings", sidebarWidth: 240, followAppearance: false });
   const setWidth = vi.fn(ui.getState().setSidebarWidth);
   ui.setState({ setSidebarWidth: setWidth });
   await mount();

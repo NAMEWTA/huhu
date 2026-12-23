@@ -126,11 +126,15 @@ function EngineSession({
       for (const listener of [...listeners]) listener(event);
     };
     const refresh = () => {
-      if (!lifetime?.aborted) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+      if (lifetime?.aborted) return;
+      client.reconcileSnapshot();
+      void invalidateVaultQueries(qc, vaultId, refreshes.signal);
     };
-    const purge = (safeOnly: boolean) => {
+    const purge = (safeOnly: boolean, recovering = false) => {
       for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
         const name = String(query.queryKey[1]);
+        if (recovering && ["home.dashboard.get", "home.habits.get", "home.focus.get", "vault.info"].includes(name))
+          continue;
         if (
           name.startsWith("safe.") ||
           (!safeOnly && /^(?:notes|vault|archives|knowledge|memory|wiki|home|comments|ledger\.references)\./.test(name))
@@ -156,7 +160,12 @@ function EngineSession({
       });
       refresh();
     };
-    const recover = () => (endpoint.host.kind === "browser" ? resync() : refresh());
+    // A network interruption is not a revocation. Drop restricted query data on Web,
+    // but keep the mounted dashboard and its original pending write key.
+    const recover = () => {
+      if (endpoint.host.kind === "browser") commitBoundary(() => purge(false, true));
+      refresh();
+    };
     const stream = new EventStream(endpoint, {
       onEvent: (e) => {
         if (lifetime?.aborted) return;
@@ -184,8 +193,11 @@ function EngineSession({
         if (lifetime?.aborted) return;
         if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
-          if (first && hello) reconcileSnapshots(qc, vaultId, hello, refreshes.signal, resync);
-          else recover();
+          if (first && hello) {
+            const scope = refreshes.signal;
+            reconcileSnapshots(qc, vaultId, hello, scope, resync);
+            if (!scope.aborted) client.reconcileSnapshot(hello);
+          } else recover();
         }
         first = false;
         notify.current?.(state);
@@ -216,7 +228,7 @@ function EngineSession({
       stream.close();
       qc.clear();
     };
-  }, [endpoint, qc, lifetime, revoked, listeners, commitBoundary]);
+  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary]);
   if (revoked) return null;
   return (
     <Ctx.Provider value={client}>

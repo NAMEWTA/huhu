@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { localExitRequest, type ExitParticipant } from "./exit-participants.js";
 
 interface ModuleOpen {
+  returnFocus?: HTMLElement | (() => HTMLElement | null);
   /** Omitted by direct activation of a rail icon: re-selecting the current module then toggles its sidebar. */
   onOpen?(): void;
   isCurrent?(): boolean;
@@ -14,6 +15,7 @@ export interface UiState {
   openTabs: string[];
   sidebarCollapsed: boolean;
   sidebarWidth: number;
+  followAppearance: boolean;
   detailOpen: boolean;
   focusMode: boolean;
   paletteOpen: boolean;
@@ -26,6 +28,7 @@ export interface UiState {
   setTabLayout(layout: TabLayout): void;
   toggleSidebar(): void;
   setSidebarWidth(w: number): void;
+  resetSidebarWidth(): void;
   setDetailOpen(open: boolean): void;
   setFocusMode(on: boolean): void;
   setPaletteOpen(open: boolean): void;
@@ -37,7 +40,7 @@ export const SIDEBAR_DEFAULT = 220;
 
 export type UiPersisted = Pick<
   UiState,
-  "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth" | "tabLayout"
+  "activeModule" | "openTabs" | "sidebarCollapsed" | "sidebarWidth" | "followAppearance" | "tabLayout"
 >;
 
 const TAB_LAYOUT_KEY = "huhu.workbench.tab-layout";
@@ -53,7 +56,7 @@ function readTabLayout(): TabLayout {
 export interface PageChange {
   target: string | null;
   tabs: readonly string[];
-  trigger: HTMLElement | null;
+  returnFocus(): HTMLElement | null;
   current(): boolean;
   commit(): boolean;
 }
@@ -92,6 +95,7 @@ export function createUiStore(
     action: () => void,
     isCurrent?: () => boolean,
     destination?: { target: string | null; tabs: readonly string[] },
+    focus?: ModuleOpen["returnFocus"],
   ) => {
     const admit = admissions.get(store);
     const original = store.getState().openTabs;
@@ -109,7 +113,13 @@ export function createUiStore(
     const proceed = (allowed: boolean) => {
       if (!allowed || !current()) return false;
       return admit && destination
-        ? admit({ ...destination, current, commit, trigger: trigger instanceof HTMLElement ? trigger : null })
+        ? admit({
+            ...destination,
+            current,
+            commit,
+            returnFocus:
+              typeof focus === "function" ? focus : () => focus ?? (trigger instanceof HTMLElement ? trigger : null),
+          })
         : commit();
     };
     const result = from ? leaveGuards.get(store)?.get(from)?.(localExitRequest("navigation")) : undefined;
@@ -120,6 +130,7 @@ export function createUiStore(
     openTabs: initial.openTabs ?? [],
     sidebarCollapsed: initial.sidebarCollapsed ?? false,
     sidebarWidth: clampWidth(initial.sidebarWidth ?? SIDEBAR_DEFAULT),
+    followAppearance: initial.followAppearance ?? initial.sidebarWidth === undefined,
     tabLayout: initial.tabLayout ?? readTabLayout(),
     setTabLayout: (tabLayout) => {
       set({ tabLayout });
@@ -152,6 +163,7 @@ export function createUiStore(
         },
         request?.isCurrent,
         { target: id, tabs: s.openTabs.includes(id) ? s.openTabs : [...s.openTabs, id] },
+        request?.returnFocus,
       );
     },
     closeTabs: (ids) => {
@@ -173,7 +185,8 @@ export function createUiStore(
       return true;
     },
     toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
-    setSidebarWidth: (w) => set({ sidebarWidth: clampWidth(w) }),
+    setSidebarWidth: (w) => set({ sidebarWidth: clampWidth(w), followAppearance: false }),
+    resetSidebarWidth: () => set({ followAppearance: true }),
     setDetailOpen: (open) => set({ detailOpen: open }),
     setFocusMode: (on) => set({ focusMode: on }),
     setPaletteOpen: (open) => set({ paletteOpen: open }),
@@ -185,6 +198,7 @@ export function createUiStore(
         openTabs: s.openTabs,
         sidebarCollapsed: s.sidebarCollapsed,
         sidebarWidth: s.sidebarWidth,
+        followAppearance: s.followAppearance,
         tabLayout: s.tabLayout,
       }),
     );

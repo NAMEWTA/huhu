@@ -10,6 +10,7 @@ import {
   Segmented,
   SlideDrawer,
   TabLayoutContext,
+  APPEARANCE_CHANGED,
   TabStrip,
   stripTabId,
   useNarrowNavigation,
@@ -196,7 +197,17 @@ function ModuleSidebar({
 }) {
   const [preview, setSidebarPreview] = useState<number | null>(null);
   const width = useStore(ui, (state) => state.sidebarWidth);
-  const sidebarWidth = preview ?? width;
+  const follow = useStore(ui, (state) => state.followAppearance);
+  const readWidth = () =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-w")) || SIDEBAR_DEFAULT;
+  const [themeWidth, setThemeWidth] = useState(readWidth);
+  useLayoutEffect(() => {
+    const sync = () => setThemeWidth(readWidth());
+    sync();
+    window.addEventListener(APPEARANCE_CHANGED, sync);
+    return () => window.removeEventListener(APPEARANCE_CHANGED, sync);
+  }, []);
+  const sidebarWidth = preview ?? (follow ? themeWidth : width);
   useLayoutEffect(() => {
     if (hidden) setSidebarPreview(null);
   }, [hidden]);
@@ -206,7 +217,7 @@ function ModuleSidebar({
         className="shell-sidebar-surface"
         mode="instant"
         style={{
-          width: hidden ? 0 : sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth,
+          width: hidden ? 0 : sidebarWidth,
         }}
         activeKey={hidden ? null : active.id}
         panes={
@@ -222,7 +233,7 @@ function ModuleSidebar({
                       aria-label="模块侧栏"
                       data-region="sidebar"
                       style={{
-                        width: sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth,
+                        width: sidebarWidth,
                       }}
                     >
                       <div className="hu-nav-heading">
@@ -256,7 +267,7 @@ function ModuleSidebar({
           edge="start"
           onPreviewChange={setSidebarPreview}
           onChange={ui.getState().setSidebarWidth}
-          onReset={() => ui.getState().setSidebarWidth(SIDEBAR_DEFAULT)}
+          onReset={ui.getState().resetSidebarWidth}
         />
       ) : null}
     </>
@@ -593,6 +604,7 @@ export function AppShell({
   const selectFromOverlay = (id: string) => {
     afterNavClosed.current = (isNarrow) =>
       void ui.getState().openModule(id, {
+        returnFocus: () => navButtonRef.current,
         isCurrent: () => registry.getSnapshot().modules.some((module) => module.id === id),
         onOpen: () => {
           if (!isNarrow) focusOpenedModule(ui, id);
@@ -608,7 +620,17 @@ export function AppShell({
       active={s.activeModule}
       expanded={!railVisible || railExpanded}
       overlay={!railVisible}
-      openModule={railVisible ? s.openModule : selectFromOverlay}
+      openModule={
+        railVisible
+          ? (id) =>
+              void s.openModule(id, {
+                returnFocus: () =>
+                  Array.from(
+                    document.getElementById(railId)?.querySelectorAll<HTMLElement>("[data-module-id]") ?? [],
+                  ).find((el) => el.dataset.moduleId === id) ?? navButtonRef.current,
+              })
+          : selectFromOverlay
+      }
       menuItems={menuItems}
       navigation={navButtonRef}
       currentRef={currentNavItemRef}
@@ -701,7 +723,7 @@ export function AppShell({
                 actions={
                   <>
                     {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
-                    <Fragment key={revision}>{search}</Fragment>
+                    {search}
                   </>
                 }
               />
@@ -773,7 +795,9 @@ export function AppShell({
                     label="已打开的功能"
                     tabs={moduleTabs}
                     activeId={s.activeModule}
-                    onActivate={s.openModule}
+                    onActivate={(id) =>
+                      s.openModule(id, { returnFocus: () => document.getElementById(stripTabId(moduleTabId, id)) })
+                    }
                     onClose={s.closeTabs}
                     closeLabel={(tab) => `关闭${tab.label}标签`}
                     closeImpact={async (tab) => {

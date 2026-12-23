@@ -4,7 +4,7 @@ import { createServer } from "vite";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
-const panels = ".shell-page-surface > [data-pane]";
+const panels = ".shell-page-surface [data-pane]:not([data-pane] [data-pane])";
 const rail = (page: Page, id: string) => page.getByTestId("rail-module-" + id);
 
 test("A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新打开", async () => {
@@ -23,8 +23,13 @@ test("A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新�
     await expect(hidden).toHaveAttribute("inert", "");
     await expect(hidden).toHaveAttribute("aria-hidden", "true");
     await expect(hidden).toHaveCSS("content-visibility", "hidden");
-    await page.getByTestId("workbench-tabs").getByRole("tab", { name: /任务/ }).click();
-    await expect(page.locator(panels + '[data-pane="tasks"]')).toBeVisible();
+    const tasks = page.getByTestId("workbench-tabs").locator('[data-strip-tab="tasks"]');
+    await tasks.click();
+    await expect(tasks).toHaveAttribute("aria-selected", "true");
+    const pane = page.locator(panels + '[data-pane="tasks"]');
+    await expect(pane).toBeVisible();
+    await expect(pane).toHaveAttribute("data-layer", "active");
+    await expect(rail(page, "tasks")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(panels)).toHaveCount(4);
   } finally {
     await desktop.close();
@@ -34,23 +39,43 @@ test("A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新�
 // Load the production shell with four independent draft owners. No test controls or private
 // renderer hooks are exposed in the delivered workbench.
 const fixture = `
-import React,{useLayoutEffect,useState} from "react";
+import React,{useLayoutEffect,useState,useRef} from "react";
 import {createRoot} from "react-dom/client";
 import {AppShell,ContributionRegistry,createUiStore} from "@huhu/workbench";
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 const registry=new ContributionRegistry();
+const audit={live:0,peak:0,log:[],terminals:{}};
+const record=(id,action)=>{
+  audit.log.push([id,action,audit.live]);
+  sessionStorage.setItem("audit",JSON.stringify(audit));
+};
 const ui=createUiStore({activeModule:"home",openTabs:["home"]});
 const modules=["home","one","two","three","fifth","ssh","homecli"].map((id,order)=>({
  id,order,plugin:"kernel",group:"primary",title:id,icon:<span>{order}</span>,
  component:function Draft({registerProtection}){
    const [value,setValue]=useState("");
+   const draft=useRef("");
+   useLayoutEffect(()=>{
+     if(id==="ssh" || id==="homecli"){
+       const stats=audit.terminals[id]??={opened:0,closed:0,instances:[]};
+       const instance=crypto.randomUUID();
+       stats.instances.push(instance);
+       stats.opened++;
+       record(id,"connect");
+       return ()=>{stats.closed++;record(id,"disconnect")};
+     }
+     audit.peak=Math.max(audit.peak,++audit.live);
+     record(id,"mount");
+     return ()=>{audit.live--;record(id,"unmount")};
+   },[]);
    useLayoutEffect(()=>registerProtection({
-     isProtected:()=>value.length>0,
-     save:()=>{sessionStorage.setItem(id,value);setValue("");return true},
-     discard:()=>{setValue("");return true},
-   }),[registerProtection,value]);
-   return <input aria-label={id+" 草稿"} value={value} onChange={e=>setValue(e.target.value)}/>;
+     isProtected:()=>draft.current.length>0,
+     version:()=>draft.current,
+     save:()=>{sessionStorage.setItem(id,draft.current);draft.current="";setValue("");return true},
+     discard:()=>{draft.current="";setValue("");return true},
+   }),[registerProtection]);
+   return <input aria-label={id+" 草稿"} value={value} onChange={e=>{draft.current=e.target.value;setValue(draft.current)}}/>;
  },
 }));
 registry.register({modules});
@@ -94,6 +119,21 @@ test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 S
       await page.getByLabel(id + " 草稿", { exact: true }).fill("draft-" + id);
     }
     await expect(nonTerminal).toHaveCount(4);
+    const audit = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("audit")!) as {
+            live: number;
+            peak: number;
+            log: [string, string, number][];
+            terminals: Record<string, { opened: number; closed: number; instances: string[] }>;
+          },
+      );
+    const before = await audit();
+    for (const id of ["ssh", "homecli"]) {
+      expect(before.terminals[id]).toMatchObject({ opened: 1, closed: 0 });
+      expect(before.terminals[id]!.instances).toHaveLength(1);
+    }
     const trigger = rail(page, "fifth");
     const prompt = page.getByRole("dialog", { name: "4 个页面都有未完成的工作" });
     for (const mode of ["cancel", "escape", "save"]) {
@@ -116,6 +156,15 @@ test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 S
     await expect(nonTerminal).toHaveCount(4);
     await expect(page.getByLabel("one 草稿")).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem("one"))).toBe("draft-one");
+    const after = await audit();
+    expect(after.terminals).toEqual(before.terminals);
+    expect(after.peak).toBe(4);
+    expect(after.live).toBe(4);
+    expect(after.log.slice(before.log.length)).toEqual([
+      ["one", "unmount", 3],
+      ["fifth", "mount", 4],
+    ]);
+    await expect(page.locator(panels + '[data-pane="fifth"]')).toHaveAttribute("data-layer", "active");
     for (const id of ["home", "two", "three", "ssh", "homecli"])
       await expect(page.getByLabel(id + " 草稿", { exact: true })).toHaveValue("draft-" + id);
   } finally {

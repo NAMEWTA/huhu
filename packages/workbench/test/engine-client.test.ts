@@ -952,6 +952,12 @@ describe("查询失效", () => {
       payload: { id: "n", title: "notice", module: "notes" },
     });
     expect(stale()).toEqual([false, false, false, false, false]);
+    await invalidateForEvent(qc, "v", {
+      type: "entity.changed",
+      payload: { kind: "home-habits", id: "home", op: "updated" },
+    });
+    expect(stale()).toEqual([false, false, true, false, false]);
+    qc.setQueryData(keys[2]!, {});
     await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "note", id: "new", op: "created" } });
     expect(stale()).toEqual([true, true, false, false, false]);
     qc.clear();

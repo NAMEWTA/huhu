@@ -16,6 +16,7 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry } from "../contributions.js";
 import { EngineClient } from "../engine-client/client.js";
+import { useEngineEvents } from "../engine-client/react.js";
 import type { UiState } from "../state/ui-store.js";
 import { runExternalCommand, type ExternalCommandRef } from "../plugins/run-command.js";
 import { LatestOnly, rankItems, type PaletteItem } from "./palette-model.js";
@@ -32,7 +33,7 @@ export interface CommandPaletteProps {
   /** 用于 vault.search；缺省时只有模块与命令。 */
   client?: EngineClient | null;
   /** 搜索结果被选中时的处理（例如在知识库里打开）。 */
-  onOpenResult?(r: PaletteSearchHit): void;
+  onOpenResult?(r: PaletteSearchHit, returnFocus: () => HTMLElement | null): void;
 }
 
 /** 搜索结果按来源分组（规格：最近、命令、笔记、任务、档案）。 */
@@ -51,7 +52,9 @@ const groupOf = (kind: string): { label: string; rank: number } => {
 const RECENTS_KEY = "huhu.palette.recents";
 const readRecents = (): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]") as string[];
+    return (JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]") as string[]).filter(
+      (id) => id.startsWith("mod:") || id.startsWith("cmd:"),
+    );
   } catch {
     return [];
   }
@@ -90,6 +93,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [client]);
   const listId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useCallback(() => buttonRef.current, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -112,6 +116,17 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     setSearching(false);
     setSel(0);
   }, []);
+  useEngineEvents((event) => {
+    if (event.type !== "knowledge.policyChanged") return;
+    pendingAction.current = null;
+    restoreFocus.current = false;
+    openerRef.current = null;
+    resetSearch();
+    setQ("");
+    setShowField(false);
+    setField(null);
+    setOpen(false);
+  });
 
   useLayoutEffect(
     () =>
@@ -255,7 +270,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               hint: h.path,
               icon: <FileText />,
               isCurrent: isLatest,
-              run: () => onOpenResult?.(h),
+              run: () => onOpenResult?.(h, returnFocus),
             },
           }));
           setResults(mapped.sort((a, b) => a.rank - b.rank).map((m) => m.item)); // 稳定排序：同组内保持相关度顺序
@@ -271,7 +286,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       clearTimeout(timer);
       latest.current.cancel();
     };
-  }, [q, open, client, onOpenResult, ui]);
+  }, [q, open, client, onOpenResult, ui, returnFocus]);
 
   const base = useMemo<PaletteItem[]>(
     () =>
@@ -284,7 +299,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
               title: m.title,
               icon: m.icon ?? <LayoutGrid />,
               run: () => {
-                void ui.getState().openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
+                void ui.getState().openModule(m.id, { returnFocus, onOpen: () => focusOpenedModule(ui, m.id) });
               },
             })),
             ...commands.flatMap((command): PaletteItem[] => {
@@ -343,6 +358,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         icon: <Search />,
         run: () => {
           void ui.getState().openModule("notes", {
+            returnFocus,
             onOpen: () => {
               requestKnowledgeSearch(client.vaultId, query);
               focusOpenedModule(ui, "notes");
@@ -365,12 +381,14 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [sel, listId]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
-    const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);
-    setRecents(next);
-    try {
-      localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-    } catch {
-      /* 隐私模式下不可用 */
+    if (it.group !== "result") {
+      const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);
+      setRecents(next);
+      try {
+        localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+      } catch {
+        /* 隐私模式下不可用 */
+      }
     }
     pendingAction.current = () => {
       it.run();

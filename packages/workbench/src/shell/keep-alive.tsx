@@ -19,7 +19,8 @@ type Choice = {
 };
 interface Settlement {
   choices: Choice[];
-  trigger: HTMLElement | null;
+  returnFocus(): HTMLElement | null;
+  verify(id: string): Promise<boolean>;
   current(): boolean;
   finish(id?: string): void;
 }
@@ -40,7 +41,8 @@ function SettlementDialog({ request }: { request: Settlement }) {
     if (busy || !open || !request.current()) return;
     setBusy(true);
     try {
-      if (!(await action())) throw new Error();
+      if (!(await action()) || !request.current() || !(await request.verify(choice.id)) || !request.current())
+        throw new Error();
       released.current = choice.id;
       setOpen(false);
     } catch {
@@ -57,11 +59,25 @@ function SettlementDialog({ request }: { request: Settlement }) {
       testId="keepalive-settle"
       layout="confirmation"
       initialFocusRef={cancel}
-      resolveReturnFocus={() => request.trigger}
+      resolveReturnFocus={request.returnFocus}
       busy={busy}
       error={error}
       onClose={() => setOpen(false)}
-      onClosed={() => request.finish(released.current)}
+      onClosed={() => {
+        const id = released.current;
+        if (!id || !request.current()) return request.finish();
+        // The exit animation is also an asynchronous boundary.
+        void request
+          .verify(id)
+          .catch(() => false)
+          .then((clear) => {
+            if (!request.current()) return request.finish();
+            if (clear) return request.finish(id);
+            released.current = undefined;
+            setError("页面又有未完成的工作，请重新确认。");
+            setOpen(true);
+          });
+      }}
       actions={
         <Button ref={cancel} disabled={busy} onClick={() => setOpen(false)}>
           取消
@@ -225,34 +241,61 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
       const candidates = next.slice(0, -1);
       function choose(docs: DirtyDoc[]) {
         if (!live || pending.current || !change.current()) return false;
-        const choices: Choice[] = [];
-        for (const id of candidates) {
-          const records = Array.from(protections.get(id) ?? []).filter((item) => item.isProtected());
-          // Both editors register vault-scoped DirtyDocs. They have no owner field; never infer ownership from a title.
-          const documents = docs.length > 0 && (id === "notes" || id === "tasks");
-          if (!records.length && !documents) return enter(id);
-          const choice: Choice = { id, title: available.get(id)!.title, documents };
-          if (records.every((item) => item.save))
-            choice.save = async () => {
-              for (const item of records) if (!(await item.save!())) return false;
-              if (documents) {
-                for (const doc of docs) if (doc.isDirty() && !(await doc.save())) return false;
-                if ((await collectDirtyDocs()).length) return false;
-              }
-              return true;
-            };
-          if (!documents && records.every((item) => item.discard))
-            choice.discard = async () => {
-              for (const item of records) if (!(await item.discard!())) return false;
-              return true;
-            };
-          choices.push(choice);
-        }
+        const readRecords = (id: string) => Array.from(protections.get(id) ?? []).filter((item) => item.isProtected());
+        const editor = (id: string) => id === "notes" || id === "tasks";
+        const free = candidates.find((id) => !readRecords(id).length && !(editor(id) && docs.length));
+        if (free) return enter(free);
         return new Promise<boolean>((resolve) => {
+          const current = (): boolean => live && pending.current === settlement && change.current();
+          const completed = new Map<ModuleProtection, unknown>();
+          const inspect = async (id: string) => {
+            if (!current()) return false;
+            if (editor(id)) docs = await collectDirtyDocs();
+            if (!current()) return false;
+            settlement.choices = candidates.map(makeChoice);
+            return true;
+          };
+          function makeChoice(id: string): Choice {
+            const records = readRecords(id);
+            const versions = new Map(records.map((record) => [record, record.version?.()]));
+            const dirty = editor(id) ? docs : [];
+            const choice: Choice = { id, title: available.get(id)!.title, documents: !!dirty.length };
+            const same = () =>
+              current() &&
+              readRecords(id).every((record) => versions.has(record) && versions.get(record) === record.version?.()) &&
+              (!editor(id) || docs.every((doc) => dirty.includes(doc)));
+            async function run(action: "save" | "discard") {
+              if (!(await inspect(id)) || !same()) return false;
+              for (const record of records) {
+                if (!same()) return false;
+                if (!protections.get(id)?.has(record) || !record.isProtected()) continue;
+                if (completed.has(record) && completed.get(record) === record.version?.()) return false;
+                const ok = await record[action]!();
+                if (!current()) return false;
+                if (ok) completed.set(record, versions.get(record));
+                if (!(await inspect(id)) || !same() || !ok) return false;
+              }
+              for (const doc of dirty) {
+                if (!same()) return false;
+                if (!docs.includes(doc) || !doc.isDirty()) continue;
+                const saved = await doc.save();
+                if (!current() || !(await inspect(id)) || !same() || !saved || doc.isDirty()) return false;
+              }
+              return current();
+            }
+            if (records.every((item) => item.save)) choice.save = () => run("save");
+            if (!dirty.length && records.length && records.every((item) => item.discard))
+              choice.discard = () => run("discard");
+            return choice;
+          }
           const settlement: Settlement = {
-            choices,
-            trigger: change.trigger,
-            current: () => live && change.current(),
+            choices: candidates.map(makeChoice),
+            returnFocus: change.returnFocus,
+            current,
+            async verify(id) {
+              if (!(await inspect(id)) || !current()) return false;
+              return !readRecords(id).length && !(editor(id) && docs.length);
+            },
             finish(id) {
               if (pending.current !== settlement) return;
               pending.current = undefined;

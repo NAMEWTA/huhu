@@ -40,9 +40,10 @@ const fixtures = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../src/engine-client/react.js", async () => {
+vi.mock("../src/engine-client/react.js", async (importOriginal) => {
   const { useQuery, useQueryClient } = await import("@tanstack/react-query");
   return {
+    ...(await importOriginal<typeof import("../src/engine-client/react.js")>()),
     useEngine: () => fixtures.engine,
     useCapability: (name: string, input: unknown) =>
       useQuery({

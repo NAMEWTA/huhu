@@ -1,5 +1,5 @@
 import type { DocumentKind, SaveState, SetTextOrigin } from "@huhu/contracts";
-import { createRequestId } from "@huhu/workbench";
+import { createRequestId, type EventCursor } from "@huhu/workbench";
 import { diff3Merge } from "node-diff3";
 
 /**
@@ -11,8 +11,14 @@ import { diff3Merge } from "node-diff3";
 export const AUTOSAVE_MS = 800;
 const MAX_PENDING_SAVE_NOTICES = 1000;
 
+type SnapshotCheck = (cursor?: EventCursor) => void;
 export interface SessionEngine {
-  call<T>(capability: string, input: unknown, opts?: { write?: boolean; signal?: AbortSignal }): Promise<T>;
+  onSnapshot?(check: SnapshotCheck): () => void;
+  call<T>(
+    capability: string,
+    input: unknown,
+    opts?: { write?: boolean; signal?: AbortSignal; observeCursor?: SnapshotCheck },
+  ): Promise<T>;
 }
 
 export interface SessionDraft {
@@ -213,6 +219,29 @@ export class DocumentSession {
   }>();
   private snap: SessionSnapshot;
 
+  private unwatch?: (() => void) | undefined;
+  private readMark: { cursor?: EventCursor; pending: boolean; hello?: EventCursor } | undefined;
+  private watchSnapshot() {
+    this.readMark = undefined;
+    this.unwatch = this.engine.onSnapshot?.((hello) => {
+      const mark = this.readMark;
+      if (!mark) return;
+      if (hello && mark.pending) {
+        mark.hello = hello;
+        return;
+      }
+      if (hello && hello.epoch === mark.cursor?.epoch && hello.seq === mark.cursor?.seq) return;
+      this.recheckSnapshot();
+    });
+  }
+  private recheckSnapshot() {
+    const connection = this.connection;
+    const check = () => {
+      if (connection === this.connection) this.notifyExternalChange();
+    };
+    if (this.reconnecting) void this.reconnecting.then(check, check);
+    else check();
+  }
   constructor(opts: SessionOptions) {
     this.id = opts.id;
     this.kind = documentKindOf(opts.id.path);
@@ -223,12 +252,14 @@ export class DocumentSession {
     this.onSaved = opts.onSaved;
     this.browserDraft = opts.browserDraft;
     this.snap = this.build();
+    this.watchSnapshot();
   }
 
   /** Stop the outgoing generation while retaining the last confirmed file and the edit buffer. */
   disconnect(): void {
     const previous = this.connection;
     if (!previous || this.disposed) return;
+    this.unwatch?.();
     const draining = this.drainEditors().catch(() => undefined);
     this.disconnectDrain = this.disconnectDrain
       ? Promise.all([this.disconnectDrain, draining]).then(() => undefined)
@@ -257,6 +288,7 @@ export class DocumentSession {
     this.connection = connection;
     const autosave = this.autosave();
     this.engine = binding.engine;
+    this.watchSnapshot();
     this.onSaved = binding.onSaved;
     this.autosave = () => binding.autosave?.() ?? autosave;
     const pending = this.verifyReconnection(connection);
@@ -331,7 +363,29 @@ export class DocumentSession {
 
   private request<T>(capability: string, input: unknown, opts?: { write?: boolean }): Promise<T> {
     if (!this.connection) return Promise.reject(new Error("引擎尚未连接"));
-    return this.engine.call<T>(capability, input, { ...opts, signal: this.connection.signal });
+    const signal = this.connection.signal;
+    if (capability !== "notes.read" || !this.engine.onSnapshot)
+      return this.engine.call<T>(capability, input, { ...opts, signal });
+    const mark: NonNullable<typeof this.readMark> = { pending: true };
+    this.readMark = mark;
+    return this.engine
+      .call<T>(capability, input, {
+        ...opts,
+        signal,
+        observeCursor: (cursor) => {
+          if (cursor) mark.cursor = cursor;
+        },
+      })
+      .finally(() => {
+        mark.pending = false;
+        if (
+          !signal.aborted &&
+          this.readMark === mark &&
+          mark.hello &&
+          (mark.hello.epoch !== mark.cursor?.epoch || mark.hello.seq !== mark.cursor?.seq)
+        )
+          this.recheckSnapshot();
+      });
   }
 
   // ---- 订阅 ----
@@ -1502,6 +1556,7 @@ export class DocumentSession {
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
     this.disposed = true;
+    this.unwatch?.();
     const connection = this.connection;
     this.connection = null;
     this.reconnecting = null;

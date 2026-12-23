@@ -6,7 +6,8 @@ import {
   type DashboardRecoveryResult,
   type DashboardView,
 } from "@huhu/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
+import type { ModuleProps } from "../contributions.js";
 import type { StoreApi } from "zustand/vanilla";
 import { CapabilityError, createRequestId } from "../engine-client/client.js";
 import { queryKey } from "../engine-client/query.js";
@@ -42,7 +43,11 @@ interface Recovery {
   preview: DashboardRecoveryPreview;
 }
 
-export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => void) {
+export function useDashboard(
+  ui: StoreApi<UiState>,
+  onEditingSession?: () => void,
+  registerProtection?: ModuleProps["registerProtection"],
+) {
   const engine = useEngine();
   const qc = useQueryClient();
   const snapshot = useCapability<DashboardView>(capability);
@@ -106,6 +111,20 @@ export function useDashboard(ui: StoreApi<UiState>, onEditingSession?: () => voi
   }, [leave, ui]);
 
   const dirty = draft !== undefined && !matchLayout(draft.base, draft.board);
+  useLayoutEffect(
+    () =>
+      registerProtection?.({
+        isProtected: () => !!inFlight.current || unverified.current || !!liveDraft.current,
+        version: () => liveDraft.current?.requestId,
+        save: () => save(),
+        discard: () => {
+          if (unverified.current || inFlight.current) return false;
+          cancel();
+          return true;
+        },
+      }),
+    [registerProtection, engine, qc],
+  );
   useEffect(() => {
     if (!dirty || engine.endpoint.host.kind === "desktop") return;
     const onUnload = (event: BeforeUnloadEvent) => {

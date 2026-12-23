@@ -20,6 +20,8 @@ const GROUP_RANK: Record<RailGroup, number> = { primary: 0, execution: 1, system
 
 export interface ModuleProtection {
   isProtected(): boolean;
+  /** Changes when the protected input is replaced while a settlement is awaiting a receipt. */
+  version?(): unknown;
   /** Resolve only after the save/discard has succeeded. Omit unsupported actions (e.g. a pending write). */
   save?(): boolean | Promise<boolean>;
   discard?(): boolean | Promise<boolean>;
@@ -107,6 +109,7 @@ export function defineHomeWidgetContribution(
  * 插件页随插件启停出现 / 消失；导航分“系统”“插件”两组，每项显示图标与标题。
  */
 export interface SettingsPageContribution {
+  sensitive?: boolean;
   /** 全局唯一，如 "appearance"、"homecli"。 */
   id: string;
   /** 贡献者插件 id；系统页为 "kernel"。 */

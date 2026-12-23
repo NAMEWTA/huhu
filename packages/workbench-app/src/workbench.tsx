@@ -138,9 +138,10 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
   }, [client]);
 
   const onOpenResult = useCallback(
-    ({ kind, id, path }: PaletteSearchHit) => {
+    ({ kind, id, path }: PaletteSearchHit, returnFocus: () => HTMLElement | null) => {
       const open = (module: string, onOpen: () => void) =>
         ui.getState().openModule(module, {
+          returnFocus,
           onOpen: () => {
             onOpen();
             focusOpenedModule(ui, module);
@@ -311,7 +312,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
           group: "primary",
           order: 0,
           icon: <House size={18} aria-hidden />,
-          component: () => <HomeModule ui={ui} registry={r} />,
+          component: (props) => <HomeModule ui={ui} registry={r} {...props} />,
         },
       ],
     });
