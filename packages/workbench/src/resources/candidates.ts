@@ -31,7 +31,11 @@ export function buildCandidates(
 ): ResourceCandidate[] {
   const out: ResourceCandidate[] = [];
   for (const e of tree) {
-    if (e.path === ".huhu" || (e.path.startsWith(".huhu/") && (archiveSegments(e.path)?.length ?? 0) < 2)) continue; // 内部目录不是用户资料（档案记录及其附件可引用）
+    if (e.path === ".huhu" || e.path.startsWith(".huhu/")) {
+      const parts = archiveSegments(e.path);
+      // 类型下的二段目录是记录，二段文件则可能是字段模板。文件只允许出现在记录内。
+      if (!parts || parts.length < (e.type === "dir" ? 2 : 3)) continue;
+    }
     out.push({
       kind: e.type === "dir" ? "folder" : "file",
       path: e.path,

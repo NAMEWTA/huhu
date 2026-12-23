@@ -111,6 +111,31 @@ describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () =>
     expect(searchCandidates(c, "needle")[0]?.path).toBe("Big/deep/needle.pdf");
     expect(searchCandidates(c, "f19999")[0]?.path).toBe("Big/f19999.md");
   });
+  test("档案例外只含记录目录、正文和附件，类型模板不进搜索或最近项", () => {
+    const root = ".huhu/notes/archives";
+    const type = `${root}/校样往来`;
+    const record = `${type}/初校`;
+    const files = (...paths: string[]) => paths.map((path) => ({ path, type: "file" as const }));
+    const dirs = (...paths: string[]) => paths.map((path) => ({ path, type: "dir" as const }));
+    const templates = [...dirs(".huhu", root, type), ...files(`${type}/index.md`)];
+    expect(buildCandidates(templates)).toEqual([]);
+    const allowed = [
+      ...dirs("Archives", "Archives/校样往来", record, `${record}/扫描件`),
+      ...files("Archives/校样往来/index.md", `${record}/index.md`, `${record}/扫描件/附件.pdf`),
+    ];
+    const candidates = buildCandidates([
+      ...templates,
+      ...allowed,
+      ...files(`${type}/类型说明.md`, `${record}/.private/id`, `${record}/node_modules/a`, ".huhu/state.json"),
+    ]);
+    expect(searchCandidates(candidates, "").map((item) => item.path).sort()).toEqual(
+      allowed.map((item) => item.path).sort(),
+    );
+    expect(searchCandidates(candidates, "校样往来 index.md").map((item) => item.path).sort()).toEqual(
+      ["Archives/校样往来/index.md", `${record}/index.md`].sort(),
+    );
+    expect(searchCandidates(candidates, "初校")).toContainEqual({ path: record, kind: "folder", label: "初校" });
+  });
   test("隐藏规则不参与候选（hiddenPaths 只在树视图叠加）", () => {
     const c = buildCandidates([{ path: "Secret/a.md", type: "file" }]);
     expect(searchCandidates(c, "a.md").map((x) => x.path)).toEqual(["Secret/a.md"]);
