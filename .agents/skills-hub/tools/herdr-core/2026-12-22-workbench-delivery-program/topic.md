@@ -19,6 +19,8 @@
 
 ## 决定与交接
 
+- **2026-12-23 暂停。** 用户因额度要求先合入已完成分支并推送。本批本机 worker 和 Core 终端已回收，无活动派发。t1hs 是启动超时、turn 0、未实际派发的简报，已回收，改由 t1ht 报告。t1gw/task08、09 仅为未派发草案，t1hk/task05 在调查阶段停止。原绝对工作树位置为当时记录。后续按[批次交接](../../../dev/changes/2026-12-22-workbench-delivery-program/handoff.md)接续，先核对实际提交、环境和当前指令。
+
 - 14:20 Windows。A13 t1gx 已回执、审查、实跑交回并回收，保留干净 wt-slot-2 在 c698df8ca 等待同批合入。两条真实活跃连接跨第五页仍可交互。A12 t1gw/task06 仍在收口，t1hp/report05 与 report06 分别指出远端原回答和提前完成的核实缺口，排 task07–09。A05 未知写加锁事件五项已复现，t1hk/task04 修复。旧侧 a12-old-cal1 五阶段合计 592/592，后续同探针对照，尚无提速结论。正式版仍 v0.0.23，发布仅只读核实，主记录在 .agents/skills-hub/ops/runs/2026-12-23-huhu-workbench-release。
 
 - 14:08 Windows。整合树 `5a7ee7071`。A05 t1hk/task04 持整合线产品和暂存区，交回后接图谱宿主 task05。w1-graph-r2 为 4/5，诊断 diag4 确认工作区提交按钮左侧命中调宽手柄，另有首次图谱自行退回。自动化 U07 3/3。A12 t1gw/task06 的 580de533b 与 a26caaf8a 按小提交逐一审，后续 task07 原目录恢复、task08 原远端确认。A13 t1gx/task06 的 eed244da0 已补验 ACC-WB-06，task07 补活动终端。旧侧 E2 将用同探针重采与 A12 对应项。接续看整合线 program.md、同名报告、最新 manifest 和共享槽。未升版未推送。

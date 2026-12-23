@@ -1,0 +1,5 @@
+# t1ht · A12 S6/S7 跨恢复多约束诊断
+
+Windows，Codex gpt-6.3-astra Standard max 只读顾问。先 git status --short --branch，核终端身份、主检出 topic/manifest、根 AGENTS、dev-debug、A12、A07 的写前校验、原操作和同 ID 冲突要求。不得派发、运行验证、服务、修改产品、测试、任何 Git 状态、清单或旧回执。唯一写入 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1ht/report01.md。
+
+使用 git -C D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-1 show <固定提交>:<路径>，诊断至 531d26c63b48ca8096bf6e5ee3c20b880aa52694 的任务恢复，不读该槽在途修复。首轮 b393e917b 尝试按副本与操作进度回读，../t1hp/report01 和 ../t1hn/report03 发现仍漏后续冲突及分类回滚。第二轮 531d26c63 核实实际后续文件与恢复记录，见 ../t1gw/report06，末次 service 121 过。但 ../t1hp/report07 发现四条静态反例，其中重现的原路径新文件有误改风险。按第三次修复前升级，仅诊断这四项，核实可达性、根因、最小可证伪夹具、建议的最小方案和边界。不能换键重发、反复重放已确认写入、覆盖用户外改或丢失恢复入口。结合条件写、零步与部分提交、确认与冲突重预览，避免无条件全扫描。明确可复用的既有路径。给出源码证据和未验项，简明回告绝对路径后停。
