@@ -2173,3 +2173,87 @@ test.each(["future", "invalid", "broken", "other"])("核实删除时区分同 ID
   expect(result.state).toBe(mode === "other" ? "complete" : "needs_attention");
   expect(trash).toHaveBeenCalledTimes(1);
 });
+
+describe("S5 完成确认与空操作按当前任务图判断", () => {
+  test.each(["single", "batch", "single-hook", "batch-hook", "batch-publish"])(
+    "%s 拒绝未披露的前置重开",
+    async (mode) => {
+      const { svc, deps, events } = setup(undefined, { watched: true });
+      const a = await svc.create(w({ title: "外部前置" }), desktop);
+      await svc.setStatus(a.id, "completed", a.version);
+      const pending = await svc.create(w({ title: "另一个待办" }), desktop);
+      const first = await svc.create(w({ title: "已披露", prerequisiteIds: [pending.id] }), desktop);
+      const b = await svc.create(w({ title: "未披露", prerequisiteIds: [a.id] }), desktop);
+      expect(svc.read(b.id).readiness).toBe("ready");
+      const file = deps.files.abs(a.path);
+      const rewrite = () =>
+        writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+      const bytes = () => [first, b].map((t) => readFileSync(deps.files.abs(t.path)));
+      const original = bytes();
+      events.length = 0;
+      let count = 0;
+      const hook = () => {
+        if (++count === (mode === "batch-publish" ? 3 : 1)) rewrite();
+      };
+      const late = mode.includes("-");
+      if (!late) rewrite();
+      const operation = mode.startsWith("single")
+        ? svc.setStatus(b.id, "completed", b.version, false, late ? hook : undefined)
+        : svc.batch.setStatus(
+            {
+              tasks: [first, b].map((t) => ({ id: t.id, expectedVersion: t.version })),
+              status: "completed",
+              expectedGraphVersion: b.graphVersion,
+              confirmedEarlyTasks: [{ id: first.id, reasons: first.waitingReasons }],
+            },
+            late ? hook : undefined,
+          );
+      await expect(operation).rejects.toMatchObject({ details: { reason: "early_completion_required" } });
+      expect(bytes()).toEqual(original);
+      expect(events).toEqual([]);
+      expect(svc.dependencies.snapshotForWrite().graphVersion).toBe(b.graphVersion);
+      expect(svc.read(b.id).waitingReasons).toEqual([expect.stringContaining(a.id)]);
+    },
+  );
+  test("单项提前完成确认不覆盖授权后新增的等待身份", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w({ title: "初始等待" }), desktop);
+    const c = await svc.create(w({ title: "新等待" }), desktop);
+    await svc.setStatus(c.id, "completed", c.version);
+    const b = await svc.create(w({ title: "下游", prerequisiteIds: [a.id, c.id] }), desktop);
+    const file = deps.files.abs(c.path);
+    const original = readFileSync(deps.files.abs(b.path));
+    events.length = 0;
+    await expect(
+      svc.setStatus(b.id, "completed", b.version, true, () => {
+        writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: "early_completion_required",
+        reasons: expect.arrayContaining([expect.stringContaining(c.id)]),
+      },
+    });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(original);
+    expect(events).toEqual([]);
+    expect((await svc.setStatus(b.id, "completed", b.version, true)).status).toBe("completed");
+  });
+  test("监听未交付时旧边不能冒充串联空操作", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "下游", prerequisiteIds: [a.id] }), desktop);
+    const old = svc.dependencyGraph();
+    const file = deps.files.abs(b.path);
+    const edited = patchFrontmatter(readFileSync(file, "utf8"), { prerequisiteIds: [] });
+    writeFileSync(file, edited);
+    events.length = 0;
+    await expect(
+      svc.batch.chain({
+        tasks: [a, b].map((t) => ({ id: t.id, expectedVersion: t.version })),
+        expectedGraphVersion: old.graphVersion,
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    expect(events).toEqual([]);
+  });
+});

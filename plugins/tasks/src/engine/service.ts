@@ -612,21 +612,33 @@ export class TasksService {
     return this.dependencies.withWrite(() =>
       this.withTaskWrite(id, async () => {
         this.d.files.assertWritable();
-        const entity = this.d.repo.read("task", id);
-        const cur = this.project(entity);
+        const graph = this.dependencies.snapshotForWrite();
+        const entity = graph.entities.find((task) => task.id === id);
+        if (!entity) throw errors.notFound(`task ${id} 不存在`);
+        const cur = this.project(entity, undefined, graph);
         if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
         if (cur.status === status) return cur;
         if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
 
         const completing = status === "completed";
-        if (completing && cur.waitingReasons.length && !confirmEarlyCompletion) {
-          const reasons = [...cur.dependencyProblems, ...cur.waitingReasons];
+        const confirmed = new Set(confirmEarlyCompletion ? cur.waitingReasons : []);
+        const checkCompletion = (current: TaskDto) => {
+          if (!completing || current.waitingReasons.every((reason) => confirmed.has(reason))) return;
+          const reasons = [...current.dependencyProblems, ...current.waitingReasons];
           throw new HuhuError("INVALID_INPUT", reasons.join("；"), {
             details: { reason: "early_completion_required", reasons },
           });
-        }
+        };
+        checkCompletion(cur);
         const { changes, body, bump } = this.statusEdit(entity, cur, status);
-        const e = await this.d.repo.patch("task", id, changes, expectedVersion, body, beforeCommit);
+        const e = await this.d.repo.patch("task", id, changes, expectedVersion, body, () => {
+          beforeCommit?.();
+          const live = this.dependencies.snapshotForWrite();
+          const current = live.entities.find((task) => task.id === id);
+          if (current?.version !== expectedVersion || current.path !== entity.path)
+            throw errors.versionConflict(live.graphVersion);
+          checkCompletion(this.project(current, undefined, live));
+        });
         const dto = this.project(e);
         this.publishStatus(cur, status, bump);
         return dto;
