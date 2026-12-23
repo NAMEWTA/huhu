@@ -31,6 +31,7 @@ for (const surface of ["工作区", "同步"] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator("html")).toHaveAttribute("data-mode", colorScheme);
       await page.setViewportSize({ width: 1440, height: 900 });
+      const inspector = page.getByRole("separator", { name: "调整工作区工具宽度" });
       if (surface === "工作区") {
         await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
         await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
@@ -38,13 +39,12 @@ for (const surface of ["工作区", "同步"] as const) {
           .getByRole("dialog", { name: "工作台命令" })
           .getByRole("button", { name: "工作区变更", exact: true })
           .click();
-        const inspector = page.getByRole("separator", { name: "调整工作区工具宽度" });
         await expect(page.getByRole("dialog", { name: "工作台命令" })).toHaveCount(0);
-        await expect(inspector).toHaveAttribute("aria-valuemax", "600");
+        await expect(inspector).toHaveAttribute("aria-valuemax", "560");
         await inspector.focus();
         await expect(inspector).toBeFocused();
         await page.keyboard.press("End");
-        await expect(inspector).toHaveAttribute("aria-valuenow", "600");
+        await expect(inspector).toHaveAttribute("aria-valuenow", "560");
       } else {
         await page.getByRole("button", { name: "版本历史" }).first().click();
         await page.getByTestId("versioning-nav-sync").click();
@@ -55,10 +55,25 @@ for (const surface of ["工作区", "同步"] as const) {
       const pane = graph.locator(".hu-graph-layout");
       const row = (id: string) => graph.locator(`tr[data-commit="${id}"]`);
       const details = graph.getByRole("complementary", { name: "所选提交详情" });
-      const size = (width: number) =>
-        graph.evaluate((element, value) => {
-          element.style.inlineSize = value + "px";
-        }, width);
+      const size = async (width: number) => {
+        if (surface === "同步") {
+          // 同步页没有工作区分隔条，沿用容器宽度夹具覆盖相同断点。
+          await graph.evaluate((element, value) => {
+            element.style.inlineSize = value + "px";
+          }, width);
+        } else if (width < 560) {
+          const current = Number(await inspector.getAttribute("aria-valuenow"));
+          const box = (await inspector.boundingBox())!;
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + current - width, y);
+          await page.mouse.up();
+          await expect(inspector).toHaveAttribute("aria-valuenow", String(width));
+        }
+        await expect(pane).toHaveCSS("width", `${width}px`);
+      };
       await size(560);
       await expect(pane).toHaveAttribute("data-layout", "split");
       await expect(details).toContainText("二进制文件");
