@@ -589,6 +589,24 @@ test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及
     ok: false,
     error: { code: "VERSION_CONFLICT" },
   });
+  const { folder: target } = (
+    await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "目标" })
+  ).data;
+  const ordered = (await call<TaskDto[]>(engine, "tasks.list", { folderId: folder.id })).data;
+  const move = { folderId: target.id, tasks: ordered.map(({ id, version }) => ({ id, expectedVersion: version })) };
+  expect(await call(engine, "tasks.batch.move", move)).toMatchObject({
+    ok: true,
+    data: { changedIds: [second.id, first.id] },
+  });
+  expect((await call<TaskDto[]>(engine, "tasks.list", { folderId: target.id })).data.map(({ id }) => id)).toEqual([
+    second.id,
+    first.id,
+  ]);
+  expect((await call<TaskDto[]>(engine, "tasks.list", { folderId: folder.id })).data).toEqual([]);
+  expect(await call(engine, "tasks.batch.move", move)).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
 });
 
 test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", async () => {
@@ -1321,21 +1339,28 @@ async function holdOrderWrite(engine: RunningEngine) {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const withCommit = VaultFiles.prototype.withCommit;
-  const held = vi.spyOn(VaultFiles.prototype, "withCommit").mockImplementation(function (
+  const withOperation = VaultFiles.prototype.withOperation;
+  const held = vi.spyOn(VaultFiles.prototype, "withOperation").mockImplementation(function (
     this: VaultFiles,
+    opId,
+    file,
     paths,
     work,
   ) {
-    if (!paths.includes(b.path)) return withCommit.call(this, paths, work);
-    return withCommit.call(this, paths, (write) =>
-      work(async (...args) => {
-        const saved = await write(...args);
-        entered = true;
-        await gate;
-        return saved;
-      }),
-    );
+    if (!paths.includes(b.path)) return withOperation.call(this, opId, file, paths, work);
+    return withOperation.call(this, opId, file, paths, {
+      ...work,
+      run: (scope) =>
+        work.run({
+          ...scope,
+          write: async (...args) => {
+            const saved = await scope.write(...args);
+            entered = true;
+            await gate;
+            return saved;
+          },
+        }),
+    });
   });
   const pending = call(engine, "tasks.batch.reorder", {
     folderId: folder.id,

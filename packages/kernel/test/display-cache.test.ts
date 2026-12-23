@@ -1,4 +1,4 @@
-import { mkdtempDisposableSync, writeFileSync, utimesSync, rmSync } from "node:fs";
+import { mkdtempDisposableSync, writeFileSync, utimesSync, rmSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
@@ -25,8 +25,12 @@ test("插件列表批内读取一次，写入和外部同长度、同 mtime 替�
   const file = files.abs(".huhu/plugins.json");
   const instant = new Date("2026-01-01T00:00:00Z");
   const stamp = (id: string) => {
-    writeFileSync(file, JSON.stringify({ formatVersion: 1, revision: 2, overrides: { [id]: { enabled: true } } }));
-    utimesSync(file, instant, instant);
+    writeFileSync(
+      file + ".next",
+      JSON.stringify({ formatVersion: 1, revision: 2, overrides: { [id]: { enabled: true } } }),
+    );
+    utimesSync(file + ".next", instant, instant);
+    renameSync(file + ".next", file);
   };
   stamp("notes");
   const reads = vi.spyOn(files, "read");
@@ -35,8 +39,13 @@ test("插件列表批内读取一次，写入和外部同长度、同 mtime 替�
   list();
   expect(reads).toHaveBeenCalledTimes(1);
   stamp("tasks");
-  expect(preferences.selection("notes")).toEqual({ source: "default" });
   expect(list()).toEqual([{ source: "default" }, { source: "user", enabled: true }]);
+  expect(reads).toHaveBeenCalledTimes(2);
+  list();
+  expect(reads).toHaveBeenCalledTimes(2);
+  stamp("notes");
+  expect(preferences.selection("tasks")).toEqual({ source: "default" });
+  expect(reads).toHaveBeenCalledTimes(3);
   await preferences.update(new Map([["tasks", false]]));
   expect(preferences.selection("tasks")).toMatchObject({ enabled: false });
 });

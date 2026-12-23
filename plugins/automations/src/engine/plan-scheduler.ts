@@ -15,6 +15,7 @@ import type { RegisteredAutomationAction } from "./action-registry.js";
 import { currentIntervalSlot, nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
 import {
   acknowledgeOccurrence,
+  decodeJournalEntry,
   actionReceiptSchema,
   insertOccurrence,
   journalEntry,
@@ -334,13 +335,32 @@ export class PlanScheduler {
     }
     const free = this.concurrency - this.active.size;
     if (free <= 0) return [];
-    const entries =
-      this.plans.database.read((db) =>
-        pendingOccurrences(db, scope, [...this.active], now, free).map((id) => journalEntry(db, id)),
-      ) ?? [];
+    const entries: JournalEntry[] = [];
+    const excluded = [...this.active];
+    // 连接错误在派发前整批上抛。只隔离本轮解码失败的计划，不改变其原始状态或重新发送。
+    while (entries.length < free) {
+      const remaining = free - entries.length;
+      const rows = this.plans.database.read((db) => pendingOccurrences(db, scope, excluded, now, remaining)) ?? [];
+      for (const row of rows) {
+        const planId = String(row.plan_id);
+        const occurrenceId = String(row.occurrence_id);
+        excluded.push(planId);
+        try {
+          const entry = decodeJournalEntry(row);
+          if (entry.occurrence.occurrenceId !== occurrenceId || entry.occurrence.plan.planId !== planId)
+            throw new Error("计划执行记录标识不一致");
+          entries.push(entry);
+        } catch (cause) {
+          this.options.onError?.(
+            Object.assign(new Error("无法核验计划执行记录 " + occurrenceId, { cause }), { occurrenceId }),
+          );
+        }
+      }
+      if (rows.length < remaining) break;
+    }
     const work: Promise<void>[] = [];
     for (const entry of entries) {
-      if (!entry || this.active.has(entry.occurrence.plan.planId)) continue;
+      if (this.active.has(entry.occurrence.plan.planId)) continue;
       const planId = entry.occurrence.plan.planId;
       this.active.add(planId);
       work.push(

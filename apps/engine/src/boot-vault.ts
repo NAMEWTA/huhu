@@ -62,6 +62,7 @@ export async function startVaultRuntime(
     }),
   );
   const repo = new SemanticRepository(vault.files, operations, undefined, true);
+  defer(vault.files.receipts.onRemoval((relative) => repo.invalidatePaths([relative])));
   repo.onWritten = (paths) => {
     repo.invalidatePaths(paths);
     index.refreshPaths(paths);
@@ -109,7 +110,7 @@ export async function startVaultRuntime(
       repo.invalidatePaths(paths);
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
     },
-    onDegraded: () => undefined,
+    onDegraded: () => repo.onWatchDegraded(),
   });
   defer(() => watcher.close({ flush: true }));
   await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);

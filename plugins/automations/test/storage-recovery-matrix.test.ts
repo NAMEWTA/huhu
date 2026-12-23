@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AUTOMATION_DATABASE_PATH } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
-import { baseTime, directory, minute, open } from "./plan-runtime-fixture.js";
+import { admitted, request, baseTime, directory, minute, open } from "./plan-runtime-fixture.js";
 
 test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "restart"])(
   "原库计划与执行记录 · %s",
@@ -91,3 +91,45 @@ test("同步领取发生重入时只扫描一次，下一次正常心跳仍能�
   await env.tick();
   expect(env.callbacks.execute).toHaveBeenCalledOnce();
 });
+
+test.each<[number, number]>([
+  [0, 3],
+  [1, 3],
+  [2, 3],
+  [0, 1],
+])(
+  "坏执行记录在位置 %i，空位 %i 仍按原号隔离且其他计划不饥饿",
+  async (position, concurrency) => {
+    const env = await open(directory(), { concurrency });
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const plan = await env.create();
+      ids.push(admitted(await env.run(request(plan))).occurrenceId);
+    }
+    const bad = ids[position]!;
+    const db = env.runtime.plans.database;
+    db.write((conn) =>
+      conn
+        .prepare(
+          "UPDATE occurrences SET frozen_input=json_set(frozen_input,'$.target.id','mismatch') WHERE occurrence_id=?",
+        )
+        .run(bad),
+    );
+    await env.runtime.tick();
+    expect(env.callbacks.execute).toHaveBeenCalledTimes(Math.min(2, concurrency));
+    await env.runtime.tick();
+    await env.runtime.tick();
+    expect(env.failures).toContainEqual(expect.objectContaining({ occurrenceId: bad }));
+    expect(env.callbacks.execute.mock.calls.map(([, ctx]) => ctx.occurrence.occurrenceId).sort()).toEqual(
+      ids.filter((id) => id !== bad).sort(),
+    );
+    expect(db.read((conn) => conn.prepare("SELECT state FROM occurrences WHERE occurrence_id=?").get(bad)?.state)).toBe(
+      "waiting",
+    );
+    const later = admitted(await env.run(request(await env.create())));
+    await env.runtime.tick();
+    expect(env.callbacks.execute).toHaveBeenCalledTimes(3);
+    expect(env.callbacks.execute.mock.calls.at(-1)![1].occurrence.occurrenceId).toBe(later.occurrenceId);
+  },
+  30000,
+);

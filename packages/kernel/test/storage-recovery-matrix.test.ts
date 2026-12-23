@@ -57,6 +57,7 @@ test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "
         });
         const dispatcher = new Dispatcher({
           registry,
+          operations: { ledger, vaultInstance: vault.id },
           readOnly,
           audit,
           idempotency,
@@ -137,3 +138,104 @@ test("首次持久化失败明确未受理，不能误报执行结果未知", ()
     expect.objectContaining({ details: { outcome: "not-accepted" } }),
   );
 });
+
+test("真实外部调用受理后掉线，同库重开仅按原键查回，跨实例与只读回退不能触发重发", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-intent-reopen-"));
+  using plain = mkdtempDisposableSync(path.join(tmpdir(), "huhu-intent-scratch-"));
+  const capability = "fixture.write";
+  const intentKey = "test-original-operation";
+  const request = { capability, intentKey, requestId: "original", input: { value: "one" } };
+  const registry = new CapabilityRegistry();
+  let entered!: () => void;
+  let release!: () => void;
+  const accepted = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const execute = vi.fn(async () => {
+    entered();
+    await gate;
+    return { done: true };
+  });
+  registry.register({
+    name: capability,
+    plugin: "fixture",
+    scope: "write",
+    exposable: true,
+    defaultExposed: false,
+    idempotency: "durable",
+    input: z.object({ value: z.string() }),
+    output: z.object({ done: z.boolean() }),
+    handler: execute,
+  });
+  const vault = await Vault.open(dir.path, { create: true });
+  const file = path.join(vault.runtimeDir, "invocation-intents.ndjson");
+  const connect = (vaultInstance: string, readOnly = false) =>
+    new Dispatcher({
+      registry,
+      readOnly,
+      operations: { ledger: new OperationReceipts(file), vaultInstance },
+      audit: new GatewayAudit(),
+      idempotency: new IdempotencyStore(),
+      isPluginEnabled: () => true,
+      pluginOrigin: () => "builtin",
+      grantedPermissions: () => [],
+      toolAccess: () => ({ state: "ready", revision: 1, choices: { [capability]: true } }),
+    });
+  const key = { capability, intentKey };
+  let operationId: string;
+  try {
+    const dispatcher = connect(vault.id);
+    const controller = new AbortController();
+    const pending = dispatcher.call("cli", request, controller.signal);
+    await Promise.race([
+      accepted,
+      pending.then((result) => {
+        throw new Error(JSON.stringify(result));
+      }),
+    ]);
+    const receipt = dispatcher.readOperation("cli", "cli", key);
+    if (!receipt.ok || !receipt.opId) throw new Error("缺少已受理回执");
+    operationId = receipt.opId;
+    expect(receipt.data).toMatchObject({ state: "accepted" });
+    controller.abort();
+    expect(await pending).toMatchObject({ ok: false, error: { details: { outcome: "unknown", operationId } } });
+  } finally {
+    release();
+    await vault.close();
+  }
+  const before = readFileSync(file);
+  const same = await Vault.open(dir.path);
+  try {
+    const connected = connect(same.id);
+    const original = connected.readOperation("cli", "cli", key);
+    expect(original).toMatchObject({ ok: true, data: { operationId, state: "unknown" } });
+    expect(connected.readOperation("cli", "cli", { operationId })).toEqual(original);
+    expect(await connected.call("cli", { ...request, requestId: "same" })).toMatchObject({
+      ok: false,
+      error: { details: { operationId, outcome: "unknown" } },
+    });
+    const other = connect("another-instance");
+    for (const lookup of [key, { operationId }])
+      expect(other.readOperation("cli", "cli", lookup)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  } finally {
+    await same.close();
+  }
+  for (const root of [dir.path, plain.path]) {
+    const viewer = await Vault.open(root, { readOnly: true });
+    try {
+      // 即便在只读 scratch 使用同一原回执与实例标识，写入仍在受理前被拒绝。
+      expect(await connect(vault.id, viewer.readOnly).call("cli", request)).toMatchObject({
+        ok: false,
+        error: { code: "READ_ONLY_VAULT" },
+      });
+      expect(existsSync(path.join(root, ".huhu/writer.pid"))).toBe(false);
+      expect(readFileSync(file)).toEqual(before);
+      expect(execute).toHaveBeenCalledTimes(1);
+    } finally {
+      await viewer.close();
+    }
+  }
+}, 30000);

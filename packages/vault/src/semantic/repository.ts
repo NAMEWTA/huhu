@@ -38,6 +38,7 @@ const ID_PREFIX: Record<KindName, IdPrefix> = {
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 type ReadModel = {
+  revision: number | undefined;
   dir: string | null;
   documents: Map<string, { version: string; value: Entity | Problem }>;
   entities: Entity[];
@@ -55,8 +56,13 @@ export class SemanticRepository {
     private readonly files: VaultFiles,
     readonly operations: OperationLog,
     private readonly resolveDirectory: (kind: KindName) => string | null = (kind) => KINDS[kind].dir,
-    private readonly watched = false,
+    private watched = false,
   ) {}
+
+  /** 监听降级后，轮询间隙内也须读取磁盘。 */
+  onWatchDegraded() {
+    this.watched = false;
+  }
 
   /** 目录事件含祖先、改名的两端。按 kind 失效，下次只重新解析版本变化的文档。 */
   invalidatePaths(paths: readonly string[]) {
@@ -118,7 +124,16 @@ export class SemanticRepository {
     const previous = this.models.get(kind);
     const dir = this.resolveDirectory(kind);
     // 没有监听器的独立仓储必须逐文件核对。写入决策也不依赖监听事件的到达时机。
-    if (this.watched && !verify && previous && !previous.dirty && previous.dir === dir) return previous;
+    const revision = this.operations.settledRevision;
+    if (
+      this.watched &&
+      !verify &&
+      revision !== undefined &&
+      previous?.revision === revision &&
+      !previous.dirty &&
+      previous.dir === dir
+    )
+      return previous;
     const documents: ReadModel["documents"] = new Map();
     const spec = KINDS[kind];
     const problems: Problem[] = [];
@@ -148,7 +163,15 @@ export class SemanticRepository {
           problems.push({ path: e.path, kind, code: "ID_CONFLICT", message: `id ${e.id} 被多个文件声明` });
     }
     const entities = ok.sort((a, b) => a.path.localeCompare(b.path));
-    const model = { dir, documents, entities, byId: new Map(entities.map((e) => [e.id, e])), problems, dirty: false };
+    const model = {
+      revision,
+      dir,
+      documents,
+      entities,
+      byId: new Map(entities.map((e) => [e.id, e])),
+      problems,
+      dirty: false,
+    };
     this.models.set(kind, model);
     return model;
   }

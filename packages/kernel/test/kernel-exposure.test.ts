@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   CapabilityResultSchema,
   DashboardBoardSchema,
@@ -71,7 +72,7 @@ function data(result: CapabilityResult<unknown>) {
   return result.data;
 }
 
-async function setup(entry: Entry) {
+async function setup(entry: Entry, persistSearch = false) {
   const workspace = mkdtempDisposableSync(path.join(tmpdir(), "huhu-kernel-exposure-"));
   cleanup.push(workspace.remove);
   const root = path.join(workspace.path, "Vault");
@@ -114,7 +115,8 @@ async function setup(entry: Entry) {
   }
   await plugins.enable("base");
   await plugins.enable("dependent");
-  const index = new VaultIndex(root);
+  const index = new VaultIndex(root, persistSearch ? vault.files : undefined);
+  cleanup.push(() => index.close());
   await index.build();
   const notices = new NotificationStore(path.join(vault.stateDir, "notifications.ndjson"));
   const mark = notices.create({ title: "专注完成", module: "home" });
@@ -312,6 +314,27 @@ async function setup(entry: Entry) {
     restart: async () => httpCall(await serve(dispatcher()), externalToken),
   };
 }
+
+test("磁盘锁忙时清理不报成功，健康告警持续到独立清理提交", async () => {
+  const { root, desktop, index } = await setup("http", true);
+  const holder = new DatabaseSync(path.join(root, ".huhu/cache/search.sqlite"));
+  try {
+    holder.exec("BEGIN IMMEDIATE");
+    expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: false });
+  } finally {
+    holder.close();
+  }
+  index.refreshPaths([asset]);
+  expect(data(await desktop("health.run"))).toMatchObject({
+    checks: expect.arrayContaining([
+      expect.objectContaining({ id: "index", status: "warning", detail: expect.stringContaining("重试") }),
+    ]),
+  });
+  expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: true });
+  expect(data(await desktop("health.run"))).toMatchObject({
+    checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
+  });
+});
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 type GetInput = (fixture: Fixture) => object | Promise<object>;
@@ -554,6 +577,68 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
       expect(await external(name)).toMatchObject(notExposed);
     }
   });
+});
+
+test("目录预览后同一 schema 元数据变化、落盘前再变及替换能力均拒绝旧授权版本", async () => {
+  const { desktop, registry } = await setup("http");
+  const capability = "kernel.catalogFixture";
+  const changes = [{ capability, exposed: true }];
+  const register = (input: z.ZodType) =>
+    registry.register({
+      name: capability,
+      plugin: "kernel",
+      scope: "read",
+      input,
+      output: z.string(),
+      exposable: true,
+      defaultExposed: false,
+      handler: () => "ok",
+    });
+  const schema = z.object({ title: z.string() });
+  let dispose = register(schema);
+  const preview = async () =>
+    z
+      .object({
+        revision: z.number(),
+        catalogRevision: z.string(),
+        targets: z.array(z.object({ selected: z.boolean().nullable() })),
+      })
+      .parse(data(await desktop("gateway.policy.preview", { changes })));
+  const update = ({ revision, catalogRevision }: Awaited<ReturnType<typeof preview>>) =>
+    desktop("gateway.policy.update", { changes, expectedRevision: revision, catalogRevision });
+  const conflict = { ok: false, error: { code: "VERSION_CONFLICT" } };
+  try {
+    await desktop("capabilities.list", { includeInactive: true });
+    const first = await preview();
+    z.globalRegistry.add(schema, { description: "变更一" });
+    expect(await update(first)).toMatchObject(conflict);
+    const next = await preview();
+    const original = ExposureStore.prototype.setMany;
+    const hook = vi.spyOn(ExposureStore.prototype, "setMany").mockImplementationOnce(function (
+      this: ExposureStore,
+      ...args
+    ) {
+      z.globalRegistry.add(schema, { description: "变更二" });
+      return original.apply(this, args);
+    });
+    try {
+      expect(await update(next)).toMatchObject(conflict);
+      expect(hook).toHaveBeenCalledOnce();
+    } finally {
+      hook.mockRestore();
+    }
+    const changed = await preview();
+    dispose();
+    dispose = register(z.object({ replacement: z.number() }));
+    expect(await update(changed)).toMatchObject(conflict);
+    const fresh = await preview();
+    expect(fresh.revision).toBe(first.revision);
+    expect(await update(fresh)).toMatchObject({ ok: true, data: { changed: true } });
+    expect((await preview()).targets).toEqual([{ selected: true }]);
+  } finally {
+    z.globalRegistry.remove(schema);
+    dispose();
+  }
 });
 
 test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {

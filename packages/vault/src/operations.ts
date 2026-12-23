@@ -291,6 +291,14 @@ class Journal {
  * 不承诺跨文件原子性，承诺可解释、可恢复、不静默覆盖。
  */
 export class OperationLog {
+  private running = 0;
+  private revision = 0;
+
+  /** 事务可能在任一步检查未写入的邻项。直到所有并发事务结束，读集都要重新核盘。 */
+  get settledRevision(): number | undefined {
+    return this.running ? undefined : this.revision;
+  }
+
   constructor(
     private readonly files: VaultFiles,
     private readonly dir: string,
@@ -355,6 +363,16 @@ export class OperationLog {
 
   /** 执行一个多文件操作。失败时回滚已完成步骤并抛 WRITE_PARTIAL（附 opId）。 */
   async run(opId: string, kind: string, steps: OpStep[], hooks: OperationHooks = {}): Promise<OpRecord> {
+    this.running++;
+    try {
+      return await this.execute(opId, kind, steps, hooks);
+    } finally {
+      this.running--;
+      this.revision++;
+    }
+  }
+
+  private async execute(opId: string, kind: string, steps: OpStep[], hooks: OperationHooks): Promise<OpRecord> {
     this.files.admitOperation();
     steps = steps.map((step) => {
       const relative = normalizeRelPath(step.path);
@@ -791,6 +809,7 @@ export class OperationLog {
   }
 
   private rollbackReserved(j: Journal): OpRecord {
+    this.revision++;
     j.compensating = true;
     j.check();
     const problems: Diagnostic[] = [];

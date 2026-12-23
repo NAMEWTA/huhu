@@ -317,6 +317,8 @@ export class TaskDeletion {
   }
 
   private taskPresent(item: TaskDeleteItem) {
+    // 回收站回执可能丢失，或核对前同 ID 文件已在别处重现，不能等监听批次。
+    this.d.repo.invalidatePaths([item.path]);
     if (this.d.files.exists(item.path) || this.currentTask(item.id)) return true;
     return this.d.repo.problemList().some(({ kind, path }) => kind === "task" && idFromFilename(path) === item.id);
   }

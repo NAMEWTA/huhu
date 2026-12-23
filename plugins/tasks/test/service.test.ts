@@ -24,7 +24,11 @@ afterEach(() => {
 });
 function setup(
   nowIso = "2026-11-10T12:00:00Z",
-  { trash, ...over }: { hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {},
+  {
+    trash,
+    watched = false,
+    ...over
+  }: { watched?: boolean; hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {},
 ) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-t-"));
   dirs.push(d);
@@ -33,7 +37,11 @@ function setup(
   const files = new VaultFiles(root);
   const events: [string, unknown][] = [];
   let now = new Date(nowIso);
-  const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")));
+  const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")), undefined, watched);
+  if (watched) {
+    files.receipts.onRemoval((relative) => repo.invalidatePaths([relative]));
+    repo.onWritten = (paths) => repo.invalidatePaths(paths);
+  }
   const deps: TasksDeps = {
     repo,
     deletion: new SystemDeletion(files, async ({ path: relative }) => {
@@ -1126,7 +1134,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("排序提交过程中邻项发生外部变化时回滚全部本次改动", async () => {
-    const { svc, repo, root } = setup();
+    const { svc, repo, root } = setup(undefined, { watched: true });
     const a = await svc.create(w({ title: "甲", order: 5 }), desktop);
     const b = await svc.create(w({ title: "乙", order: 10 }), desktop);
     const c = await svc.create(w({ title: "丙", order: 20 }), desktop);
@@ -1204,7 +1212,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("跨夹批量移动按提交顺序追加，超过目标夹全部已有任务的最大 order", async () => {
-    const { svc } = setup();
+    const { svc } = setup(undefined, { watched: true });
     const { folder } = await svc.folders.create({ parentId: null, name: "目标" });
     const existing = await svc.create(w({ title: "已归档", folderId: folder.id, order: 80 }), desktop);
     await svc.setStatus(existing.id, "completed", existing.version);
@@ -1222,6 +1230,7 @@ describe("TasksService（schema 3）", () => {
   test("分类系统删除按已移除项清边，确认时沿用同操作且不重复请求回收", async () => {
     const calls: string[] = [];
     const { svc, deps } = setup(undefined, {
+      watched: true,
       trash: async (absolute) => {
         calls.push(absolute);
         if (path.basename(absolute).startsWith("Keep")) return false;
@@ -1419,6 +1428,7 @@ describe("TasksService（schema 3）", () => {
   test("批量删除保留版本冲突项；未收到系统回执时重启仍冻结并只在核实后清边", async () => {
     const requests: string[] = [];
     const { svc, deps } = setup(undefined, {
+      watched: true,
       trash: async (absolute) => {
         requests.push(absolute);
         renameSync(absolute, path.join(path.dirname(absolute), `.trash-${randomUUID()}`));
@@ -1587,7 +1597,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("单任务系统删除清除指向已移除任务的依赖", async () => {
-    const { svc } = setup();
+    const { svc } = setup(undefined, { watched: true });
     const before = await svc.create(w({ title: "前置" }), desktop);
     const after = await svc.create(w({ title: "后续", prerequisiteIds: [before.id] }), desktop);
     await expect(svc.delete(before.id, { owner: "desktop", expectedVersion: before.version })).resolves.toMatchObject({
@@ -1599,6 +1609,24 @@ describe("TasksService（schema 3）", () => {
       inputRevision: after.inputRevision,
       inputHash: after.inputHash,
     });
+  });
+
+  test("系统删除回执到达时同 ID 在另一处重现，保留依赖并等待核实", async () => {
+    const { svc } = setup(undefined, {
+      watched: true,
+      trash: async (file) => {
+        renameSync(file, path.join(path.dirname(file), "returned.md"));
+        return true;
+      },
+    });
+    const first = await svc.create(w({ title: "前置" }), desktop);
+    const after = await svc.create(w({ title: "后续", prerequisiteIds: [first.id] }), desktop);
+    await expect(svc.delete(first.id, { owner: "desktop", expectedVersion: first.version })).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { outcome: { status: "uncertain" } },
+    });
+    expect(svc.read(after.id).prerequisiteIds).toEqual([first.id]);
+    expect(svc.read(first.id).path).toMatch(/returned\.md$/);
   });
 
   test("批量写部分发布且回滚需核实时，选中任务恢复冻结并关闭准入", async () => {

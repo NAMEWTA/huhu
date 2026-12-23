@@ -60,7 +60,7 @@ export interface SearchOptions {
 }
 
 const insertDoc =
-  "INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+  "INSERT INTO docs(rowid, path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 /**
  * 全文索引：Node 内置的 SQLite（`node:sqlite`）+ FTS5，内存库。倒排表由 SQLite 紧凑存放，不占 Engine 的 JS 堆
@@ -71,6 +71,13 @@ const insertDoc =
 export class SearchIndex {
   private db = SearchIndex.open();
   private ids = new Map<string, number>();
+  private reserved = new Map<string, number>();
+  private sequence = 0;
+  private token?: symbol;
+
+  get generation() {
+    return (this.token ??= Symbol());
+  }
 
   private partition?: { key: string; ids: number[]; db: DatabaseSync };
   private insert = this.db.prepare(insertDoc);
@@ -105,14 +112,17 @@ export class SearchIndex {
   }
 
   upsert(doc: SearchDoc, bytes?: Uint8Array): void {
+    const id = this.ids.get(doc.path) ?? this.reserved.get(doc.path) ?? ++this.sequence;
     this.drop(doc.path);
     const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
     const terms = this.corpus?.terms(doc, compute, bytes) ?? compute();
-    const result = this.insert.run(doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
-    this.ids.set(doc.path, Number(result.lastInsertRowid));
+    this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
+    this.reserved.delete(doc.path);
+    this.ids.set(doc.path, id);
   }
 
   private drop(p: string) {
+    delete this.token;
     this.invalidateVisibility();
     const id = this.ids.get(p);
     if (id !== undefined) {
@@ -121,20 +131,30 @@ export class SearchIndex {
     }
   }
 
+  /** 撤回只保留与快照顺序对应的行号，不保留正文、词表或标题。 */
+  withdraw(p: string) {
+    if (!this.reserved.has(p)) this.reserved.set(p, this.ids.get(p) ?? ++this.sequence);
+    this.drop(p);
+  }
+
   removePath(p: string): void {
+    this.reserved.delete(p);
     this.drop(p);
     this.corpus?.remove(p);
   }
 
   clear(): void {
+    delete this.token;
+    this.reserved.clear();
     this.invalidateVisibility();
     this.db.exec("DELETE FROM docs");
     this.ids.clear();
-    this.corpus?.clear();
   }
 
   /** 释放数据库（索引被新建的一份替换后调用）。 */
   close(): void {
+    delete this.token;
+    this.reserved.clear();
     this.invalidateVisibility();
     if (this.db.isOpen) this.db.close();
     this.ids.clear();
@@ -151,7 +171,7 @@ export class SearchIndex {
     return Number(pages) * Number(pageSize);
   }
 
-  // 仅缓存最近一个可见集合。路径顺序就是插入顺序，每次重算授权，主体键不能替代物理路径与撤权检查。
+  // 仅缓存最近一个可见集合。每次重算授权，主体键不能替代物理路径与撤权检查。
   private visible(allow: (path: string) => boolean, key: string): DatabaseSync | undefined {
     const ids: number[] = [];
     try {
@@ -173,7 +193,9 @@ export class SearchIndex {
       const row = this.db.prepare("SELECT * FROM docs WHERE rowid = ?");
       for (const id of ids) {
         const doc = row.get(id)!;
+        // 分区使用主库行号，撤回再恢复也不改变同分行的顺序。
         insert.run(
+          id,
           doc.path!,
           doc.kind!,
           doc.title!,

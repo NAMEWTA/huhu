@@ -15,7 +15,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, vi } from "vitest";
-import { OperationLog, SemanticRepository, Vault, VaultFiles, VaultIndex } from "../src/index.js";
+import {
+  OperationLog,
+  SemanticRepository,
+  Vault,
+  VaultFiles,
+  VaultIndex,
+  VaultWatcher,
+  SystemDeletion,
+  SearchIndex,
+} from "../src/index.js";
 
 const cache = ".huhu/cache/search.sqlite";
 const search = (index: VaultIndex, term: string) =>
@@ -253,5 +262,249 @@ test("核验未改语料不重写，墓碑清除缓存并阻止旧文件填回�
   } finally {
     await restored.close();
     await other.close();
+  }
+});
+
+function persisted(root: string) {
+  const db = new DatabaseSync(path.join(root, cache), { readOnly: true });
+  try {
+    return db
+      .prepare("SELECT path FROM corpus ORDER BY path")
+      .all()
+      .map((row) => row.path);
+  } finally {
+    db.close();
+  }
+}
+
+test("重开后首建前刷新已删除投影，打开磁盘库失败时必须按原路径重试", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-purge-open-"));
+  const root = dir.path;
+  const vault = await Vault.open(root, { create: true });
+  try {
+    writeFileSync(path.join(root, "gone.md"), "gone");
+    const initial = new VaultIndex(root, vault.files);
+    try {
+      await initial.build();
+    } finally {
+      await initial.close();
+    }
+    rmSync(path.join(root, "gone.md"));
+    const index = new VaultIndex(root, vault.files);
+    try {
+      const holder = new DatabaseSync(path.join(root, cache));
+      try {
+        holder.exec("BEGIN EXCLUSIVE");
+        expect(index.refreshPaths(["gone.md"])).toEqual(new Set(["gone.md"]));
+        expect(index.searchCleanupPending).toBe(true);
+        expect(index.searchCacheFailure).toBeDefined();
+      } finally {
+        holder.close();
+      }
+      expect(persisted(root)).toContain("gone.md");
+      expect(index.refreshPaths(["gone.md"])).toEqual(new Set());
+      expect(index.searchCleanupPending).toBe(false);
+      expect(persisted(root)).not.toContain("gone.md");
+    } finally {
+      await index.close();
+    }
+  } finally {
+    await vault.close();
+  }
+});
+
+test.each(["cancel", "EBUSY", "ENOSPC", "restart"])(
+  "重建与撤回交错，必须从独立连接确认删除 · %s",
+  async (mode) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-purge-"));
+    const root = dir.path;
+    const vault = await Vault.open(root, { create: true });
+    const index = new VaultIndex(root, vault.files);
+    const withdrawn = new Set(["a.md"]);
+    for (let i = 0; i < 55; i++) writeFileSync(path.join(root, "f" + i + ".md"), "other");
+    writeFileSync(path.join(root, "a.md"), "withdrawnterm");
+    let holder: DatabaseSync | undefined;
+    try {
+      await index.build();
+      expect(persisted(root)).toContain("a.md");
+      if (mode === "cancel") {
+        const pending = index.reindex();
+        expect(index.indexing).toBe(true);
+        expect(index.invalidateVisibility(withdrawn)).toBe(true);
+        expect(index.refreshPaths([...withdrawn])).toEqual(new Set());
+        index.cancel();
+        expect(await pending).toBe(false);
+        expect(persisted(root)).not.toContain("a.md");
+      } else {
+        if (mode === "ENOSPC") {
+          const exec = DatabaseSync.prototype.exec;
+          vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
+            if (sql === "COMMIT") throw Object.assign(new Error("full"), { code: "ENOSPC" });
+            return exec.call(this, sql);
+          });
+        } else {
+          holder = new DatabaseSync(path.join(root, cache));
+          holder.exec("BEGIN IMMEDIATE");
+        }
+        expect(index.invalidateVisibility(withdrawn)).toBe(false);
+        expect(index.searchCleanupPending).toBe(true);
+        expect(index.refreshPaths([...withdrawn])).toEqual(withdrawn);
+        expect(index.query("withdrawnterm").hits).toEqual([]);
+        expect(index.clearSearch()).toBe(false);
+        expect(index.searchCacheFailure).toBeDefined();
+        expect(persisted(root)).toContain("a.md");
+        holder?.close();
+        holder = undefined;
+        vi.restoreAllMocks();
+        if (mode !== "restart") {
+          expect(index.invalidateVisibility(withdrawn)).toBe(true);
+          expect(index.refreshPaths([...withdrawn])).toEqual(new Set());
+          expect(persisted(root)).not.toContain("a.md");
+          expect(index.clearSearch()).toBe(true);
+          expect(persisted(root)).toEqual([]);
+          expect(index.searchCleanupPending).toBe(false);
+        }
+      }
+    } finally {
+      vi.restoreAllMocks();
+      holder?.close();
+      await index.close();
+      await vault.close();
+    }
+    const reopened = await Vault.open(root);
+    const rebuilt = new VaultIndex(root, reopened.files);
+    try {
+      expect(rebuilt.invalidateVisibility(withdrawn)).toBe(true);
+      expect(persisted(root)).not.toContain("a.md");
+      expect(await rebuilt.build()).toBe(true);
+      expect(rebuilt.query("withdrawnterm").hits).toEqual([]);
+      expect(persisted(root)).not.toContain("a.md");
+    } finally {
+      await rebuilt.close();
+      await reopened.close();
+    }
+  },
+  30000,
+);
+
+test("撤回首行再恢复只改变成员资格，主库与分区的同分截断保持原快照顺序", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-rank-"));
+  const files = new VaultFiles(dir.path);
+  const index = new VaultIndex(dir.path, files);
+  const paths = ["a.md", "b.md", "c.md"];
+  for (const name of paths) writeFileSync(files.abs(name), "# common\nsame");
+  try {
+    await index.build();
+    for (const rebuild of [false, true]) {
+      index.invalidateVisibility(new Set(["a.md"]));
+      expect(index.query("common", { limit: 1 }).hits[0]?.path).toBe("b.md");
+      if (rebuild) await index.reindex();
+      index.invalidateVisibility(new Set());
+      // 恢复后同一版文件也可能再收到监听刷新。
+      if (rebuild) index.refreshPaths(["a.md"]);
+      for (const count of [2, 3]) {
+        const clean = new SearchIndex();
+        const allow = (name: string) => paths.slice(0, count).includes(name);
+        try {
+          for (const name of paths.filter(allow))
+            clean.upsert({ path: name, title: "common", kind: "note", body: "# common\nsame", tags: "" });
+          for (const limit of [1, 2, 4]) {
+            expect(index.query("common", { allow, limit }).hits).toStrictEqual(clean.query("common", { limit }));
+            if (count === 3)
+              expect(index.query("common", { limit }).hits).toStrictEqual(clean.query("common", { limit }));
+          }
+        } finally {
+          clean.close();
+        }
+      }
+    }
+  } finally {
+    await index.close();
+  }
+});
+
+test("监听仓储在事务各阶段重核读集，回滚后不沿用中间诊断，移目录和降级后可整库重开", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-model-watch-"));
+  const root = dir.path;
+  const vault = await Vault.open(root, { create: true });
+  const { files } = vault;
+  const ops = new OperationLog(files, path.join(vault.stateDir, "operations"));
+  const folder = path.posix.dirname(task);
+  const neighbor = folder + "/other.md";
+  const body = (text: string) => source(text).replace("task-sample01", "task-sample02");
+  mkdirSync(files.abs(folder), { recursive: true });
+  writeFileSync(files.abs(task), source("old"));
+  writeFileSync(files.abs(neighbor), body("neighbor"));
+  const repo = new SemanticRepository(files, ops, undefined, true);
+  const get = () => repo.read("task", "task-sample01");
+  const prior = get();
+  const checks: string[] = [];
+  const unsubscribe = files.receipts.onRemoval((path) => repo.invalidatePaths([path]));
+  const watcher = new VaultWatcher({
+    root,
+    receipts: files.receipts,
+    forcePolling: true,
+    onChanges: (changes) => repo.invalidatePaths(changes.flatMap((c) => [c.path, c.from ?? c.path])),
+    onDirChanges: (paths) => repo.invalidatePaths(paths),
+    onDegraded: () => repo.onWatchDegraded(),
+  });
+  try {
+    writeFileSync(files.abs(neighbor), body("edited"));
+    await expect(
+      ops.run(
+        "pending",
+        "fixture",
+        [{ action: "write", path: task, expectedVersion: prior.version, bytes: Buffer.from(source("temporary")) }],
+        {
+          beforeCommit() {
+            expect(repo.read("task", "task-sample02").body).toContain("edited");
+            checks.push("before");
+          },
+          beforeFinalize() {
+            expect(get().body).toContain("temporary");
+            writeFileSync(files.abs(neighbor), "---\na: [\n---\n");
+            expect(repo.problemList()).toMatchObject([{ path: neighbor, code: "BAD_YAML" }]);
+            writeFileSync(files.abs(neighbor), body("final"));
+            checks.push("after");
+            throw new Error("abort");
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ details: { state: "rolled_back" } });
+    expect(checks).toEqual(["before", "after"]);
+    expect(get()).toEqual(prior);
+    expect(repo.problemList()).toEqual([]);
+    const deletion = new SystemDeletion(files, async () => {
+      renameSync(files.abs(task), files.abs(folder + "/moved.md"));
+      return true;
+    });
+    await deletion.remove(task, { owner: "desktop", expectedVersion: prior.version });
+    expect(get().path).toBe(folder + "/moved.md");
+    await watcher.start();
+    expect(watcher.mode).toBe("polling");
+    renameSync(files.abs(folder), files.abs(folder + "-away"));
+    expect(repo.list("task")).toEqual([]);
+    watcher.poll();
+    renameSync(files.abs(folder + "-away"), files.abs(folder));
+    watcher.poll();
+    expect(repo.list("task")).toHaveLength(2);
+  } finally {
+    unsubscribe();
+    await watcher.close();
+    await vault.close();
+  }
+  const reopened = await Vault.open(root);
+  try {
+    const fresh = new SemanticRepository(
+      reopened.files,
+      new OperationLog(reopened.files, path.join(reopened.stateDir, "operations")),
+      undefined,
+      true,
+    );
+    expect(fresh.read("task", "task-sample01").body).toContain("old");
+    expect(fresh.read("task", "task-sample02").body).toContain("final");
+    expect(fresh.problemList()).toEqual([]);
+  } finally {
+    await reopened.close();
   }
 });

@@ -59,6 +59,7 @@ export interface DispatcherDeps {
 const NEEDS_IDEMPOTENCY = new Set(["write", "execute"]);
 
 type Invocation = {
+  verifySearch?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean;
   caller: Caller;
   subject: string;
   session?: McpSessionIdentity | undefined;
@@ -234,7 +235,7 @@ export class Dispatcher {
   }
 
   private projectKnowledge(
-    actor: KnowledgeActor,
+    actor: KnowledgeActor & Pick<Invocation, "verifySearch">,
     capability: string,
     binding: KnowledgeBinding | undefined,
     result: CapabilityResult<unknown>,
@@ -243,9 +244,11 @@ export class Dispatcher {
     const knowledge = this.d.knowledgeAccess;
     if (!knowledge || !knowledgeSurface(capability)) return result;
     const guard = knowledge.guard(actor, executing);
-    if (!guard.active) return result;
-    if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
     try {
+      if (result.ok && capability === "vault.search" && actor.verifySearch && !actor.verifySearch(guard))
+        return this.fail(errors.notFound("资料不存在或不可访问"));
+      if (!guard.active) return result;
+      if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
       if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing) };
       guard.assert(binding);
       const authorizedRevision =
@@ -360,8 +363,8 @@ export class Dispatcher {
     mode: "ordinary" | "command" | "step" = "ordinary",
   ): Promise<CapabilityResult<unknown>> {
     const ledger = this.d.operations?.ledger;
-    if (!ledger)
-      return this.fail(this.d.readOnly ? errors.readOnlyVault() : errors.invalidInput("此能力需要可写的持久操作记录"));
+    if (this.d.readOnly) return this.fail(errors.readOnlyVault());
+    if (!ledger) return this.fail(errors.invalidInput("此能力需要可写的持久操作记录"));
     if (signal.aborted) return this.cancelled();
     try {
       const { entry, mismatch, fresh } = ledger.claim(
@@ -917,6 +920,12 @@ export class Dispatcher {
       },
       ...(sshSubject && { sshManagementGrant: () => sshManagementGrant() }),
       ...(knowledge?.active && { knowledge }),
+      ...(knowledge &&
+        def.name === "vault.search" && {
+          bindSearchVisibility: (verify: NonNullable<Invocation["verifySearch"]>) => {
+            invocation.verifySearch = verify;
+          },
+        }),
       ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation, true) }),
       assertCapabilityCurrent: () => {
         ac.signal.throwIfAborted();

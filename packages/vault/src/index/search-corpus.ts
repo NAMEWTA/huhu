@@ -50,6 +50,12 @@ export class SearchCorpus {
   private store: ReturnType<typeof statements> | undefined;
   private stale: Set<string> | undefined;
   private verified = true;
+  private readonly pending = new Set<string>();
+  private clearPending = false;
+
+  get cleanupPending() {
+    return this.clearPending || this.pending.size > 0;
+  }
   failure?: unknown;
 
   constructor(private readonly files: VaultFiles) {}
@@ -66,7 +72,7 @@ export class SearchCorpus {
     }
   }
 
-  begin() {
+  private connect() {
     if (!this.store) {
       let db: DatabaseSync | undefined;
       try {
@@ -79,6 +85,10 @@ export class SearchCorpus {
         return;
       }
     }
+  }
+
+  begin() {
+    this.connect();
     this.attempt(({ db }) => {
       db.exec("BEGIN IMMEDIATE");
       this.stale = new Set(
@@ -92,19 +102,54 @@ export class SearchCorpus {
 
   finish(commit: boolean) {
     this.attempt(({ db, remove }) => {
+      if (!db.isTransaction) return;
       if (commit) {
         this.files.assertWritable();
         for (const path of this.stale ?? []) remove.run(path);
       }
       db.exec(commit ? "COMMIT" : "ROLLBACK");
+      // 只有完整重建提交才证明所有旧行已按最新墓碑对账。普通增量写成功不能消除清理告警。
+      if (commit && this.stale) {
+        this.pending.clear();
+        this.clearPending = false;
+      }
       this.stale = undefined;
     });
   }
 
-  // 墓碑不可核验时清除已有投影，并暂停持久化。
   setVerified(verified: boolean) {
     this.verified = verified;
-    if (!verified) this.clear();
+  }
+
+  /** 先撤销尚未发布的重建，再独立提交清理。失败后同一请求可以重新打开并核对。 */
+  purge(paths?: ReadonlySet<string>): boolean {
+    if (this.stale) this.finish(false);
+    this.connect();
+    const confirmed =
+      this.attempt(({ db, remove, read }) => {
+        db.exec("BEGIN IMMEDIATE");
+        if (paths) for (const path of paths) remove.run(path);
+        else db.exec("DELETE FROM corpus");
+        this.files.assertWritable();
+        db.exec("COMMIT");
+        if (paths ? [...paths].some((path) => read.get(path)) : db.prepare("SELECT 1 FROM corpus LIMIT 1").get())
+          throw new Error("检索缓存仍有待清理的记录");
+        return true;
+      }) === true;
+    if (paths) {
+      for (const path of paths) {
+        if (confirmed) this.pending.delete(path);
+        else this.pending.add(path);
+      }
+    } else {
+      this.clearPending = !confirmed;
+      if (confirmed) this.pending.clear();
+    }
+    return confirmed;
+  }
+
+  retry() {
+    if (this.failure) this.connect();
   }
 
   batch<T>(work: () => T): T {
@@ -146,10 +191,6 @@ export class SearchCorpus {
 
   remove(path: string) {
     this.attempt(({ remove }) => remove.run(path));
-  }
-
-  clear() {
-    this.attempt(({ db }) => db.exec("DELETE FROM corpus"));
   }
 
   close() {

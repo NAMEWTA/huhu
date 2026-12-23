@@ -298,22 +298,33 @@ export class KnowledgeAccessGate {
         return false;
       return rule.permits?.(purpose, (scope) => allowScope(scope, purpose), owner) ?? true;
     };
-    const aliases = (relative: string, normalized = normalizeRelPath(relative), initial = KEY(normalized)) => {
+    const aliases = (
+      relative: string,
+      normalized = normalizeRelPath(relative),
+      initial = KEY(normalized),
+      identity?: (value: string) => void,
+    ) => {
       const absolute = path.join(this.root, normalized);
       if (!active) return [initial];
       try {
         const actual = realpathSync(absolute);
         const rel = path.relative(realpathSync(this.root), actual).split(path.sep).join("/");
         if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
-        const info = lstatSync(actual);
-        if (info.isFile() && info.nlink > 1) return [];
+        const info = lstatSync(actual, { bigint: true });
+        if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
+        identity?.([rel, info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join("\0"));
         return [initial, KEY(rel)];
       } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
+        return !identity && (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
       }
     };
     const checking = new Set<string>();
-    const allowPath = (relative: string, purpose: Purpose = "recall", subtree = false): boolean => {
+    const allowPath = (
+      relative: string,
+      purpose: Purpose = "recall",
+      subtree = false,
+      identity?: (value: string) => void,
+    ): boolean => {
       if (!active) return true;
       try {
         const normalized = normalizeRelPath(relative);
@@ -329,7 +340,7 @@ export class KnowledgeAccessGate {
           })
         )
           return false;
-        const candidates = aliases(relative, normalized, initial);
+        const candidates = aliases(relative, normalized, initial, identity);
         if (!candidates.length) return false;
         const allowed = [...new Set(candidates)].every((candidate) => {
           if (
@@ -412,6 +423,14 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
+      searchIdentity(relative: string) {
+        let identity = "";
+        return allowPath(relative, "recall", false, (value) => {
+          identity = value;
+        })
+          ? identity
+          : false;
+      },
       allowId,
       allowDocument: (id: string, revision: string, purpose: Purpose = "recall") =>
         state.paths.some((rule) => rule.id === id && rule.revision === revision && allowPath(rule.path, purpose)),

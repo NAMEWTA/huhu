@@ -10,7 +10,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ledgerEngine } from "../../../plugins/ledger/test/fixture.js";
 import { ledgerCachePath } from "../../../plugins/ledger/src/engine/derived-index.js";
 import { bookPath } from "../../../plugins/ledger/src/engine/store.js";
-import type { AccountsView } from "../../../plugins/ledger/src/shared/entries.js";
+import type { LoanHistory, LoanPayment } from "../../../plugins/ledger/src/shared/loans.js";
+import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { AccountRemovals } from "../../../plugins/mail/src/engine/account-removals.js";
 import { draftsPath, MailDrafts, readDraftSnapshot } from "../../../plugins/mail/src/engine/drafts.js";
 import { registerMessageCache } from "../../../plugins/mail/src/engine/message-cache.js";
@@ -40,6 +41,7 @@ afterEach(() => {
   fault.media = "";
   fault.busy = "";
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 test.each(modes)(
@@ -47,6 +49,8 @@ test.each(modes)(
   async (mode) => {
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-book-"));
     const root = dir.path;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
     const open = (readOnly = false) => ledgerEngine(root, readOnly, undefined, { zone: () => "UTC" });
     let engine = await open();
     let holder: DatabaseSync | undefined;
@@ -69,7 +73,7 @@ test.each(modes)(
         effectiveBusinessDate: day,
       });
       const { book } = await engine.call<{ book: { revision: string } }>("ledger.records.list", { bookId });
-      await engine.call("ledger.records.create", {
+      const input = {
         bookId,
         expectedRevision: book.revision,
         title: "转账",
@@ -89,15 +93,75 @@ test.each(modes)(
           tagIds: [],
           attachmentIds: [],
         },
+      };
+      const transfer = await engine.call<{ id: string; revision: string }>("ledger.records.create", input);
+      expect(await engine.invoke("ledger.records.create", input)).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
       });
+      const base64 = Buffer.from("transfer receipt").toString("base64");
+      const attachment = await engine.call<{ id: string }>("ledger.attachments.upload", {
+        bookId,
+        expectedRevision: (await accounts()).book.revision,
+        recordId: transfer.id,
+        recordRevision: transfer.revision,
+        fileName: "receipt.txt",
+        mediaType: "text/plain",
+        base64,
+      });
+      // 期初余额必须早于三月还款。先建账再跨到贷款确认日。
+      vi.setSystemTime(new Date("2026-04-10T12:00:00Z"));
+      const loan = await engine.call<{ id: string }>("ledger.loans.create", {
+        bookId,
+        expectedRevision: (await accounts()).book.revision,
+        definition: {
+          name: "设备贷款",
+          method: "equal-principal",
+          principalMinor: "30000",
+          currency: "CNY",
+          annualRatePercent: "12",
+          months: 3,
+          startOn: "2026-01-31",
+          accountId: first!.id,
+        },
+      });
+      const history = () => engine.call<LoanHistory>("ledger.loans.previewHistory", { bookId, loanId: loan.id });
+      const confirm = { ...(await history()).preview, selected: [2] };
+      const payment = await engine.call<LoanPayment[]>("ledger.loans.confirmHistory", confirm);
+      expect(payment).toMatchObject([{ number: 2, loanId: loan.id }]);
       const source = path.join(root, bookPath(bookId));
       const bytes = readFileSync(source);
       const cache = path.join(root, ledgerCachePath);
       const check = async () => {
-        expect((await accounts()).accounts.map((account) => account.balanceMinor)).toEqual(["-75", "275"]);
+        const view = await accounts();
+        expect(view.businessDate).toBe("2026-04-11");
+        expect(view.accounts.map((account) => account.balanceMinor)).toEqual(["-10275", "275"]);
+        const page = await engine.call<RecordsPage>("ledger.records.list", { bookId });
+        expect(page.total).toBe(2);
+        expect(page.rows.map((row) => row.record)).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: transfer.id,
+              fromAmountMinor: "75",
+              toAmountMinor: "75",
+              attachmentIds: [attachment.id],
+            }),
+            expect.objectContaining({ id: payment[0]!.recordId, amountMinor: "10200" }),
+          ]),
+        );
+        expect((await history()).installments[1]).toMatchObject({
+          status: "generated",
+          recordId: payment[0]!.recordId,
+        });
+        expect(await engine.call("ledger.attachments.read", { bookId, attachmentId: attachment.id })).toEqual({
+          status: "available",
+          attachment,
+          base64,
+        });
         expect(readFileSync(source).equals(bytes)).toBe(true);
       };
       await engine.close();
+      vi.setSystemTime(new Date("2026-04-11T12:00:00Z"));
       rmSync(cache, { force: true });
       if (mode === "media") fault.media = path.join(root, ".huhu");
       const readOnly = mode === "read-only" || mode === "media";
@@ -132,6 +196,7 @@ test.each(modes)(
       await engine.close();
       fault.media = "";
       engine = await open();
+      expect(await engine.call("ledger.loans.confirmHistory", confirm)).toEqual(payment);
       await check();
       expect(existsSync(cache)).toBe(true);
       rmSync(cache);

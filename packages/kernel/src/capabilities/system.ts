@@ -14,6 +14,7 @@ import {
   errors,
   HuhuError,
   isWorkbenchCaller,
+  toJsonSchema,
   type CapabilityAvailability,
   type CapabilityCatalogEntry,
   type CapabilityRisk,
@@ -163,8 +164,9 @@ export function registerSystemCapabilities(
       risk,
       title,
       individualExposure ?? false,
-      describeSchema(cap.input),
-      describeSchema(cap.output, "output"),
+      // 预览、提交入口和落盘前均核对当前元数据，展示缓存不能证明授权目录未变。
+      toJsonSchema(cap.input),
+      toJsonSchema(cap.output, "output"),
     ]);
     return { revision: createHash("sha256").update(JSON.stringify(identity)).digest("hex"), entries };
   }

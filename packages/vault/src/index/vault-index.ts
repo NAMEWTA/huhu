@@ -94,23 +94,37 @@ export class VaultIndex {
     return this.corpus?.failure;
   }
 
-  invalidateVisibility(withdrawn?: ReadonlySet<string> | null) {
+  get searchCleanupPending() {
+    return this.corpus?.cleanupPending ?? false;
+  }
+
+  get searchGeneration() {
+    return this.search.generation;
+  }
+
+  invalidateVisibility(withdrawn?: ReadonlySet<string> | null): boolean {
     this.search.invalidateVisibility();
-    if (withdrawn === undefined || this.closed) return;
+    if (this.closed) return false;
+    if (withdrawn === undefined) return true;
     this.corpus?.setVerified(withdrawn !== null);
-    if (!withdrawn) return;
+    if (!withdrawn || withdrawn.size) {
+      if (this._indexing && this.corpus) this.cancel();
+      if (!withdrawn) return this.corpus?.purge() ?? true;
+    }
     const previous = this.withdrawn;
     this.withdrawn = withdrawn;
     // 撤回同时移除主索引中的旧行。正在构建的新代次也必须在发布前重核这些路径。
     for (const rel of withdrawn) {
       if (previous.has(rel)) continue;
       this.notes.delete(rel);
-      this.search.removePath(rel);
+      this.search.withdraw(rel);
       if (this._indexing && this.tree.has(rel)) this.dirty.add(rel);
     }
     // 解除撤回时只读当前文件，不能恢复旧行。
-    if (!this.searchCleared)
-      this.refreshPaths([...previous].filter((rel) => !withdrawn.has(rel) && this.tree.has(rel)));
+    const restored = [...previous].filter((rel) => !withdrawn.has(rel) && this.tree.has(rel));
+    const refreshed = this.searchCleared || !restored.length || !this.refreshPaths(restored).size;
+    const purged = !withdrawn.size || (this.corpus?.purge(withdrawn) ?? true);
+    return purged && refreshed;
   }
 
   get indexing(): boolean {
@@ -143,7 +157,7 @@ export class VaultIndex {
     if (this.closed || this._indexing) return false;
     this.search.clear();
     this.searchCleared = true;
-    return true;
+    return this.corpus?.purge() ?? true;
   }
 
   get searchIncomplete(): boolean {
@@ -213,7 +227,7 @@ export class VaultIndex {
       this._indexing = false;
       const touched = [...this.dirty];
       this.dirty.clear();
-      this.refreshPaths(touched);
+      this.refreshBatch(touched);
       return true;
     } finally {
       this._indexing = false;
@@ -225,7 +239,7 @@ export class VaultIndex {
   private indexFile(rel: string, notes: Map<string, NoteMeta>, search: SearchIndex, expected?: BigIntStats): boolean {
     if (this.withdrawn.has(rel)) {
       notes.delete(rel);
-      search.removePath(rel);
+      search.withdraw(rel);
       return true;
     }
     const ext = path.extname(rel).toLowerCase();
@@ -378,9 +392,20 @@ export class VaultIndex {
 
   /** 自写后主动刷新，返回无法确认已更新或已删除的路径。 */
   refreshPaths(paths: string[]): Set<string> {
-    if (this.closed) return new Set();
-    if (this.corpus && paths.length > 1) return this.corpus.batch(() => this.refreshBatch(paths));
-    return this.refreshBatch(paths);
+    if (this.closed) return new Set(paths);
+    if (!paths.length) return new Set();
+    const withdrawals = new Set(paths.filter((p) => this.withdrawn.has(p)));
+    // 首建前主索引还未连接磁盘库，仍可能有上次开库留下的已删除投影。
+    if (this.corpus && (!this.built || this._indexing)) {
+      for (const path of paths) if (!this.statPath(path)?.isFile()) withdrawals.add(path);
+      if (this._indexing && withdrawals.size) this.cancel();
+    }
+    const purged = !withdrawals.size || (this.corpus?.purge(withdrawals) ?? true);
+    if (purged) this.corpus?.retry();
+    const failed =
+      this.corpus && paths.length > 1 ? this.corpus.batch(() => this.refreshBatch(paths)) : this.refreshBatch(paths);
+    if (!purged || this.corpus?.failure) for (const path of paths) failed.add(path);
+    return failed;
   }
 
   private refreshBatch(paths: string[]) {

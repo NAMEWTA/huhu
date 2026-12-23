@@ -25,6 +25,7 @@ export interface CapabilityContext {
   assertCapabilityCurrent?(): void;
   knowledge?: ReturnType<KnowledgeAccessGate["guard"]>;
   currentKnowledge?(): ReturnType<KnowledgeAccessGate["guard"]>;
+  bindSearchVisibility?(verify: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean): void;
   requestId: string;
   idempotencyKey?: string;
   intentKey?: string;

@@ -32,7 +32,7 @@ type PendingScope = { instance: string; machine: string; actionIds: readonly str
 export const automationDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
 const pending = "state IN ('waiting', 'running', 'unknown')";
 
-function decode(row: Record<string, SQLOutputValue>): JournalEntry {
+export function decodeJournalEntry(row: Record<string, SQLOutputValue>): JournalEntry {
   const occurrence = OccurrenceSchema.parse(JSON.parse(String(row["payload"])));
   const frozen = frozenSchema.parse(JSON.parse(String(row["frozen_input"])));
   if (occurrence.frozenInputRef !== automationDigest(frozen))
@@ -42,7 +42,7 @@ function decode(row: Record<string, SQLOutputValue>): JournalEntry {
 
 export function journalEntry(db: DatabaseSync, occurrenceId: string): JournalEntry | undefined {
   const row = db.prepare("SELECT payload, frozen_input FROM occurrences WHERE occurrence_id = ?").get(occurrenceId);
-  return row && decode(row);
+  return row && decodeJournalEntry(row);
 }
 
 export function insertOccurrence(
@@ -124,10 +124,10 @@ export function pendingOccurrences(
   active: readonly string[],
   now: number,
   limit: number,
-): string[] {
+) {
   return db
     .prepare(`
-    SELECT o.occurrence_id FROM occurrences o JOIN plans p USING (plan_id)
+    SELECT o.occurrence_id, o.plan_id, o.payload, o.frozen_input FROM occurrences o JOIN plans p USING (plan_id)
     WHERE o.state IN ('waiting', 'running', 'unknown') AND o.retry_at_ms <= ?
       AND p.vault_instance = ? AND (p.owner_machine IS NULL OR p.owner_machine = ?)
       AND p.action_id IN (SELECT value FROM json_each(?))
@@ -139,8 +139,7 @@ export function pendingOccurrences(
       )
     ORDER BY o.retry_at_ms, o.sequence LIMIT ?
   `)
-    .all(now, scope.instance, scope.machine, JSON.stringify(scope.actionIds), JSON.stringify(active), limit)
-    .map((row) => String(row["occurrence_id"]));
+    .all(now, scope.instance, scope.machine, JSON.stringify(scope.actionIds), JSON.stringify(active), limit);
 }
 
 export function updateOccurrence(db: DatabaseSync, before: Occurrence, next: Occurrence, retryAt = 0): boolean {

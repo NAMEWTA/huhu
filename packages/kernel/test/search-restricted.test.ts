@@ -1,4 +1,12 @@
-import { linkSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -16,6 +24,67 @@ import {
 } from "./search-restricted-fixture.js";
 
 const workspace = () => mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-"));
+
+test.each(["current", "externalRestricted", "permits", "allowUnregistered"] as const)(
+  "静态修订不变，%s 在评分后撤权时整页失效",
+  async (callback) => {
+    using dir = workspace();
+    await using f = await fixture(dir.path);
+    for (const [position, term] of [
+      [21, rare],
+      [21, wide],
+      [0, wide],
+    ] as const) {
+      const target = f.docs[position]!;
+      const state = policy(50);
+      let permitted = true;
+      const check = () => {
+        queueMicrotask(() => {
+          permitted = false;
+        });
+        return permitted;
+      };
+      if (callback === "allowUnregistered") state.allowUnregistered = (path) => path !== target.path || check();
+      else {
+        const rule = verifiedRule(f.vault, target.path);
+        if (callback === "externalRestricted") rule.externalRestricted = () => !check();
+        else rule[callback] = check;
+        state.paths = [...state.paths, rule];
+      }
+      f.config.state = state;
+      const result = await f.call("cli", term);
+      expect(permitted).toBe(false);
+      expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(JSON.stringify(result)).not.toContain(target.path);
+      verify(
+        await f.call("cli", term),
+        expected(
+          f.docs.slice(0, 50).filter((doc) => doc !== target),
+          term,
+        ),
+      );
+    }
+  },
+);
+
+test("非命中行在评分后被同内容原子替换，授权不变也拒绝交付旧页", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const target = f.docs[21]!;
+  const replacement = path.join(dir.path, "replacement");
+  writeFileSync(replacement, target.body);
+  let scheduled = false;
+  f.config.state.allowUnregistered = (relative) => {
+    if (relative === target.path && !scheduled) {
+      scheduled = true;
+      queueMicrotask(() => renameSync(replacement, path.join(dir.path, relative)));
+    }
+    return true;
+  };
+  expect(await f.call("cli", rare)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  expect(scheduled).toBe(true);
+  verify(await f.call("cli", rare), expected(f.docs.slice(0, 50), rare));
+});
 
 test("显式开放、守卫分支、两主体各自的可见语料与合法空集", async () => {
   using dir = workspace();
