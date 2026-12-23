@@ -2723,6 +2723,13 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await expect(page.getByTestId("focus-completed")).toHaveText("今日完成 1 次", { timeout: 15_000 });
     await expect(page.getByTestId("focus-time")).toHaveText("25:00");
     await expect(page.getByTestId("focus-start")).toBeVisible();
+    // 到点提醒会常驻右下角。确认这条提醒后，通知中心仍应保留记录。
+    const focusToast = page
+      .locator('[data-sonner-toast][data-type="info"]')
+      .filter({ has: page.getByText("专注完成", { exact: true }) });
+    await expect(focusToast).toBeVisible();
+    await focusToast.getByRole("button", { name: "知道了", exact: true }).click();
+    await expect(focusToast).toHaveCount(0);
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notification-panel")).toContainText("专注完成");
     await page.keyboard.press("Escape");
@@ -2766,12 +2773,16 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
 
     // ACC-WB-08：停用任务插件，任务卡片隐藏
     await expect(page.getByTestId("card-open")).toBeVisible();
+    const taskCard = page.getByTestId("card-tasks");
+    await expect(taskCard).toBeVisible();
     await page.getByRole("button", { name: "插件中心" }).first().click();
     await page.locator('[data-plugin="tasks"]').click();
     await page.getByRole("switch", { name: "在此资料库启用" }).click();
     await page.getByRole("button", { name: "工作台" }).first().click();
     await expect(page.getByTestId("card-open")).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId("card-today")).toHaveCount(0);
+    await expect(page.getByTestId("card-open-status").filter({ hasText: "已停用" })).toBeVisible();
+    await expect(taskCard).toHaveCount(0);
   } finally {
     await app.close().catch(() => undefined);
     rmTree(vault);
