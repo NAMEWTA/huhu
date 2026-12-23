@@ -4,6 +4,8 @@ const PREFIX = "huhu:web-draft:";
 const PREVIOUS = "huhu:previous-draft-scope";
 let active: EngineEndpoint | null = null;
 let generation = 0;
+export type RecordDraft = (key: string, value: string) => void;
+let indexedScope = false;
 let owned = new Set<string>();
 // Storage enumeration is not atomic across tabs. Remember only random revision
 // IDs so a same-tab re-login can also probe its own writes by exact resource.
@@ -35,7 +37,7 @@ function scopeOf(endpoint: EngineEndpoint): string | undefined {
 export function browserDraftStorage(
   endpoint: EngineEndpoint,
   resource: string,
-): { read(): string | null; write(value: string): void; remove(): void } | undefined {
+): { read(record?: RecordDraft): string | null; write(value: string): void; remove(): void } | undefined {
   const scope = scopeOf(endpoint);
   if (!scope) return undefined;
   // Never overwrite a physical key. A delayed clear in another tab may name only
@@ -43,6 +45,7 @@ export function browserDraftStorage(
   const prefix = scope + encodeURIComponent(resource) + ":";
   let indexed = 0;
   const current = () => {
+    if (!indexedScope) throw new Error("无法读取草稿范围");
     if (indexed !== generation) {
       for (const id of revisions) {
         const key = prefix + id;
@@ -59,12 +62,16 @@ export function browserDraftStorage(
     }
   };
   return {
-    read: () =>
+    read: (record) =>
       guarded(() => {
         if (active !== endpoint) return null;
         const keys = current();
         if (keys.length > 1) throw new Error("存在多个并发草稿，请先导出核对。");
-        return keys.length ? localStorage.getItem(keys[0]!) : null;
+        const key = keys[0];
+        if (!key) return null;
+        const value = localStorage.getItem(key);
+        if (value !== null) record?.(key, value);
+        return value;
       }),
     write: (value) =>
       guarded(() => {
@@ -114,6 +121,7 @@ function previousScope(): string | null {
 
 /** Only an authenticated bootstrap exposes the matching draft namespace. Expiry freezes every stale editor. */
 export function switchBrowserDraftScope(current: EngineEndpoint | null): (() => void) | undefined {
+  indexedScope = false;
   owned = new Set();
   if (current?.host.kind !== "browser") {
     active = null;
@@ -124,6 +132,7 @@ export function switchBrowserDraftScope(current: EngineEndpoint | null): (() => 
   const scope = scopeOf(current)!;
   try {
     owned = new Set(storedKeys(scope));
+    indexedScope = true;
   } catch {
     storageErrors++;
   }
@@ -148,10 +157,15 @@ export function browserDraftEntries(endpoint: EngineEndpoint): { resource: strin
   return sealBrowserDrafts(endpoint).entries;
 }
 
-export function sealBrowserDrafts(owner: EngineEndpoint) {
+export function sealBrowserDrafts(owner: EngineEndpoint, checkpoint?: (record: RecordDraft) => boolean) {
   const scope = scopeOf(owner);
   if (!scope || owner !== active) throw new Error("草稿会话已失效");
   const lease = generation;
+  // A different tab can retire our revision even between the editor check and
+  // the snapshot. Never accept a partial capture merely because some keys remain.
+  const required = new Map<string, string>();
+  if (checkpoint && !checkpoint((key, value) => required.set(key, value))) throw new Error("未能核实草稿");
+  if (!indexedScope || active !== owner || generation !== lease) throw new Error("草稿范围已失效");
   const records = new Map<string, string>();
   const entries: { resource: string; value: string }[] = [];
   for (const key of owned) {
@@ -160,6 +174,7 @@ export function sealBrowserDrafts(owner: EngineEndpoint) {
     records.set(key, value);
     entries.push({ resource: decodeURIComponent(key.slice(scope.length, key.lastIndexOf(":"))), value });
   }
+  for (const [key, value] of required) if (records.get(key) !== value) throw new Error("草稿已变化，请重试");
   return {
     entries,
     clearUnchanged() {

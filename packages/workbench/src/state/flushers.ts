@@ -1,4 +1,4 @@
-import { draftStorageErrors } from "./browser-drafts.js";
+import { draftStorageErrors, type RecordDraft } from "./browser-drafts.js";
 /** 退出前需要落盘的东西（编辑器里防抖中的内容等）：模块注册，Main 请求时统一执行。 */
 type Flusher = () => Promise<"file" | "draft" | void>;
 type Scope = string | undefined;
@@ -52,7 +52,7 @@ export interface DirtyDoc {
   /** 只保留为草稿，不改文件。 */
   keepDraft(): Promise<void>;
   /** Browser-only local checkpoint, performed while the current page is still alive. */
-  checkpoint?(): void | boolean;
+  checkpoint?(record?: RecordDraft): void | boolean;
   subscribe?(changed: () => void): () => void;
 }
 const dirtyDocs = new Map<DirtyDoc, Scope>();
@@ -74,12 +74,12 @@ export function registerDirtyDoc(doc: DirtyDoc): () => void {
 }
 
 /** Take the in-memory editor snapshot synchronously, before a session unmounts. */
-export function checkpointBrowserDrafts(): boolean {
+export function checkpointBrowserDrafts(record?: RecordDraft): boolean {
   const errors = draftStorageErrors();
   let ok = true;
   for (const item of activeEntries(dirtyDocs)) {
     try {
-      if (item.checkpoint?.() === false) ok = false;
+      if (item.checkpoint?.(record) === false) ok = false;
     } catch {
       ok = false;
     }
@@ -89,7 +89,7 @@ export function checkpointBrowserDrafts(): boolean {
 
 export function installBrowserDraftGuard(win: Window = window, doc: Document = document): () => void {
   const currentDocs = () => activeEntries(dirtyDocs).filter((item) => item.checkpoint);
-  const checkpoint = checkpointBrowserDrafts;
+  const checkpoint = () => checkpointBrowserDrafts();
   const unload = (event: BeforeUnloadEvent) => {
     checkpoint();
     if (currentDocs().some((item) => item.isDirty())) {

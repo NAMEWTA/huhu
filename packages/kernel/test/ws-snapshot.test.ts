@@ -223,6 +223,48 @@ test("重放复核抛错时同一主体所有连接换代，后续可见事件�
     expect(event).toMatchObject({ type: "entity.changed", seq: 1, id: resumed.epoch + "-1" });
 });
 
+test("习惯添加成功后丢响应，同一主体换请求号沿用原添加键，只写一次且只回读一个 ID", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "huhu-habit-replay-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const registry = new CapabilityRegistry();
+  const home = new HomeStore({ dir, zone: () => "UTC", now: () => new Date(), deadlineAvailable: () => false });
+  const changed = vi.fn();
+  registerHomeCapabilities(registry, home, {} as Vault, [], changed);
+  const run = vi.spyOn(home, "habitsAction");
+  const dispatcher = new Dispatcher({
+    registry,
+    isPluginEnabled: () => true,
+    toolAccess: () => ({ state: "ready", revision: 0, choices: {} }),
+    grantedPermissions: () => [],
+    pluginOrigin: () => "builtin",
+    audit: new GatewayAudit(),
+    idempotency: new IdempotencyStore(join(dir, "idempotency.ndjson")),
+  });
+  const read = () =>
+    dispatcher.call("desktop", { capability: "home.habits.get", requestId: crypto.randomUUID(), input: {} });
+  expect(await read()).toMatchObject({ ok: true, data: { habits: [] } });
+  const idempotencyKey = crypto.randomUUID();
+  const add = () =>
+    dispatcher.call("desktop", {
+      capability: "home.habits.update",
+      input: { action: "add", title: "散步" },
+      idempotencyKey,
+      requestId: crypto.randomUUID(),
+    });
+  const lost = async () => {
+    const result = await add();
+    expect(result.ok).toBe(true);
+    throw Error("response lost");
+  };
+  await expect(lost()).rejects.toThrow("response lost");
+  const stored = home.habits().habits;
+  expect(stored).toMatchObject([{ title: "散步", id: expect.any(String) }]);
+  expect(await add()).toMatchObject({ ok: true, data: { habits: stored } });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(changed).toHaveBeenCalledExactlyOnceWith("home-habits");
+  expect(await read()).toMatchObject({ ok: true, data: { habits: stored } });
+});
+
 test.each(["none", "during", "before", "live"])("两个桌面客户端调用真实习惯能力 %s", async (when) => {
   const { host, token, tokens, events, call, connect, sockets } = await setup();
   const dir = mkdtempSync(join(tmpdir(), "huhu-habits-"));

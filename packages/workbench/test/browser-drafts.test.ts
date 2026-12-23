@@ -37,6 +37,41 @@ test("重登即使复用逻辑空间，旧退出封存失去删除权限", () =>
   expect(browserDraftStorage(next, "a")!.read()).toBe("first");
 });
 
+test.each(["missing", "replaced", "switch"])("核验后封存前必要物理版本 %s，有其他稿也不能部分成功", (mode) => {
+  const owner = browser("one", "scope");
+  switchBrowserDraftScope(owner);
+  const target = browserDraftStorage(owner, "a")!;
+  target.write("A1");
+  browserDraftStorage(owner, "other")!.write("other");
+  const key = Object.keys(localStorage).find((k) => localStorage.getItem(k) === "A1")!;
+  const capture = () =>
+    sealBrowserDrafts(owner, (record) => {
+      expect(target.read(record)).toBe("A1");
+      if (mode === "missing") localStorage.removeItem(key);
+      if (mode === "replaced") localStorage.setItem(key, "tampered");
+      if (mode === "switch") switchBrowserDraftScope(browser("next", "scope"));
+      return true;
+    });
+  expect(capture).toThrow();
+  expect(Object.values(localStorage)).toContain("other");
+});
+test("登录时无法枚举，不能把未知范围当作空快照或接管别页版本", () => {
+  const owner = browser("one", "scope");
+  localStorage.setItem("unrelated", "other");
+  const unavailable = vi.spyOn(Storage.prototype, "key").mockImplementation(() => {
+    throw Error("denied");
+  });
+  try {
+    switchBrowserDraftScope(owner);
+  } finally {
+    unavailable.mockRestore();
+  }
+  expect(() => sealBrowserDrafts(owner)).toThrow();
+  expect(() => browserDraftStorage(owner, "a")!.write("A")).toThrow();
+  expect(Object.values(localStorage)).toEqual(["other"]);
+  switchBrowserDraftScope(owner);
+  expect(sealBrowserDrafts(owner).entries).toEqual([]);
+});
 afterEach(() => {
   switchBrowserDraftScope(null);
   localStorage.clear();

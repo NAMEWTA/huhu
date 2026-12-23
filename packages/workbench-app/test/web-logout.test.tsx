@@ -14,11 +14,15 @@ import {
   queryKey,
   type EngineEndpoint,
 } from "@huhu/workbench";
+import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
+import { browserNoteDraft } from "../../../plugins/notes/src/ui/documents/browser-note-draft.js";
+import { browserDraftEntries, switchBrowserDraftScope } from "@huhu/workbench";
 import { BrowserRoot } from "../../../apps/web/src/main.js";
 import type { BrowserEndpoint } from "../../../apps/web/src/web-host.js";
 
 let cache: ReturnType<typeof useQueryClient>;
 let last: string;
+let currentNote: DocumentSession | undefined;
 function Editor({ endpoint }: { endpoint: EngineEndpoint }) {
   const logout = useContext(BrowserLogoutContext);
   cache = useQueryClient();
@@ -32,7 +36,8 @@ function Editor({ endpoint }: { endpoint: EngineEndpoint }) {
       isDirty: () => true,
       save: async () => false,
       keepDraft: async () => {},
-      checkpoint: () => browserDraftStorage(endpoint, "note")!.write(last),
+      checkpoint: (record) =>
+        currentNote ? currentNote.checkpointForBrowser(record) : browserDraftStorage(endpoint, "note")!.write(last),
     });
     browserSessionLifetime(endpoint)!.signal.addEventListener("abort", off, { once: true });
     return off;
@@ -59,12 +64,7 @@ vi.mock("@huhu/workbench-app", () => ({
   ),
 }));
 
-test.each([
-  ...["http", "delete401", "ws", "call"].flatMap((order) =>
-    ["keep", "clear", "export"].map((policy) => ({ order, policy })),
-  ),
-  ...["retry", "failed", "switch", "storage", "local"].map((order) => ({ order, policy: "clear" })),
-])("退出 $policy 顺序 $order 在 HTTP 确认后同步清除旧树，失败可重试，不等动画和 WS", async ({ policy, order }) => {
+async function mountLogout() {
   const endpoint: BrowserEndpoint = {
     baseUrl: location.origin,
     vaultId: "v",
@@ -104,6 +104,7 @@ test.each([
   host.id = "root";
   const root = createRoot(host);
   onTestFinished(() => {
+    currentNote = undefined;
     act(() => root.unmount());
     host.remove();
     localStorage.clear();
@@ -151,6 +152,17 @@ test.each([
   await act(async () => root.render(<BrowserRoot initial={Promise.resolve(endpoint)} />));
   const click = async (text: string) =>
     act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click());
+  return { endpoint, click, request, release, response, login, download, exported, animation, disconnect, wsClose };
+}
+
+test.each([
+  ...["http", "delete401", "ws", "call"].flatMap((order) =>
+    ["keep", "clear", "export"].map((policy) => ({ order, policy })),
+  ),
+  ...["retry", "failed", "switch", "storage", "local"].map((order) => ({ order, policy: "clear" })),
+])("退出 $policy 顺序 $order 在 HTTP 确认后同步清除旧树，失败可重试，不等动画和 WS", async ({ policy, order }) => {
+  const { endpoint, click, request, release, response, login, download, exported, animation, disconnect, wsClose } =
+    await mountLogout();
   await click("退出");
   await act(async () => document.querySelector<HTMLInputElement>('input[value="' + policy + '"]')!.click());
   await click("确认退出");
@@ -251,5 +263,173 @@ test.each([
     });
     reader.readAsText(exported.mock.calls[0]![0] as Blob);
     expect(await parsed).toContain("last during request");
+  }
+});
+
+test.each([
+  "before",
+  "during",
+  "keep",
+  "clear",
+  "quota",
+  "lateQuota",
+  "lateClear",
+  "unchanged",
+  "pendingAccess",
+  "corrupt",
+  "otherVersion",
+  "inflight",
+  "edited",
+])("同一登录的另一页恢复并换版后按本页末稿退出 %s", async (mode) => {
+  const { endpoint, click, request, release, response, download, exported, disconnect } = await mountLogout();
+  request.mockReset().mockReturnValue(response);
+  const calls: string[] = [];
+  const saving = mode === "inflight" || mode === "edited";
+  let resolveSave!: () => void;
+  const waitForSave = new Promise<void>((resolve) => {
+    resolveSave = resolve;
+  });
+  onTestFinished(() => resolveSave());
+  function editor(adapter: NonNullable<ReturnType<typeof browserNoteDraft>>) {
+    const session = new DocumentSession({
+      engine: {
+        async call<T>(name: string) {
+          calls.push(name);
+          if (name === "notes.save" && saving) {
+            await waitForSave;
+            return { version: "s2" } as T;
+          }
+          if (name !== "notes.read") throw Error(name);
+          return { path: "a.md", text: "S", version: "s1" } as T;
+        },
+      },
+      id: { vaultId: "v", path: "a.md", epoch: 1 },
+      autosave: () => false,
+      pollMs: 0,
+      browserDraft: adapter,
+    });
+    onTestFinished(() => {
+      session.releaseResources();
+    });
+    return session;
+  }
+  const a = (currentNote = editor(browserNoteDraft(endpoint, "a.md")!));
+  await a.load();
+  a.setText(mode === "edited" ? "A0" : "A1");
+  if (saving) {
+    void a.save();
+    await vi.waitFor(() => expect(calls).toContain("notes.save"));
+    if (mode === "edited") a.setText("A1");
+  }
+  const [k1] = Object.keys(localStorage);
+  const original = JSON.parse(localStorage.getItem(k1!)!);
+  expect(original.text).toBe("A1");
+  await click("退出");
+  expect(document.body.textContent).toContain("草稿 · 1");
+  const policy = mode === "keep" ? "keep" : mode === "clear" || mode === "lateClear" ? "clear" : "export";
+  await act(async () => document.querySelector<HTMLInputElement>('input[value="' + policy + '"]')!.click());
+  const during = ["during", "lateQuota", "lateClear"].includes(mode);
+  if (during) await click("确认退出");
+  if (mode === "pendingAccess" || mode === "corrupt" || mode === "otherVersion") {
+    if (mode === "pendingAccess") a.revalidateBrowserAccess();
+    else localStorage.setItem(k1!, mode === "corrupt" ? "{" : JSON.stringify({ ...original, version: "other" }));
+    await click("确认退出");
+    expect(request).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("无法保留");
+    return;
+  }
+  let k2: string | undefined, bRaw: string | undefined;
+  if (mode !== "unchanged") {
+    // A keeps its original module graph and owner set. Only B bootstraps after k1 exists.
+    vi.resetModules();
+    const page = await import("../../workbench/src/state/browser-drafts.js");
+    const notes = await import("../../../plugins/notes/src/ui/documents/browser-note-draft.js");
+    expect(page.switchBrowserDraftScope).not.toBe(switchBrowserDraftScope);
+    const other = { ...endpoint };
+    page.switchBrowserDraftScope(other);
+    const b = editor(notes.browserNoteDraft(other, "a.md")!);
+    await b.load();
+    expect(b.getSnapshot().draft?.text).toBe("A1");
+    b.restoreDraft();
+    b.setText("B2");
+    expect(localStorage.getItem(k1!)).toBeNull();
+    [k2] = Object.keys(localStorage);
+    bRaw = localStorage.getItem(k2!)!;
+    expect(JSON.parse(bRaw).text).toBe("B2");
+    expect(a.getSnapshot()).toMatchObject({ text: "A1", hasUnsaved: true });
+    if (["quota", "lateQuota", "lateClear"].includes(mode)) {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw Error("quota");
+      });
+    }
+  }
+  if (!during) await click("确认退出");
+  expect(download).not.toHaveBeenCalled();
+  if (mode === "quota") {
+    expect(request).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("无法保留");
+    expect(document.body.textContent).toContain("受限正文");
+    return;
+  }
+  expect(request).toHaveBeenCalledOnce();
+  if (mode === "lateQuota" || mode === "lateClear") {
+    await act(async () => disconnect());
+    expect(document.body.textContent).not.toContain("受限正文");
+    expect(cache.getQueryCache().getAll()).toHaveLength(0);
+    expect(download).not.toHaveBeenCalled();
+  } else if (mode !== "during" && mode !== "unchanged") {
+    expect(
+      Object.values(localStorage)
+        .map((value) => JSON.parse(value).text)
+        .sort(),
+    ).toEqual(["A1", "B2"]);
+  }
+  await act(async () => release(new Response(null, { status: 204 })));
+  expect(document.body.textContent).not.toContain("受限正文");
+  expect(calls.filter((name) => name === "notes.save")).toHaveLength(Number(saving));
+  if (k2) expect(localStorage.getItem(k2)).toBe(bRaw);
+  if (mode === "lateQuota" || mode === "lateClear") {
+    expect(document.body.textContent).toContain("未执行清除或导出");
+    expect(download).not.toHaveBeenCalled();
+    return;
+  }
+  const next = { ...endpoint };
+  switchBrowserDraftScope(next);
+  const all = browserDraftEntries(next)
+    .map((e) => JSON.parse(e.value).text)
+    .sort();
+  if (mode === "keep") {
+    expect(all).toEqual(["A1", "B2"]);
+    expect(() => browserNoteDraft(next, "a.md")!.read()).toThrow("多个并发草稿");
+  } else if (mode === "clear") {
+    expect(all).toEqual(["B2"]);
+    const reopened = editor(browserNoteDraft(next, "a.md")!);
+    await reopened.load();
+    reopened.restoreDraft();
+    expect(reopened.getSnapshot().text).toBe("B2");
+  } else {
+    expect(download).toHaveBeenCalledOnce();
+    const raw = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsText(exported.mock.calls[0]![0] as Blob);
+    });
+    const entries = JSON.parse(raw);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].resource).toBe("a.md");
+    const note = JSON.parse(entries[0].value);
+    expect(note).toEqual({
+      text: "A1",
+      baseVersion: "s1",
+      version: expect.any(String),
+      savedAt: expect.any(String),
+      ...(saving && { outcome: "unknown" }),
+      ...(mode === "inflight" && { matchesSubmitted: true }),
+    });
+    if (mode === "unchanged") {
+      expect(Object.keys(localStorage)).toEqual([k1]);
+      expect(note).toEqual(original);
+    } else expect(note.version).not.toBe(original.version);
   }
 });

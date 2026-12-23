@@ -49,6 +49,7 @@ export function useDashboard(
   ui: StoreApi<UiState>,
   registerProtection?: ModuleProps["registerProtection"],
   modeProvider?: () => "ordinary" | "durable" | undefined,
+  canCommit?: (board: DashboardBoard) => boolean,
 ) {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -74,7 +75,7 @@ export function useDashboard(
   const retry = phase === "retry" && !busy;
   const locked = busy || checking || !!write;
   const notice: Notice | undefined = checking
-    ? { text: "正在核实当前会话与布局权限。若连接中断，请重试。", action: "verify" }
+    ? { text: "当前会话、权限和布局原件仍需核实。若暂时无法读取，请稍后重试。", action: "verify" }
     : phase === "verify"
       ? {
           text: message?.action === "verify" ? message.text : "无法确认写入结果。请先核对已提交布局。",
@@ -190,6 +191,12 @@ export function useDashboard(
     return true;
   }
 
+  function blockedByHabit(board: DashboardBoard) {
+    if (!canCommit || canCommit(board)) return false;
+    setNotice({ text: "请先处理习惯卡中的未完成操作。可取消编辑后返回习惯卡。", error: true });
+    return true;
+  }
+
   function save(): Promise<boolean> {
     if (inFlight.current) return inFlight.current;
     const { draft: current, write, phase, checking } = live();
@@ -198,6 +205,7 @@ export function useDashboard(
     if (matchLayout(current.base, current.board)) return Promise.resolve(cancel());
     if (snapshot.data && (!snapshot.data.writable || snapshot.data.vaultId !== engine.vaultId))
       return Promise.resolve(false);
+    if (blockedByHabit(current.board)) return Promise.resolve(false);
     const supported = modeProvider ? modeProvider() : "ordinary";
     if (
       !supported ||
@@ -388,6 +396,10 @@ export function useDashboard(
     )
       return;
     const { intent, preview } = recovery;
+    if (blockedByHabit(preview.board)) {
+      setRecovery(undefined);
+      return;
+    }
     const key = createRequestId();
     const check: WriteCheck = { capability: recoveryCapability, idempotencyKey: key };
     const kept = draft ? { draft } : {};

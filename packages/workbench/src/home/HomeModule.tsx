@@ -39,7 +39,7 @@ import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
-import { HabitsCard } from "./HabitsCard.js";
+import { HabitsCard, useHabitWork } from "./HabitsCard.js";
 import { Dashboard } from "./Dashboard.js";
 import { WidgetReadStatus } from "./WidgetReadStatus.js";
 import { useDashboard } from "./useDashboard.js";
@@ -71,11 +71,17 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
   const available = useDiscoveredCapabilities();
   const engine = useEngine();
   const { vaultId } = engine;
-  const dashboard = useDashboard(ui, registerProtection, () => {
-    if (!available.isSuccess || !available.data.some(({ name }) => name === "home.dashboard.update")) return;
-    const supported = engine.dashboardIntentSupported();
-    return supported === undefined ? undefined : supported ? "durable" : "ordinary";
-  });
+  const habits = useHabitWork(registerProtection);
+  const dashboard = useDashboard(
+    ui,
+    registerProtection,
+    () => {
+      if (!available.isSuccess || !available.data.some(({ name }) => name === "home.dashboard.update")) return;
+      const supported = engine.dashboardIntentSupported();
+      return supported === undefined ? undefined : supported ? "durable" : "ordinary";
+    },
+    habits.canCommit,
+  );
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
@@ -180,7 +186,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
       case "widget:kernel:habits":
         return (
           <section className="hu-panel-frame">
-            <HabitsCard registerProtection={registerProtection} />
+            <HabitsCard work={habits.forInstance(instance.instanceId)} />
           </section>
         );
       case "widget:kernel:activity":

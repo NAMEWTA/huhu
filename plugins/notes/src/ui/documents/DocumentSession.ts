@@ -1,5 +1,5 @@
 import type { DocumentKind, SaveState, SetTextOrigin } from "@huhu/contracts";
-import { createRequestId, type EventCursor, type SavePermit } from "@huhu/workbench";
+import { createRequestId, type EventCursor, type SavePermit, type RecordDraft } from "@huhu/workbench";
 import { diff3Merge } from "node-diff3";
 
 /**
@@ -31,7 +31,7 @@ export interface SessionDraft {
 }
 
 export interface BrowserNoteDraft {
-  read(): (SessionDraft & { version: string }) | null;
+  read(record?: RecordDraft): (SessionDraft & { version: string }) | null;
   write(content: SessionDraft): string;
   discard(version: string): void;
 }
@@ -442,39 +442,48 @@ export class DocumentSession {
     };
   }
 
-  private storeBrowserCheckpoint(): void | false {
-    if (!this.browserDraft || !this.browserAccessCurrent || !this.loaded || this.disposed) return;
+  private storeBrowserCheckpoint(verify = false, record?: RecordDraft): boolean {
+    if (!this.browserDraft) return true;
+    const pending = !!this.activeFileWrite || this.hasUnsavedText();
+    if (!this.browserAccessCurrent || !this.loaded || this.disposed) return !pending;
     const saved = this.browserCheckpoint;
     try {
-      if (!this.activeFileWrite && !this.hasUnsavedText()) {
+      if (!pending) {
         if (saved) this.browserDraft.discard(saved.version);
         this.browserCheckpoint = undefined;
-        return;
+        return true;
       }
       const content = this.currentDraft();
-      const before = saved?.content;
-      if (
-        before &&
-        before.text === content.text &&
-        before.baseVersion === content.baseVersion &&
-        before.outcome === content.outcome &&
-        before.matchesSubmitted === content.matchesSubmitted
-      )
-        return;
+      const matches = (value: SessionDraft) =>
+        value.text === content.text &&
+        value.baseVersion === content.baseVersion &&
+        value.outcome === content.outcome &&
+        value.matchesSubmitted === content.matchesSubmitted;
+      if (saved && matches(saved.content)) {
+        if (!verify) return true;
+        // A newer tab may have retired the physical revision we remember.
+        const stored = this.browserDraft.read(record);
+        if (stored) return stored.version === saved.version && matches(stored);
+      }
       const version = this.browserDraft.write(content);
+      if (verify) {
+        const stored = this.browserDraft.read(record);
+        if (!stored || stored.version !== version || !matches(stored)) return false;
+      }
       this.browserCheckpoint = { content, version };
       this.draftVersionForBuffer = version;
+      return true;
     } catch {
       this.flushError ??= "浏览器无法保留草稿，请保存后再离开。";
       return false;
     }
   }
 
-  checkpointForBrowser(): boolean {
-    if (!this.browserDraft || this.disposed) return true;
+  checkpointForBrowser(record?: RecordDraft): boolean {
+    if (!this.browserDraft) return true;
     // The rich editor delivers its current bridge buffer synchronously when flush starts.
-    void this.drainEditors().catch(() => undefined);
-    return this.storeBrowserCheckpoint() !== false;
+    if (!this.disposed) void this.drainEditors().catch(() => undefined);
+    return this.storeBrowserCheckpoint(true, record);
   }
 
   /** 当前缓冲（不经订阅快照，供按键路径读取）。 */

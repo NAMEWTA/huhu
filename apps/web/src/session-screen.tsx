@@ -167,7 +167,7 @@ export function WebLogout({
   close,
   logout,
 }: {
-  count: number | null;
+  count: number | "unknown" | null;
   busy: boolean;
   error: string;
   close(): void;
@@ -196,7 +196,9 @@ export function WebLogout({
       }
     >
       <p>退出此浏览器后，其他会话和正在运行的任务会继续。</p>
-      {visibleCount ? (
+      {visibleCount === "unknown" ? (
+        <p>未能确认本机草稿数量。</p>
+      ) : visibleCount ? (
         <fieldset className="shell-web-draft-policy">
           <legend>未保存到服务器的草稿 · {visibleCount}</legend>
           {(

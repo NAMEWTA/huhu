@@ -133,7 +133,9 @@ class DashboardSession {
       if (identity === "changed") return this.boundary();
       const reads: EventCursor[] = [];
       const observeCursor = (cursor?: EventCursor) => {
-        if (cursor) reads.push(cursor);
+        if (!cursor || !current()) return;
+        if (cursor.epoch !== sealed.gap.epoch) return this.boundary();
+        reads.push(cursor);
       };
       const names = await engine.capabilities(signal, observeCursor);
       if (!current()) return;
@@ -141,18 +143,16 @@ class DashboardSession {
         return this.boundary();
       const view = DashboardViewSchema.parse(await engine.call(capability, {}, { signal, observeCursor }));
       if (!current()) return;
-      if (
-        view.vaultId !== engine.vaultId ||
-        !view.writable ||
-        reads.some((cursor) => cursor.epoch !== sealed.gap.epoch)
-      )
-        return this.boundary();
+      if (view.vaultId !== engine.vaultId) return this.boundary();
+      // A fallback board is always non-writable. It says nothing about authority
+      // over the missing original, so keep the sealed edit until an explicit retry.
       if (
         reads.length !== 2 ||
         reads.some((cursor) => cursor.seq < sealed.gap.seq) ||
         (view.source !== "stored" && view.source !== "default")
       )
         return;
+      if (!view.writable) return this.boundary();
       const key = queryKey(engine.vaultId, capability);
       await qc.cancelQueries({ queryKey: key, exact: true });
       if (!current()) return;

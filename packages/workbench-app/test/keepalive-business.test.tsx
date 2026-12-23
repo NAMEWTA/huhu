@@ -19,9 +19,10 @@ import { TaskEditor } from "../../../plugins/tasks/src/ui/TaskEditor.js";
 import { makeTask, deferred } from "../../../plugins/tasks/test/ui-task-fixture.js";
 import { settlementDocs } from "../../workbench/src/state/flushers.js";
 import { switchBrowserDraftScope, browserDraftStorage } from "../../workbench/src/state/browser-drafts.js";
+import { CapabilityError } from "../../workbench/src/engine-client/client.js";
 import { useDashboard } from "../../workbench/src/home/useDashboard.js";
 import { registerDirtyDoc, useSettingsData } from "@huhu/workbench";
-import { HabitsCard } from "../../workbench/src/home/HabitsCard.js";
+import { HabitsCard, useHabitWork } from "../../workbench/src/home/HabitsCard.js";
 import { MetricsCard } from "../../workbench/src/home/HomeModule.js";
 import { SafeSettingsPage } from "../../../plugins/safe/src/ui/SafeSettingsPage.js";
 import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
@@ -43,6 +44,10 @@ let respond: (name: string) => unknown;
 let writes: string[];
 let verify: () => Promise<"same" | "changed" | "offline">;
 let receipt: unknown;
+let lookups: Record<string, string>[];
+let proofReads: string[];
+let proofEpoch: string;
+let proofSeq: string | undefined;
 let intentKeys: (string | undefined)[];
 let durable: boolean;
 let unbind: () => void;
@@ -179,6 +184,10 @@ beforeEach(() => {
   durable = false;
   verify = async () => "same";
   receipt = undefined;
+  lookups = [];
+  proofReads = [];
+  proofEpoch = "a";
+  proofSeq = undefined;
   seq = 0;
   respond = () => undefined;
   client = new EngineClient(
@@ -189,7 +198,8 @@ beforeEach(() => {
     },
     async (_url, init) => {
       const url = new URL(String(_url));
-      if (url.pathname.endsWith("/capabilities"))
+      if (url.pathname.endsWith("/capabilities")) {
+        proofReads.push("catalog:" + seq);
         return new Response(JSON.stringify(["home.dashboard.get", "home.dashboard.update"].map((name) => ({ name }))), {
           headers: {
             "x-huhu-event-epoch": "a",
@@ -197,8 +207,11 @@ beforeEach(() => {
             "x-huhu-dashboard-intent": durable ? "1" : "0",
           },
         });
+      }
       if (url.pathname.endsWith("/operations")) {
-        expect(url.searchParams.get("intentKey")).toBe(intentKeys[0]);
+        lookups.push(Object.fromEntries(url.searchParams));
+        if (intentKeys[0]) expect(url.searchParams.get("intentKey")).toBe(intentKeys[0]);
+        else expect(url.searchParams.has("operationId")).toBe(true);
         return new Response(JSON.stringify(receipt));
       }
       const { capability, input, idempotencyKey, intentKey } = JSON.parse(String(init?.body));
@@ -207,6 +220,7 @@ beforeEach(() => {
         writes.push(idempotencyKey);
         intentKeys.push(intentKey);
       }
+      if (capability === "home.dashboard.get") proofReads.push("board:" + seq);
       const data =
         (await respond(capability)) ??
         (capability === "settings.get"
@@ -219,7 +233,7 @@ beforeEach(() => {
                 ? { hits: [{ title: "受限标题", path: "private.md", kind: "note" }] }
                 : []);
       return new Response(JSON.stringify({ ok: true, data }), {
-        headers: { "x-huhu-event-epoch": "a", "x-huhu-event-seq": String(seq) },
+        headers: { "x-huhu-event-epoch": proofEpoch, "x-huhu-event-seq": proofSeq ?? String(seq) },
       });
     },
   );
@@ -289,8 +303,13 @@ test.each(["section", "module", "lock"])("真实密码设置 %s 同步销毁表�
   expect(fields().map((field) => field.value)).toEqual(["", "", ""]);
 });
 
+function HabitsPage({ registerProtection }: ModuleProps) {
+  const habits = useHabitWork(registerProtection);
+  return <HabitsCard work={habits.forInstance("habit")} />;
+}
+
 test("真实习惯草稿跨页保留，结算选择保存后只写一次", async () => {
-  await mount(HabitsCard);
+  await mount(HabitsPage);
   const input = host.querySelector<HTMLInputElement>('[data-testid="card-habits"] input')!;
   await type(input, "散步");
   for (const id of ["one", "two", "three", "next"]) await visit(id);
@@ -320,7 +339,7 @@ test("习惯输入、设置写入和编辑器真实登记共同占满四槽，�
   });
   respond = (name) => (name === "settings.update" ? saving.then(() => SettingsSchema.parse({})) : undefined);
   ui.getState().setSection("settings", "general");
-  await mount(HabitsCard);
+  await mount(HabitsPage);
   await type(host.querySelector<HTMLInputElement>('[data-testid="card-habits"] input')!, "阅读");
   await visit("settings");
   await click(button("修改设置"));
@@ -573,124 +592,468 @@ test("完整首页结束布局编辑后，习惯原输入跨页并经第五页�
   expect(writes).toEqual([writes[0], writes[0]]);
 });
 
-test.each(["draft", "lost", "pending", "revoked", "changed", "offline", "again", "otherVault", "readOnly", "conflict"])(
-  "真实历史缺口隔离看板及操作号 %s",
+const habitField = () => host.querySelector<HTMLInputElement>('[data-testid="card-habits"] form input')!;
+async function habitPreview(reset: boolean) {
+  await click(host.querySelector<HTMLButtonElement>('[data-testid="home-customize"]')!);
+  if (reset) {
+    await click(button("恢复默认布局"));
+    await click(button("返回草稿"));
+    expect(habitField().value).toBe("散步");
+    await click(button("恢复默认布局"));
+    await click(button("恢复草稿默认布局"));
+  } else await click(host.querySelector<HTMLInputElement>('[data-instance-id="habit"] label input[type=checkbox]')!);
+  expect(!!host.querySelector('[data-instance-id="habit"]')).toBe(!reset);
+  expect(habitField()).toBeNull();
+}
+async function habitHome(onWrite: () => unknown) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const board = defaultDashboardBoard();
+  board.instances = [{ instanceId: "habit", widgetType: "widget:kernel:habits", config: {}, hidden: false }];
+  board.layout = [{ instanceId: "habit", x: 0, y: 0, w: 3, h: 2 }];
+  registry.setEnabledPlugins([]);
+  respond = (name) => {
+    if (name === "home.dashboard.get") return { vaultId: "v", writable: true, board, source: "stored" };
+    if (name === "home.habits.update") return onWrite();
+  };
+  await mount((props) => <HomeModule ui={ui} registry={registry} {...props} />);
+  await tick();
+  await type(habitField(), "散步");
+}
+test.each(["hide", "reset", "hide-failed", "reset-failed"])(
+  "先输入习惯再预览 %s 并取消，仍须按原键结算",
   async (mode) => {
-    const board = defaultDashboardBoard();
-    const view = { vaultId: "v", writable: true, board, source: "stored" };
-    let controller!: ReturnType<typeof useDashboard>;
-    let complete!: (result: unknown) => void;
-    const pending = new Promise((resolve) => {
-      complete = resolve;
+    const failed = mode.endsWith("failed");
+    await habitHome(() => {
+      if (failed && writes.length === 1) throw Error("offline");
     });
-    durable = true;
-    let cache!: ReturnType<typeof useQueryClient>;
-    const restricted = queryKey("v", "notes.read", { path: "old" });
-    function Dashboard({ registerProtection }: ModuleProps) {
-      cache = useQueryClient();
-      controller = useDashboard(ui, registerProtection, () => "durable");
-      return (
-        <output>
-          {controller.draft?.requestId}
-          {controller.draft && createPortal(<span data-private-layout />, document.body)}
-        </output>
-      );
+    if (failed) await act(async () => habitField().form!.requestSubmit());
+    await habitPreview(mode.startsWith("reset"));
+    await click(button("取消编辑"));
+    await tick();
+    expect(habitField().isConnected).toBe(true);
+    expect(habitField().value).toBe("散步");
+    if (failed) expect(host.textContent).toContain("offline");
+    expect(writes).toHaveLength(Number(failed));
+    for (const id of ["one", "two", "three", "next"]) await visit(id);
+    expect(ui.getState().activeModule).toBe("three");
+    await click(button("取消"));
+    await tick();
+    await visit("home");
+    expect(habitField().value).toBe("散步");
+    await visit("next");
+    await click(button("保存并释放home"));
+    await tick();
+    await tick();
+    expect(ui.getState().activeModule).toBe("next");
+    expect(writes).toEqual(Array(failed ? 2 : 1).fill(writes[0]));
+    expect(inputs).toEqual(Array(failed ? 2 : 1).fill({ action: "add", title: "散步" }));
+  },
+);
+test.each(["newer", "revoked", "block"])("习惯添加悬而未决时不允许重复写、丢输入或串身份 %s", async (mode) => {
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await habitHome(() => waiting);
+  await act(async () => habitField().form!.requestSubmit());
+  await habitPreview(false);
+  if (mode === "block") {
+    await click(button("保存布局"));
+    expect(writes).toHaveLength(1);
+    expect(host.textContent).toContain("请先处理习惯");
+  }
+  await click(button("取消编辑"));
+  await tick();
+  expect(habitField().value).toBe("散步");
+  expect(habitField().form!.querySelector("button")!.disabled).toBe(true);
+  await act(async () => habitField().form!.requestSubmit());
+  expect(writes).toHaveLength(1);
+  if (mode === "newer") {
+    for (const id of ["one", "two", "three", "next"]) await visit(id);
+    for (const action of ["放弃更改并释放home", "保存并释放home"]) {
+      await click(button(action));
+      await tick();
+      expect(ui.getState().activeModule).toBe("three");
+      expect(writes).toHaveLength(1);
     }
-    respond = (name) => {
-      if (name === "home.dashboard.get") return view;
-      if (name === "home.dashboard.update") {
-        if (mode === "pending") return pending;
-        throw new Error("lost");
-      }
-    };
-    await mount(Dashboard);
-    await act(async () => controller.start());
-    await act(async () => controller.update({ ...board, layout: board.layout.slice(1) }));
-    const key = controller.draft!.requestId;
-    if (mode === "lost" || mode === "pending")
-      await act(async () => {
-        void controller.save();
-      });
-    const privateNode = document.querySelector("[data-private-layout]")!;
-    cache.setQueryData(restricted, "受限正文");
-    let allow!: (value: "same" | "changed" | "offline") => void;
-    verify = () =>
-      new Promise((resolve) => {
-        allow = resolve;
-      });
-    const old = host.querySelector("output")!;
+    await click(button("取消"));
+    await tick();
+    await visit("home");
+    expect(habitField().value).toBe("散步");
+  }
+  if (mode === "revoked") {
+    await act(async () => socket.send("knowledge.policyChanged"));
+    await tick();
+    expect(habitField().value).toBe("");
+  }
+  await type(habitField(), "读书");
+  await act(async () => finish());
+  await tick();
+  expect(habitField().value).toBe("读书");
+  await act(async () => habitField().form!.requestSubmit());
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).not.toBe(writes[0]);
+  expect(inputs[1]).toEqual({ action: "add", title: "读书" });
+});
+
+test("首页未结习惯不转交新卡，回到原实例才显示输入", async () => {
+  let actions!: ReturnType<typeof useHabitWork>;
+  function Page({ registerProtection }: ModuleProps) {
+    actions = useHabitWork(registerProtection);
+    return <HabitsCard work={actions.forInstance("original")} />;
+  }
+  await mount(Page);
+  await type(habitField(), "散步");
+  expect(actions.forInstance("replacement")).toBeNull();
+  expect(actions.forInstance("original")?.title).toBe("散步");
+  await type(habitField(), "");
+  expect(actions.forInstance("replacement")?.title).toBe("");
+  expect(writes).toHaveLength(0);
+});
+test.each(["toggle", "delete", "revoke"])("习惯勾选或撤销窗口期间仍受保护 %s", async (mode) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  respond = (name) => {
+    if (name === "home.habits.get") return { habits: [{ title: "喝水", id: "h", done: false }] };
+    if (name === "home.habits.update") return pending;
+  };
+  await mount(HabitsPage);
+  const row = host.querySelector<HTMLElement>('[data-testid="habit-row"]')!;
+  await click(row.querySelector<HTMLElement>(mode === "toggle" ? "input" : "button")!);
+  if (mode === "revoke") {
+    await act(async () => socket.send("knowledge.policyChanged"));
     await act(async () => {
-      socket.close();
-      await vi.advanceTimersByTimeAsync(1200);
-      socket.onopen?.();
-      socket.send("resync", "history-gap");
+      await vi.advanceTimersByTimeAsync(5100);
     });
-    expect(new URL(socket.url).searchParams.get("lastSeq")).toBe("0");
-    expect(new URL(socket.url).searchParams.get("epoch")).toBe("a");
-    expect(old.isConnected).toBe(false);
-    expect(privateNode.isConnected).toBe(false);
+    expect(writes).toHaveLength(0);
+    return;
+  }
+  for (const id of ["one", "two", "three", "next"]) await visit(id);
+  expect(ui.getState().activeModule).toBe("three");
+  await click(button("放弃更改并释放home"));
+  await tick();
+  expect(ui.getState().activeModule).toBe("three");
+  await click(button("取消"));
+  if (mode === "delete") {
+    expect(writes).toHaveLength(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+  }
+  expect(inputs).toEqual([{ action: mode === "delete" ? "remove" : "toggle", id: "h" }]);
+  await act(async () => release());
+  await tick();
+  await visit("next");
+  expect(ui.getState().activeModule).toBe("next");
+});
+
+test.each([
+  "unreadable",
+  "invalid",
+  "unrecognized",
+  "fallbackConflict",
+  "accepted",
+  "fallbackEpoch",
+  "fallbackStale",
+  "fallbackMissing",
+  "fallbackPolicy",
+  "draft",
+  "lost",
+  "pending",
+  "revoked",
+  "changed",
+  "offline",
+  "again",
+  "otherVault",
+  "readOnly",
+  "conflict",
+])("真实历史缺口隔离看板及操作号 %s", async (mode) => {
+  const fallback = [
+    "unreadable",
+    "invalid",
+    "unrecognized",
+    "fallbackConflict",
+    "accepted",
+    "fallbackEpoch",
+    "fallbackStale",
+    "fallbackMissing",
+    "fallbackPolicy",
+  ].includes(mode);
+  const operationId = "adff56c2-95fe-4400-8d42-faa77b026349";
+  const accepted = { capability: "home.dashboard.update", state: "accepted", operationId };
+  const board = defaultDashboardBoard();
+  const view = { vaultId: "v", writable: true, board, source: "stored" };
+  let controller!: ReturnType<typeof useDashboard>;
+  let complete!: (result: unknown) => void;
+  const pending = new Promise((resolve) => {
+    complete = resolve;
+  });
+  durable = true;
+  let cache!: ReturnType<typeof useQueryClient>;
+  const restricted = queryKey("v", "notes.read", { path: "old" });
+  function Dashboard({ registerProtection }: ModuleProps) {
+    cache = useQueryClient();
+    controller = useDashboard(ui, registerProtection, () => "durable");
+    return (
+      <output>
+        {controller.draft?.requestId}
+        {controller.draft && createPortal(<span data-private-layout />, document.body)}
+      </output>
+    );
+  }
+  respond = (name) => {
+    if (name === "home.dashboard.get") return view;
+    if (name === "home.dashboard.update") {
+      if (mode === "pending") return pending;
+      throw new Error("lost");
+    }
+  };
+  await mount(Dashboard);
+  await act(async () => controller.start());
+  const edited = { ...board, instances: board.instances.map((item, i) => (i ? item : { ...item, title: "待核布局" })) };
+  await act(async () => controller.update(fallback ? edited : { ...board, layout: board.layout.slice(1) }));
+  const key = controller.draft!.requestId;
+  if (mode === "lost" || mode === "pending")
+    await act(async () => {
+      void controller.save();
+    });
+  if (mode === "accepted") {
+    await act(async () => {
+      await controller.save();
+    });
+    receipt = { ok: true, data: accepted };
+    await act(async () => {
+      await controller.checkLatest();
+    });
+    expect(lookups).toEqual([{ capability: "home.dashboard.update", intentKey: key }]);
+  }
+  const privateNode = document.querySelector("[data-private-layout]")!;
+  cache.setQueryData(restricted, "受限正文");
+  let allow!: (value: "same" | "changed" | "offline") => void;
+  verify = () =>
+    new Promise((resolve) => {
+      allow = resolve;
+    });
+  const old = host.querySelector("output")!;
+  await act(async () => {
+    socket.close();
+    await vi.advanceTimersByTimeAsync(1200);
+    socket.onopen?.();
+    socket.send("resync", "history-gap");
+  });
+  expect(new URL(socket.url).searchParams.get("lastSeq")).toBe("0");
+  expect(new URL(socket.url).searchParams.get("epoch")).toBe("a");
+  expect(old.isConnected).toBe(false);
+  expect(privateNode.isConnected).toBe(false);
+  expect(cache.getQueryData(restricted)).toBeUndefined();
+  expect(host.textContent).not.toContain(key);
+  expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+  if (mode === "again") {
+    const stale = allow;
+    await act(async () => socket.send("resync", "history-gap"));
+    await act(async () => stale("same"));
+    expect(host.textContent).not.toContain(key);
+  }
+  if (fallback) {
+    proofReads = [];
+    if (mode === "fallbackEpoch") proofEpoch = "b";
+    if (mode === "fallbackStale" || mode === "fallbackMissing") proofSeq = mode === "fallbackStale" ? "0" : "";
+    else view.source = ["invalid", "unrecognized"].includes(mode) ? mode : "unreadable";
+    view.writable = false;
+  }
+  if (mode === "otherVault") view.vaultId = "other";
+  if (mode === "readOnly") view.writable = false;
+  if (mode === "conflict") view.board = { ...board, revision: "new" };
+  if (mode === "revoked") await act(async () => socket.send("knowledge.policyChanged"));
+  await act(async () => {
+    complete(view);
+    allow(mode === "changed" ? "changed" : mode === "offline" ? "offline" : "same");
+  });
+  await tick();
+  if (fallback) {
+    expect(proofReads.slice(0, 2)).toEqual(["catalog:1", "board:1"]);
+    expect(controller.draft).toBeUndefined();
+    if (mode === "fallbackEpoch") {
+      expect(controller.locked).toBe(false);
+      expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+      return;
+    }
+    expect(controller.locked).toBe(true);
+    expect(controller.notice?.action).toBe("verify");
     expect(cache.getQueryData(restricted)).toBeUndefined();
     expect(host.textContent).not.toContain(key);
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
-    if (mode === "again") {
-      const stale = allow;
-      await act(async () => socket.send("resync", "history-gap"));
-      await act(async () => stale("same"));
-      expect(host.textContent).not.toContain(key);
-    }
-    if (mode === "otherVault") view.vaultId = "other";
-    if (mode === "readOnly") view.writable = false;
-    if (mode === "conflict") view.board = { ...board, revision: "new" };
-    if (mode === "revoked") await act(async () => socket.send("knowledge.policyChanged"));
+    expect(writes).toHaveLength(mode === "accepted" ? 1 : 0);
+    if (mode === "fallbackPolicy") await act(async () => socket.send("knowledge.policyChanged"));
+    proofSeq = undefined;
+    view.source = "stored";
+    view.writable = true;
+    if (mode === "fallbackConflict") view.board = { ...board, revision: "new" };
+    verify = async () => "same";
     await act(async () => {
-      complete(view);
-      allow(mode === "changed" ? "changed" : mode === "offline" ? "offline" : "same");
+      await controller.checkLatest();
     });
     await tick();
-    if (mode === "offline") {
+    if (mode === "fallbackPolicy") {
       expect(controller.draft).toBeUndefined();
-      expect(controller.locked).toBe(true);
-      verify = async () => "same";
+      expect(controller.locked).toBe(false);
+      return;
+    }
+    expect(controller.draft).toMatchObject({ requestId: key, base: board, board: edited });
+    if (mode === "fallbackConflict") expect(controller.notice?.action).toBe("compare");
+    if (mode === "accepted") {
+      expect(lookups).toHaveLength(1);
+      for (const response of [
+        { ok: false, error: { code: "NOT_FOUND", message: "未找到" } },
+        {
+          ok: true,
+          data: {
+            ...accepted,
+            operationId: "b1b26053-c7ea-4361-8550-19b6b920d65e",
+            state: "completed",
+            result: { ok: true, data: view },
+          },
+        },
+        { ok: true, data: accepted },
+      ]) {
+        receipt = response;
+        await act(async () => {
+          await controller.checkLatest();
+        });
+        expect(controller.locked).toBe(true);
+        expect(controller.retry).toBe(false);
+        expect(controller.draft?.requestId).toBe(key);
+      }
+      view.board = { ...edited, revision: "new" };
+      receipt = { ok: true, data: { ...accepted, state: "completed", result: { ok: true, data: view } } };
       await act(async () => {
         await controller.checkLatest();
       });
       await tick();
-    }
-    if (mode === "revoked" || mode === "changed" || mode === "otherVault" || mode === "readOnly") {
       expect(controller.draft).toBeUndefined();
+      expect(controller.snapshot.data?.board.revision).toBe("new");
+      expect(lookups).toEqual(Array(5).fill({ capability: "home.dashboard.update", intentKey: key }));
+      expect(writes).toEqual([key]);
       return;
     }
-    expect(controller.draft?.requestId).toBe(key);
-    expect(controller.dirty).toBe(true);
-    if (mode === "conflict") expect(controller.notice?.action).toBe("compare");
-    if (mode !== "lost" && mode !== "pending") {
-      expect(writes).toHaveLength(0);
-      return;
-    }
-    expect(controller.notice?.action).toBe("verify");
-    expect(intentKeys).toEqual([key]);
-    receipt = { ok: true, data: { capability: "home.dashboard.update", state: "accepted", operationId: "op" } };
+  }
+  if (mode === "offline") {
+    expect(controller.draft).toBeUndefined();
+    expect(controller.locked).toBe(true);
+    verify = async () => "same";
     await act(async () => {
       await controller.checkLatest();
-      await controller.save();
     });
-    expect(writes).toEqual([key]);
+    await tick();
+  }
+  if (mode === "revoked" || mode === "changed" || mode === "otherVault" || mode === "readOnly") {
+    expect(controller.draft).toBeUndefined();
+    expect(controller.locked).toBe(false);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+    return;
+  }
+  expect(controller.draft?.requestId).toBe(key);
+  expect(controller.dirty).toBe(true);
+  if (mode === "conflict") expect(controller.notice?.action).toBe("compare");
+  if (mode !== "lost" && mode !== "pending") {
+    expect(writes).toHaveLength(0);
+    return;
+  }
+  expect(controller.notice?.action).toBe("verify");
+  expect(intentKeys).toEqual([key]);
+  receipt = { ok: true, data: { capability: "home.dashboard.update", state: "accepted", operationId: "op" } };
+  await act(async () => {
+    await controller.checkLatest();
+    await controller.save();
+  });
+  expect(writes).toEqual([key]);
+  receipt = {
+    ok: true,
+    data: {
+      capability: "home.dashboard.update",
+      state: "completed",
+      operationId: "op",
+      result: { ok: true, data: view },
+    },
+  };
+  await act(async () => {
+    await controller.checkLatest();
+  });
+  expect(controller.draft).toBeUndefined();
+  expect(writes).toEqual([key]);
+});
+
+test.each(["draft", "operation"])("完整首页未读到原件时拒绝离开，手动核验后恢复 %s", async (mode) => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const board = defaultDashboardBoard();
+  board.instances = [{ instanceId: "habit", widgetType: "widget:kernel:habits", config: {}, hidden: false }];
+  board.layout = [{ instanceId: "habit", x: 0, y: 0, w: 3, h: 2 }];
+  registry.setEnabledPlugins([]);
+  const operationId = "1ab90e11-4dfc-4d71-b2ae-578f92550dc0";
+  const view = { vaultId: "v", writable: true, board, source: "stored" };
+  let unavailable = false;
+  respond = (name) => {
+    if (name === "home.dashboard.get")
+      return unavailable ? { ...view, source: "unreadable", writable: false, board: defaultDashboardBoard() } : view;
+    if (name === "home.dashboard.update")
+      throw new CapabilityError("INTERNAL", "回执丢失", { outcome: "unknown", operationId });
+  };
+  await mount((props) => <HomeModule ui={ui} registry={registry} {...props} />);
+  await tick();
+  const checkbox = () => host.querySelector<HTMLInputElement>('[data-instance-id="habit"] label input[type=checkbox]')!;
+  await click(host.querySelector<HTMLButtonElement>('[data-testid="home-customize"]')!);
+  await click(checkbox());
+  expect(checkbox().checked).toBe(true);
+  if (mode === "operation") await click(button("保存布局"));
+  expect(writes).toHaveLength(mode === "operation" ? 1 : 0);
+  let checks = 0;
+  verify = async () => {
+    checks++;
+    unavailable = true;
+    return "same";
+  };
+  await act(async () => {
+    socket.close();
+    await vi.advanceTimersByTimeAsync(1200);
+    socket.onopen?.();
+    socket.send("resync", "history-gap");
+  });
+  await tick();
+  expect(checkbox()).toBeNull();
+  expect(button("核对已提交布局")).toBeDefined();
+  expect(button("核对已提交布局").disabled).toBe(false);
+  await visit("settings");
+  expect(ui.getState().activeModule).toBe("home");
+  await click(button("核对已提交布局"));
+  await tick();
+  expect(checkbox()).toBeNull();
+  verify = async () => {
+    checks++;
+    unavailable = false;
+    return "same";
+  };
+  await click(button("核对已提交布局"));
+  await tick();
+  expect(checks).toBe(3);
+  expect(checkbox().checked).toBe(true);
+  expect(lookups).toHaveLength(0);
+  if (mode === "operation") {
+    expect(intentKeys).toEqual([undefined]);
+    view.board = { ...board, instances: board.instances.map((x) => ({ ...x, hidden: true })), revision: "new" };
     receipt = {
       ok: true,
-      data: {
-        capability: "home.dashboard.update",
-        state: "completed",
-        operationId: "op",
-        result: { ok: true, data: view },
-      },
+      data: { capability: "home.dashboard.update", operationId, state: "completed", result: { ok: true, data: view } },
     };
-    await act(async () => {
-      await controller.checkLatest();
-    });
-    expect(controller.draft).toBeUndefined();
-    expect(writes).toEqual([key]);
-  },
-);
+    await click(button("核对已提交布局"));
+    await tick();
+    expect(lookups).toEqual([{ operationId }]);
+    expect(checkbox()).toBeNull();
+    expect(host.textContent).toContain("已核对原操作");
+  }
+  expect(writes).toHaveLength(mode === "operation" ? 1 : 0);
+});
 
 test("真实看板在 Web online 和断线恢复保留草稿，未知结果核对后沿用原提交键", async () => {
   const board = defaultDashboardBoard();

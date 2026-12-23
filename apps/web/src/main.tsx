@@ -1,7 +1,6 @@
 import { appearanceController } from "@huhu/ui";
 import {
   BrowserLogoutContext,
-  browserDraftEntries,
   browserSessionLifetime,
   checkpointBrowserDrafts,
   sealBrowserDrafts,
@@ -43,7 +42,7 @@ function sameSession(a: BrowserEndpoint, b: BrowserEndpoint) {
     a.host.draftScopeId === b.host.draftScopeId
   );
 }
-function download(entries: ReturnType<typeof browserDraftEntries>) {
+function download(entries: ReturnType<typeof sealBrowserDrafts>["entries"]) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" }));
   try {
     const link = document.createElement("a");
@@ -63,7 +62,7 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
   const [message, setMessage] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [keyRejected, setKeyRejected] = useState(0);
-  const [logoutCount, setLogoutCount] = useState<number | null>(null);
+  const [logoutCount, setLogoutCount] = useState<number | "unknown" | null>(null);
   const [discardPrevious, setDiscardPrevious] = useState<(() => void) | undefined>();
   const active = useRef<BrowserEndpoint | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -78,14 +77,13 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
     detach.current = undefined;
     const op = intent.current;
     const exiting = op?.owner === owner;
-    const saved = checkpointBrowserDrafts();
-    if (exiting) {
-      try {
-        if (!saved) op.failedCapture = true;
-        else if (op.policy !== "keep") op.sealed = sealBrowserDrafts(owner);
-      } catch {
-        op.failedCapture = true;
-      }
+    let saved = true;
+    try {
+      const capture = sealBrowserDrafts(owner, checkpointBrowserDrafts);
+      if (exiting && op.policy !== "keep") op.sealed = capture;
+    } catch {
+      saved = false;
+      if (exiting) op.failedCapture = true;
     }
     switchBrowserDraftScope(null);
     flushSync(() => {
@@ -232,11 +230,10 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
   function openLogout() {
     if (!endpoint || endpoint !== active.current || intent.current) return;
     try {
-      const ok = checkpointBrowserDrafts();
-      setLogoutCount(browserDraftEntries(endpoint).length);
-      setMessage(ok ? "" : "无法保留当前草稿，请检查本机存储。");
+      setLogoutCount(sealBrowserDrafts(endpoint, checkpointBrowserDrafts).entries.length);
+      setMessage("");
     } catch {
-      setLogoutCount(0);
+      setLogoutCount("unknown");
       setMessage("无法读取草稿，请检查本机存储。");
     }
   }
@@ -291,7 +288,9 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
     if (!endpoint || endpoint !== active.current || intent.current || busy) return;
     const op: Logout = { owner: endpoint, policy, confirmed: false, sending: false };
     intent.current = op;
-    if (!checkpointBrowserDrafts()) {
+    try {
+      sealBrowserDrafts(endpoint, checkpointBrowserDrafts);
+    } catch {
       finish(op, "无法保留当前草稿，请检查本机存储后重试。");
       return;
     }
