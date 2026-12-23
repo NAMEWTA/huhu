@@ -17,6 +17,7 @@ import { normalizeRelPath } from "../paths.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
+import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { VaultFiles } from "../write.js";
 import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
@@ -38,21 +39,27 @@ const regular = (info: BigIntStats) => info.isFile() && info.nlink === 1n;
 const sourceDigest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 // 沿用库路径守卫的规范化和真实路径规则。即使链接仍在库内，也不能换到另一个逻辑目录。
-function sameDirectory(root: string, dir: string) {
+function sameDirectory(root: string, dir: string, binding?: ReadOnlyRoot) {
   const actual = realpathSync.native(path.join(root, dir));
-  return path.relative(path.join(realpathSync.native(root), dir), actual) === "";
+  const expected = binding?.physical ?? realpathSync.native(root);
+  return (!binding || binding.current()) && path.relative(path.join(expected, dir), actual) === "";
 }
 
 /** 只接受同一文件完整读出的原字节。内容增长超限时仅允许当前路径的元数据行。 */
-function readIndexBytes(root: string, rel: string, expected: BigIntStats) {
+function readIndexBytes(root: string, rel: string, expected: BigIntStats, binding?: ReadOnlyRoot) {
   const dir = path.posix.dirname(rel);
-  if (normalizeRelPath(rel) !== rel || !sameDirectory(root, dir)) return;
+  if (normalizeRelPath(rel) !== rel || !sameDirectory(root, dir, binding)) return;
   const abs = path.join(root, rel);
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd, { bigint: true });
     const key = searchFileKey(expected);
-    if (!regular(stat) || searchFileKey(stat) !== key || stat.size > MAX_INDEX_BYTES || !sameDirectory(root, dir))
+    if (
+      !regular(stat) ||
+      searchFileKey(stat) !== key ||
+      stat.size > MAX_INDEX_BYTES ||
+      !sameDirectory(root, dir, binding)
+    )
       return;
     const bytes = Buffer.allocUnsafe(Number(stat.size) + 1);
     let length = 0;
@@ -64,7 +71,7 @@ function readIndexBytes(root: string, rel: string, expected: BigIntStats) {
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
     if (
-      !sameDirectory(root, dir) ||
+      !sameDirectory(root, dir, binding) ||
       !regular(after) ||
       !regular(current) ||
       searchFileKey(after) !== searchFileKey(current)
@@ -130,14 +137,39 @@ export class VaultIndex {
   private requested: ReadonlySet<string> | null = new Set();
   private withdrawn = new Set<string>();
 
-  constructor(
-    private readonly root: string,
-    files?: VaultFiles,
-  ) {
+  private readonly root: string;
+  private readonly binding: ReadOnlyRoot | undefined;
+  private readonly removeRootListener: (() => void) | undefined;
+  private publishedRevision = 0;
+
+  constructor(root: string, files?: VaultFiles) {
+    this.binding = files?.readOnlyRoot;
+    this.root = this.binding?.physical ?? root;
     // 只有由 Engine 传入本库可写句柄才能落盘。普通目录及只读会话不触碰原库缓存。
     if (files && !files.readOnly && files.root === root)
       this.corpus = new SearchCorpus(files, () => this.requested !== null);
     this.search = new SearchIndex(undefined, this.corpus);
+    this.removeRootListener = this.binding?.onLost(() => {
+      this.cancel();
+      this.revision++;
+      this.search.invalidateVisibility(true);
+    });
+  }
+
+  // 路径恢复并不证明旧投影有效。只有针对原实例的完整构建可以解除隔离。
+  get rootUnavailable() {
+    return !!this.binding && (!this.binding.current() || this.binding.revision !== this.publishedRevision);
+  }
+
+  private snapshot() {
+    const binding = this.binding;
+    const revision = binding?.revision;
+    try {
+      return takeSnapshot(this.root, false, undefined, binding ? () => binding.assertCurrent(revision) : undefined);
+    } catch (error) {
+      if (error instanceof RootChanged) return;
+      throw error;
+    }
   }
 
   private retirementFailure?: unknown;
@@ -194,14 +226,20 @@ export class VaultIndex {
   /** 先同步给出路径树，再后台（分批让出事件循环）建立内容索引。 */
   async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>): Promise<boolean> {
     if (this.closed || this._indexing || signal?.aborted) return false;
+    const binding = this.binding;
+    const revision = binding?.revision ?? 0;
+    const snap = snapshot ?? this.snapshot();
+    if (!snap || (binding && (!binding.current() || binding.revision !== revision))) return false;
     this.awaitingFirstBuild = !this.built;
-    const snap = snapshot ?? takeSnapshot(this.root, false);
     this.tree = this.treeFrom(snap);
     this.sortedPaths = undefined;
     this.revision++;
     const building = (this.building = this.rebuildContent([...snap.keys()], signal));
     try {
-      return await building;
+      if (!(await building)) return false;
+      if (binding && (!binding.current() || binding.revision !== revision)) return false;
+      this.publishedRevision = revision;
+      return true;
     } finally {
       if (this.building === building) this.building = undefined;
     }
@@ -229,12 +267,12 @@ export class VaultIndex {
   }
 
   get searchIncomplete(): boolean {
-    return !this.built || this.searchCleared || this.failedPaths.size > 0;
+    return this.rootUnavailable || !this.built || this.searchCleared || this.failedPaths.size > 0;
   }
 
   /** 是否有已完成的旧索引。 */
   get hasContentIndex(): boolean {
-    return this.built;
+    return this.built && !this.rootUnavailable;
   }
 
   cancel(): void {
@@ -243,6 +281,7 @@ export class VaultIndex {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.removeRootListener?.();
     this.cancel();
     try {
       await this.building;
@@ -286,10 +325,10 @@ export class VaultIndex {
       let i = 0;
       for (const p of paths) {
         if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
-        if (this.cancelRequested || signal?.aborted) return false;
+        if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
         if (!this.indexFile(p, nextNotes, nextSearch, undefined, suppressed)) nextFailures.add(p);
       }
-      if (this.cancelRequested || signal?.aborted) return false;
+      if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
       if (ready && requested && requested === this.requested) {
         for (const p of this.withdrawn) {
           if (!requested.has(p) && !nextFailures.has(p)) this.withdrawn.delete(p);
@@ -352,7 +391,7 @@ export class VaultIndex {
       source =
         stat.size > MAX_INDEX_BYTES
           ? { kind: "oversize", fileKey: searchFileKey(stat) }
-          : readIndexBytes(this.root, rel, stat);
+          : readIndexBytes(this.root, rel, stat, this.binding);
     } catch {
       return false;
     }
@@ -398,7 +437,9 @@ export class VaultIndex {
    * 返回有变化的路径数；Engine 在监听器启动后调用一次。
    */
   reconcile(): { path: string; change: "created" | "modified" | "deleted" }[] {
-    const snap = takeSnapshot(this.root, false);
+    if (this.rootUnavailable) return [];
+    const snap = this.snapshot();
+    if (!snap) return [];
     const changes: { path: string; change: "created" | "modified" | "deleted" }[] = [];
     for (const [p, info] of snap) {
       const known = this.tree.get(p);
@@ -413,7 +454,7 @@ export class VaultIndex {
 
   /** 监听事件的增量更新。 */
   applyChanges(changes: Changes): void {
-    if (this.closed) return;
+    if (this.closed || this.rootUnavailable) return;
     this.invalidateVisibility();
     this.syncProjections([], changes);
   }
@@ -446,7 +487,8 @@ export class VaultIndex {
   /** undefined 表示路径不存在，null 表示无法核实。lstat 排除文件符号链接。 */
   private statPath(rel: string): BigIntStats | null | undefined {
     try {
-      if (normalizeRelPath(rel) !== rel || !sameDirectory(this.root, path.posix.dirname(rel))) return null;
+      if (normalizeRelPath(rel) !== rel || !sameDirectory(this.root, path.posix.dirname(rel), this.binding))
+        return null;
       return lstatSync(path.join(this.root, rel), { bigint: true, throwIfNoEntry: false });
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : null;
@@ -498,9 +540,11 @@ export class VaultIndex {
   /** 自写后主动刷新，返回无法确认已更新或已删除的路径。 */
   refreshPaths(paths: string[]): Set<string> {
     if (this.closed) throw errors.engineClosing();
+    if (this.rootUnavailable) return new Set(paths);
     // 重开后的第一次全量对账尚未发生，不能拿单行提交替旧库的清理作证。
     if (!this._indexing) this.corpus?.requireInitialCleanup();
     const { failed, confirmed } = this.syncProjections(paths);
+    if (this.rootUnavailable) return new Set(paths);
     if (!confirmed) {
       if (!paths.length) throw cleanupError();
       for (const p of paths) failed.add(p);
@@ -510,6 +554,7 @@ export class VaultIndex {
 
   // 独立清理优先于恢复。普通批写只在自己的事务提交后确认，不能借未完成的重建作回执。
   private syncProjections(paths: string[], changes?: Changes) {
+    if (this.rootUnavailable) return { failed: new Set(paths), confirmed: false };
     const disk = this.corpus;
     const suppressed = new Set(paths.filter((p) => this.requested?.has(p)));
     disk?.requestPurge(suppressed);
@@ -607,7 +652,7 @@ export class VaultIndex {
       let names = directoryNames.get(dir);
       if (names === undefined) {
         try {
-          names = sameDirectory(this.root, dir) ? new Set(readdirSync(path.join(this.root, dir))) : null;
+          names = sameDirectory(this.root, dir, this.binding) ? new Set(readdirSync(path.join(this.root, dir))) : null;
         } catch {
           names = null;
         }
@@ -626,10 +671,11 @@ export class VaultIndex {
   }
 
   entry(path: string): TreeEntry | undefined {
-    return this.tree.get(path);
+    return this.rootUnavailable ? undefined : this.tree.get(path);
   }
 
   entries(prefix = ""): TreeEntry[] {
+    if (this.rootUnavailable) return [];
     const paths = (this.sortedPaths ??= [...this.tree.keys()].sort((a, b) => a.localeCompare(b)));
     const selected = prefix ? paths.filter((path) => path === prefix || path.startsWith(`${prefix}/`)) : paths;
     return selected.map((path) => this.tree.get(path)!);
@@ -653,7 +699,7 @@ export class VaultIndex {
       stat.ctimeNs % 1000000n !== 0n;
     if (!dynamic && strong && searchFileKey(stat) === source.fileKey) return true;
     try {
-      const current = readIndexBytes(this.root, relative, stat);
+      const current = readIndexBytes(this.root, relative, stat, this.binding);
       return current?.kind === "text" && current.sha256 === source.sha256;
     } catch {
       return false;
@@ -662,10 +708,8 @@ export class VaultIndex {
 
   query(term: string, opts: SearchOptions = {}): { indexing: boolean; hits: SearchHit[] } {
     if (opts.allow && this.requested === null) throw errors.notFound("资料不存在或不可访问");
-    return {
-      indexing: this._indexing,
-      hits: !this.awaitingFirstBuild && !this.closed ? this.search.query(term, opts) : [],
-    };
+    const hits = !this.awaitingFirstBuild && !this.closed && !this.rootUnavailable ? this.search.query(term, opts) : [];
+    return { indexing: this._indexing, hits: this.rootUnavailable ? [] : hits };
   }
 
   /**
@@ -678,6 +722,7 @@ export class VaultIndex {
 
   /** 对一组文档解析笔记别名，附件使用完整的 Vault 相对路径。 */
   backlinksTo(notePaths: readonly string[], assetPaths: readonly string[] = []): { path: string; title: string }[] {
+    if (this.rootUnavailable) return [];
     const targets = new Set([...notePaths, ...assetPaths]);
     const matches = new Set(assetPaths);
     for (const target of notePaths) {
@@ -697,23 +742,27 @@ export class VaultIndex {
 
   /** 全部标签及出现的笔记数（标签云用）。 */
   allTags(allow?: (path: string) => boolean): { tag: string; count: number }[] {
+    if (this.rootUnavailable) return [];
     const m = new Map<string, number>();
     for (const n of this.notes.values()) {
       if (allow && !allow(n.path)) continue;
       for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
     }
+    if (this.rootUnavailable) return [];
     return [...m.entries()]
       .map(([tag, count]) => ({ tag, count }))
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
   tagsOf(rel: string): string[] {
-    return this.notes.get(rel)?.tags ?? [];
+    return this.rootUnavailable ? [] : (this.notes.get(rel)?.tags ?? []);
   }
 
   counts(allow?: (path: string) => boolean): Record<string, number> {
+    if (this.rootUnavailable) return { files: 0, notes: 0 };
     let files = 0;
     for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;
-    return { files, notes: allow ? [...this.notes.keys()].filter(allow).length : this.notes.size };
+    const notes = allow ? [...this.notes.keys()].filter(allow).length : this.notes.size;
+    return this.rootUnavailable ? { files: 0, notes: 0 } : { files, notes };
   }
 }

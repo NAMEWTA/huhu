@@ -1,4 +1,13 @@
-import { mkdtempDisposableSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import {
+  mkdtempDisposableSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmdirSync,
+  readdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -132,3 +141,34 @@ test.each(["refresh", "watch", "pair", "idle", "echo", "commit", "purge", "withd
     }
   },
 );
+
+test("S4 只读同名根的索引健康状态单列告警，原实例回归重建才恢复", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-"));
+  const root = path.join(dir.path, "vault"),
+    saved = path.join(dir.path, "saved");
+  mkdirSync(root);
+  const writer = await Vault.open(root, { create: true });
+  await writer.close();
+  const vault = await Vault.open(root, { readOnly: true });
+  const index = new VaultIndex(root, vault.files);
+  const { health } = controls(vault, index);
+  try {
+    expect(await index.build()).toBe(true);
+    await health("ok");
+    renameSync(root, saved);
+    mkdirSync(root);
+    await health("warning", "原目录");
+    expect(index.searchCacheFailure).toBeUndefined();
+    expect(index.searchCleanupPending).toBe(false);
+    expect(readdirSync(root)).toEqual([]);
+    rmdirSync(root);
+    renameSync(saved, root);
+    await health("warning", "原目录");
+    expect(await index.reindex()).toBe(true);
+    await health("ok");
+    expect(readdirSync(path.join(root, ".huhu"))).toEqual(["vault.json"]);
+  } finally {
+    await index.close();
+    await vault.close();
+  }
+});

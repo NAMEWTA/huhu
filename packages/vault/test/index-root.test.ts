@@ -1,0 +1,386 @@
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import parcelWatcher from "@parcel/watcher";
+import { afterEach, expect, test, vi } from "vitest";
+import { Vault, VaultIndex, VaultWatcher } from "../src/index.js";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    openSync: vi.fn(fs.openSync),
+    mkdirSync: vi.fn(fs.mkdirSync),
+    writeFileSync: vi.fn(fs.writeFileSync),
+    renameSync: vi.fn(fs.renameSync),
+    rmSync: vi.fn(fs.rmSync),
+    readFileSync: vi.fn(fs.readFileSync),
+    readSync: vi.fn(fs.readSync),
+    readdirSync: vi.fn(fs.readdirSync),
+    statSync: vi.fn(fs.statSync),
+  };
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+const rel = "same.md";
+const content = (name: string) =>
+  "---\ntitle: " + name + "title\ntags: [" + name + "tag]\n---\n" + name + "word [[" + name + "target]]";
+async function fixture(base: string, plain = false) {
+  const a = path.join(base, "a"),
+    b = path.join(base, "b"),
+    link = path.join(base, "entry");
+  for (const p of [a, b]) mkdirSync(p);
+  const seed = await Vault.open(a, { create: true });
+  await seed.close();
+  mkdirSync(path.join(b, ".huhu"));
+  copyFileSync(path.join(a, ".huhu/vault.json"), path.join(b, ".huhu/vault.json"));
+  const manifest = [a, b].map((p) => readFileSync(path.join(p, ".huhu/vault.json")));
+  writeFileSync(path.join(a, rel), content("alpha"));
+  writeFileSync(path.join(b, rel), content("bravo"));
+  const point = (target: string) => {
+    if (existsSync(link)) rmSync(link);
+    symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+  };
+  if (!plain) point(a);
+  const root = plain ? a : link;
+  const vault = await Vault.open(root, { readOnly: true });
+  const saved = path.join(base, "saved");
+  const replace = () => {
+    if (!plain) return point(b);
+    renameSync(a, saved);
+    renameSync(b, a);
+  };
+  const restore = () => {
+    if (!plain) return point(a);
+    renameSync(a, b);
+    renameSync(saved, a);
+  };
+  const untouched = () => {
+    for (const [i, p] of [a, b].entries()) {
+      expect(readdirSync(path.join(p, ".huhu"))).toEqual(["vault.json"]);
+      expect(readFileSync(path.join(p, ".huhu/vault.json"))).toEqual(manifest[i]);
+      expect(readFileSync(path.join(p, rel), "utf8")).toBe(content(i ? "bravo" : "alpha"));
+    }
+  };
+  return { root, vault, a, b, replace, restore, untouched };
+}
+function noReads() {
+  expect(openSync).not.toHaveBeenCalled();
+  expect(readSync).not.toHaveBeenCalled();
+  expect(readFileSync).not.toHaveBeenCalled();
+}
+function hidden(index: VaultIndex) {
+  expect(index.searchIncomplete).toBe(true);
+  expect(index.query("bravoword").hits).toEqual([]);
+  expect(index.query("alphaword").hits).toEqual([]);
+  expect(index.entries()).toEqual([]);
+  expect(index.entry(rel)).toBeUndefined();
+  expect(index.counts()).toEqual({ files: 0, notes: 0 });
+  expect(index.tagsOf(rel)).toEqual([]);
+  expect(index.allTags()).toEqual([]);
+  expect(index.backlinks("bravotarget.md")).toEqual([]);
+  expect(index.backlinks("alphatarget.md")).toEqual([]);
+}
+function visible(index: VaultIndex) {
+  expect(index.searchIncomplete).toBe(false);
+  expect(index.query("alphaword").hits).toMatchObject([{ path: rel, title: "alphatitle" }]);
+  expect(index.query("bravoword").hits).toEqual([]);
+  expect(index.tagsOf(rel)).toEqual(["alphatag"]);
+  expect(index.backlinks("alphatarget.md")).toMatchObject([{ path: rel }]);
+  expect(index.entries()).toHaveLength(1);
+}
+test.each(["construct", "yield", "samepath", "read", "update", "refresh", "query", "empty"])(
+  "S4 只读打开的目录实例在 %s 改变",
+  async (phase) => {
+    using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-"));
+    const { root, vault, a, replace, restore, untouched } = await fixture(temp.path, phase === "samepath");
+    if (phase === "construct") replace();
+    const index = new VaultIndex(root, vault.files);
+    try {
+      const live = ["update", "refresh", "query"].includes(phase);
+      if (live) {
+        expect(await index.build()).toBe(true);
+        visible(index);
+      }
+      const generation = index.searchGeneration;
+      if (phase === "empty") renameSync(path.join(a, rel), path.join(temp.path, rel));
+      vi.clearAllMocks();
+      if (phase === "read") {
+        const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+        vi.mocked(readSync).mockImplementationOnce((...args) => {
+          const n = disk.readSync(...args);
+          replace();
+          return n;
+        });
+      }
+      const building = live ? undefined : index.build();
+      if (phase !== "construct" && phase !== "read") replace();
+      if (phase === "update") index.applyChanges([{ path: rel, change: "modified" }]);
+      if (phase === "refresh") expect(index.refreshPaths([rel])).toEqual(new Set([rel]));
+      if (phase === "query") expect(index.query("alphaword").hits).toEqual([]);
+      if (building) expect(await building).toBe(false);
+      if (phase !== "read") noReads();
+      else expect(readSync).toHaveBeenCalled();
+      hidden(index);
+      expect(index.searchGeneration).not.toBe(generation);
+      expect(index.searchCacheFailure).toBeUndefined();
+      expect(await index.reindex()).toBe(false);
+      restore();
+      if (phase === "empty") renameSync(path.join(temp.path, rel), path.join(a, rel));
+      hidden(index);
+      expect(await index.reindex()).toBe(true);
+      visible(index);
+      untouched();
+    } finally {
+      await index.close();
+      await vault.close();
+    }
+  },
+);
+
+test.each(["native", "poll", "digest", "startup", "subscribe", "stable"])(
+  "S4 只读链接根监听 %s 采集和恢复",
+  async (phase) => {
+    using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-watch-"));
+    const { root, vault, a, replace, restore, untouched } = await fixture(temp.path);
+    const index = new VaultIndex(root, vault.files);
+    const changes = vi.fn(),
+      dirs = vi.fn(),
+      unsubscribe = vi.fn(async () => {});
+    let emit!: Parameters<typeof parcelWatcher.subscribe>[1];
+    const sub = vi.spyOn(parcelWatcher, "subscribe").mockImplementation(async (real, send) => {
+      expect(real).toBe(realpathSync(a));
+      emit = send;
+      if (phase === "subscribe") replace();
+      return { unsubscribe };
+    });
+    const watcher = new VaultWatcher({
+      root,
+      readOnlyRoot: vault.files.readOnlyRoot,
+      receipts: vault.files.receipts,
+      forcePolling: phase === "poll" || phase === "digest",
+      batchMs: 5,
+      pollMs: 100000,
+      onChanges(batch) {
+        changes(batch);
+        index.applyChanges(batch);
+      },
+      onDirChanges: dirs,
+    });
+    try {
+      vi.clearAllMocks();
+      const start = watcher.start(async (snapshot) => {
+        const building = index.build(undefined, snapshot);
+        if (phase === "startup") replace();
+        return building;
+      });
+      if (phase === "startup" || phase === "subscribe") {
+        await expect(start).rejects.toThrow();
+        expect(unsubscribe).toHaveBeenCalledOnce();
+        noReads();
+        hidden(index);
+      } else {
+        await start;
+        visible(index);
+        if (phase === "stable") {
+          expect(sub).toHaveBeenCalledOnce();
+          expect(vi.mocked(readdirSync).mock.calls.filter(([dir]) => dir === root || dir === a)).toHaveLength(1);
+          vi.clearAllMocks();
+          visible(index);
+          noReads();
+          writeFileSync(path.join(a, rel), "changedword");
+          watcher.poll();
+          expect(index.query("changedword").hits).toHaveLength(1);
+          writeFileSync(path.join(a, rel), content("alpha"));
+          expect(await index.reindex()).toBe(true);
+          visible(index);
+          untouched();
+          return;
+        }
+        vi.clearAllMocks();
+        if (phase === "digest") {
+          const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+          vi.mocked(readFileSync).mockImplementationOnce((...args) => {
+            const bytes = disk.readFileSync(...args);
+            replace();
+            return bytes;
+          });
+        } else replace();
+        if (phase === "native") {
+          vi.useFakeTimers({ toFake: ["setTimeout"] });
+          emit(null, [{ type: "update", path: path.join(realpathSync(a), rel) }]);
+          vi.advanceTimersByTime(10);
+          vi.useRealTimers();
+        } else watcher.poll();
+        if (phase === "digest") {
+          expect(readFileSync).toHaveBeenCalledOnce();
+          expect(vi.mocked(readFileSync).mock.calls[0]?.[0]).toBe(path.join(realpathSync(a), rel));
+        } else noReads();
+        hidden(index);
+      }
+      expect(changes).not.toHaveBeenCalled();
+      expect(dirs).not.toHaveBeenCalled();
+      restore();
+      if (phase === "native" || phase === "poll" || phase === "digest") {
+        hidden(index);
+        watcher.poll();
+        await vi.waitFor(() => visible(index));
+        expect(changes).not.toHaveBeenCalled();
+      }
+      untouched();
+    } finally {
+      await watcher.close();
+      await index.close();
+      await vault.close();
+    }
+  },
+);
+
+test("S4 只读实例取证失败不能降级到路径比较或在恢复后直接显示旧页", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-weak-"));
+  const { root, vault, untouched } = await fixture(temp.path);
+  const index = new VaultIndex(root, vault.files);
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  try {
+    expect(await index.build()).toBe(true);
+    visible(index);
+    vi.clearAllMocks();
+    vi.mocked(statSync).mockImplementationOnce(() => {
+      throw new Error("unavailable");
+    });
+    expect(index.refreshPaths([rel])).toEqual(new Set([rel]));
+    noReads();
+    hidden(index);
+    expect(await index.reindex()).toBe(true);
+    vi.clearAllMocks();
+    vi.mocked(statSync).mockImplementationOnce((...args) => Object.assign(disk.statSync(...args)!, { ino: 0n }));
+    index.applyChanges([{ path: rel, change: "modified" }]);
+    noReads();
+    hidden(index);
+    expect(await index.reindex()).toBe(true);
+    visible(index);
+    untouched();
+  } finally {
+    await index.close();
+    await vault.close();
+  }
+});
+
+test("S4 打开元数据期间入口换向不能交出会话，稳定链接根可重新打开", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-open-"));
+  const { root, vault, replace, restore, untouched } = await fixture(temp.path);
+  await vault.close();
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  vi.mocked(readFileSync).mockImplementationOnce((...args) => {
+    const bytes = disk.readFileSync(...args);
+    replace();
+    return bytes;
+  });
+  await expect(Vault.open(root, { readOnly: true })).rejects.toThrow("原目录");
+  restore();
+  const again = await Vault.open(root, { readOnly: true });
+  try {
+    expect(again.root).toBe(root);
+    expect(again.files.read(rel)?.bytes.toString()).toBe(content("alpha"));
+    untouched();
+  } finally {
+    await again.close();
+  }
+});
+
+test("S4 静态受限页只在页边界查根，筛选期间失配整页失效", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-query-"));
+  const { root, vault, a, replace, restore, untouched } = await fixture(temp.path);
+  for (let i = 0; i < 25; i++) writeFileSync(path.join(a, i + ".txt"), "something");
+  const index = new VaultIndex(root, vault.files);
+  try {
+    expect(await index.build()).toBe(true);
+    const generation = index.searchGeneration;
+    const allow = vi.fn((p: string) => p === rel);
+    expect(index.query("alphaword", { allow }).hits).toHaveLength(1);
+    vi.clearAllMocks();
+    expect(index.query("alphaword", { allow }).hits).toHaveLength(1);
+    expect(allow).toHaveBeenCalledTimes(26);
+    expect(vi.mocked(statSync).mock.calls.length).toBeLessThanOrEqual(3);
+    noReads();
+    allow.mockImplementationOnce((p) => {
+      replace();
+      return p === rel;
+    });
+    expect(index.query("alphaword", { allow }).hits).toEqual([]);
+    expect(index.searchGeneration).not.toBe(generation);
+    noReads();
+    hidden(index);
+    restore();
+    hidden(index);
+    expect(await index.reindex()).toBe(true);
+    expect(index.query("alphaword", { allow }).hits).toHaveLength(1);
+    untouched();
+  } finally {
+    await index.close();
+    await vault.close();
+  }
+});
+
+test("S4 只读从开库、监听与索引恢复到关闭均不创建或改写库内缓存", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-root-readonly-"));
+  const { root, vault: seed, a } = await fixture(temp.path);
+  await seed.close();
+  const cache = path.join(a, ".huhu/cache");
+  mkdirSync(cache);
+  const file = path.join(cache, "search.sqlite");
+  writeFileSync(file, "untouched");
+  vi.clearAllMocks();
+  const vault = await Vault.open(root, { readOnly: true });
+  const index = new VaultIndex(root, vault.files);
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    onChanges: (changes) => index.applyChanges(changes),
+  });
+  try {
+    await watcher.start((snapshot) => index.build(undefined, snapshot));
+    visible(index);
+    watcher.poll();
+    expect(index.refreshPaths([rel])).toEqual(new Set());
+    expect(index.clearSearch()).toBe(true);
+    expect(await index.reindex()).toBe(true);
+    visible(index);
+  } finally {
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
+  for (const write of [mkdirSync, writeFileSync, renameSync, rmSync]) expect(write).not.toHaveBeenCalled();
+  expect(vi.mocked(openSync).mock.calls.length).toBeGreaterThan(0);
+  for (const [, flags] of vi.mocked(openSync).mock.calls) {
+    expect(typeof flags).toBe("number");
+    expect(
+      Number(flags) &
+        (constants.O_WRONLY | constants.O_RDWR | constants.O_CREAT | constants.O_TRUNC | constants.O_APPEND),
+    ).toBe(0);
+  }
+  expect(readdirSync(cache)).toEqual(["search.sqlite"]);
+  expect(readFileSync(file, "utf8")).toBe("untouched");
+});

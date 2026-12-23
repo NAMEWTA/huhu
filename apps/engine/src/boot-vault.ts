@@ -99,6 +99,7 @@ export async function startVaultRuntime(
   refreshVisibility();
   const watcher = new VaultWatcher({
     root: vault.root,
+    readOnlyRoot: vault.files.readOnlyRoot,
     receipts: vault.files.receipts,
     onChanges: (changes) => {
       repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));

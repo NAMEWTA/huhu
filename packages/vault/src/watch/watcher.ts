@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import watcher from "@parcel/watcher";
+import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { ReceiptLog } from "../receipts.js";
 import { versionOf } from "../write.js";
 import { infoOf, isIgnored, moduleAncestor, takeSnapshot, type FileInfo } from "./snapshot.js";
@@ -13,6 +14,7 @@ export interface FileChange {
 
 export interface WatcherOptions {
   root: string;
+  readOnlyRoot?: ReadOnlyRoot | undefined;
   receipts: ReceiptLog;
   onChanges(changes: FileChange[]): void;
   /**
@@ -28,6 +30,8 @@ export interface WatcherOptions {
   forcePolling?: boolean;
   renameWindowMs?: number;
 }
+
+type Initialize = (snapshot: Map<string, FileInfo>) => Promise<boolean>;
 
 /** 监听 Vault：250ms 批处理，过滤自写回声，配对重命名；原生监听失败时回退 30 秒轮询。 */
 export class VaultWatcher {
@@ -50,12 +54,36 @@ export class VaultWatcher {
   private retiring: Promise<void> | undefined;
   mode: "native" | "polling" = "native";
 
-  constructor(private readonly o: WatcherOptions) {}
+  private readonly root: string;
+  private baseline = 0;
+  private initialize: Initialize | undefined;
+  private restoring: Promise<void> | undefined;
+  private removeRootListener: (() => void) | undefined;
+  private readonly checkRoot: (() => void) | undefined;
 
-  async start(initialize?: (snapshot: Map<string, FileInfo>) => Promise<boolean>, signal?: AbortSignal): Promise<void> {
+  constructor(private readonly o: WatcherOptions) {
+    const binding = o.readOnlyRoot;
+    this.root = binding?.physical ?? o.root;
+    if (binding) this.checkRoot = () => binding.assertCurrent(this.baseline);
+  }
+
+  private discardEvents() {
+    this.pending.clear();
+    this.nativeCreates.clear();
+    this.startupDeletes.clear();
+    this.confirmedRemoved.clear();
+    this.heldCreated = [];
+    this.recentlyDeleted = [];
+    if (!this.starting) this.degrade("只读资料库目录身份失效");
+  }
+
+  async start(initialize?: Initialize, signal?: AbortSignal): Promise<void> {
     if (this.closed || this.removeReceiptListener) throw new Error("监听器不可重复启动");
     try {
       signal?.throwIfAborted();
+      this.initialize = initialize;
+      this.removeRootListener = this.o.readOnlyRoot?.onLost(() => this.discardEvents());
+      this.checkRoot?.();
       this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
         if (isIgnored(relative)) return;
         // The item may return before the native delete/create events are flushed.
@@ -76,11 +104,12 @@ export class VaultWatcher {
           this.subscribing = this.subscribeNative();
           await this.subscribing;
         } catch (e) {
+          if (e instanceof RootChanged) throw e;
           this.degrade(e instanceof Error ? e.message : String(e));
         }
       }
       if (this.closed) return;
-      this.snapshot = takeSnapshot(this.o.root, this.mode === "polling" ? "verify" : "fallback", signal);
+      this.snapshot = takeSnapshot(this.root, this.mode === "polling" ? "verify" : "fallback", signal, this.checkRoot);
       if (initialize && !(await initialize(this.snapshot))) {
         signal?.throwIfAborted();
         throw new Error("资料库索引建立已取消");
@@ -90,10 +119,12 @@ export class VaultWatcher {
       // Native callbacks can arrive on either side of an entry's enumeration.
       // Treat creates already in the snapshot and deletes already absent as events too.
       this.flush(true);
+      this.checkRoot?.();
       this.starting = false;
       this.startupDeletes.clear();
       // A failed subscription leaves no event buffer to cover a lengthy build.
       if (initialize && this.mode === "polling") this.poll();
+      this.checkRoot?.();
     } catch (error) {
       try {
         await this.close();
@@ -106,7 +137,8 @@ export class VaultWatcher {
 
   private async subscribeNative(): Promise<void> {
     // Native callbacks report real paths, even when the Vault root is a symlink.
-    const real = realpathSync(this.o.root);
+    this.checkRoot?.();
+    const real = this.o.readOnlyRoot?.physical ?? realpathSync(this.root);
     const subscription = await watcher.subscribe(
       real,
       (err, events) => {
@@ -138,6 +170,7 @@ export class VaultWatcher {
     );
     if (this.closed || this.mode !== "native") await subscription.unsubscribe();
     else this.subscription = subscription;
+    this.checkRoot?.();
   }
 
   private refreshNativeSubscription(roots: string[]): void {
@@ -152,6 +185,7 @@ export class VaultWatcher {
         if (this.subscription) {
           this.poll();
           // A file removed during re-subscription may never have entered either snapshot.
+          this.checkRoot?.();
           this.o.onDirChanges?.(roots);
         }
       })
@@ -172,10 +206,44 @@ export class VaultWatcher {
 
   /** 全量 stat 比较（轮询模式与测试使用）。 */
   poll(): void {
-    if (this.closed || this.starting) return;
+    if (this.closed || this.starting || this.restoring) return;
+    const binding = this.o.readOnlyRoot;
+    if (binding) {
+      if (!binding.current()) return;
+      if (binding.revision !== this.baseline) {
+        this.restoring = this.restore(binding).finally(() => {
+          this.restoring = undefined;
+        });
+        return;
+      }
+    }
+    try {
+      this.compareSnapshot();
+    } catch (error) {
+      if (!(error instanceof RootChanged)) throw error;
+    }
+  }
+
+  // 丢失目录实例后的事件不能配对成整库删除。原实例回归后先用同一份新快照重建内容与监听基线。
+  private async restore(binding: ReadOnlyRoot) {
+    const revision = binding.revision;
+    try {
+      const snapshot = takeSnapshot(this.root, "verify", undefined, () => binding.assertCurrent(revision));
+      if (this.initialize && !(await this.initialize(snapshot))) return;
+      if (this.closed) return;
+      binding.assertCurrent(revision);
+      this.snapshot = snapshot;
+      this.baseline = revision;
+      this.compareSnapshot();
+    } catch {
+      // 目录可能在采集中再次丢失，保留隔离状态，在下一次轮询重试。
+    }
+  }
+
+  private compareSnapshot() {
     // A poll or re-subscription crosses an event gap. Even identical timestamps
     // cannot prove equality. A missing prior digest forces a refresh once.
-    const next = takeSnapshot(this.o.root, "verify");
+    const next = takeSnapshot(this.root, "verify", undefined, this.checkRoot);
     const paths = new Set([...this.snapshot.keys(), ...next.keys()]);
     for (const p of paths) {
       const a = this.snapshot.get(p);
@@ -196,6 +264,15 @@ export class VaultWatcher {
 
   private flush(immediate = false, polled?: ReadonlyMap<string, FileInfo>): void {
     if ((this.pending.size === 0 && this.heldCreated.length === 0) || this.closed) return;
+    try {
+      this.checkRoot?.();
+      this.flushChanges(immediate, polled);
+    } catch (error) {
+      if (this.starting || !(error instanceof RootChanged)) throw error;
+    }
+  }
+
+  private flushChanges(immediate: boolean, polled?: ReadonlyMap<string, FileInfo>) {
     const paths = new Set(this.pending);
     this.pending.clear();
     const nativeCreates = this.nativeCreates;
@@ -209,12 +286,12 @@ export class VaultWatcher {
 
     for (const p of paths) {
       if (this.o.receipts.isTemporaryFile(p)) continue;
-      const absolute = path.join(this.o.root, p);
+      const absolute = path.join(this.root, p);
       const before = this.snapshot.get(p);
       const restoredAfterRemoval = this.confirmedRemoved.delete(p);
       // The poll already enumerated exact directory names. Looking up an absent
       // old spelling again can resolve to its renamed file on case-insensitive volumes.
-      const after = polled ? (polled.get(p) ?? null) : infoOf(absolute, true);
+      const after = polled ? (polled.get(p) ?? null) : infoOf(absolute, true, this.checkRoot);
       if (!after && !before) {
         // 不是已跟踪的文件：目录被创建 / 删除 / 改名，或已不存在的未跟踪项（保守地都通知，只会多刷新一次列表）
         try {
@@ -301,17 +378,22 @@ export class VaultWatcher {
       }, hold);
     }
 
+    this.checkRoot?.();
     if (changes.length) this.o.onChanges(changes);
+    this.checkRoot?.();
     if (dirs.length) this.o.onDirChanges?.(dirs);
     if (refreshRoots.size) this.refreshNativeSubscription([...refreshRoots]);
   }
 
   private isEcho(rel: string): boolean {
     if (!this.o.receipts.hasPending(rel)) return false;
+    this.checkRoot?.();
     try {
-      const bytes = readFileSync(path.join(this.o.root, rel));
+      const bytes = readFileSync(path.join(this.root, rel));
+      this.checkRoot?.();
       return this.o.receipts.consume(rel, versionOf(bytes));
-    } catch {
+    } catch (error) {
+      if (error instanceof RootChanged) throw error;
       return false;
     }
   }
@@ -325,11 +407,13 @@ export class VaultWatcher {
   }
   private async dispose() {
     this.closed = true;
+    this.removeRootListener?.();
     this.removeReceiptListener?.();
     if (this.timer) clearTimeout(this.timer);
     if (this.holdTimer) clearTimeout(this.holdTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
     await this.subscribing?.catch(() => undefined);
+    await this.restoring;
     await this.retiring;
     await this.refreshingSubscription;
     const subscription = this.subscription;

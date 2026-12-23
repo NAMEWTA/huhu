@@ -166,7 +166,6 @@ async function startEngine(
 ): Promise<RunningEngine> {
   const registry = new CapabilityRegistry();
   for (const entry of builtinEnginePlugins) registry.declareDescriptors(entry.meta.id, entry.capabilities);
-
   const vault = await Vault.open(opts.vaultPath, {
     ...(opts.create !== undefined ? { create: opts.create } : {}),
     ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}),
@@ -190,8 +189,9 @@ async function startEngine(
       lastOperationEnd = Date.now();
     };
   };
+  vault.files.readOnlyRoot?.assertCurrent();
   mkdirSync(runtime, { recursive: true, mode: 0o700 });
-  const rootIdentity = directoryInstance(vault.root);
+  const rootIdentity = vault.files.readOnlyRoot?.instance ?? directoryInstance(vault.root);
   const mcpVaultInstance = rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id;
   const tokens = new TokenTable();
   const taskMcp = new TaskMcpCredentials();
@@ -329,7 +329,7 @@ async function startEngine(
     preferences,
     registry,
     dispatcher: () => dispatcherRef.current!,
-    vaultInstance: rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id,
+    vaultInstance: mcpVaultInstance,
     ...(process.env["HUHU_EXAMPLES_DIR"] ? { examplesDir: process.env["HUHU_EXAMPLES_DIR"] } : {}),
     readOnly: vault.files.readOnly,
     assertWritable: () => vault.files.assertWritable(),
@@ -346,7 +346,7 @@ async function startEngine(
       rootIdentity && {
         operations: {
           ledger: new OperationReceipts(path.join(runtime, "invocation-intents.ndjson")),
-          vaultInstance: JSON.stringify([vault.id, ...rootIdentity]),
+          vaultInstance: mcpVaultInstance,
         },
       }),
     isPluginEnabled: (id) => plugins.isEnabled(id),
@@ -407,7 +407,7 @@ async function startEngine(
       rmSync(temp, { force: true });
     }
   }
-
+  vault.files.readOnlyRoot?.assertCurrent(0);
   markReady();
   startScheduling();
   scheduleSshGrantExpiry();
