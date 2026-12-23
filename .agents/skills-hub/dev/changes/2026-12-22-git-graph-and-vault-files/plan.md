@@ -1,6 +1,6 @@
 # B 实施计划 · Git 图和文件工作流
 
-**当前接续点**为实施 0/15。用户认可 B1 交互方式，单独要求精修时间图。B2 已完成该项修订，参见[四时段对照](source/time-arc-B2.png)。每张票的“验证与进展”维护本票实际进展。按[总编排](../2026-12-22-workbench-delivery-program/program.md)取得产品实施授权并核验前置，核对[原型记录](prototype-review.md)中覆盖本票的明确认可。先从 [A 原计划](../2026-12-22-product-perfection-overhaul/plan.md)取得产物。不能从计划的预期结果推断依赖已完成。
+**当前接续点**为实施 0/15。用户认可 B1 交互方式，单独要求精修时间图。B2 已完成该项修订，参见[四时段对照](source/time-arc-B2.png)。每张票的“验证与进展”维护本票实际进展。用户已确认 [B2 体验](prototype-review.md)并放行 15 票。按[总编排](../2026-12-22-workbench-delivery-program/program.md)核验前置。先从 [A 原计划](../2026-12-22-product-perfection-overhaul/plan.md)取得产物。不能从计划的预期结果推断依赖已完成。
 
 ## 单一契约与索引
 

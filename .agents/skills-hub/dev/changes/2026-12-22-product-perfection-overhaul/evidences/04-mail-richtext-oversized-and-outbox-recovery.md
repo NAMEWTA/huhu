@@ -28,6 +28,11 @@
      - `tests/e2e/workflows/mail.spec.ts`：`富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次`
      - `tests/e2e/workflows/mail.spec.ts`：`IMAP 大信仅缓存摘要，断网保留占位并可重试下载完整正文`
 
-## 结论
+## 原实施分支结论
 
 A04 全部交付与三轮独立审查闭环（终审 `APPROVE`），已双亲合入 `feat/workbench-delivery-integration`（`2c4dc2ced`），**验收通过**。
+
+### Windows 整合复核 · 2026-12-23
+
+首批 `wave1-e2e/a04-a10-mail.out.log` 运行 24 条，7 成功，17 失败。7 条缺少浏览器，在已有 Playwright 浏览器位置上以 `fix-mail-graph-web.out.log` 单独重跑 7/7，含原版本发信回查、Graph 停用与恢复。其余 10 条中 8 条在桌面创建 IMAP 账户时 `mail.accounts.save` 未返回成功，另 2 条等界面关闭失败。原实施分支的通过记录不能替代整合版验收。
+12:42–12:45 在 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb`（仅另有本批资料）重建版用 Win32 独立桌面、单 worker，在 `tests/e2e/workflows/mail.spec.ts` 中按 10 个用例前缀定向复跑，0 成功、10 失败、0 跳过。8 条在 `mail.accounts.save` 返回失败，2 条弹窗未关闭，后者的 error-context 均提示保存失败、检查本机凭据存储。完整选择器、输出、上下文均保留在主检出总编排临时目录 w1-mail-ten-01.json 和本批 A 临时目录 w1-mail-ten-01。尚未验证保存后的行为。引擎 account-setup.ts 的兜底消息会覆盖多种异常，不能由消息推断具体配额。需隔离核对测试适配器，并在干净 Windows 验证这些场景。

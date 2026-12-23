@@ -1,6 +1,6 @@
 # 版本历史与知识库工作流
 
-准备好供实施评审。产品代码尚未开始。请从[两项工作的编排](../2026-12-22-workbench-delivery-program/program.md)接续。
+B2 体验和 15 票已获确认，待 A 的工作台与插件前置交接。请从[两项工作的编排](../2026-12-22-workbench-delivery-program/program.md)接续。
 
 **本次修订**　[直接试用全天时间选择器](prototype/index.html#time) · [四时段对照](source/time-arc-B2.png)。保留 B1 已认可的交互方式。B2 只修订提醒中的时间图和相关控件，按[版本记录](prototype-review.md)核对范围。
 

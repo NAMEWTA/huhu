@@ -43,3 +43,11 @@
   - `tests/e2e/workflows/plugin-cold-start.spec.ts`（`旅程 1`）：**1/1 通过（35.9s）**
   - `tests/e2e/workflows/plugin-center-layout.spec.ts`（`插件选择同步更新功能栏与快捷操作`）：**1/1 通过（13.7s）**
   - `tests/e2e/workflows/gateway-availability.spec.ts`：**5/5 通过（53.0s）**
+
+## 2026-12-23 补审与来源校验
+
+- [独立补审](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gz/report03.md) 指出，格式化的 1,890 个非配置文件包含受来源摘要保护的 8 个 ORCA PDF 文件。Lead 从 `48f5a830c` 向 `66549c7b0` 逐 Git blob 重放 oxfmt，1,849 个首轮相等、41 个第二轮相等、0 个不符；另 1 项只改宽度。但 `node scripts/ok-patches.mjs --check-vendor-directories` 在 `e4ea3132a` 确实报 8 项不符。纯格式可重放不等于供应商来源校验通过。
+- `cfcd785d1` 将 `plugins/notes/src/vendor/orca/pdf/` 恢复至 `48f5a830c` 字节并精确排除该目录，不改来源登记或校验器。`git diff --exit-code 48f5a830c -- plugins/notes/src/vendor/orca/pdf` 零差异，重跑来源校验通过。首次 `pnpm format:check` 在自动核依赖阶段超时，未取得结果；确认进程结束后用既有 `pnpm --config.verify-deps-before-run=false format:check` 通过（2,260 文件）。口径 S 排除 vendor，基线不变。A23 要分别跟踪原 28 路径和重排后 47 项，二者交集 27，不能替换其一。
+- Windows 日志：主检出 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/{vendor-pre,vendor-post,vendor-format,vendor-format-02}.log`，另见 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/replay-format-01/out.log`。未在此步重跑完整 vendor 套件。
+
+- Windows 整合线 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb`（另有本批未提交资料），12:26–12:42 单槽串行。`pnpm --config.verify-deps-before-run=false build` 含样式核对 A/B/C 全零，`pnpm --config.verify-deps-before-run=false typecheck` 两阶段 3/27 与 26/27 工作区项目，`node scripts/check-css-classes.mjs` 共 1,742 类和 55 项已登记历史例外，命令均退出 0。原件在主检出 A 临时目录 `w1-repair-build-01`、`w1-repair-types-01`、`w1-repair-css-01`。中间运行的三份定向 E2E 见 A05、06、09，非终版全套。

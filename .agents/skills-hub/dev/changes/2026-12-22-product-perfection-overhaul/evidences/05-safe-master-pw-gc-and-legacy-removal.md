@@ -29,6 +29,15 @@
      - `tests/e2e/shell.spec.ts`：`保险箱：多账号创建、编辑、显隐与锁定清除`
      - `tests/e2e/workflows/safe-tags.spec.ts`：全部 10 条用例（含改密校验与全局命令锁定、离场当帧清敏与策略变更快返恢复、复制连续防误清等）
 
-## 结论
+## 原实施分支结论
 
 A05 全部交付与三轮独立审查闭环（终审 `APPROVE`，K03 零削弱），已双亲合入 `feat/workbench-delivery-integration`（`1a4595a7e`），**验收通过**。
+
+## 整合复核未通过
+
+Windows 整合线 `4dbcffb49`。详见主检出协作目录 t1h1/report03 和 t1gy/report05。首跑 personal-workspace.test.tsx 因 react-aria 缺件未收集。临时隔离日期控件复现原问题，45 过、2 失败，修复后 47 过，未保留隔离。原同实例再锁反例已关闭。命令前置读取失败和初设双框仍可能保留旧输入，交 t1h1/task04 补测修正。实跑前已从同一补丁包仅补回 5,145 个缺失文件，7,258 个文件与主检出逐字节一致。须在无隔离的最终版本复验单测及 safe-tags.spec.ts。
+### 2026-12-23 Windows 整合复验
+
+Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
+- `tests/e2e/workflows/safe-tags.spec.ts` 5/5。初设、错误解锁、再次锁定、改密回读、读失败清敏与只读恢复、两种离场回执通过。t1h1/report04 定向原依赖单测首轮 47 过 10 失败，修正后 57 过，新增反例再现 1 失败，末轮 58 过 0 失败。
+- t1hd/report02 复核原两项遗漏关闭，另列三项时序风险。离场策略改变期间手动锁定可能被忽略，迟到确认可能覆盖新解锁的提示，未知写结果后同代恢复可能卡住。尚未运行新顺序，不扩大前述结论。交 t1hh/task01 只读诊断，A05 保留未验。
