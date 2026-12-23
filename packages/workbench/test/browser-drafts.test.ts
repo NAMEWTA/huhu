@@ -72,6 +72,81 @@ test("登录时无法枚举，不能把未知范围当作空快照或接管别�
   switchBrowserDraftScope(owner);
   expect(sealBrowserDrafts(owner).entries).toEqual([]);
 });
+test.each(["endpoint", "generation", "freeze"])("退出复查枚举期间 %s 变化，原授权不能恢复或为新页放行", (mode) => {
+  const owner = browser("one", "scope");
+  localStorage.setItem("unrelated", "other");
+  const key = vi.spyOn(Storage.prototype, "key");
+  const denied = () => {
+    throw Error("unavailable");
+  };
+  key.mockImplementationOnce(denied);
+  switchBrowserDraftScope(owner);
+  const next = mode === "generation" ? owner : browser("two", "scope");
+  const checkpoint = vi.fn(() => true);
+  try {
+    key.mockImplementationOnce(() => {
+      key.mockImplementationOnce(denied);
+      switchBrowserDraftScope(mode === "freeze" ? null : next);
+      return "unrelated";
+    });
+    expect(() => sealBrowserDrafts(owner, checkpoint)).toThrow();
+    expect(checkpoint).not.toHaveBeenCalled();
+    expect(() => sealBrowserDrafts(next)).toThrow();
+    expect(localStorage.getItem("unrelated")).toBe("other");
+  } finally {
+    key.mockRestore();
+  }
+});
+test.each(["missing", "duplicate", "changed", "malformed"])(
+  "恢复枚举时 %s 不能证明范围为空，禁止跳过检查点",
+  (mode) => {
+    const owner = browser("one", "scope");
+    localStorage.setItem("unrelated", "other");
+    localStorage.setItem("unrelated-2", "other");
+    const key = vi.spyOn(Storage.prototype, "key").mockImplementationOnce(() => {
+      throw Error("unavailable");
+    });
+    switchBrowserDraftScope(owner);
+    const checkpoint = vi.fn(() => true);
+    try {
+      if (mode === "missing") key.mockReturnValueOnce(null);
+      if (mode === "duplicate") key.mockReturnValueOnce("unrelated").mockReturnValueOnce("unrelated");
+      if (mode === "changed")
+        key.mockImplementationOnce(() => {
+          localStorage.setItem("later", "other");
+          return "unrelated";
+        });
+      if (mode === "malformed") localStorage.setItem('huhu:web-draft:["vault","scope"]:bad', "unknown");
+      expect(() => sealBrowserDrafts(owner, checkpoint)).toThrow();
+      expect(checkpoint).not.toHaveBeenCalled();
+      expect(() => sealBrowserDrafts(owner)).toThrow();
+    } finally {
+      key.mockRestore();
+    }
+  },
+);
+test("重试证明空集后仍须检查点成功，随后不接管他页后写", () => {
+  const owner = browser("one", "scope");
+  localStorage.setItem("unrelated", "other");
+  const key = vi.spyOn(Storage.prototype, "key").mockImplementationOnce(() => {
+    throw Error("unavailable");
+  });
+  switchBrowserDraftScope(owner);
+  key.mockRestore();
+  const slot = browserDraftStorage(owner, "a")!;
+  const failed = vi.fn(() => false);
+  expect(() => sealBrowserDrafts(owner, failed)).toThrow();
+  expect(failed).toHaveBeenCalledOnce();
+  const later = 'huhu:web-draft:["vault","scope"]:a:' + "a".repeat(32);
+  localStorage.setItem(later, "B2");
+  const sealed = sealBrowserDrafts(owner, (record) => {
+    slot.write("A1");
+    return slot.read(record) === "A1";
+  });
+  expect(sealed.entries).toEqual([{ resource: "a", value: "A1" }]);
+  sealed.clearUnchanged();
+  expect(localStorage.getItem(later)).toBe("B2");
+});
 afterEach(() => {
   switchBrowserDraftScope(null);
   localStorage.clear();

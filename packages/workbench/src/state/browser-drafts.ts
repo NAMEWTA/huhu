@@ -94,8 +94,12 @@ export function browserDraftStorage(
   };
 }
 
+function storageKeys() {
+  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+}
+
 function storedKeys(scope: string): string[] {
-  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(
+  return storageKeys().filter(
     (key): key is string =>
       key !== null && key.startsWith(scope) && /^[^:]+:[a-f0-9-]{32,36}$/i.test(key.slice(scope.length)),
   );
@@ -161,6 +165,21 @@ export function sealBrowserDrafts(owner: EngineEndpoint, checkpoint?: (record: R
   const scope = scopeOf(owner);
   if (!scope || owner !== active) throw new Error("草稿会话已失效");
   const lease = generation;
+  if (!indexedScope && checkpoint) {
+    // After a failed bootstrap we cannot distinguish earlier drafts from another
+    // tab's later writes. Only a complete, empty scope lets us start with no
+    // owned keys and checkpoint this page's pending edits.
+    const keys = storageKeys();
+    if (
+      keys.length !== localStorage.length ||
+      new Set(keys).size !== keys.length ||
+      keys.some((key) => key === null || key.startsWith(scope)) ||
+      active !== owner ||
+      generation !== lease
+    )
+      throw new Error("无法核实本页草稿范围");
+    indexedScope = true;
+  }
   // A different tab can retire our revision even between the editor check and
   // the snapshot. Never accept a partial capture merely because some keys remain.
   const required = new Map<string, string>();

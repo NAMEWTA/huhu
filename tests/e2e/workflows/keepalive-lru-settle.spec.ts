@@ -157,7 +157,12 @@ test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 S
     configFile: false,
     root,
     server: { host: "127.0.0.1", port: 0, hmr: false, open: false },
-    optimizeDeps: { include: ["react", "react/jsx-runtime", "react-dom", "react-dom/client"] },
+    optimizeDeps: {
+      // This fixture serves virtual HTML and TSX. Don't crawl the real Web index
+      // without its editor aliases. Runtime dependency discovery stays enabled.
+      entries: [],
+      include: ["react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+    },
     plugins: [
       {
         name: "a13-protected-pages",

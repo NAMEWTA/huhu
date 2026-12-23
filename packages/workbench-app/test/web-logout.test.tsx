@@ -23,11 +23,13 @@ import type { BrowserEndpoint } from "../../../apps/web/src/web-host.js";
 let cache: ReturnType<typeof useQueryClient>;
 let last: string;
 let currentNote: DocumentSession | undefined;
+let registerEditor: boolean;
 function Editor({ endpoint }: { endpoint: EngineEndpoint }) {
   const logout = useContext(BrowserLogoutContext);
   cache = useQueryClient();
   useLayoutEffect(() => {
     cache.setQueryData(queryKey("v", "notes.read"), "sensitive");
+    if (!registerEditor) return;
     const off = registerDirtyDoc({
       revision: () => 1,
       saveRevision: async () => false,
@@ -64,7 +66,8 @@ vi.mock("@huhu/workbench-app", () => ({
   ),
 }));
 
-async function mountLogout() {
+async function mountLogout(withEditor = true) {
+  registerEditor = withEditor;
   const endpoint: BrowserEndpoint = {
     baseUrl: location.origin,
     vaultId: "v",
@@ -432,4 +435,161 @@ test.each([
       expect(note).toEqual(original);
     } else expect(note.version).not.toBe(original.version);
   }
+});
+async function failedAtLogin(withEditor = false) {
+  localStorage.setItem("unrelated", "keep");
+  const key = Storage.prototype.key;
+  let unavailable = true;
+  let failures = 0;
+  vi.spyOn(Storage.prototype, "key").mockImplementation(function (this: Storage, index: number) {
+    if (this === localStorage && unavailable) {
+      failures++;
+      throw new Error("temporarily unavailable");
+    }
+    return key.call(this, index);
+  });
+  const mounted = await mountLogout(withEditor);
+  expect(failures).toBe(1);
+  mounted.request.mockReset().mockReturnValue(mounted.response);
+  return {
+    ...mounted,
+    restore() {
+      unavailable = false;
+    },
+  };
+}
+
+test.each(["immediate", "confirm", "reopen"])("登录枚举失败后无稿，存储恢复时在原页退出 %s", async (mode) => {
+  const { endpoint, restore, click, request, release, download } = await failedAtLogin();
+  const original = document.querySelector("button")!;
+  if (mode !== "immediate") {
+    await click("退出");
+    expect(document.body.textContent).toContain("未能确认本机草稿数量");
+    await click("确认退出");
+    expect(document.body.textContent).toContain("无法保留");
+    expect(request).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+    expect(browserSessionLifetime(endpoint)!.signal.aborted).toBe(false);
+    if (mode === "reopen") await click("取消");
+  }
+  restore();
+  if (mode !== "confirm") {
+    await click("退出");
+    expect(document.body.textContent).toContain("当前没有尚未保存的草稿");
+  }
+  expect(original.isConnected).toBe(true);
+  await click("确认退出");
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0]![1]).toMatchObject({ method: "DELETE" });
+  expect(document.body.textContent).toContain("受限正文");
+  await act(async () => release(new Response(null, { status: 204 })));
+  expect(original.isConnected).toBe(false);
+  expect(document.querySelector("#web-key")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("受限正文");
+  expect(browserSessionLifetime(endpoint)!.signal.aborted).toBe(true);
+  expect(download).not.toHaveBeenCalled();
+  expect(localStorage.getItem("unrelated")).toBe("keep");
+});
+
+test("登录枚举失败期间同登录的另一页新写，重试不能收编、清除或部分导出", async () => {
+  const { endpoint, restore, click, request, release, download } = await failedAtLogin();
+  await click("退出");
+  restore();
+  vi.resetModules();
+  const other = await import("../../workbench/src/state/browser-drafts.js");
+  const b = { ...endpoint };
+  other.switchBrowserDraftScope(b);
+  const slot = other.browserDraftStorage(b, "a.md")!;
+  slot.write("B2");
+  const before = Object.entries(localStorage);
+  await click("确认退出");
+  await click("取消");
+  await click("退出");
+  expect(document.body.textContent).toContain("未能确认本机草稿数量");
+  expect(document.querySelector('input[name="logout-policy"]')).toBeNull();
+  await click("确认退出");
+  expect(request).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+  expect(Object.entries(localStorage)).toEqual(before);
+  expect(slot.read()).toBe("B2");
+  expect(browserSessionLifetime(endpoint)!.signal.aborted).toBe(false);
+  // B alone retires its version. A may now prove that the range is empty.
+  slot.remove();
+  await click("确认退出");
+  expect(request).toHaveBeenCalledOnce();
+  await act(async () => release(new Response(null, { status: 204 })));
+  expect(document.querySelector("#web-key")).toBeTruthy();
+});
+
+test.each(["dirty", "inflight", "offline", "quota"])("登录时枚举失败，恢复后先核实未结笔记再退出 %s", async (mode) => {
+  const { endpoint, restore, click, request, release, download } = await failedAtLogin(true);
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const calls: string[] = [];
+  const doc = new DocumentSession({
+    engine: {
+      async call<T>(name: string) {
+        calls.push(name);
+        if (mode === "offline" && calls.length > 1) throw new TypeError("offline");
+        if (name === "notes.read") return { path: "a.md", text: "S", version: "s1" } as T;
+        if (name !== "notes.save") throw Error(name);
+        await pending;
+        return { version: "s2" } as T;
+      },
+    },
+    id: { vaultId: "v", path: "a.md", epoch: 1 },
+    autosave: () => false,
+    pollMs: 0,
+    browserDraft: browserNoteDraft(endpoint, "a.md")!,
+  });
+  currentNote = doc;
+  onTestFinished(() => {
+    doc.releaseResources();
+    finish();
+  });
+  await doc.load();
+  doc.setText("A1");
+  if (mode === "offline") {
+    expect(await doc.save()).toBe(false);
+    expect(doc.getSnapshot().writeUnconfirmed).toBe(true);
+  }
+  if (mode === "inflight") {
+    void doc.save();
+    await vi.waitFor(() => expect(calls).toContain("notes.save"));
+  }
+  await click("退出");
+  await click("确认退出");
+  expect(request).not.toHaveBeenCalled();
+  expect(doc.getSnapshot()).toMatchObject({ text: "A1", hasUnsaved: true });
+  expect(Object.keys(localStorage)).toEqual(["unrelated"]);
+  restore();
+  if (mode === "quota") {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw Error("quota");
+    });
+    await click("确认退出");
+    expect(request).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("无法保留");
+    expect(doc.getSnapshot().hasUnsaved).toBe(true);
+    full.mockRestore();
+  }
+  await click("取消");
+  await click("退出");
+  expect(document.body.textContent).toContain("草稿 · 1");
+  await click("确认退出");
+  expect(request).toHaveBeenCalledOnce();
+  await act(async () => release(new Response(null, { status: 204 })));
+  const drafts = Object.entries(localStorage).filter(([key]) => key.startsWith("huhu:web-draft:"));
+  expect(drafts).toHaveLength(1);
+  expect(JSON.parse(drafts[0]![1])).toEqual({
+    version: expect.any(String),
+    savedAt: expect.any(String),
+    text: "A1",
+    baseVersion: "s1",
+    ...((mode === "inflight" || mode === "offline") && { outcome: "unknown", matchesSubmitted: true }),
+  });
+  expect(calls.filter((x) => x === "notes.save")).toHaveLength(Number(mode === "inflight" || mode === "offline"));
+  expect(download).not.toHaveBeenCalled();
 });
