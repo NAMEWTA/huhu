@@ -2796,6 +2796,33 @@ test.each(["新增等待项", "同项新增等待原因"] as const)(
   },
 );
 
+test("S7 分类回滚后重开工作台，继续恢复只提交原删除号", async () => {
+  organizeFolders([folderFixture("f")]);
+  const operationId = "69790048-428d-4d54-b339-153cb1f90b92";
+  const pending = {
+    operationId,
+    folderId: "f",
+    foldersRemoved: [],
+    state: "needs_attention",
+    items: [{ id: "old", result: { status: "removed", path: ".huhu/tasks/items/old.md", disposition: "trash" } }],
+  };
+  fixture.deletions = [pending];
+  fixture.engine.call.mockResolvedValueOnce({
+    ...pending,
+    items: [{ id: "old", result: { status: "uncertain", path: ".huhu/tasks/items/old.md", reason: "移除后任务重现" } }],
+  });
+  render();
+  await click(button("继续恢复", get("task-deletion-recovery")));
+  await click(button("继续原删除", get("task-delete-receipt")));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.deletions.resume",
+    { operationId },
+    { write: true, intentKey: "intent-1" },
+  );
+  await settle();
+  expect(get("task-delete-receipt").textContent).toContain("移除后任务重现");
+});
+
 test("已清边但分类仍在的删除操作刷新后可打开回执，并重新预览该分类", async () => {
   organizeFolders([folderFixture("f")]);
   const operationId = "69790048-428d-4d54-b339-153cb1f90b92";

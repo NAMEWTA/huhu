@@ -15,6 +15,7 @@ const directory = ".huhu/tasks/deletions";
 const item = z.strictObject({
   ...TaskFolderDeletePreviewResult.shape.tasks.element.shape,
   retireTemplate: z.boolean(),
+  dependents: z.array(z.strictObject({ id: z.string(), path: z.string() })),
   phase: z.enum(["pending", "attempting", "resolved"]),
   revision: z.string().optional(),
   cleanupVersion: z.string().optional(),
@@ -38,6 +39,22 @@ const Record = z.strictObject({
 });
 export type TaskDeleteRecord = z.infer<typeof Record>;
 export type TaskDeleteItem = z.infer<typeof item>;
+
+// Clearing the last edge and committing the folder tree are separate durable steps.
+// A crash between them must leave both the resume action and the related task locks.
+export function deletionNeedsAttention(record: TaskDeleteRecord): boolean {
+  return (
+    !!record.recoveryProblem ||
+    record.items.some(
+      ({ phase, cleaned, result }) =>
+        phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned),
+    ) ||
+    (record.folderId !== null &&
+      !record.foldersRemoved.length &&
+      !record.folderConflictReason &&
+      record.items.every(({ result, cleaned }) => result?.status === "removed" && cleaned))
+  );
+}
 
 export const TASK_MUTATION_PREFIX = "tasks-mutation-";
 export const TASK_RECOVERY_PROBLEM = "任务相关的写入或删除正在恢复，派发已暂停";
@@ -86,13 +103,7 @@ export class TaskRecovery {
     const orderRecoveryIds = new Set<string>();
     try {
       for (const { record } of this.list()) {
-        if (
-          record.recoveryProblem ||
-          record.items.some(
-            ({ phase, result, cleaned }) =>
-              phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned),
-          )
-        ) {
+        if (deletionNeedsAttention(record)) {
           for (const id of record.relatedIds) ids.add(id);
           for (const { id } of record.items) ids.add(id);
         }
