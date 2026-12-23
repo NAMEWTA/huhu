@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { VaultFiles } from "../write.js";
-import type { SearchDoc } from "./search.js";
+import type { SearchDoc, SearchSource } from "./search.js";
 
 // 仅保存分词语料。每次开库都从文件重建元数据与 FTS 行序，磁盘库本身没有查询权。
 const schema = "CREATE TABLE corpus(path TEXT PRIMARY KEY, digest TEXT NOT NULL, terms TEXT NOT NULL) WITHOUT ROWID";
@@ -46,6 +46,11 @@ function statements(db: DatabaseSync) {
   };
 }
 
+// 文本使用完整内容摘要。其他两类仅按路径生成元数据，不因文件时间改变而产生新词项。
+function projection(source: Readonly<SearchSource> | undefined) {
+  return source?.kind === "text" ? source.sha256 : source?.kind;
+}
+
 export class SearchCorpus {
   private store: ReturnType<typeof statements> | undefined;
   private stale: Set<string> | undefined;
@@ -61,6 +66,24 @@ export class SearchCorpus {
   private ioFailure?: unknown;
   // null 表示整代未提交，只有完整重建或已确认的全清才能解除。
   private unwritten: Set<string> | null = new Set();
+  private readonly liveBefore = new Map<string, string | undefined>();
+
+  // 仅在重建让出时记录在用索引真正被改写的行。多次刷新仍对照第一次改写前的内容。
+  trackLive(path: string, source: Readonly<SearchSource> | undefined) {
+    if (!this.liveBefore.has(path)) this.liveBefore.set(path, projection(source));
+  }
+
+  settleLive(published: boolean, current: (path: string) => Readonly<SearchSource> | undefined) {
+    if (!published && this.verified()) {
+      const missing: string[] = [];
+      for (const [path, before] of this.liveBefore) {
+        const after = current(path);
+        if (after && projection(after) !== before) missing.push(path);
+      }
+      if (missing.length) this.recordPersistence(missing, false);
+    }
+    this.liveBefore.clear();
+  }
 
   recordPersistence(paths: Iterable<string> | null, persisted: boolean) {
     if (paths === null) this.unwritten = persisted ? new Set() : null;
@@ -191,6 +214,9 @@ export class SearchCorpus {
         throw new Error("检索缓存仍有待清理的记录");
       if (full) this.reconciled = true;
       this.cleanupFailure = undefined;
+      // 独立清理可能已经提前回滚候选事务，结算时不得再次挂回已确认删除的行。
+      if (full) this.liveBefore.clear();
+      else for (const path of paths) this.liveBefore.delete(path);
       this.recordPersistence(full ? null : paths, true);
       if (manual) this.manualFailure = undefined;
       return !this.mandatoryPending;

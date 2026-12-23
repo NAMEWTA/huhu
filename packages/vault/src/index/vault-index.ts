@@ -313,6 +313,7 @@ export class VaultIndex {
       const published = this.search === nextSearch;
       const persisted =
         started && this.corpus?.rebuilding && this.corpus.finish(published, published && this.failedPaths.size === 0);
+      this.corpus?.settleLive(published, (p) => this.search.sourceOf(p));
       if (published && this.corpus) {
         if (this.requested && (!persisted || !this.failedPaths.size)) this.corpus.recordPersistence(null, !!persisted);
         if (first && this.requested && !persisted) this.corpus.requestPurge(null);
@@ -473,6 +474,8 @@ export class VaultIndex {
     // 重写失败时不能保留上一个修订的正文、标签或反链。
     this.notes.delete(rel);
     this.failedPaths.add(rel);
+    if (this._indexing && this.built && this.requested && !this.withdrawn.has(rel))
+      this.corpus?.trackLive(rel, this.search.sourceOf(rel));
     if (!this.indexFile(rel, this.notes, this.search, stat)) {
       this.search.withdraw(rel);
       return false;

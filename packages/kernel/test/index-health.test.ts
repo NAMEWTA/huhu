@@ -1,0 +1,134 @@
+import { mkdtempDisposableSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { Vault, VaultIndex } from "@huhu/vault";
+import { expect, test } from "vitest";
+import {
+  CapabilityRegistry,
+  createHuhuContext,
+  EventBus,
+  PluginManager,
+  registerHealthCapabilities,
+  registerVaultCapabilities,
+} from "../src/index.js";
+
+function controls(vault: Vault, index: VaultIndex) {
+  const registry = new CapabilityRegistry();
+  const events = new EventBus(() => vault.id);
+  const { root, facade } = createHuhuContext({ registry, events, vault: undefined as never, call: async () => null });
+  const plugins = new PluginManager(root, facade, events);
+  registerHealthCapabilities(registry, { vault, index, plugins, fileProblems: () => [], watcherMode: () => "native" });
+  registerVaultCapabilities(registry, vault, index);
+  const call = async (name: string) => {
+    const capability = registry.get(name)!;
+    return capability.output.parse(
+      await capability.handler(
+        { signal: new AbortController().signal, caller: "desktop", requestId: name },
+        capability.input.parse({}),
+      ),
+    );
+  };
+  const health = async (status: string, detail?: string) => {
+    const report = await call("health.run");
+    expect(report).toMatchObject({
+      checks: expect.arrayContaining([
+        expect.objectContaining({ id: "index", status, ...(detail && { detail: expect.stringContaining(detail) }) }),
+      ]),
+    });
+    expect(JSON.stringify(report)).not.toMatch(/search\.sqlite|SQLITE|database is locked|huhu-index-health/);
+  };
+  return { call, health };
+}
+
+test.each(["refresh", "watch", "pair", "idle", "echo", "commit", "purge", "withdraw", "readonly"])(
+  "S8 取消候选后按在用语料的持久进度报告 %s",
+  async (mode) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-"));
+    const root = dir.path;
+    const a = "a.md",
+      b = "b.md";
+    const write = (p: string, text: string) => writeFileSync(path.join(root, p), text);
+    for (let i = 0; i < 53; i++) write("fill" + i + ".md", "fill");
+    write(a, "oldalpha");
+    write(b, "oldbeta");
+    const seed = await Vault.open(root, { create: true });
+    const readonly = mode === "readonly";
+    if (readonly) await seed.close();
+    const vault = readonly ? await Vault.open(root, { readOnly: true }) : seed;
+    const index = new VaultIndex(root, vault.files);
+    const { call, health } = controls(vault, index);
+    const file = path.join(root, ".huhu/cache/search.sqlite");
+    const terms = (p: string) => {
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        return db.prepare("SELECT terms FROM corpus WHERE path=?").get(p)?.terms;
+      } finally {
+        db.close();
+      }
+    };
+    try {
+      expect(await index.build()).toBe(true);
+      await health("ok");
+      if (!readonly) expect(terms(a)).toContain("oldalpha");
+      const running = call("vault.reindex");
+      expect(index.indexing).toBe(true);
+      if (mode === "idle") {
+        expect(await call("vault.reindexCancel")).toEqual({ cancelled: true });
+        expect(await running).toEqual({ completed: false });
+        expect(index.searchCacheFailure).toBeUndefined();
+        expect(terms(a)).toContain("oldalpha");
+        await health("ok");
+        return;
+      }
+      if (mode !== "echo") write(a, "newalpha");
+      if (mode === "watch" || mode === "readonly") index.applyChanges([{ path: a, change: "modified" }]);
+      else expect(index.refreshPaths([a])).toEqual(new Set([a]));
+      if (mode === "pair" || mode === "withdraw") {
+        write(b, "newbeta");
+        index.applyChanges([{ path: b, change: "modified" }]);
+      }
+      if (mode === "purge") expect(index.invalidateVisibility(null)).toBe(true);
+      else if (mode === "withdraw") expect(index.invalidateVisibility(new Set([a]))).toBe(true);
+      else if (mode !== "commit") expect(await call("vault.reindexCancel")).toEqual({ cancelled: true });
+      expect(await running).toEqual({ completed: mode === "commit" });
+      expect(index.indexing).toBe(false);
+      expect(index.searchCleanupPending).toBe(false);
+      if (mode === "readonly" || mode === "commit" || mode === "echo" || mode === "purge") {
+        if (readonly) expect(existsSync(file)).toBe(false);
+        else if (mode === "purge") expect(terms(a)).toBeUndefined();
+        else expect(terms(a)).toContain(mode === "echo" ? "oldalpha" : "newalpha");
+        expect(index.searchCacheFailure).toBeUndefined();
+        await health("ok");
+        return;
+      }
+      if (mode === "withdraw") expect(terms(a)).toBeUndefined();
+      else {
+        expect(index.query("newalpha").hits.map((h) => h.path)).toEqual([a]);
+        expect(index.query("oldalpha").hits).toEqual([]);
+        expect(terms(a)).toContain("oldalpha");
+      }
+      await health("warning", "重建");
+      expect(index.searchCacheFailure).toBeDefined();
+      expect(index.refreshPaths(["fill1.md"])).toEqual(new Set());
+      await health("warning");
+      if (mode !== "withdraw") {
+        expect(index.refreshPaths([a])).toEqual(new Set());
+        expect(terms(a)).toContain("newalpha");
+      }
+      if (mode === "pair" || mode === "withdraw") {
+        expect(terms(b)).toContain("oldbeta");
+        await health("warning");
+        if (mode === "pair") expect(await call("vault.reindex")).toEqual({ completed: true });
+        else expect(index.refreshPaths([b])).toEqual(new Set());
+        expect(terms(b)).toContain("newbeta");
+      }
+      expect(readFileSync(path.join(root, a), "utf8")).toBe("newalpha");
+      expect(index.searchCacheFailure).toBeUndefined();
+      await health("ok");
+    } finally {
+      await index.close();
+      await vault.close();
+    }
+  },
+);

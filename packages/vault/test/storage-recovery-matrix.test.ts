@@ -659,7 +659,12 @@ test("待清义务 重建中的存活投影不可提前确认，目录移除及�
       }
     };
     expect(terms()).toContain("old");
+    expect(index.query("replacement").hits.map((hit) => hit.path)).toEqual([rel]);
+    expect(index.query("old").hits.some((hit) => hit.path === rel)).toBe(false);
+    expect(index.searchCleanupPending).toBe(false);
+    expect(index.searchCacheFailure).toBeDefined();
     expect(index.refreshPaths([rel])).toEqual(new Set());
+    expect(index.searchCacheFailure).toBeUndefined();
     expect(terms()).toContain("replacement");
     const pending = index.reindex();
     expect(index.invalidateVisibility(null)).toBe(true);
@@ -869,6 +874,61 @@ test.each(["build", "watch", "refresh"])("S4 %s 快照后祖先目录改为库�
     expect(index.query("insideword").hits).toHaveLength(1);
     expect(persisted(root)).toEqual([rel]);
   } finally {
+    await index.close();
+  }
+});
+
+test("S8 取消只记录尚未提交的实际变化，失败重试与提前删除按路径核销", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-settle-"));
+  const files = new VaultFiles(dir.path);
+  const index = new VaultIndex(dir.path, files);
+  const rel = "f0.md";
+  for (let i = 0; i < 55; i++) writeFileSync(files.abs("f" + i + ".md"), "original");
+  let lock: DatabaseSync | undefined;
+  try {
+    expect(await index.build()).toBe(true);
+    const idle = index.reindex();
+    index.cancel();
+    expect(await idle).toBe(false);
+    expect(index.searchCacheFailure).toBeUndefined();
+    const update = (text: string) => {
+      writeFileSync(files.abs(rel), text);
+      index.applyChanges([{ path: rel, change: "modified" }]);
+    };
+    const reverted = index.reindex();
+    update("changed");
+    update("original");
+    index.cancel();
+    expect(await reverted).toBe(false);
+    expect(index.searchCacheFailure).toBeUndefined();
+    const pending = index.reindex();
+    update("newword");
+    update("newword");
+    index.cancel();
+    expect(await pending).toBe(false);
+    expect(index.searchCacheFailure).toBeDefined();
+    lock = new DatabaseSync(files.abs(cache));
+    lock.exec("BEGIN IMMEDIATE");
+    expect(index.refreshPaths([rel])).toEqual(new Set([rel]));
+    expect(index.searchCacheFailure).toBeDefined();
+    lock.exec("ROLLBACK");
+    const again = index.reindex();
+    index.cancel();
+    expect(await again).toBe(false);
+    expect(index.searchCacheFailure).toBeDefined();
+    expect(index.refreshPaths([rel])).toEqual(new Set());
+    expect(index.searchCacheFailure).toBeUndefined();
+    expect(lock.prepare("SELECT terms FROM corpus WHERE path=?").get(rel)?.terms).toContain("newword");
+    const removed = index.reindex();
+    update("last");
+    rmSync(files.abs(rel));
+    index.applyChanges([{ path: rel, change: "deleted" }]);
+    expect(await removed).toBe(false);
+    expect(index.searchCleanupPending).toBe(false);
+    expect(index.searchCacheFailure).toBeUndefined();
+    expect(persisted(dir.path)).not.toContain(rel);
+  } finally {
+    lock?.close();
     await index.close();
   }
 });
