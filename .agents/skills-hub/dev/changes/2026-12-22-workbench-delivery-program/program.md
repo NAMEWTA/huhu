@@ -2,7 +2,9 @@
 
 ## 当前接续点
 
-**2026-12-23 13:47 UTC+8 · 继续执行。** 权威实施记录在主检出的 `temp/skills-hub/worktree/wt-integration`。本次 Codex 主会话为唯一 Lead，沿用同一 Herdr Core 共享根。四个检出和本机所有 Huhu 会话已核对。主检出 `5f5fa7f6c`，上次核对远端 `a00bde66f`，两者相对正式版 `81ed9dc1d` 只有 .agents 差异。最新正式版 `v0.0.23`，本批未升版、未推送产品、未发版。无须重复索取授权。
+**2026-12-23 14:02 UTC+8 · 继续执行。** 权威实施记录在主检出的 `temp/skills-hub/worktree/wt-integration`。本次 Codex 主会话为唯一 Lead，沿用同一 Herdr Core 共享根。四个检出和本机所有 Huhu 会话已核对。主检出 `b2897753d`，上次核对远端 `a00bde66f`，两者相对正式版 `81ed9dc1d` 只有 .agents 差异。最新正式版 `v0.0.23`，本批未升版、未推送产品、未发版。无须重复索取授权。
+
+- **14:02 进度**。A02–11 已入整合线，均未入 main。A03 后续 `9f94b3924` 图谱 4/5，工作区 U01 有遮挡，`11ca771c4` 自动化 3/3，t1hd/task11 复审。A05 未知写叠加锁事件交 t1hk/task04。A12 原目录恢复正文漏读由 t1hr/report02 核实，已收回顾问。t1gw/task06 先做任务侧，首个提交 `580de533b` 仍待核实原远端回执，后续由同一写者接 task07 补原目录恢复。A13 `0e0c38558` t1hd/report10 通过，登录退出相关 10/10，首页等 8/9，补 `eed244da0` 的 ACC-WB-06 已过，真实终端场景交 t1gx/task07。A01 校准索引已更新到 catalog-old-1348。以下保留按时间交接的历史，冲突时以新记录和同名报告为准。
 
 - **13:47 新进展**。A12 第五轮 `f8ded41af` 交回，t1hp/task04 复审只读库改动，t1gw/task06 接手任务侧。A13 同页恢复由 t1gx/task05 继续。A05 四修 `3c2a178c8` 独立桌面 12/12，t1hd/report09 另见未知写加他端事件的组合，t1hr/task01 核实。A03 追加组合组 7/10，图谱 1、自动化 2 失败，另有一次收尾超时。整合树交 t1hk/task03 核实测试。A01 Web Notes 窗后模块源码匹配，D7 未补取响应体，原失败保留。下列接续项以新进展为准。
 
@@ -48,8 +50,8 @@
 | `feat/a09-mcp-stderr-policy-reauth` | `feat/workbench-delivery-integration` | `045345f799c83da3c02671b7eaccbef58eac4e27` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `5c19896133c8aa3d34354a56b18e75524aaf9f0f` · 合并 `9edc7f0db19388e0c207ae8baf46c55a360d65d6` |
 | `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585` · 合并 `93f1da5fa9f119e61cad325baa9b2ee67411c31a` |
 | `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | `8087068201d5e5eab9fe4d6e467f7732ccc20293` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `064676183e4079acd23d28c24144c683cad50163` · 合并 `48f5a830c75279547f6d5261c0cb5d25e14bb65d` |
-| `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 第四轮 `b393e917b` 复审要求修正，未合入 |
-| `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 第四轮 `dc39c7592` 复审要求补同页恢复，未合入 |
+| `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 第五轮 `f8ded41af`，第六轮自 `580de533b` 起，未合入 |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 五修 `0e0c38558` 及实跑补验 `eed244da0`，未合入 |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

@@ -42,3 +42,6 @@ Lead 对 `3c2a178c8ac55a0e7ced74eb0b75f715f180ec4d` 使用 w1-safe-r4-build 的�
 - 图谱两项 Vault 同步和冲突通过。工作区首屏宽度期待 324，实为 310。历史 `0ab3f4b05` 已改默认与最大值，待沿现有入口核对键盘及提交断言。
 - 自动化 90 分钟间隔和设置切换重排通过。四种动作测试期待摘要包含时区，所见为“每天 09:30”。一次性提醒超时，trace 最后一步为选中任务之后的 Focus。待查控件与时区实际回读。
 - 工作台抽屉、窄窗三账号和设置草稿三项通过。未由此确认系统自动填充及真实 IME。三处失败交 t1hk/task03 核实，保留原测试断言的行为要求。
+### Windows 图谱和自动化复验
+
+沿用 3c2a178c8 的 w1-safe-r4-build，隔离桌面单 worker。t1hk/report03 的两个提交仅改测试。图谱 9f94b392449cac5e26a96b11d35d5fbb220e3cb3 实跑 tests/e2e/agents/{hc10-change-graph,u01-commit-graph}.spec.ts，w1-graph-r2 共 4 过、1 失败、0 跳过。hc10 三项与同步页 U01 通过。工作区 U01 在 324px 窄栏提交按钮九点命中只得六点，左侧三点都被挡。自动化 11ca771c4ca96a551fc886a306fbeb6c85e1283d 实跑 tests/e2e/workflows/automation-forms.spec.ts -g "U07 "，w1-forms-r2 三项均过，无跳过和收尾失败，覆盖四种动作、间隔与任务一次性提醒。P02 在首轮已通过，未在此轮重复。两组交 t1hd/task11 独立复核。

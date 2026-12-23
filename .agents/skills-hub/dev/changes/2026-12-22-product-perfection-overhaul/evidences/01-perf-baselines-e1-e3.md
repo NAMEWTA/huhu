@@ -277,3 +277,4 @@ t1hq/report01 核对 D6，同一 CDP 时钟的父发起 3558.529 ms、子完成 
 
 - 入口 63 份逐体匹配，JS gzip 2,772,110 B，CSS 918,165 B，字体 612,220 B（11 个，加载 p50/p95 623.552/668.369 ms）。主线程 JS 解析或编译 322.356 ms，HTML 解析 3.412 ms。
 - 同源 Worker 在入口发起，Playwright 同一请求在封窗前完成，状态 200。RT start 3674.5 ms、responseEnd 3670.4 ms，保留 duration −4.1 ms。封存 trace 和内存后核对原目标的唯一上下文、外部模块、脚本 ID 与全 URL，未暂停或补发请求。解析源码按 UTF-8 逐字节匹配构建，179 B，gzip 149 B。加入这项不同来源的字节后 JS 共 8,821,963 B，逐文件 gzip 2,772,259 B。没有网络逐体证明，未测执行量、运行时依赖和 Worker 解析时间。不能据此签认同候选性能通过。
+含 D7 的最新只读索引 `baselines/calibrated/catalog-old-1348/` 保留相同原始记录，E1 增至 12 份，e1-cold-start.json 的 SHA-256 为 `4508886a11e13a2eb95a1811ce03ff088fdacfb6a6ba20276da2acc663c306d9`。E2、E3 数量和摘要均与 13:36 版一致。
