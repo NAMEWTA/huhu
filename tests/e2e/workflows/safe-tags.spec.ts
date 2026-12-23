@@ -1007,6 +1007,109 @@ test("A05 解锁已进入下一代时，迟到的全局锁定回执不再提示�
   }
 });
 
+test("A05 手动锁回执丢失后才收到锁事件，快返再次发令只核对，追平后可另行锁定", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  const releaseEvent = Promise.withResolvers<void>();
+  const releaseRead = Promise.withResolvers<void>();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    // Attach before the renderer opens its event stream. Keep later frames in sequence behind the real lock.
+    let held: unknown;
+    await page.routeWebSocket(/\/ws\/events(?:\?|$)/, (socket) => {
+      socket.connectToServer().onMessage(async (message) => {
+        const event = JSON.parse(String(message));
+        if (event.type === "safe.locked") held ??= event.payload;
+        if (held) await releaseEvent.promise;
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    const session = { instanceId, generation };
+    const next = { instanceId, generation: generation + 1 };
+    const locked = page.getByTestId("safe-locked");
+    const password = locked.getByLabel("主密码", { exact: true });
+    const submit = locked.getByRole("button", { name: "解锁保险箱" });
+    const failed = page.getByRole("alert").filter({ hasText: "读取保险箱状态失败" });
+    const watch = await watchSafeReturn(page);
+    let phase: "fail" | "verify" | "normal" = "fail";
+    let receipt: unknown;
+    let failures = 0;
+    let unlocks = 0;
+    const checks: unknown[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { capability } = route.request().postDataJSON();
+      if (capability === "safe.unlock") unlocks++;
+      if (capability === "safe.lock" && phase === "fail") {
+        const response = await route.fetch();
+        receipt = (await response.json()).data;
+        await response.dispose();
+        return route.abort("failed");
+      }
+      if (capability === "safe.status" && phase === "fail") {
+        failures++;
+        return route.abort("failed");
+      }
+      if (capability === "safe.status" && phase === "verify") {
+        const response = await route.fetch();
+        checks.push((await response.json()).data);
+        await releaseRead.promise;
+        return route.fulfill({ response });
+      }
+      await route.continue();
+    });
+    await lockFromPalette(page);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "锁定结果尚未确认" })).toBeVisible();
+    expect(receipt).toMatchObject({ locked: true, generation: next.generation });
+    await expect.poll(() => held).toMatchObject({ ...next, reason: "manual" });
+    await expect(failed).toBeVisible();
+    await expect(locked).toHaveCount(0);
+    releaseEvent.resolve();
+    await expect(password).toHaveValue("");
+    const tabs = page.getByTestId("workbench-tabs");
+    await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
+    await expect(page.getByTestId("safe-module")).toHaveCount(0);
+    const before = failures;
+    await tabs.getByRole("tab", { name: "保险箱", exact: true }).click();
+    await expect.poll(() => failures).toBeGreaterThan(before);
+    await expect(failed).toBeVisible();
+    await expect(password).toHaveValue("");
+    await password.fill(master);
+    await expect(submit).toBeDisabled();
+    await password.press("Enter");
+    expect(watch.writes).toEqual([{ session }]);
+
+    phase = "verify";
+    await lockFromPalette(page);
+    await expect.poll(() => checks).toMatchObject([{ ...next, locked: true }]);
+    await expect(locked).toHaveCount(0);
+    releaseRead.resolve();
+    await expect(password).toHaveValue("");
+    await password.fill(master);
+    await expect(submit).toBeEnabled();
+    expect(await call("safe.status")).toMatchObject({ ...next, locked: true });
+    expect(checks).toHaveLength(1);
+    expect(watch.writes).toEqual([{ session }]);
+    expect(unlocks).toBe(0);
+
+    phase = "normal";
+    await lockFromPalette(page);
+    await expect(password).toHaveValue("");
+    await expect.poll(() => watch.writes).toEqual([{ session }, { session: next }]);
+    await expect
+      .poll(() => call("safe.status"))
+      .toMatchObject({ instanceId, generation: generation + 2, locked: true });
+    await watch.check();
+  } finally {
+    releaseEvent.resolve();
+    releaseRead.resolve();
+    await close();
+  }
+});
+
 test("A05 工作台锁写已送达但回执丢失，再次发令只读新代状态", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {

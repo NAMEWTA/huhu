@@ -1800,6 +1800,105 @@ test("锁写结果未知且界面仍在恢复时，全局命令不能借新回�
   expect(passwordFields()).toHaveLength(0);
 });
 
+test.each(["快返", "留在原页", "核对失败", "切换实例", "已锁初设"])(
+  "手动锁回执丢失后才收到锁事件，页面读追平前再次发令只清敏核对（%s）",
+  async (scenario) => {
+    const setup = scenario === "已锁初设";
+    const session = { ...SESSION, generation: 140 };
+    const cached = { ...unlockedStatus, ...session, locked: setup, initialized: !setup };
+    const latest = { ...cached, generation: 141, locked: true };
+    harness.status = cached;
+    await renderSafe();
+    if (setup) await fillSetup();
+    const before = personalReads().length;
+    harness.lockImpl = async () => {
+      throw new TypeError("回执丢失");
+    };
+    await runGlobalLock();
+    expect(host.textContent).toContain("锁定结果尚未确认");
+    const first = { capability: "safe.lock", input: { session } };
+    expect(lockWrites()).toEqual([first]);
+    await manualLockEvent(141);
+    if (scenario !== "留在原页") {
+      await act(() => root.render(<p>工作台</p>));
+      harness.statusError = true;
+      expect(await trackSensitiveMounts(renderSafe, '[data-testid="safe-unlocked"]')).toEqual([]);
+    }
+    const empty = setup ? ["", ""] : [""];
+    expect(passwordFields().map((field) => field.value)).toEqual(empty);
+    for (const field of passwordFields()) await typeFixture(field, SECRET);
+    if (setup) await click(confirmation());
+    expect(button(setup ? "创建保险箱" : "解锁保险箱")?.disabled).toBe(true);
+    await submitAuth();
+
+    // A direct read would match the event. It must not turn this command into a new write.
+    const direct = vi.fn(async () => latest);
+    harness.readStatus = direct;
+    harness.lockImpl = async () => ({ locked: true, generation: 142 });
+    const read = deferred<void>();
+    let cleared = false;
+    harness.invalidate.mockClear();
+    harness.invalidate.mockImplementationOnce(async () => {
+      cleared = !host.querySelector("form");
+      await read.promise;
+      return undefined;
+    });
+    await runGlobalLock();
+    expect(lockWrites()).toEqual([first]);
+    expect(direct).not.toHaveBeenCalled();
+    expect(cleared).toBe(true);
+    await runGlobalLock();
+    expect(passwordFields()).toHaveLength(0);
+    expect(lockWrites()).toEqual([first]);
+    expect(harness.invalidate.mock.calls).toEqual([[{ queryKey: ["vault-safe", "safe.status", {}], exact: true }]]);
+    expect(personalReads().slice(before)).toEqual([]);
+    expect(
+      harness.calls.filter(({ capability }) => capability === "safe.setup" || capability === "safe.unlock"),
+    ).toEqual([]);
+    if (scenario === "切换实例") {
+      harness.status = { ...latest, instanceId: A2, generation: 1 };
+      harness.statusError = false;
+      await renderSafe();
+      await typeFixture(passwordFields()[0]!, "new-instance");
+      await act(() => read.resolve());
+      expect(passwordFields()[0]?.value).toBe("new-instance");
+      expect(lockWrites()).toEqual([first]);
+      return;
+    }
+    if (scenario === "核对失败") {
+      await act(() => read.resolve());
+      expect(passwordFields()[0]?.value).toBe("");
+      await typeFixture(passwordFields()[0]!, "next-draft");
+      await submitAuth();
+      expect(harness.authenticate).not.toHaveBeenCalled();
+      await manualLockEvent(141);
+      expect(passwordFields()[0]?.value).toBe("next-draft");
+    }
+    harness.status = latest;
+    harness.statusError = false;
+    harness.statusUpdates++;
+    if (scenario !== "核对失败") await act(() => read.resolve());
+    await renderSafe();
+    expect(lockWrites()).toEqual([first]);
+    expect(passwordFields()[0]?.value).toBe(scenario === "核对失败" ? "next-draft" : "");
+    if (setup) {
+      expect(confirmation().checked).toBe(false);
+      await fillSetup();
+    } else {
+      await typeFixture(passwordFields()[0]!, SECRET);
+      expect(button("解锁保险箱")?.disabled).toBe(false);
+    }
+    await runGlobalLock();
+    expect(direct).toHaveBeenCalledOnce();
+    expect(lockWrites()).toEqual([
+      first,
+      { capability: "safe.lock", input: { session: { ...SESSION, generation: 141 } } },
+    ]);
+    expect(passwordFields()).toHaveLength(0);
+    expect(personalReads().slice(before)).toEqual([]);
+  },
+);
+
 test.each([true, false])(
   "未知写只凭新读恢复同代已锁空表单，重进可用，迟到真实锁仍清敏（已初始化 %s）",
   async (initialized) => {

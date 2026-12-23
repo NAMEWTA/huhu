@@ -39,10 +39,14 @@ function invalidates(session: Session, locked: Session): boolean {
 type Command = { engine: EngineClient; isCurrent: () => boolean };
 type Lock = { session: Session; leave: boolean } & (
   | { phase: "pending"; queue: (command: Command) => void; observe: (session: Session) => void; message?: never }
-  | { phase: "read"; message: string; awaitGeneration?: number; form?: "blocked" | "ready" }
+  | { phase: "read"; message: string; awaitGeneration?: number; form?: "blocked" | "ready" | "clearing" }
   | { phase: "rejected"; message: string }
 );
-type View = Session & { locked: boolean; refresh: () => Promise<void> };
+type View = Session & {
+  locked: boolean;
+  refresh: () => Promise<void>;
+  recovery: Extract<Lock, { phase: "read" }> | undefined;
+};
 type Lookup = {
   phase: "lookup";
   command: Command;
@@ -294,11 +298,12 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
   try {
     const state = lockState(engine);
     const command = { engine, isCurrent: () => getEngine() === engine };
+    const pending = state.snapshot();
+    if (pending?.phase === "read" && pending.form === "clearing") return;
     const views = [...state.views.keys()];
     const view = views.find((candidate) => !candidate.locked) ?? views[0];
     // A hidden form may still be reconciling a write. A fresh direct read could authorize a second lock.
     if (!view) {
-      const pending = state.snapshot();
       if (pending?.phase === "lookup") return;
       if (pending?.phase === "pending") return pending.queue(command);
       const recover = state.recovering.values().next().value;
@@ -312,6 +317,21 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
         return;
       }
       return await lockFromHome(command, pending);
+    }
+    // An event can show a new locked form while the pane's query still belongs to the old write.
+    const prior = view.recovery;
+    if (prior && !covers(prior, view)) {
+      if (pending !== prior) return;
+      const cleared = [...state.views].filter(([candidate]) => candidate.recovery === prior).map(([, done]) => done);
+      const clearing = { ...prior, form: "clearing" as const };
+      state.publish(clearing);
+      try {
+        await Promise.all(cleared);
+        if (state.snapshot() === clearing && command.isCurrent()) await view.refresh();
+      } finally {
+        if (state.snapshot() === clearing) state.publish(prior);
+      }
+      return;
     }
     await requestLock(engine, view, { command, readFirst: view.locked, refresh: view.refresh });
   } catch {
@@ -370,10 +390,15 @@ export function useSafeStatus() {
     if (st && pending?.phase === "read" && !covers(pending, st) && state.snapshot() === pending)
       state.publish(undefined);
   }, [state, pending, session, st, refresh, lastEvent]);
+  const recovery = pending?.phase === "read" && st && covers(pending, st) ? pending : undefined;
   const formReady =
     pending?.phase === "read" && pending.form === "ready" && st?.locked && st.generation === pending.session.generation;
   const lock =
-    pending?.phase === "lookup" || (session && pending && covers(pending, session) && !formReady) ? pending : undefined;
+    pending?.phase === "lookup" ||
+    recovery?.form === "clearing" ||
+    (session && pending && covers(pending, session) && !formReady)
+      ? pending
+      : undefined;
   const visible = !!st && !st.corrupt && !lock;
   const unlocked = visible && st.initialized && !locked;
   const awaitingStatus = !!observed && !!st && (!st.locked || st.generation < observed.generation);
@@ -388,7 +413,7 @@ export function useSafeStatus() {
       };
     }
     if (!visible || !session) return;
-    const view = { instanceId: session.instanceId, generation: session.generation, locked, refresh };
+    const view = { instanceId: session.instanceId, generation: session.generation, locked, refresh, recovery };
     let cleared: () => void;
     state.views.set(
       view,
@@ -400,7 +425,7 @@ export function useSafeStatus() {
       cleared();
       state.views.delete(view);
     };
-  }, [state, visible, locked, session?.instanceId, session?.generation, refresh, lock?.phase]);
+  }, [state, visible, locked, session?.instanceId, session?.generation, refresh, lock?.phase, recovery]);
   useEffect(() => {
     if (!unlocked) return;
     const id = setInterval(() => void refresh(), 5000);
