@@ -59,8 +59,18 @@ export function SafeModule(props: ModuleProps) {
 function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
-  const { status, refresh, locked, unlocked, unlockGeneration, awaitingStatus, setLastLock, lock, lockSession } =
-    useSafeStatus();
+  const {
+    status,
+    refresh,
+    reread,
+    locked,
+    unlocked,
+    unlockGeneration,
+    awaitingStatus,
+    setLastLock,
+    lock,
+    lockSession,
+  } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
 
@@ -140,7 +150,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
           {(lock?.phase === "read" || (awaitingStatus && !lock)) && (
             <div role={status.error ? "alert" : "status"}>
               {status.error ? "读取保险箱状态失败。" : (lock?.message ?? "正在核对保险箱状态…")}
-              <Button onClick={() => void status.refetch()}>重新读取状态</Button>
+              <Button onClick={() => void reread()}>重新读取状态</Button>
             </div>
           )}
           {st.corrupt ? (

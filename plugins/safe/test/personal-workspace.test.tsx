@@ -22,17 +22,19 @@ const harness = vi.hoisted(() => ({
   lockImpl: undefined as undefined | (() => Promise<unknown>),
   readStatus: undefined as undefined | (() => Promise<unknown>),
   statusError: false,
+  statusUpdates: 0,
   status: undefined as unknown,
   connected: true,
   authorize: vi.fn(async () => ({ accounts: [{ accountId: A1 }, { accountId: A2 }] })),
   client: null as EngineClient | null,
+  resetEndpoint: () => {},
   invalidate: vi.fn(async (_options: unknown) => undefined),
   authenticate: vi.fn(async () => ({ ok: true })),
   failCatalog: false,
   nextCatalogRead: undefined as Promise<void> | undefined,
   createWrite: undefined as Promise<void> | undefined,
   extraAccount: false,
-  statusRefetch: vi.fn(async () => undefined),
+  statusRefetch: vi.fn(async (): Promise<void> => undefined),
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
@@ -125,8 +127,18 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       }
     },
   };
-  harness.client = { ...engine } as unknown as EngineClient;
-  const queries = { invalidateQueries: harness.invalidate };
+  harness.resetEndpoint = () => {
+    engine.endpoint = { ...engine.endpoint };
+    harness.client = { ...engine } as unknown as EngineClient;
+  };
+  const queries = {
+    invalidateQueries: harness.invalidate,
+    getQueryState: () => ({
+      status: harness.statusError ? "error" : "success",
+      data: harness.status,
+      dataUpdateCount: harness.statusUpdates,
+    }),
+  };
   return {
     ...actual,
     useEngine: () => engine,
@@ -167,6 +179,7 @@ let hold = false;
 let collapseFinished: (() => void) | undefined;
 
 beforeEach(() => {
+  harness.resetEndpoint();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -222,6 +235,7 @@ beforeEach(() => {
   harness.lockImpl = undefined;
   harness.readStatus = undefined;
   harness.statusError = false;
+  harness.statusUpdates = 0;
   harness.statusRefetch.mockClear();
   harness.invalidate.mockClear();
   harness.authenticate.mockClear();
@@ -1405,6 +1419,118 @@ const manualLockEvent = (generation: number) =>
     }),
   );
 
+test.each(["跳过", "已锁", "未知", "换代", "换实例", "断开"])(
+  "离场待决时合并主页与快返后的手动命令，仅同代明确跳过后执行一次（%s）",
+  async (result) => {
+    const session = { ...SESSION, generation: 75 };
+    const active = { ...unlockedStatus, ...session, lockOnLeave: true };
+    harness.status = active;
+    const leave = deferred<void>();
+    const manual = deferred<void>();
+    harness.lockImpl = async () => {
+      await leave.promise;
+      if (result === "未知") throw new TypeError("离场回执丢失");
+      return result === "已锁" ? { locked: true, generation: 76 } : { locked: false, generation: 75 };
+    };
+    await renderSafe();
+    await act(() => root.render(<p>工作台</p>));
+    await runGlobalLock();
+    harness.status = { ...active, lockOnLeave: false };
+    await renderSafe();
+    await runGlobalLock();
+    const first = { capability: "safe.lock", input: { session, reason: "leave" } };
+    expect(lockWrites()).toEqual([first]);
+    expect(host.textContent).toContain("正在锁定保险箱");
+    const changed = {
+      ...active,
+      lockOnLeave: false,
+      ...(result === "换实例" ? { instanceId: A2 } : { generation: 77 }),
+    };
+    if (result === "换实例" || result === "换代") harness.readStatus = async () => changed;
+    if (result === "断开") harness.connected = false;
+    if (result === "已锁") harness.status = { ...active, locked: true, generation: 76 };
+    harness.lockImpl = async () => {
+      await manual.promise;
+      return { locked: true, generation: 76 };
+    };
+    await act(() => leave.resolve());
+    if (result === "跳过") {
+      expect(lockWrites()).toEqual([first, { capability: "safe.lock", input: { session } }]);
+      expect(host.textContent).toContain("正在锁定保险箱");
+      expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+      await runGlobalLock();
+      harness.status = { ...active, locked: true, generation: 76 };
+      await act(() => manual.resolve());
+    }
+    await renderSafe();
+    if (result === "已锁" || result === "跳过") expect(passwordFields()[0]?.value).toBe("");
+    if (result === "换实例" || result === "换代") {
+      expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+      harness.status = changed;
+      await renderSafe();
+      expect(rows()).toBe(2);
+    }
+    if (result === "未知") {
+      await runGlobalLock();
+      expect(button("重新读取状态")).toBeDefined();
+      expect(rows()).toBe(0);
+    }
+    expect(lockWrites()).toHaveLength(result === "跳过" ? 2 : 1);
+  },
+);
+
+test.each(["同次", "解锁", "换实例", "替换请求", "迟到失败", "再次锁定"])(
+  "全局锁定回执只反馈当前请求与代次，不刷新旧会话或清掉新稿（%s）",
+  async (scenario) => {
+    const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
+    const initial = { ...unlockedStatus, generation: 76 };
+    harness.status = initial;
+    const receipt = deferred<void>();
+    harness.lockImpl = async () => {
+      await receipt.promise;
+      if (scenario === "迟到失败") throw new TypeError("迟到断流");
+      return { locked: true, generation: 77 };
+    };
+    await renderSafe();
+    await runGlobalLock();
+    await manualLockEvent(77);
+    harness.status = { ...initial, locked: true, generation: 77 };
+    await renderSafe();
+    if (scenario === "解锁" || scenario === "迟到失败") {
+      await typeFixture(passwordFields()[0]!, SECRET);
+      await submitAuth();
+      expect(harness.authenticate).toHaveBeenCalledOnce();
+      harness.status = { ...initial, generation: 78 };
+      await renderSafe();
+      expect(rows()).toBe(2);
+    } else {
+      if (scenario === "换实例") {
+        harness.status = { ...initial, instanceId: A2, generation: 1, locked: true };
+        await renderSafe();
+      }
+      if (scenario === "替换请求") {
+        harness.lockImpl = async () => ({ locked: true, generation: 78 });
+        await runGlobalLock();
+        expect(feedback).toHaveBeenCalledWith("保险箱已锁定", "success");
+        feedback.mockClear();
+        await manualLockEvent(78);
+      }
+      if (scenario === "再次锁定") await manualLockEvent(78);
+      await typeFixture(passwordFields()[0]!, "new-draft");
+    }
+    harness.invalidate.mockClear();
+    await act(() => receipt.resolve());
+    if (scenario === "同次") expect(feedback).toHaveBeenCalledWith("保险箱已锁定", "success");
+    else {
+      expect(feedback).not.toHaveBeenCalled();
+      expect(harness.invalidate).not.toHaveBeenCalled();
+    }
+    if (scenario === "解锁" || scenario === "迟到失败") expect(rows()).toBe(2);
+    else expect(passwordFields()[0]?.value).toBe("new-draft");
+    expect(lockWrites()).toHaveLength(scenario === "替换请求" ? 2 : 1);
+  },
+);
+
 test.each([true, false])("全局锁定先销毁表单才读状态，读失败恢复空表单且不写（已初始化 %s）", async (initialized) => {
   const current = { ...unlockedStatus, initialized, locked: true, generation: 80 };
   harness.status = current;
@@ -1567,4 +1693,127 @@ test("锁写结果未知且界面仍在恢复时，全局命令不能借新回�
   expect(lockWrites()).toHaveLength(2);
   expect(lockWrites().at(-1)?.input).toEqual({ session: { ...SESSION, generation: 111 } });
   expect(passwordFields()).toHaveLength(0);
+});
+
+test.each([true, false])(
+  "未知写只凭新读恢复同代已锁空表单，重进可用，迟到真实锁仍清敏（已初始化 %s）",
+  async (initialized) => {
+    const initial = { ...unlockedStatus, initialized, generation: 120, locked: true };
+    harness.status = initial;
+    await renderSafe();
+    if (initialized) await typeFixture(passwordFields()[0]!, SECRET);
+    else await fillSetup();
+    harness.lockImpl = async () => {
+      throw new TypeError("连接中断");
+    };
+    await runGlobalLock();
+    expect(passwordFields()).toHaveLength(0);
+    // Invalidating without a successful new read cannot vouch for the cached locked value.
+    await click(button("重新读取状态"));
+    expect(passwordFields()).toHaveLength(0);
+    harness.statusError = true;
+    await renderSafe();
+    await click(button("重新读取状态"));
+    expect(passwordFields()).toHaveLength(0);
+    harness.statusError = false;
+    harness.statusRefetch.mockImplementationOnce(async () => {
+      harness.statusUpdates++;
+    });
+    await click(button("重新读取状态"));
+    const empty = initialized ? [""] : ["", ""];
+    expect(passwordFields().map((field) => field.value)).toEqual(empty);
+    if (!initialized) expect(confirmation().checked).toBe(false);
+    await act(() => root.render(<p>工作台</p>));
+    await renderSafe();
+    expect(passwordFields().map((field) => field.value)).toEqual(empty);
+    if (initialized) await typeFixture(passwordFields()[0]!, SECRET);
+    else await fillSetup();
+    expect(button(initialized ? "解锁保险箱" : "创建保险箱")?.disabled).toBe(false);
+    await manualLockEvent(121);
+    expect(passwordFields().map((field) => field.value)).toEqual(empty);
+    if (!initialized) expect(confirmation().checked).toBe(false);
+    await typeFixture(passwordFields()[0]!, "new-draft");
+    await manualLockEvent(121);
+    harness.status = { ...initial, generation: 121 };
+    await renderSafe();
+    expect(passwordFields()[0]!.value).toBe("new-draft");
+    expect(lockWrites()).toHaveLength(1);
+  },
+);
+
+test("新锁事件先到且旧锁回执迟到，离页重进后旧缓存仍不能打开个人页", async () => {
+  harness.status = unlockedStatus;
+  const receipt = deferred<{ generation: number; locked: boolean }>();
+  harness.lockImpl = () => receipt.promise;
+  await renderSafe();
+  await runGlobalLock();
+  await manualLockEvent(32);
+  await act(() => receipt.resolve({ generation: 31, locked: true }));
+  await act(() => root.render(<p>工作台</p>));
+  await renderSafe();
+  expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+  harness.status = { ...unlockedStatus, generation: 32, locked: true };
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe("");
+  expect(lockWrites()).toHaveLength(1);
+});
+
+test.each(["未知", "成功"])("锁写%s后自动读到同代已锁，只有未知时恢复空框，重复命令都不重发", async (outcome) => {
+  harness.status = { ...unlockedStatus, generation: 125, locked: true };
+  await renderSafe();
+  harness.lockImpl = async () => {
+    if (outcome === "未知") throw new TypeError("连接中断");
+    return { locked: true, generation: 126 };
+  };
+  const fresh = async () => {
+    harness.statusUpdates++;
+    return undefined;
+  };
+  harness.invalidate.mockImplementationOnce(fresh);
+  await runGlobalLock();
+  if (outcome === "未知") {
+    expect(passwordFields()[0]?.value).toBe("");
+    await typeFixture(passwordFields()[0]!, SECRET);
+  } else expect(passwordFields()).toHaveLength(0);
+  harness.invalidate.mockImplementationOnce(fresh);
+  await runGlobalLock();
+  expect(passwordFields().map((field) => field.value)).toEqual(outcome === "未知" ? [""] : []);
+  expect(lockWrites()).toHaveLength(1);
+});
+
+test("全局锁写回执丢失后卸载，主页再次发令读到新代也不补写", async () => {
+  const initial = { ...unlockedStatus, generation: 130 };
+  harness.status = initial;
+  await renderSafe();
+  harness.lockImpl = async () => {
+    throw new TypeError("回执丢失");
+  };
+  await runGlobalLock();
+  await act(() => root.render(<p>工作台</p>));
+  harness.status = { ...initial, locked: true, generation: 131 };
+  await runGlobalLock();
+  expect(lockWrites()).toHaveLength(1);
+  expect(harness.calls.at(-1)?.capability).toBe("safe.status");
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe("");
+});
+
+test("设置页未知写只重读，同代未锁不开放改密，新代已锁可前往解锁", async () => {
+  harness.status = unlockedStatus;
+  await act(() => root.render(<SafeSettingsPage />));
+  harness.lockImpl = async () => {
+    throw new TypeError("连接中断");
+  };
+  await click(button("立即锁定"));
+  expect(button("重试锁定")).toBeUndefined();
+  harness.statusRefetch.mockImplementationOnce(async () => {
+    harness.statusUpdates++;
+  });
+  await click(button("重新读取状态"));
+  expect(harness.statusRefetch).toHaveBeenCalledOnce();
+  expect(passwordFields()).toHaveLength(0);
+  harness.status = { ...unlockedStatus, generation: 31, locked: true };
+  await act(() => root.render(<SafeSettingsPage onNavigate={() => undefined} />));
+  expect(button("前往解锁")).toBeDefined();
+  expect(lockWrites()).toHaveLength(1);
 });

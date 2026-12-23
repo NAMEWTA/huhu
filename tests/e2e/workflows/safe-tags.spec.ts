@@ -660,11 +660,14 @@ test("保险箱条目行：直接删除先确认，取消保留条目，确认�
 
 test("保险箱离场当帧清除明文，锁库回执前快返也无法复用会话", async () => verifyLeaveLock(false));
 test("保险箱离场后另一客户端关闭锁定策略，快返收到同代跳过回执才恢复操作", async () => verifyLeaveLock(true));
+test("A05 离场期间执行全局锁定，离场已锁时不重复写", async () => verifyLeaveLock(false, true));
+test("A05 离场期间执行全局锁定，策略关闭后同代跳过才转手动锁", async () => verifyLeaveLock(true, true));
 
-async function verifyLeaveLock(disableWhileLeaving: boolean) {
+async function verifyLeaveLock(disableWhileLeaving: boolean, manual = false) {
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const lockStarted = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  const releaseManual = Promise.withResolvers<void>();
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await setup(page);
@@ -686,9 +689,14 @@ async function verifyLeaveLock(disableWhileLeaving: boolean) {
     await expect(page.getByTestId("secret-value")).toHaveText(secretWord);
     await expect(page.getByText(privateNote, { exact: true })).toBeVisible();
 
+    const active = await call<{ instanceId: string; generation: number }>("safe.status");
+    const current = { instanceId: active.instanceId, generation: active.generation };
+    const locks: unknown[] = [];
     await page.route("**/api/v1/call", async (route) => {
       if (route.request().method() === "POST") {
         const { capability, input } = route.request().postDataJSON();
+        if (capability === "safe.lock") locks.push(input);
+        if (capability === "safe.lock" && !input.reason && manual) await releaseManual.promise;
         if (capability === "safe.lock" && input.reason === "leave") {
           lockStarted.resolve();
           await release.promise;
@@ -727,25 +735,39 @@ async function verifyLeaveLock(disableWhileLeaving: boolean) {
     await expect(safe).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("safe-account-detail")).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "正在锁定保险箱" })).toBeVisible();
+    if (manual) await lockFromPalette(page);
+    const leave = { session: current, reason: "leave" };
+    expect(locks).toEqual([leave]);
     if (disableWhileLeaving) {
-      const active = await call<{ instanceId: string; generation: number }>("safe.status");
-      const current = { instanceId: active.instanceId, generation: active.generation };
       await call("safe.settings.update", { session: current, lockOnLeave: false });
       expect(await call("safe.status")).toMatchObject({ ...current, locked: false, lockOnLeave: false });
       await expect(page.getByTestId("safe-unlocked")).toHaveCount(0);
-      release.resolve();
+    }
+    release.resolve();
+    if (disableWhileLeaving && !manual) {
       await expect(page.getByTestId("safe-new")).toBeEnabled();
       await page.getByTestId("safe-item").click();
       await page.getByTestId("safe-account-row").click();
       await expect(page.getByTestId("secret-value")).toHaveText("••••••••");
       expect(await call("safe.status")).toMatchObject({ ...current, locked: false });
     } else {
-      release.resolve();
+      if (disableWhileLeaving) {
+        await expect.poll(() => locks).toEqual([leave, { session: current }]);
+        await expect(page.getByTestId("safe-unlocked")).toHaveCount(0);
+        await expect(page.getByRole("status").filter({ hasText: "正在锁定保险箱" })).toBeVisible();
+        releaseManual.resolve();
+      }
       await expect(page.getByTestId("safe-locked")).toBeVisible();
-      expect(await call("safe.status")).toMatchObject({ locked: true });
+      expect(await call("safe.status")).toMatchObject({
+        instanceId: current.instanceId,
+        locked: true,
+        generation: current.generation + 1,
+      });
     }
+    expect(locks).toEqual(manual && disableWhileLeaving ? [leave, { session: current }] : [leave]);
   } finally {
     release.resolve();
+    releaseManual.resolve();
     await close();
   }
 }
@@ -806,6 +828,170 @@ async function lockFromPalette(page: Page) {
     .filter({ hasText: "立即锁定保险箱" })
     .click();
 }
+
+test("A05 解锁已进入下一代时，迟到的全局锁定回执不再提示已锁", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  const release = Promise.withResolvers<void>();
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    let locks = 0;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON().capability !== "safe.lock") return route.continue();
+      if (++locks !== 1) return route.continue();
+      const response = await route.fetch();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await lockFromPalette(page);
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    expect(await call("safe.status")).toMatchObject({ instanceId, generation: generation + 1, locked: true });
+    await unlock(page);
+    const current = { instanceId, generation: generation + 2, locked: false };
+    expect(await call("safe.status")).toMatchObject(current);
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "保险箱已锁定" });
+    const finished = page.waitForEvent(
+      "requestfinished",
+      (request) =>
+        request.url().endsWith("/api/v1/call") &&
+        request.method() === "POST" &&
+        request.postDataJSON().capability === "safe.lock",
+    );
+    release.resolve();
+    await finished;
+    await page.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+    await expect(toast).toHaveCount(0);
+    await expect(page.getByTestId("safe-new")).toBeEnabled();
+    expect(await call("safe.status")).toMatchObject(current);
+    expect(locks).toBe(1);
+    await lockFromPalette(page);
+    await expect(toast).toBeVisible();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    expect(locks).toBe(2);
+  } finally {
+    release.resolve();
+    await close();
+  }
+});
+
+test("A05 工作台锁写已送达但回执丢失，再次发令只读新代状态", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await setup(page);
+    const call = await desktopCall(page);
+    const { instanceId, generation } = await call<{ instanceId: string; generation: number }>("safe.status");
+    await page.getByTestId("workbench-tabs").getByRole("tab", { name: "工作台", exact: true }).click();
+    await expect(page.getByTestId("safe-module")).toHaveCount(0);
+    let writes = 0;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON().capability !== "safe.lock") return route.continue();
+      writes++;
+      const response = await route.fetch();
+      await response.dispose();
+      return route.abort("failed");
+    });
+    await lockFromPalette(page);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "锁定结果尚未确认" })).toBeVisible();
+    const locked = { instanceId, generation: generation + 1, locked: true };
+    expect(await call("safe.status")).toMatchObject(locked);
+    const read = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/call") &&
+        response.request().method() === "POST" &&
+        response.request().postDataJSON().capability === "safe.status",
+    );
+    await lockFromPalette(page);
+    expect((await (await read).json()).data).toMatchObject(locked);
+    await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    expect(await call("safe.status")).toMatchObject(locked);
+    expect(writes).toBe(1);
+    await unlock(page);
+  } finally {
+    await close();
+  }
+});
+
+test("A05 锁写送达前断流，同代已锁只读恢复空表单，初设和解锁仍可提交", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+    const call = await desktopCall(page);
+    let interrupt = false;
+    let offline = false;
+    let locks = 0;
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { capability } = route.request().postDataJSON();
+      if (capability === "safe.lock") {
+        locks++;
+        if (interrupt) {
+          offline = true;
+          return route.abort("failed");
+        }
+      }
+      if (offline && capability === "safe.status") return route.abort("failed");
+      await route.continue();
+    });
+    for (const initialized of [false, true]) {
+      if (initialized) await page.getByRole("button", { name: "手动锁定" }).click();
+      const view = page.getByTestId(initialized ? "safe-locked" : "safe-setup");
+      const password = view.getByLabel("主密码", { exact: true });
+      const confirm = view.getByLabel("确认主密码");
+      const understood = view.getByLabel("我已了解");
+      const submit = view.getByRole("button", { name: initialized ? "解锁保险箱" : "创建保险箱" });
+      const fill = async () => {
+        await password.fill(master);
+        if (!initialized) {
+          await confirm.fill(master);
+          await understood.check();
+        }
+        await expect(submit).toBeEnabled();
+      };
+      await fill();
+      const before = await call<{ instanceId: string; generation: number }>("safe.status");
+      const expectedLocks = locks + 1;
+      interrupt = true;
+      await lockFromPalette(page);
+      await expect(page.getByRole("alert").filter({ hasText: "读取保险箱状态失败" })).toBeVisible();
+      await expect(view).toHaveCount(0);
+      offline = false;
+      await page.getByRole("button", { name: "重新读取状态", exact: true }).click();
+      await expect(password).toHaveValue("");
+      if (!initialized) {
+        await expect(confirm).toHaveValue("");
+        await expect(understood).not.toBeChecked();
+      }
+      await expect(submit).toBeDisabled();
+      expect(await call("safe.status")).toMatchObject({
+        instanceId: before.instanceId,
+        generation: before.generation,
+        initialized,
+        locked: true,
+      });
+      await fill();
+      await (initialized ? password : confirm).press("Enter");
+      await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+      expect(await call("safe.status")).toMatchObject({
+        instanceId: before.instanceId,
+        generation: before.generation + 1,
+        initialized: true,
+        locked: false,
+      });
+      expect(locks).toBe(expectedLocks);
+      interrupt = false;
+    }
+  } finally {
+    await close();
+  }
+});
 
 test("A05 全局锁定先清空初设与解锁表单，状态回补失败只重读", async () => {
   test.setTimeout(90_000);
