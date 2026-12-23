@@ -9,7 +9,12 @@ export interface HealthDeps {
   plugins: PluginManager;
   /** 语义文件问题列表（坏 YAML、缺 id、id 冲突、schema 不符）。 */
   fileProblems(): { path: string; kind: string; code: string; message: string }[];
-  index: { indexing: boolean; searchCleanupPending?: boolean; counts(): Record<string, number> };
+  index: {
+    indexing: boolean;
+    searchCleanupPending?: boolean;
+    searchCacheFailure?: unknown;
+    counts(): Record<string, number>;
+  };
   vault: { readOnly: boolean; id: string };
   watcherMode(): "native" | "polling";
   /** 事件日志（健康中心的“事件日志”与首页“最近活动”共用）。 */
@@ -97,15 +102,18 @@ export async function runHealth(
             .join("；")}`,
         },
   );
+  const cacheFailed = d.index.searchCacheFailure !== undefined;
   checks.push({
     id: "index",
     title: "索引",
-    status: d.index.searchCleanupPending || d.index.indexing ? "warning" : "ok",
+    status: d.index.searchCleanupPending || cacheFailed || d.index.indexing ? "warning" : "ok",
     detail: d.index.searchCleanupPending
       ? "检索缓存清理未完成，请重试清理或重建索引"
-      : d.index.indexing
-        ? "正在建立索引"
-        : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
+      : cacheFailed
+        ? "检索缓存尚未同步，请重建索引"
+        : d.index.indexing
+          ? "正在建立索引"
+          : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
   });
   checks.push(
     d.watcherMode() === "native"

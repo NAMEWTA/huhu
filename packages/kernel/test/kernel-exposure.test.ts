@@ -1203,3 +1203,48 @@ test("包导出不接受 Engine 路径，恢复要求摘要，目标隔离且同
   );
   expect(existsSync(path.join(result.targetDir, ".huhu", "private.json"))).toBe(false);
 });
+
+test.each(["rebuild", "refresh"])("S8 %s 持久失败持续告警至原范围追平", async (mode) => {
+  const { root, index, desktop } = await setup("http", true);
+  const file = path.join(root, ".huhu/cache/search.sqlite");
+  const holder = new DatabaseSync(file);
+  const probe = new DatabaseSync(file, { readOnly: true });
+  const terms = () => probe.prepare("SELECT terms FROM corpus WHERE path=?").get(asset)?.terms;
+  const health = async (status: string) => {
+    const report = data(await desktop("health.run"));
+    expect(report).toMatchObject({
+      checks: expect.arrayContaining([
+        expect.objectContaining({
+          id: "index",
+          status,
+          ...(status === "warning" && { detail: expect.stringContaining("重建") }),
+        }),
+      ]),
+    });
+    expect(JSON.stringify(report)).not.toMatch(/search\.sqlite|SQLITE_BUSY|database is locked/);
+  };
+  try {
+    expect(terms()).toContain("kernel");
+    holder.exec("BEGIN IMMEDIATE");
+    writeFileSync(path.join(root, asset), "# replacement\n");
+    if (mode === "rebuild") expect(await index.reindex()).toBe(true);
+    else expect(index.refreshPaths([asset])).toEqual(new Set([asset]));
+    expect(index.searchCacheFailure).toBeDefined();
+    expect(index.searchCleanupPending).toBe(false);
+    expect(terms()).toContain("kernel");
+    await health("warning");
+    holder.exec("ROLLBACK");
+    writeFileSync(path.join(root, "other.md"), "# other\n");
+    expect(index.refreshPaths(["other.md"])).toEqual(new Set());
+    expect(terms()).toContain("kernel");
+    await health("warning");
+    if (mode === "rebuild") expect(await index.reindex()).toBe(true);
+    else expect(index.refreshPaths([asset])).toEqual(new Set());
+    expect(terms()).toContain("replacement");
+    expect(index.searchCacheFailure).toBeUndefined();
+    await health("ok");
+  } finally {
+    holder.close();
+    probe.close();
+  }
+});

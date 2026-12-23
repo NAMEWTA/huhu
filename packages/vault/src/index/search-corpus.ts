@@ -59,6 +59,20 @@ export class SearchCorpus {
   private cleanupFailure?: unknown;
   private manualFailure?: unknown;
   private ioFailure?: unknown;
+  // null 表示整代未提交，只有完整重建或已确认的全清才能解除。
+  private unwritten: Set<string> | null = new Set();
+
+  recordPersistence(paths: Iterable<string> | null, persisted: boolean) {
+    if (paths === null) this.unwritten = persisted ? new Set() : null;
+    else if (this.unwritten) {
+      for (const p of paths) {
+        if (persisted) this.unwritten.delete(p);
+        else this.unwritten.add(p);
+      }
+    }
+    if (this.unwritten?.size === 0) this.ioFailure = undefined;
+    else this.ioFailure ??= new Error("检索缓存尚未同步");
+  }
 
   constructor(
     private readonly files: VaultFiles,
@@ -127,7 +141,6 @@ export class SearchCorpus {
           this.reconciled = true;
           if (completeRebuild) this.manualFailure = undefined;
         }
-        this.ioFailure = undefined;
       }
       this.stale = undefined;
       return true;
@@ -178,7 +191,7 @@ export class SearchCorpus {
         throw new Error("检索缓存仍有待清理的记录");
       if (full) this.reconciled = true;
       this.cleanupFailure = undefined;
-      this.ioFailure = undefined;
+      this.recordPersistence(full ? null : paths, true);
       if (manual) this.manualFailure = undefined;
       return !this.mandatoryPending;
     } catch (error) {

@@ -314,6 +314,7 @@ export class VaultIndex {
       const persisted =
         started && this.corpus?.rebuilding && this.corpus.finish(published, published && this.failedPaths.size === 0);
       if (published && this.corpus) {
+        if (this.requested && (!persisted || !this.failedPaths.size)) this.corpus.recordPersistence(null, !!persisted);
         if (first && this.requested && !persisted) this.corpus.requestPurge(null);
         this.corpus.requestPurge(removed);
         if (persisted && removed.size) this.reconcileCleanup();
@@ -532,6 +533,12 @@ export class VaultIndex {
       committed = true;
     } finally {
       if (started) committed = disk!.finish(committed);
+    }
+    if (disk && this.requested && !this._indexing) {
+      const updated = [...batch, ...(changes?.map((c) => c.path) ?? [])].filter(
+        (p) => this.tree.get(p)?.type === "file" && !this.withdrawn.has(p) && !removed.has(p) && !isIgnored(p),
+      );
+      if (updated.length) disk.recordPersistence(updated, started && committed);
     }
     // 同一批已独立确认的撤回项不重复删除。
     for (const p of suppressed) removed.delete(p);
