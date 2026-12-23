@@ -32,6 +32,7 @@ const Record = z.strictObject({
   foldersRemoved: z.array(z.string()),
   items: z.array(item),
   relatedIds: z.array(z.string()),
+  cleaningIds: z.array(z.string()).optional(),
   recoveryProblem: z.string().optional(),
   folderConflictReason: z.string().optional(),
 });

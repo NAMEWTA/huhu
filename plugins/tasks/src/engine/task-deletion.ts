@@ -279,7 +279,10 @@ export class TaskDeletion {
     if (verified.length) await persist();
     for (const item of record.items) {
       if (item.result?.status === "removed" || item.result?.status === "conflict") continue;
-      if ((item.phase === "attempting" || item.result?.status === "uncertain") && !this.retryable(item)) {
+      if (
+        (item.phase === "attempting" || item.result?.status === "uncertain") &&
+        (item.cleaned || !this.retryable(item))
+      ) {
         item.result = { status: "uncertain", path: item.path, reason: "系统删除结果待核实" };
         continue;
       }
@@ -324,6 +327,13 @@ export class TaskDeletion {
       // 目录或读集核对失败不能证明条目已消失。
       return true;
     }
+  }
+
+  private confirmAbsent(item: TaskDeleteItem, snapshot: ReturnType<TaskDeletion["inspectTasks"]>) {
+    if (!this.taskPresent(item, snapshot)) return true;
+    item.phase = "attempting";
+    item.result = { status: "uncertain", path: item.path, reason: "移除后任务重现或无法核实，请核对任务文件" };
+    return false;
   }
 
   private retryable(item: TaskDeleteItem) {
@@ -474,18 +484,15 @@ export class TaskDeletion {
     }
     let proof: OpRecord | null = previous?.state === "committed" && previous.retainCommitProof ? previous : null;
     if (committedOnly && !proof) return;
-    if (!proof) this.recoverStep(editId);
+    if (proof) {
+      const scope = new Set(record.cleaningIds);
+      if (scope.size !== removed.length || removed.some((item) => !scope.has(item.id)))
+        throw new HuhuError("WRITE_PARTIAL", "清边证明与原确认范围不符，请核对删除记录");
+    } else this.recoverStep(editId);
     options.beforeCommit?.();
     // 按同一份读集判定缺失和生成清边步骤。冲突项留在原核实记录中。
     const graph = this.service.dependencies.snapshotForWrite();
-    const confirm = (item: TaskDeleteItem, snapshot: ReturnType<TaskDeletion["inspectTasks"]>) => {
-      if (!this.taskPresent(item, snapshot)) return true;
-      item.phase = "attempting";
-      item.cleaned = false;
-      item.result = { status: "uncertain", path: item.path, reason: "移除后任务重现或无法核实，请核对任务文件" };
-      return false;
-    };
-    let confirmed = removed.filter((item) => confirm(item, graph));
+    let confirmed = removed.filter((item) => this.confirmAbsent(item, graph));
     if (!proof) {
       const ids = new Set(confirmed.map(({ id }) => id));
       const affected = graph.entities.flatMap((entity) => {
@@ -512,8 +519,11 @@ export class TaskDeletion {
           });
       }
       if (steps.length) {
+        // 在提交任何边或退休标记之前，先保存排除项和本次证明的精确范围。
+        record.cleaningIds = [...ids];
+        await persist();
         const verify = (live: ReturnType<TaskDeletion["inspectTasks"]>) => {
-          if (confirmed.filter((item) => confirm(item, live)).length !== confirmed.length)
+          if (confirmed.filter((item) => this.confirmAbsent(item, live)).length !== confirmed.length)
             throw errors.versionConflict("");
         };
         const checkAbsent = () => {
@@ -532,7 +542,7 @@ export class TaskDeletion {
           beforeFinalize: checkAbsent,
         });
         const live = this.inspectTasks();
-        confirmed = confirmed.filter((item) => confirm(item, live));
+        confirmed = confirmed.filter((item) => this.confirmAbsent(item, live));
       }
     }
     const updates = proof?.steps.filter(({ beforeVersion }) => beforeVersion !== null) ?? [];
@@ -548,6 +558,7 @@ export class TaskDeletion {
       }
     }
     for (const item of confirmed) item.cleaned = true;
+    delete record.cleaningIds;
     await persist();
     if (proof) this.d.repo.operations.releaseCommitProof(editId);
     this.d.repo.onWritten?.([...confirmed.map(({ path }) => path), ...updates.map(({ path }) => path)]);
@@ -577,7 +588,14 @@ export class TaskDeletion {
       };
       if (tree.treeVersion !== record.treeVersion)
         return conflict("分类结构已变化。分类未移除，请重新预览后确认删除。");
-      const plan = this.preview(record.folderId, tree, this.service.dependencies.snapshotForWrite());
+      const verifyRemoved = () => {
+        const graph = this.service.dependencies.snapshotForWrite();
+        // 冲突文件不会进入 entities。必须同时核对原路径、声明的 ID 和文件诊断。
+        if (record.items.filter((item) => !this.confirmAbsent(item, graph)).length)
+          throw new HuhuError("WRITE_PARTIAL", "分类内已移除的任务重现，请先核实原删除记录");
+        return graph;
+      };
+      const plan = this.preview(record.folderId, tree, verifyRemoved());
       if (plan.taskCount > 0) return conflict("分类中出现新的任务。分类未移除，请重新预览后确认删除。");
       const removedIds = new Set(record.folderIds);
       const step = this.service.folders.prepareWrite(
@@ -586,7 +604,7 @@ export class TaskDeletion {
       );
       const assertEmpty = () => {
         options.beforeCommit?.();
-        const current = this.preview(record.folderId!, undefined, this.service.dependencies.snapshotForWrite());
+        const current = this.preview(record.folderId!, undefined, verifyRemoved());
         if (current.treeVersion !== tree.treeVersion || current.taskCount > 0)
           throw errors.versionConflict(current.graphVersion);
       };
@@ -594,6 +612,11 @@ export class TaskDeletion {
         await this.d.repo.operations.run(treeId, "tasks-delete-folders", [step], {
           beforeCommit: assertEmpty,
           beforePublish: assertEmpty,
+          beforeFinalize: () => {
+            const live = verifyRemoved();
+            if (live.entities.some((e) => removedIds.has(live.board.index.byId.get(e.id)?.folderId ?? "")))
+              throw errors.versionConflict(live.graphVersion);
+          },
         });
       } catch (error) {
         if (!isHuhuError(error) || !["VERSION_CONFLICT", "NOT_FOUND"].includes(error.code)) throw error;
