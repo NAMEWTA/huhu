@@ -278,3 +278,16 @@ t1hq/report01 核对 D6，同一 CDP 时钟的父发起 3558.529 ms、子完成 
 - 入口 63 份逐体匹配，JS gzip 2,772,110 B，CSS 918,165 B，字体 612,220 B（11 个，加载 p50/p95 623.552/668.369 ms）。主线程 JS 解析或编译 322.356 ms，HTML 解析 3.412 ms。
 - 同源 Worker 在入口发起，Playwright 同一请求在封窗前完成，状态 200。RT start 3674.5 ms、responseEnd 3670.4 ms，保留 duration −4.1 ms。封存 trace 和内存后核对原目标的唯一上下文、外部模块、脚本 ID 与全 URL，未暂停或补发请求。解析源码按 UTF-8 逐字节匹配构建，179 B，gzip 149 B。加入这项不同来源的字节后 JS 共 8,821,963 B，逐文件 gzip 2,772,259 B。没有网络逐体证明，未测执行量、运行时依赖和 Worker 解析时间。不能据此签认同候选性能通过。
 含 D7 的最新只读索引 `baselines/calibrated/catalog-old-1348/` 保留相同原始记录，E1 增至 12 份，e1-cold-start.json 的 SHA-256 为 `4508886a11e13a2eb95a1811ce03ff088fdacfb6a6ba20276da2acc663c306d9`。E2、E3 数量和摘要均与 13:36 版一致。
+### A12 前同探针复采旧侧 · Windows
+
+2026-12-23 14:09–14:16 UTC+8，主检出 b2897753db77f132313ee6fcda4ee62625c5f18c 相对 v0.0.23 仅 .agents 差异，起止提交一致，产品干净。old04 之后 editor、engine、run、sftp-entry 四个 mjs 曾变动。为复测同条件另存 a12-old-cal1-20261223T060903221Z-c1ef08af，旧件不覆盖。独立桌面、Node 24.21.0、交流电、共享负载，未清操作系统缓存。基线目录的 e2/run.mjs --root D:/Document/code/huhu --phase dispatcher,index,reads,restricted,watch --label a12-old-cal1 --power ac --idle shared --timeout-sec 1800。五个独立进程串行，含准备、核实共 592 成功、0 失败、0 超时、0 跳过。各耗时为成功样本最近秩 p95，单位 ms。内存列按各阶段 Node 进程 maxRSS 计字节，不含监督进程和子进程，不能作为桌面总体内存结论。
+
+| 阶段 | 成功 | 进程峰值 B | 选列 |
+| --- | ---: | ---: | --- |
+| dispatcher | 255 | 364548096 | 五档 rare 热读各 5 成，74.93 / 88.41 / 414.30 / 1254.44 / 2631.19 |
+| index | 51 | 235716608 | 原查询 0/1/10/50/100% 各 10 成，43.92 / 49.51 / 50.93 / 94.13 / 177.15 |
+| reads | 75 | 602492928 | 1 万篇笔记、2 千项任务。笔记与任务单读各 30 成，20.95 / 1612.98。列表各 3 成，45.04 / 1812.24 |
+| restricted | 200 | 595333120 | 零可见拒绝 30 成，2.65。其余四档笔记单读各 30 成，12.35 / 10.18 / 10.09 / 12.45。工具任务读 30 成，1292.52 |
+| watch | 11 | 597716992 | 2000 外改全部到达 4906.07，可搜 5795.54，各 1 成。0 漏、0 重，20ms 采样 28 点，延迟 p95 1198.67、max 3643.40 |
+
+原始 report.json SHA-256 为 8df74cb990ca6ca45c7cb4bf3477e5d77c8ae1843e164b0095d4d19ddab63b4e，events.ndjson 为 e0ed5e256e8c40038c5ada0e50822b89eeca4e73c1683c51fff96ce056d16801。主检出总编排临时目录 readback-stats.py 重算分位、计数、输入序列与退出状态，metrics-a12-old-cal1.json 未见不一致。待新侧同探针交叉核对，不据本轮判断提速。

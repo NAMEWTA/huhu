@@ -1,6 +1,6 @@
 # A13 · 首连补偿与保活结算
 
-状态：返修中，未验收。Windows，整合基线 `a4a190e3ea43e696263e3464df6e663187f1db19`，`feat/a13-ws-subscribe-first-and-keepalive`，`wt-slot-2`。明细在主检出[协作记录](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)，随 main 汇合。
+分支定向实跑与复审已通过，尚待同波合入和组合终验。Windows，整合基线 `a4a190e3ea43e696263e3464df6e663187f1db19`，`feat/a13-ws-subscribe-first-and-keepalive`，`wt-slot-2`。明细在主检出[协作记录](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)，随 main 汇合。
 
 - 第一轮 `105869133`：实施 `t1gx/report01.md`，独立审查 `t1gz/report01.md` 要求修正 17 项。
 - 第二轮 `1ab421c1d9ec03f1ce7db59dbc18aae116aeda23`：`t1gx/report02.md` 逐文件记录 `pnpm exec vitest run <文件>`、场景与首败修复。30 文件 445 通过，3 失败，48 名称筛选跳过。`HUHU_P06=1` 下 `packages/kernel/test/workbench-event-delivery.test.ts` 三例均在出站 ID 断言失败，须保留内部 ID 检查并按主体局部水印复验。Lead 核对提交、40 文件分支差异、与 A12 无同名文件，`git diff --check` 无输出。
@@ -25,3 +25,15 @@ t1hd/report10 对登录枚举修复给出 APPROVE。无法确认归属的同范�
 同产品补验 a13-r5-dashboard，Windows 独立桌面单 worker，shell.spec.ts、workflows/acceptance.spec.ts、workflows/web-host.spec.ts 的首页、健康、时区、版面、重试、草稿与刷新保护等 9 项，8 过、1 失败、0 跳过。完整过滤条件在主检出同批临时目录 a13-r5-dashboard.json。shell.spec.ts:2746 的 ACC-WB-06 填好喝水后，info 通知挡住添加按钮，普通点击 30 秒超时。下游勾选与重启回读没有执行。交 t1gx/task06 核对发出者与正常关闭路径，保留首败和追踪。
 
 Windows 第六轮 ACC-WB-06。t1gx/report06 追溯为带 occurrence 的“专注完成”持久通知。测试提交 eed244da0a2af09efc97d5152aa196acbee66446 只在匹配这条提醒后点“知道了”，并补实际任务卡停用前后的断言。沿用同一产品，在隔离桌面单 worker 跑 tests/e2e/shell.spec.ts -g "首页：专注计时到点"，1 过、0 失败、0 跳过，见 a13-r6-acc。核过铃铛记录、暂停读盘、正常点击添加、勾选与重启回读、自定义保存读盘和任务卡停用。t1gx/task07 补真实 SSH 回环与本机终端跨槽场景，尚未实跑。
+
+Windows a13-r6-cross。从 eed244da0 启动，仍使用 0e0c38558 桌面构建。独立桌面单 worker 跑 tests/e2e/workflows/{acceptance,alignment-workbench,tasks-conflict-drafts}.spec.ts，过滤 "W05-W06 最近笔记|组合 02 新建分类任务|Web 断线留稿切换身份"。3 过、0 失败、0 跳过。含最近文件失效与撤权卡内恢复、窄屏任务离线编辑回放一次及撤权后拒写、另一身份看不到草稿和原身份按原意图核实。运行期间同树仅追加新的独立终端 spec，未改产品与本轮文件。t1gx/report07 的 c698df8ca646542d6def1300505802f6c1b8316b 由 t1hd/task12 合审两次测试改动，测试需区分普通四槽满员和受保护四槽。
+
+t1hd/report12 固定审查 0e0c38558..c698df8ca，接受两次测试变动。验收需另核真实终端未重连、节点连续、非终端槽计数和前后可交互。Windows 路径为 PowerShell，SSH 只用临时口令与本机回环，未连接用户主机。
+
+Windows a13-r7-terminals，wt-slot-2 干净提交 c698df8ca646542d6def1300505802f6c1b8316b，相对 0e0c38558 只改两份测试。独立桌面单 worker 执行 playwright test tests/e2e/workflows/keepalive-terminals.spec.ts --workers=1，1 过，0 失败、0 跳过，16.1 秒。新建本机 Shell 与本机回环 SSH，四个普通非终端槽满员后打开第五页再返回，原 xterm 实例、会话 ID、进程号、终端地址与 SSH 连接 ID 保持，套接字未重建，回显及输入正常。四草稿保护的拒绝和结算另见 AppShell 夹具。此次只测 Windows，未测试真实外部主机。独立审查通过，差异空白检查通过，t1gx 交回写权并回收。后查未见测试 Electron 和独立 Herdr 遗留，专用临时根仍有 huhu-e2e-history-hsoxGh 空历史隔离目录，待清理。A12、A13 同批最终提交收齐后合入。
+
+### A13 最终分支定向核对
+
+Windows 原机 c698df8ca，Lead 按 pnpm --config.verify-deps-before-run=false exec vitest run 每次一个文件串行复验。packages/workbench/test/engine-watermark.test.tsx 18/18、packages/kernel/test/ws-snapshot.test.ts 17/17、packages/workbench/test/keepalive-security.test.tsx 7/7、apps/engine/test/home-summary.test.ts 6/6。合计 48 过，0 失败、0 跳过。见 a13-final-watermark、a13-final-ws、a13-final-security、a13-final-summary。核对同水印首连不重读、HTTP 后 WS 前写入补齐、撤权换代、Home 与 Notes 保活下双向新增编辑及完成任务。前述 huhu-e2e-history-hsoxGh 经创建时间和路径核实，四个空目录及其空父目录已逐个移除并回读不存在。
+
+Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，0 失败、0 跳过。原件含 source，connected.spec.ts 的 SHA-256 为 c3824b418e3644478c64b26e244afc4d5dbe664dc1596ef436125c0af7b1b33b。以本分支 keepalive-terminals.spec.ts 为基础，使用独立测试资料库，在检出内 temp/lead-four 放入 source 的内容后执行 playwright test --config temp/lead-four/playwright.config.ts --workers=1。非提交诊断脚本，未改产品。真实工作台和两条真实连接，暂扣测试资料库的设置和笔记写请求，首页输入习惯，打开任务、设置和笔记。1 篇未保存文档按正式策略同时保护笔记与任务槽，不声称是 4 篇独立文档。第五页插件中心触发提示，按钮取消和 Esc 均还焦，原页输入仍在。保存首页并释放后第五页进入，另外三槽仍在。放行原请求后核对习惯与正文文件和设置回读，设置与正文各仅一次提交。全程原进程、连接、终端节点和回显检查通过。待 A24 同候选重跑。

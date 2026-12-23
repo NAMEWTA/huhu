@@ -26,3 +26,23 @@ t1gw/report04 从 `edd5c0005` 至 `b393e917b6042b9c7dab9ca34b4ded5ef2734da5`，�
 t1hp/report04 REQUEST_CHANGES，t1hr/report02 独立确认静态路径。原只读目录 A 的入口临时指向 B 再恢复时，若目录快照成功但正文开读一次失败，恢复可接受缺项的索引和新基线，后续文件未变时不能自行补齐，health 的 index 子项仍能正常。无证据表明 B 被索引或只读库落盘。已准备 t1gw/task07 故障注入与有限重试，待同一写者完成 task06。任务侧原生回答子提交 580de533b845ed617d5fc6dfd81cefa8fffcabf8 已交 t1hp/task05 固定范围独立复审。
 
 t1hp/report05 对 580de533b 的发送前检查确认已能阻止已完成任务发送。远端原回答仍有基线缺口，helper 在问题关闭后即使已有签名确认也可能返回 stale，原回答被误报 expired。静态复审 REQUEST_CHANGES，未实测，待按原机原轮原问题原意图核实，禁止重发。
+
+### 复核存储矩阵与后续补验范围
+
+核对四份 storage-recovery-matrix.test.ts 的参数和 t1gy/report01、report02 的 M4。五类均有原库可写、只读、介质故障或普通目录、占用、空间不足、中断和重开七个参数。以下为测试及前轮证据位置，后续修改仍需按整合候选重跑。注入 I/O 故障、锁竞争、取消、半行或模拟抛错不能等同 Windows 真句柄、物理磁盘写满、杀进程或断电。
+
+| 范围 | 同名矩阵与旁证 | 核对目标 |
+| --- | --- | --- |
+| 自动化 | plugins/automations/test，另查 plan-journal-recovery | 唯一原库、单行失败不吞同批、挂起与未决重启不重执 |
+| 账本 | apps/engine/test，另查 plugins/ledger/test/import-engine | 源 JSON 落定后投影失败，附件、贷款、转账、去重和跨日回读 |
+| 全文和语义 | packages/vault/test，另查 watcher 和 index-root | 外改、同时间等长、墓碑、撤权、原库恢复和同 ID 隔离 |
+| 持久回执 | packages/kernel/test，另查真实 Dispatcher | claim 前拒写、受理后断线、同库双标识回执、跨实例隔离、执行一次 |
+| 邮件 | apps/engine/test，另查 plugins/mail/test 的 outbox-engine、sync-engine | 清缓存保草稿、未知发送不重发、重抓与水位 |
+
+S5 提交 a26caaf8a6b257b514b742a3bbd517b1f0281915。t1hp/report06 确认原因与 ID 绑定和旧布尔拒绝，另见明确拒绝与发送前断线都可能卡住同一客户端后续动作和离场。已列入 t1gw/task09 待复现。S1、S5 均保留独立复审拒绝，未结。
+
+### 第六轮收尾与暂停边界
+
+t1gw/report06 的 580de533b、a26caaf8a、531d26c63b48ca8096bf6e5ee3c20b880aa52694 按组交回。9 个文件按各目标最后一次去重为 158 过、2 超时、201 未选中。A12-r6/25-final.log 为 service.test.ts 121/121。22-cli-integration、23-http-integration 均在 5000 ms 超时，随后 afterEach 遇 EPERM，退出后已按原路径核对并清理两份测试库。Lead 以原提交原入口，pnpm exec vitest run apps/cli/test/cli.test.ts -t "便捷命令：tasks" 和 plugins/tasks/test/persistence-http.test.ts -t "依赖能力并发防环" 逐个附加 --testTimeout=30000 做诊断。a12-cli-diag 和 a12-http-diag 各 1 过，17 和 70 未选中，分别耗时 9.608 秒和 8.002 秒。未修改默认时限，仍须验证正常门禁。
+
+t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写待核实的新文件，证明已消费后依赖恢复、字段校验失败的同 ID 带边文件、分类内同 ID 新成员也待核实。按失败升级规则已交 t1ht/task01，只读诊断后暂停。用户调整交付为先合入已完成分支，A12 分支另行保全，详见总编排 handoff.md。

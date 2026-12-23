@@ -45,3 +45,6 @@ Lead 对 `3c2a178c8ac55a0e7ced74eb0b75f715f180ec4d` 使用 w1-safe-r4-build 的�
 ### Windows 图谱和自动化复验
 
 沿用 3c2a178c8 的 w1-safe-r4-build，隔离桌面单 worker。t1hk/report03 的两个提交仅改测试。图谱 9f94b392449cac5e26a96b11d35d5fbb220e3cb3 实跑 tests/e2e/agents/{hc10-change-graph,u01-commit-graph}.spec.ts，w1-graph-r2 共 4 过、1 失败、0 跳过。hc10 三项与同步页 U01 通过。工作区 U01 在 324px 窄栏提交按钮九点命中只得六点，左侧三点都被挡。自动化 11ca771c4ca96a551fc886a306fbeb6c85e1283d 实跑 tests/e2e/workflows/automation-forms.spec.ts -g "U07 "，w1-forms-r2 三项均过，无跳过和收尾失败，覆盖四种动作、间隔与任务一次性提醒。P02 在首轮已通过，未在此轮重复。两组交 t1hd/task11 独立复核。
+
+t1hd/report11 接受三份测试改动与 U07 三项。图谱产品验收 REQUEST_CHANGES。Lead 在 Windows 单 worker、隔离桌面以原测试的临时副本记录命中。前两次 w1-graph-hit-diag、diag2 详情未出现，diag3 单独观察 30 秒，图谱正在读提交时消失，失败上下文已回到“工作区变更”。diag4 在图谱退出后重新用原按钮打开，仅为定位遮挡。324px 下实测提交行按钮 x1116 宽314，调宽手柄 x1112 宽9。x1118 的上中下三点顶层均为 hu-adjustable-separator，其余六点为按钮。四次均失败，不计入原测试复验。保留原九点与首次打开不退回的要求，整合线工作区宿主修复见 t1hk/task05，A20 与 B01 接手该宿主时需复核。
+t1hk/report05 按用户暂停要求交回调查，未开始产品修改。两项工作区图谱缺陷留待接续。
