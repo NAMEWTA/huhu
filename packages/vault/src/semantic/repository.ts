@@ -20,12 +20,11 @@ export interface Entity<T = Record<string, unknown>> {
   readOnly: boolean;
 }
 
-export interface Problem {
-  path: string;
-  kind: KindName;
-  code: "BAD_YAML" | "MISSING_ID" | "INVALID_SCHEMA" | "ID_CONFLICT";
-  message: string;
-}
+export type Problem = { path: string; kind: KindName; message: string } & (
+  | { code: "ID_CONFLICT"; entityId: string }
+  | { code: "INVALID_SCHEMA"; entityId?: string }
+  | { code: "BAD_YAML" | "MISSING_ID"; entityId?: never }
+);
 
 const ID_PREFIX: Record<KindName, IdPrefix> = {
   task: "task",
@@ -106,6 +105,7 @@ export class SemanticRepository {
         path: rel,
         kind,
         code: "INVALID_SCHEMA",
+        ...(typeof huhu.id === "string" && isId(huhu.id, ID_PREFIX[kind]) && { entityId: huhu.id }),
         message: parsed.error.issues[0]?.message ?? "字段不符合模式",
       };
     }
@@ -122,9 +122,11 @@ export class SemanticRepository {
 
   private scanKind(kind: KindName, verify = false): ReadModel {
     const previous = this.models.get(kind);
-    const dir = this.resolveDirectory(kind);
     // 没有监听器的独立仓储必须逐文件核对。写入决策也不依赖监听事件的到达时机。
-    const revision = this.operations.settledRevision;
+    const revision = this.checking ? undefined : this.operations.settledRevision;
+    const strict = verify || revision === undefined;
+    if (strict && previous) previous.dirty = true;
+    const dir = this.resolveDirectory(kind);
     if (
       this.watched &&
       !verify &&
@@ -145,7 +147,10 @@ export class SemanticRepository {
         if ((kind === "memory") !== memory || (parts.length === 2 && parts[1] === "MEMORY.md")) continue;
       }
       const file = this.files.read(rel);
-      if (!file) continue;
+      if (!file) {
+        if (strict) throw errors.versionConflict("");
+        continue;
+      }
       const old = previous?.documents.get(rel);
       const entry = old?.version === file.version ? old : { version: file.version, value: this.parse(kind, rel, file) };
       documents.set(rel, entry);
@@ -160,7 +165,13 @@ export class SemanticRepository {
       if (group.length === 1) ok.push(group[0] as Entity);
       else
         for (const e of group)
-          problems.push({ path: e.path, kind, code: "ID_CONFLICT", message: `id ${e.id} 被多个文件声明` });
+          problems.push({
+            path: e.path,
+            kind,
+            code: "ID_CONFLICT",
+            entityId: e.id,
+            message: `id ${e.id} 被多个文件声明`,
+          });
     }
     const entities = ok.sort((a, b) => a.path.localeCompare(b.path));
     const model = {
@@ -186,6 +197,11 @@ export class SemanticRepository {
     }
   }
 
+  snapshotKind(kind: KindName, mode: "read" | "verify") {
+    const { entities, problems } = this.scanKind(kind, mode === "verify");
+    return { entities: structuredClone(entities), problems: problems.map((problem) => ({ ...problem })) };
+  }
+
   list(kind: KindName): Entity[] {
     return structuredClone(this.scanKind(kind).entities);
   }
@@ -200,6 +216,32 @@ export class SemanticRepository {
     return e;
   }
 
+  private checking = 0;
+
+  // 单文件发布不经过 OperationLog。每次授权（包括系统重试）内的连续读取均需核盘。
+  private async writeDirect(relative: string, bytes: Uint8Array, expectedVersion: string | null, check?: () => void) {
+    try {
+      const result = await this.files.write(relative, bytes, {
+        expectedVersion,
+        ...(check && {
+          beforeCommit: () => {
+            this.checking++;
+            try {
+              check();
+            } finally {
+              this.checking--;
+            }
+          },
+        }),
+      });
+      this.written([relative]);
+      return result;
+    } catch (error) {
+      this.invalidatePaths([relative]);
+      throw error;
+    }
+  }
+
   /** 新建语义文件；由仓储写入 huhu 头。需要恢复的调用者可以提供预留的 ID。 */
   async create(
     kind: KindName,
@@ -209,11 +251,7 @@ export class SemanticRepository {
     beforeCommit?: () => void,
   ): Promise<Entity> {
     const { entity, step } = this.prepareCreate(kind, data, body, reservedId);
-    const { version } = await this.files.write(step.path, step.bytes, {
-      expectedVersion: null,
-      ...(beforeCommit && { beforeCommit }),
-    });
-    this.written([step.path]);
+    const { version } = await this.writeDirect(step.path, step.bytes, null, beforeCommit);
     return { ...entity, version };
   }
 
@@ -277,11 +315,7 @@ export class SemanticRepository {
         ? cur.path
         : `${path.posix.dirname(cur.path)}/${semanticFilename(String(title ?? ""), id)}`;
     if (wantPath === cur.path) {
-      const { version } = await this.files.write(cur.path, step.bytes, {
-        expectedVersion,
-        ...(beforeCommit && { beforeCommit }),
-      });
-      this.written([cur.path]);
+      const { version } = await this.writeDirect(cur.path, step.bytes, expectedVersion, beforeCommit);
       return { ...entity, version };
     }
     const caseOnly = cur.path.normalize("NFC").toLowerCase() === wantPath.normalize("NFC").toLowerCase();

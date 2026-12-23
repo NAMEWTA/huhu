@@ -33,6 +33,11 @@ export function tokenize(text: string): string[] {
   return tokens;
 }
 
+export type SearchSource =
+  | { kind: "text"; fileKey: string; sha256: string }
+  | { kind: "path"; fileKey: string }
+  | { kind: "oversize"; fileKey: string };
+
 export interface SearchDoc {
   path: string;
   kind: string;
@@ -70,7 +75,11 @@ const insertDoc =
  * 打分用 bm25，标题权重 3、标签 2、正文与路径 1。 */
 export class SearchIndex {
   private db = SearchIndex.open();
-  private ids = new Map<string, number>();
+  private ids = new Map<string, { id: number; source?: SearchSource }>();
+
+  sourceOf(relative: string): Readonly<SearchSource> | undefined {
+    return this.ids.get(relative)?.source;
+  }
   private reserved = new Map<string, number>();
   private sequence = 0;
   private token?: symbol;
@@ -88,7 +97,8 @@ export class SearchIndex {
     private readonly corpus?: SearchCorpus,
   ) {}
 
-  invalidateVisibility() {
+  invalidateVisibility(invalidateGeneration = false) {
+    if (invalidateGeneration) delete this.token;
     this.partition?.db.close();
     delete this.partition;
   }
@@ -111,20 +121,20 @@ export class SearchIndex {
     return [...new Set(this.tokenizer.index(text))].join(" ");
   }
 
-  upsert(doc: SearchDoc, bytes?: Uint8Array): void {
-    const id = this.ids.get(doc.path) ?? this.reserved.get(doc.path) ?? ++this.sequence;
+  upsert(doc: SearchDoc, source?: SearchSource): void {
+    const id = this.ids.get(doc.path)?.id ?? this.reserved.get(doc.path) ?? ++this.sequence;
     this.drop(doc.path);
     const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
-    const terms = this.corpus?.terms(doc, compute, bytes) ?? compute();
+    const terms = this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
     this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
     this.reserved.delete(doc.path);
-    this.ids.set(doc.path, id);
+    this.ids.set(doc.path, { id, ...(source && { source }) });
   }
 
   private drop(p: string) {
     delete this.token;
     this.invalidateVisibility();
-    const id = this.ids.get(p);
+    const id = this.ids.get(p)?.id;
     if (id !== undefined) {
       this.remove.run(id);
       this.ids.delete(p);
@@ -133,14 +143,13 @@ export class SearchIndex {
 
   /** 撤回只保留与快照顺序对应的行号，不保留正文、词表或标题。 */
   withdraw(p: string) {
-    if (!this.reserved.has(p)) this.reserved.set(p, this.ids.get(p) ?? ++this.sequence);
+    if (!this.reserved.has(p)) this.reserved.set(p, this.ids.get(p)?.id ?? ++this.sequence);
     this.drop(p);
   }
 
   removePath(p: string): void {
     this.reserved.delete(p);
     this.drop(p);
-    this.corpus?.remove(p);
   }
 
   clear(): void {
@@ -175,7 +184,7 @@ export class SearchIndex {
   private visible(allow: (path: string) => boolean, key: string): DatabaseSync | undefined {
     const ids: number[] = [];
     try {
-      for (const [path, id] of this.ids) if (allow(path)) ids.push(id);
+      for (const [path, { id }] of this.ids) if (allow(path)) ids.push(id);
     } catch (error) {
       this.invalidateVisibility();
       throw error;

@@ -4731,3 +4731,43 @@ test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", 
   expect(outboxSubmit.mock.calls.map(([input]) => input)).toEqual([draft, draft]);
   expect(fake.dispatch).toHaveBeenCalledTimes(1);
 });
+
+test("依赖能力写前授权后邻项反向修改，HTTP 不提交环", async () => {
+  const engine = await start(tempVault(), true);
+  const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
+  const b = (await call<TaskDto>(engine, "tasks.create", { title: "B" })).data;
+  const file = path.join(engine.vault.root, a.path);
+  const target = path.join(engine.vault.root, b.path);
+  const bytes = readFileSync(target);
+  const graph = () => call<{ graphVersion: string; edges: [string, string][] }>(engine, "tasks.dependencies.graph", {});
+  const before = (await graph()).data;
+  const edited = patchFrontmatter(readFileSync(file, "utf8"), { prerequisiteIds: [b.id] });
+  const edit = TasksService.prototype.editDependency;
+  const spy = vi.spyOn(TasksService.prototype, "editDependency").mockImplementationOnce(function (
+    this: TasksService,
+    input,
+    action,
+    authorize,
+  ) {
+    return edit.call(this, input, action, () => {
+      authorize?.();
+      writeFileSync(file, edited);
+    });
+  });
+  try {
+    expect(
+      await call(engine, "tasks.dependencies.add", {
+        beforeId: a.id,
+        afterId: b.id,
+        expectedGraphVersion: before.graphVersion,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(readFileSync(target)).toEqual(bytes);
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    const current = (await graph()).data;
+    expect(current.graphVersion).not.toBe(before.graphVersion);
+    expect(current.edges).toEqual([[b.id, a.id]]);
+  } finally {
+    spy.mockRestore();
+  }
+});

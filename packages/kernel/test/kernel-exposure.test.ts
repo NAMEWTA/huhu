@@ -72,7 +72,7 @@ function data(result: CapabilityResult<unknown>) {
   return result.data;
 }
 
-async function setup(entry: Entry, persistSearch = false) {
+async function setup(entry: Entry, persistSearch = false, readOnly = false) {
   const workspace = mkdtempDisposableSync(path.join(tmpdir(), "huhu-kernel-exposure-"));
   cleanup.push(workspace.remove);
   const root = path.join(workspace.path, "Vault");
@@ -115,7 +115,17 @@ async function setup(entry: Entry, persistSearch = false) {
   }
   await plugins.enable("base");
   await plugins.enable("dependent");
-  const index = new VaultIndex(root, persistSearch ? vault.files : undefined);
+  const indexVault = readOnly ? await Vault.open(root, { readOnly: true }) : vault;
+  if (readOnly) {
+    cleanup.push(() => indexVault.close());
+    const seed = new VaultIndex(root, vault.files);
+    try {
+      await seed.build();
+    } finally {
+      await seed.close();
+    }
+  }
+  const index = new VaultIndex(root, persistSearch ? indexVault.files : undefined);
   cleanup.push(() => index.close());
   await index.build();
   const notices = new NotificationStore(path.join(vault.stateDir, "notifications.ndjson"));
@@ -153,12 +163,13 @@ async function setup(entry: Entry, persistSearch = false) {
     },
   });
   registerHomeCapabilities(registry, home, vault, [], () => undefined);
-  registerVaultCapabilities(registry, vault, index);
+  registerVaultCapabilities(registry, indexVault, index);
   registerPackageCapabilities(registry, vault);
   registerNotificationAndSettings(registry, notices, path.join(vault.stateDir, "settings.json"));
   const ledgerFile = path.join(vault.runtimeDir, "intents.ndjson");
   const dispatcher = () =>
     new Dispatcher({
+      readOnly,
       registry,
       audit,
       idempotency: new IdempotencyStore(),
@@ -315,25 +326,88 @@ async function setup(entry: Entry, persistSearch = false) {
   };
 }
 
-test("磁盘锁忙时清理不报成功，健康告警持续到独立清理提交", async () => {
-  const { root, desktop, index } = await setup("http", true);
-  const holder = new DatabaseSync(path.join(root, ".huhu/cache/search.sqlite"));
+test("只读调度拒绝清除，内存与持久语料均不动", async () => {
+  const { root, index, desktop } = await setup("http", true, true);
+  expect(data(await desktop("vault.info"))).toMatchObject({ readOnly: true });
+  const token = index.searchGeneration;
+  const before = index.query("kernel");
+  expect(before.hits).toHaveLength(1);
+  const db = new DatabaseSync(path.join(root, ".huhu/cache/search.sqlite"), { readOnly: true });
+  try {
+    const rows = () => db.prepare("SELECT * FROM corpus ORDER BY path").all();
+    const old = rows();
+    expect(old.length).toBeGreaterThan(0);
+    expect(await desktop("vault.clearIndex")).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+    expect(index.searchGeneration).toBe(token);
+    expect(index.query("kernel")).toStrictEqual(before);
+    expect(rows()).toStrictEqual(old);
+  } finally {
+    db.close();
+  }
+});
+
+test("磁盘锁忙时清理明确失败，两个调用方看到同一代次直到重试成功", async () => {
+  const fixture = await setup("http", true);
+  const { root, desktop, index } = fixture;
+  const generation = await indexInput(fixture);
+  await fixture.select("vault.search", true);
+  await fixture.select("vault.clearIndex", true);
+  const query = () => fixture.read("vault.search", { query: "kernel" });
+  const before = await query();
+  expect(before).toMatchObject({ hits: [{ path: asset }] });
+  const seen = index.searchGeneration;
+  const counts = index.counts();
+  const dbFile = path.join(root, ".huhu/cache/search.sqlite");
+  const holder = new DatabaseSync(dbFile);
+  const probe = new DatabaseSync(dbFile, { readOnly: true });
+  const rows = () => probe.prepare("SELECT path FROM corpus ORDER BY path").all();
+  const original = rows();
+  expect(original.length).toBeGreaterThan(0);
   try {
     holder.exec("BEGIN IMMEDIATE");
-    expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: false });
+    const result = await desktop("vault.clearIndex");
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "WRITE_PARTIAL",
+        retryable: true,
+        message: expect.stringContaining("重试"),
+        details: { reason: "SEARCH_CACHE_CLEAR_FAILED" },
+      },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/search\.sqlite|SQLITE|database is locked/);
+    expect(index.searchGeneration).toBe(seen);
+    expect(index.searchIncomplete).toBe(false);
+    expect(await query()).toStrictEqual(before);
+    expect(await indexInput(fixture)).toEqual(generation);
+    expect(rows()).toEqual(original);
+    holder.exec("ROLLBACK");
+    expect(index.refreshPaths([asset])).toEqual(new Set());
+    expect(data(await desktop("health.run"))).toMatchObject({
+      checks: expect.arrayContaining([
+        expect.objectContaining({ id: "index", status: "warning", detail: expect.stringContaining("重试") }),
+      ]),
+    });
+    expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: true });
+    expect(index.searchGeneration).not.toBe(seen);
+    expect(index.counts()).toEqual(counts);
+    expect(rows()).toEqual([]);
+    expect(await query()).toMatchObject({ hits: [] });
+    expect(data(await desktop("health.run"))).toMatchObject({
+      checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
+    });
+    const updated = await indexInput(fixture);
+    expect(updated).not.toEqual(generation);
+    expect(await fixture.external("vault.clearIndex", generation, randomUUID())).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT" },
+    });
+    expect(await fixture.via("vault.reindex", updated, randomUUID())).toMatchObject({ completed: true });
+    expect(await query()).toStrictEqual(before);
   } finally {
     holder.close();
+    probe.close();
   }
-  index.refreshPaths([asset]);
-  expect(data(await desktop("health.run"))).toMatchObject({
-    checks: expect.arrayContaining([
-      expect.objectContaining({ id: "index", status: "warning", detail: expect.stringContaining("重试") }),
-    ]),
-  });
-  expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: true });
-  expect(data(await desktop("health.run"))).toMatchObject({
-    checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
-  });
 });
 
 type Fixture = Awaited<ReturnType<typeof setup>>;

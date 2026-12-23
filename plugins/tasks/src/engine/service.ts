@@ -26,7 +26,6 @@ import {
 import {
   appendComment,
   buildTaskBody,
-  idFromFilename,
   parseTaskBody,
   parseWikiLinks,
   replaceTaskSection,
@@ -46,7 +45,12 @@ import { matchesQuery } from "../shared/search.js";
 import { compareTaskOrder } from "../shared/folders.js";
 import { compareNextTasks, reachableDependents } from "../shared/task-board.js";
 import { TaskFolders, type TaskFolderSnapshot } from "./folders.js";
-import { TaskDependencies, type DependencyEdit, type DependencySnapshot } from "./task-dependencies.js";
+import {
+  TaskDependencies,
+  problemReferencesTask,
+  type DependencyEdit,
+  type DependencySnapshot,
+} from "./task-dependencies.js";
 import { WriteQueue } from "../shared/write-queue.js";
 import { TaskBatch, taskStamp as iso } from "./task-batch.js";
 import { TaskRecovery, TASK_ORDER_RECOVERY_PROBLEM, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
@@ -380,8 +384,8 @@ export class TasksService {
       this.withTaskWrite(input.afterId, async () => {
         this.d.files.assertWritable();
         const { beforeId, afterId, expectedGraphVersion } = input;
-        const snapshot = this.dependencies.snapshot();
-        if (snapshot.graphVersion !== expectedGraphVersion) throw errors.versionConflict(snapshot.graphVersion);
+        const snapshot = this.dependencies.snapshotForWrite();
+        this.dependencies.assertSnapshotVersion(snapshot, expectedGraphVersion);
         const after = snapshot.entities.find(({ id }) => id === afterId);
         if (!after) throw errors.notFound(`task ${afterId} 不存在`);
         const ids = snapshot.board.index.before.get(afterId) ?? [];
@@ -420,7 +424,7 @@ export class TasksService {
   ): Promise<TaskDto> {
     const tree = this.folders.snapshot();
     tree.assertFolder(input.folderId);
-    const check = input.prerequisiteIds.length ? this.dependencies.snapshot() : undefined;
+    const check = input.prerequisiteIds.length ? this.dependencies.snapshotForWrite() : undefined;
     for (const id of input.prerequisiteIds) {
       if (id === reservedId) throw errors.invalidInput(`任务依赖不能成环（${id} → ${id}）`, { cycle: [id, id] });
       this.dependencies.assertPrerequisite(check!, id);
@@ -446,7 +450,18 @@ export class TasksService {
     };
     const e = await this.d.repo.create("task", data, buildTaskBody(input.body), reservedId, () => {
       beforeCommit?.();
-      if (check) this.dependencies.assertVersion(check.graphVersion);
+      if (check || reservedId) {
+        const live = this.dependencies.snapshotForWrite();
+        if (
+          reservedId &&
+          (live.entities.some((e) => e.id === reservedId) ||
+            live.problems.some((p) => problemReferencesTask(p, reservedId)))
+        )
+          throw new HuhuError("WRITE_PARTIAL", "预留任务标识已被占用", { details: { taskId: reservedId } });
+        if (origin.kind === "automation" && reservedId && this.d.files.exists(retiredTemplatePath(reservedId)))
+          throw errors.notFound("此模板任务已删除");
+        if (check) this.dependencies.assertSnapshotVersion(live, check.graphVersion);
+      }
     });
     this.d.publish("entity.changed", { kind: "task", id: e.id, op: "created" });
     return this.project(e, tree);
@@ -461,13 +476,12 @@ export class TasksService {
     const origin = { kind: "automation", ruleId, activationId: occurrenceId } as const;
     return this.dependencies.withWrite(() =>
       this.withTaskWrite(taskId, async () => {
-        let existing: TaskDto | undefined;
-        try {
-          existing = this.read(taskId);
-        } catch (error) {
-          if (!isHuhuError(error) || error.code !== "NOT_FOUND") throw error;
-        }
-        if (existing) {
+        const graph = this.dependencies.snapshotForWrite();
+        if (graph.problems.some((p) => problemReferencesTask(p, taskId)))
+          throw new HuhuError("WRITE_PARTIAL", "无法读取原模板任务", { details: { taskId } });
+        const entity = graph.entities.find((e) => e.id === taskId);
+        if (entity) {
+          const existing = this.project(entity, undefined, graph);
           const expectedBody = parseTaskBody(buildTaskBody(body)).task ?? "";
           if (
             existing.origin.kind !== "automation" ||
@@ -484,8 +498,6 @@ export class TasksService {
           return existing;
         }
         if (this.d.files.exists(retiredTemplatePath(taskId))) throw errors.notFound("此模板任务已删除");
-        if (this.d.repo.problemList().some(({ kind, path }) => kind === "task" && idFromFilename(path) === taskId))
-          throw new HuhuError("WRITE_PARTIAL", "无法读取原模板任务", { details: { taskId } });
         return this.createTask(input, origin, taskId, beforeCommit);
       }),
     );

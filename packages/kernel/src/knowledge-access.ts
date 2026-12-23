@@ -13,9 +13,16 @@ import {
   type KnowledgeScope,
   type McpSessionIdentity,
 } from "@huhu/contracts";
-import { normalizeRelPath } from "@huhu/vault";
+import { normalizeRelPath, searchFileKey, type SearchAccess } from "@huhu/vault";
 import { z } from "zod";
 
+type ObserveBytes = (relative: string, sha256: string) => void;
+type SearchCheck = {
+  relative: string;
+  identity?: (access: SearchAccess) => void;
+  observe: ObserveBytes;
+  dynamic: boolean;
+};
 type Purpose = (typeof KnowledgePurpose.options)[number];
 export type KnowledgePathRule = {
   path: string;
@@ -24,7 +31,7 @@ export type KnowledgePathRule = {
   purposes: readonly Purpose[];
   state: "admitted" | "pending" | "withdrawn";
   /** Bind generic file reads to a specific accepted set of bytes. */
-  current?: () => boolean;
+  current?: (observe?: ObserveBytes) => boolean;
   /** The local owner may edit this exact file independently of its accepted knowledge revision. */
   ownerEditable?: boolean;
   /** An unpublished local edit may acknowledge only its exact on-disk version. */
@@ -45,7 +52,7 @@ export interface KnowledgeAccessState {
   roots: readonly string[];
   sourceDirectories?: readonly (string | null)[];
   paths: readonly KnowledgePathRule[];
-  allowUnregistered?: (path: string, linked: (path: string) => boolean) => boolean;
+  allowUnregistered?: (path: string, linked: (path: string) => boolean, observe?: ObserveBytes) => boolean;
   scopedSources?: readonly { id: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
@@ -284,11 +291,13 @@ export class KnowledgeAccessGate {
       return ancestors.length ? [...ancestors, ...direct].sort((a, b) => a.order - b.order) : direct;
     };
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
-    const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
+    const visibleRule = (rule: KnowledgePathRule, purpose: Purpose, check?: SearchCheck) => {
+      if (check && (rule.current || rule.externalRestricted || rule.permits)) check.dynamic = true;
       if (
         !state.available ||
         rule.state !== "admitted" ||
-        (!(owner && rule.ownerEditable && !rule.id?.startsWith("mem-")) && rule.current?.() === false)
+        (!(owner && rule.ownerEditable && !rule.id?.startsWith("mem-")) &&
+          rule.current?.(check?.relative === rule.path ? check.observe : undefined) === false)
       )
         return false;
       if (
@@ -302,7 +311,7 @@ export class KnowledgeAccessGate {
       relative: string,
       normalized = normalizeRelPath(relative),
       initial = KEY(normalized),
-      identity?: (value: string) => void,
+      identity?: (value: SearchAccess) => void,
     ) => {
       const absolute = path.join(this.root, normalized);
       if (!active) return [initial];
@@ -312,7 +321,7 @@ export class KnowledgeAccessGate {
         if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
         const info = lstatSync(actual, { bigint: true });
         if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
-        identity?.([rel, info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join("\0"));
+        identity?.({ realRelative: rel, stat: info, dynamic: false });
         return [initial, KEY(rel)];
       } catch (error) {
         return !identity && (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
@@ -323,7 +332,7 @@ export class KnowledgeAccessGate {
       relative: string,
       purpose: Purpose = "recall",
       subtree = false,
-      identity?: (value: string) => void,
+      check?: SearchCheck,
     ): boolean => {
       if (!active) return true;
       try {
@@ -340,7 +349,7 @@ export class KnowledgeAccessGate {
           })
         )
           return false;
-        const candidates = aliases(relative, normalized, initial, identity);
+        const candidates = aliases(relative, normalized, initial, check?.identity);
         if (!candidates.length) return false;
         const allowed = [...new Set(candidates)].every((candidate) => {
           if (
@@ -366,23 +375,28 @@ export class KnowledgeAccessGate {
           if (
             managed &&
             !matches.length &&
-            !rules.some(({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose))
+            !rules.some(
+              ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
+            )
           )
             return false;
           if (
             governed &&
             !matches.length &&
-            !rules.some(({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose))
+            !rules.some(
+              ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
+            )
           )
             return false;
-          return matches.every(({ order }) => visibleRule(state.paths[order]!, purpose));
+          return matches.every(({ order }) => visibleRule(state.paths[order]!, purpose, check));
         });
         if (!allowed) return false;
         if (!state.allowUnregistered || registered.has(relative)) return true;
         if (checking.size > 32 || checking.has(normalized)) return false;
         checking.add(normalized);
         try {
-          return state.allowUnregistered(normalized, (target) => allowPath(target, purpose));
+          if (check) check.dynamic = true;
+          return state.allowUnregistered(normalized, (target) => allowPath(target, purpose), check?.observe);
         } finally {
           checking.delete(normalized);
         }
@@ -423,13 +437,37 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
-      searchIdentity(relative: string) {
-        let identity = "";
-        return allowPath(relative, "recall", false, (value) => {
-          identity = value;
-        })
-          ? identity
-          : false;
+      searchIdentity(relative: string): SearchAccess | false {
+        // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
+        let access: SearchAccess | undefined;
+        let digest: string | undefined;
+        let mismatch = false;
+        const check: SearchCheck = {
+          relative,
+          dynamic: false,
+          identity: (value) => {
+            access = value;
+          },
+          observe: (path, value) => {
+            if (path !== relative) return;
+            if (digest !== undefined && digest !== value) mismatch = true;
+            digest = value;
+          },
+        };
+        if (!allowPath(relative, "recall", false, check)) return false;
+        if (mismatch || !access) throw denied();
+        if (check.dynamic) {
+          const before = access;
+          let same = false;
+          aliases(relative, undefined, undefined, (after) => {
+            same =
+              after.realRelative === before.realRelative && searchFileKey(after.stat) === searchFileKey(before.stat);
+          });
+          if (!same) throw denied();
+          access.dynamic = true;
+          if (digest !== undefined) access.sha256 = digest;
+        }
+        return access;
       },
       allowId,
       allowDocument: (id: string, revision: string, purpose: Purpose = "recall") =>

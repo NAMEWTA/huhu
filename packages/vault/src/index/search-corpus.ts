@@ -49,131 +49,156 @@ function statements(db: DatabaseSync) {
 export class SearchCorpus {
   private store: ReturnType<typeof statements> | undefined;
   private stale: Set<string> | undefined;
-  private verified = true;
-  private readonly pending = new Set<string>();
+  private pending = new Set<string>();
   private clearPending = false;
+  private reconciled = false;
 
-  get cleanupPending() {
+  requireInitialCleanup() {
+    if (!this.reconciled) this.requestPurge(null);
+  }
+  private cleanupFailure?: unknown;
+  private manualFailure?: unknown;
+  private ioFailure?: unknown;
+
+  constructor(
+    private readonly files: VaultFiles,
+    private readonly verified: () => boolean,
+  ) {}
+
+  get failure() {
+    return this.cleanupFailure ?? this.manualFailure ?? this.ioFailure;
+  }
+
+  get mandatoryPending() {
     return this.clearPending || this.pending.size > 0;
   }
-  failure?: unknown;
 
-  constructor(private readonly files: VaultFiles) {}
-
-  private attempt<T>(run: (store: ReturnType<typeof statements>) => T): T | undefined {
-    try {
-      if (!this.store) return;
-      if (!this.store.db.isTransaction) this.files.assertWritable();
-      return run(this.store);
-    } catch (error) {
-      this.failure = error;
-      this.close();
-      return;
-    }
+  get cleanupPending() {
+    return this.mandatoryPending || this.manualFailure !== undefined;
   }
 
   private connect() {
     if (!this.store) {
-      let db: DatabaseSync | undefined;
+      const db = openCorpus(this.files);
       try {
-        db = openCorpus(this.files);
         this.store = statements(db);
-        delete this.failure;
       } catch (error) {
-        db?.close();
-        this.failure = error;
-        return;
+        db.close();
+        throw error;
       }
+    }
+    return this.store;
+  }
+
+  // 每次事务只由启动者完成。打开失败时本批仅构建内存，不在遍历中逐行重连。
+  begin(rebuild = false): boolean {
+    if (!this.verified() || this.mandatoryPending) return false;
+    try {
+      this.files.assertWritable();
+      const { db } = this.connect();
+      db.exec("BEGIN IMMEDIATE");
+      if (rebuild)
+        this.stale = new Set(
+          db
+            .prepare("SELECT path FROM corpus")
+            .all()
+            .map((row) => String(row.path)),
+        );
+      return true;
+    } catch (error) {
+      this.ioFailure = error;
+      this.close();
+      return false;
     }
   }
 
-  begin() {
-    this.connect();
-    this.attempt(({ db }) => {
-      db.exec("BEGIN IMMEDIATE");
-      this.stale = new Set(
-        db
-          .prepare("SELECT path FROM corpus")
-          .all()
-          .map((row) => String(row.path)),
-      );
-    });
-  }
-
-  finish(commit: boolean) {
-    this.attempt(({ db, remove }) => {
-      if (!db.isTransaction) return;
+  finish(commit: boolean, completeRebuild = false): boolean {
+    try {
+      if (!this.store?.db.isTransaction) return false;
+      const { db, remove } = this.store;
       if (commit) {
         this.files.assertWritable();
         for (const path of this.stale ?? []) remove.run(path);
       }
       db.exec(commit ? "COMMIT" : "ROLLBACK");
-      // 只有完整重建提交才证明所有旧行已按最新墓碑对账。普通增量写成功不能消除清理告警。
-      if (commit && this.stale) {
-        this.pending.clear();
-        this.clearPending = false;
+      if (db.isTransaction) throw new Error("检索缓存事务尚未结束");
+      if (commit) {
+        if (this.stale) {
+          this.reconciled = true;
+          if (completeRebuild) this.manualFailure = undefined;
+        }
+        this.ioFailure = undefined;
       }
       this.stale = undefined;
-    });
-  }
-
-  setVerified(verified: boolean) {
-    this.verified = verified;
-  }
-
-  /** 先撤销尚未发布的重建，再独立提交清理。失败后同一请求可以重新打开并核对。 */
-  purge(paths?: ReadonlySet<string>): boolean {
-    if (this.stale) this.finish(false);
-    this.connect();
-    const confirmed =
-      this.attempt(({ db, remove, read }) => {
-        db.exec("BEGIN IMMEDIATE");
-        if (paths) for (const path of paths) remove.run(path);
-        else db.exec("DELETE FROM corpus");
-        this.files.assertWritable();
-        db.exec("COMMIT");
-        if (paths ? [...paths].some((path) => read.get(path)) : db.prepare("SELECT 1 FROM corpus LIMIT 1").get())
-          throw new Error("检索缓存仍有待清理的记录");
-        return true;
-      }) === true;
-    if (paths) {
-      for (const path of paths) {
-        if (confirmed) this.pending.delete(path);
-        else this.pending.add(path);
-      }
-    } else {
-      this.clearPending = !confirmed;
-      if (confirmed) this.pending.clear();
+      return true;
+    } catch (error) {
+      this.ioFailure = error;
+      this.close();
+      return false;
     }
-    return confirmed;
   }
 
-  retry() {
-    if (this.failure) this.connect();
+  get rebuilding() {
+    return this.stale !== undefined;
   }
 
-  batch<T>(work: () => T): T {
-    if (!this.store || this.store.db.isTransaction) return work();
-    this.attempt(({ db }) => db.exec("BEGIN IMMEDIATE"));
-    let completed = false;
+  requestPurge(paths: ReadonlySet<string> | null) {
+    if (paths === null) this.clearPending = true;
+    else for (const p of paths) this.pending.add(p);
+  }
+
+  reconcileCleanup() {
+    return !this.mandatoryPending || this.deleteAndConfirm(false);
+  }
+
+  clearExplicitly() {
+    return this.deleteAndConfirm(true);
+  }
+
+  // 全清优先。冻结这一批，重入时新登记的请求只能由下一次独立提交核销。
+  private deleteAndConfirm(manual: boolean) {
+    const full = manual || this.clearPending;
+    const priorFull = this.clearPending;
+    const paths = this.pending;
+    this.pending = new Set();
+    this.clearPending = false;
     try {
-      const result = work();
-      completed = true;
-      return result;
-    } finally {
-      this.finish(completed);
+      if (this.rebuilding && !this.finish(false)) throw this.ioFailure ?? new Error("无法撤销索引事务");
+      this.files.assertWritable();
+      const { db, remove, read } = this.connect();
+      db.exec("BEGIN IMMEDIATE");
+      if (full) db.exec("DELETE FROM corpus");
+      else for (const path of paths) remove.run(path);
+      this.files.assertWritable();
+      db.exec("COMMIT");
+      if (
+        db.isTransaction ||
+        (full ? db.prepare("SELECT 1 FROM corpus LIMIT 1").get() : [...paths].some((p) => read.get(p)))
+      )
+        throw new Error("检索缓存仍有待清理的记录");
+      if (full) this.reconciled = true;
+      this.cleanupFailure = undefined;
+      this.ioFailure = undefined;
+      if (manual) this.manualFailure = undefined;
+      return !this.mandatoryPending;
+    } catch (error) {
+      this.close();
+      if (priorFull) this.clearPending = true;
+      this.requestPurge(paths);
+      if (manual) this.manualFailure = error;
+      else this.cleanupFailure = error;
+      return false;
     }
   }
 
-  terms(doc: SearchDoc, compute: () => string[], bytes?: Uint8Array) {
-    if (!this.verified) return;
-    return this.attempt(({ read, save }) => {
+  terms(doc: SearchDoc, compute: () => string[], sourceDigest?: string) {
+    if (!this.store?.db.isTransaction || !this.verified() || this.mandatoryPending) return;
+    try {
+      const { read, save } = this.store;
       this.stale?.delete(doc.path);
       const row = read.get(doc.path);
       // 校验当前完整检索输入与缓存值的联合摘要，mtime、大小、Vault ID 均不是内容证据。
-      const source = createHash("sha256")
-        .update(bytes ?? doc.body)
-        .digest();
+      const source = sourceDigest ? Buffer.from(sourceDigest, "hex") : createHash("sha256").update(doc.body).digest();
       const metadata = JSON.stringify([doc.path, doc.kind, doc.id, doc.title, doc.tags]);
       const digest = (value: string) =>
         createHash("sha256").update(source).update(metadata).update(value).digest("hex");
@@ -186,16 +211,21 @@ export class SearchCorpus {
       const value = JSON.stringify(terms);
       save.run(doc.path, digest(value), value);
       return terms;
-    });
-  }
-
-  remove(path: string) {
-    this.attempt(({ remove }) => remove.run(path));
+    } catch (error) {
+      this.ioFailure = error;
+      this.close();
+      return;
+    }
   }
 
   close() {
-    this.store?.db.close();
+    const store = this.store;
     this.store = undefined;
     this.stale = undefined;
+    try {
+      store?.db.close();
+    } catch (error) {
+      this.ioFailure = error;
+    }
   }
 }

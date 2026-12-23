@@ -100,7 +100,7 @@ export function knowledgeAccessState(
       roots: [],
       paths: pending,
       grants: [],
-      allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, [], false, linked),
+      allowUnregistered: (path, linked, observe) => allowOrdinaryFile(view, path, [], false, linked, observe),
     };
   }
   const forgotten = tombstones(view);
@@ -121,12 +121,16 @@ export function knowledgeAccessState(
     .parse(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}"));
   const permits = documentPolicy(view, authorities, sourceById, (id, hash) => residentTargets(files, id, hash));
   const pathsById = new Map(Object.entries(identities).map(([rel, id]) => [id, rel]));
-  const verified = (relative: string, contentHash: string) => () => {
-    const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });
-    if (!stat?.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) return false;
-    const bytes = files.read(relative)?.bytes;
-    return !!bytes && hashKnowledgeBytes(bytes) === contentHash;
-  };
+  const verified =
+    (relative: string, contentHash: string): NonNullable<KnowledgePathRule["current"]> =>
+    (observe) => {
+      const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) return false;
+      const file = files.read(relative, "sha256");
+      if (!file || file.sha256 !== contentHash) return false;
+      observe?.(relative, file.sha256);
+      return true;
+    };
   const memoryState = z.object({
     id: z.string(),
     revision: z.string(),
@@ -266,7 +270,7 @@ export function knowledgeAccessState(
     active: true,
     available: true,
     revision: view.commitSeq,
-    allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, forgotten, false, linked),
+    allowUnregistered: (path, linked, observe) => allowOrdinaryFile(view, path, forgotten, false, linked, observe),
     policyEpoch: view.publication.policyEpoch,
     deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -1837,4 +1838,338 @@ describe("TasksService（schema 3）", () => {
     expect(readdirSync(path.join(root, ".huhu/automations/task-runs"))).toHaveLength(1);
     expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
+});
+
+describe("监听核盘", () => {
+  test.each(["cycle", "move", "yaml", "copy"])("单写发布前邻项变化 %s", async (mode) => {
+    const { svc, events, repo, deps } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "B" }), desktop);
+    const input = { beforeId: a.id, afterId: b.id, expectedGraphVersion: svc.dependencyGraph().graphVersion };
+    const file = deps.files.abs(a.path);
+    const alt = path.join(path.dirname(file), "copy.md");
+    const bBytes = readFileSync(deps.files.abs(b.path));
+    const original = readFileSync(file, "utf8");
+    const edited =
+      mode === "cycle"
+        ? patchFrontmatter(original, { prerequisiteIds: [b.id] })
+        : mode === "yaml"
+          ? "---\na: [\n---\n"
+          : original;
+    events.length = 0;
+    await expect(
+      svc.editDependency(input, "add", () => {
+        if (mode === "move") renameSync(file, file + ".away");
+        else if (mode === "copy") copyFileSync(file, alt);
+        else writeFileSync(file, edited);
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(bBytes);
+    expect(readFileSync(mode === "move" ? file + ".away" : file, "utf8")).toBe(edited);
+    expect(events).toEqual([]);
+    expect(svc.dependencyGraph().graphVersion).not.toBe(input.expectedGraphVersion);
+    if (mode === "cycle") expect(svc.read(a.id).prerequisiteIds).toEqual([b.id]);
+    if (mode === "yaml") expect(repo.problemList()).toMatchObject([{ code: "BAD_YAML" }]);
+    if (mode === "copy") expect(repo.problemList()).toHaveLength(2);
+  });
+  test("旧图不能提前判定无变更，正常加边与移除返回新图", async () => {
+    const { svc, deps } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "B" }), desktop);
+    const edge = { beforeId: a.id, afterId: b.id };
+    const edit = () => ({ ...edge, expectedGraphVersion: svc.dependencyGraph().graphVersion });
+    const old = edit();
+    const target = deps.files.abs(b.path);
+    writeFileSync(target, patchFrontmatter(readFileSync(target, "utf8"), { prerequisiteIds: [a.id] }));
+    await expect(svc.editDependency(old, "remove")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(await svc.editDependency(edit(), "remove")).toMatchObject({ changed: true });
+    const saved = await svc.editDependency(edit(), "add");
+    expect(saved).toEqual({ changed: true, graphVersion: svc.dependencyGraph().graphVersion });
+    expect(await svc.editDependency(edit(), "add")).toEqual({ ...saved, changed: false });
+    expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  });
+  test("带前置新建在发布前核盘，失败不生成预留任务", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const input = w({ title: "B", prerequisiteIds: [a.id] });
+    const reserved = newId("task");
+    const file = deps.files.abs(a.path);
+    events.length = 0;
+    await expect(svc.create(input, desktop, reserved, () => renameSync(file, file + ".away"))).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    expect(events).toEqual([]);
+    expect(readdirSync(path.dirname(file))).toEqual([path.basename(file) + ".away"]);
+    renameSync(file + ".away", file);
+    await svc.create(input, desktop, reserved);
+    expect(svc.read(reserved).prerequisiteIds).toEqual([a.id]);
+  });
+  test("系统回收后两个自定义文件声明同 ID，原记录逐步核实且仅清对应依赖", async () => {
+    const trash = vi.fn(async (file: string) => {
+      const dir = path.dirname(file);
+      renameSync(file, path.join(dir, "returned1.md"));
+      copyFileSync(path.join(dir, "returned1.md"), path.join(dir, "returned2.md"));
+      return true;
+    });
+    const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+    const a = await svc.create(w(), desktop);
+    const other = await svc.create(w({ title: "other" }), desktop);
+    const b = await svc.create(
+      w({ title: "B", type: "agent", execution: agentExec, body: "执行", prerequisiteIds: [a.id, other.id] }),
+      desktop,
+    );
+    const file = deps.files.abs(b.path);
+    const bytes = readFileSync(file);
+    const dir = path.dirname(file);
+    events.length = 0;
+    const options = { owner: "desktop" };
+    const deletion = svc.delete(a.id, { ...options, expectedVersion: a.version });
+    await expect(deletion).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { outcome: { status: "uncertain" } },
+    });
+    expect(existsSync(deps.files.abs(a.path))).toBe(false);
+    expect(repo.problemList()).toMatchObject([1, 2].map(() => ({ code: "ID_CONFLICT", entityId: a.id })));
+    const restarted = new TasksService(deps);
+    const [record] = restarted.removal.list("desktop");
+    expect(record?.state).toBe("needs_attention");
+    const operationId = record!.operationId;
+    await expect(deletion).rejects.toMatchObject({ details: { deletionId: operationId } });
+    for (const n of [2, 1]) {
+      await expect(
+        restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, options),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      expect(await restarted.removal.resume({ operationId }, options)).toMatchObject({ state: "needs_attention" });
+      const current = restarted.read(b.id);
+      expect(current).toMatchObject({
+        version: b.version,
+        prerequisiteIds: b.prerequisiteIds,
+        inputHash: b.inputHash,
+        inputRevision: b.inputRevision,
+      });
+      expect(agentDispatchBlocker(current)).toContain("恢复");
+      expect(readFileSync(file)).toEqual(bytes);
+      expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ id: a.id, op: "deleted" })]);
+      renameSync(path.join(dir, "returned" + n + ".md"), path.join(dir, "returned" + n + ".away"));
+    }
+    expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, options)).toMatchObject({
+      state: "complete",
+    });
+    expect(restarted.read(b.id).prerequisiteIds).toEqual([other.id]);
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+});
+
+test.each(["persist", "publish", "step", "finalize"])("晚到冲突 %s 不清边、不退休，原操作可核实", async (phase) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+  const a = await svc.createFromRule({
+    taskId: newId("task"),
+    ruleId: "rule-1",
+    occurrenceId: "occ-1",
+    title: "前置",
+    body: "正文",
+    execution: null,
+  });
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id] }), desktop);
+  const file = deps.files.abs(b.path);
+  const bytes = readFileSync(file);
+  const dir = path.dirname(file);
+  const restore = vi.fn(() => {
+    for (const n of [1, 2]) copyFileSync(deps.files.abs(a.path) + ".away", path.join(dir, "copy" + n + ".md"));
+  });
+  const write = deps.files.write.bind(deps.files);
+  const writeSpy = vi.spyOn(deps.files, "write").mockImplementation(async (p, data, opts) => {
+    const result = await write(p, data, opts);
+    if (
+      phase === "persist" &&
+      p.includes("/deletions/") &&
+      Buffer.from(data).toString().includes('"status":"removed"') &&
+      !restore.mock.calls.length
+    )
+      restore();
+    return result;
+  });
+  const run = repo.operations.run.bind(repo.operations);
+  const runSpy = vi.spyOn(repo.operations, "run").mockImplementation((id, kind, steps, hooks) =>
+    run(id, kind, steps, {
+      ...hooks,
+      beforePublish(i) {
+        if (phase === "publish" && i === 0) restore();
+        hooks?.beforePublish?.(i);
+      },
+      afterStep(i) {
+        if (phase === "step" && i === 0) restore();
+        hooks?.afterStep?.(i);
+      },
+      beforeFinalize() {
+        if (phase === "finalize") restore();
+        hooks?.beforeFinalize?.();
+      },
+    }),
+  );
+  const options = { owner: "desktop" };
+  events.length = 0;
+  const operation = await svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, options);
+  expect(restore).toHaveBeenCalledTimes(1);
+  expect(operation).toMatchObject({ state: "needs_attention", items: [{ result: { status: "uncertain" } }] });
+  expect(readFileSync(file)).toEqual(bytes);
+  expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ op: "deleted" })]);
+  expect(deps.files.exists(".huhu/tasks/retired-templates/" + a.id + ".json")).toBe(false);
+  for (const n of [1, 2]) rmSync(path.join(dir, "copy" + n + ".md"));
+  writeSpy.mockRestore();
+  runSpy.mockRestore();
+  const restarted = new TasksService(deps);
+  expect(
+    await restarted.removal.resume({ operationId: operation.operationId, verifiedRemovedIds: [a.id] }, options),
+  ).toMatchObject({ state: "complete" });
+  expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(1);
+});
+
+test("晚到冲突 预留模板 ID 在授权中被占用，两个自定义文件不能生成第三份", async () => {
+  const { svc, deps, events } = setup(undefined, { watched: true });
+  const template = {
+    taskId: newId("task"),
+    ruleId: "rule-1",
+    occurrenceId: "occ-1",
+    title: "前置",
+    body: "正文",
+    execution: null,
+  };
+  const a = await svc.createFromRule(template);
+  const file = deps.files.abs(a.path);
+  const dir = path.dirname(file);
+  renameSync(file, file + ".away");
+  events.length = 0;
+  await expect(
+    svc.createFromRule(template, () => copyFileSync(file + ".away", path.join(dir, "first.md"))),
+  ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(existsSync(file)).toBe(false);
+  expect((await svc.createFromRule(template)).id).toBe(a.id);
+  copyFileSync(file + ".away", path.join(dir, "second.md"));
+  await expect(svc.createFromRule(template)).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(existsSync(file)).toBe(false);
+  expect(events).toEqual([]);
+});
+
+test("监听核盘 原路径占用与已确认项混合，仅清已移除项且不重发", async () => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    if (path.basename(file).startsWith("occupied")) writeFileSync(file, "---\na: [\n---\n");
+    return true;
+  });
+  const { svc, deps } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w({ title: "occupied" }), desktop);
+  const c = await svc.create(w({ title: "removed" }), desktop);
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id, c.id] }), desktop);
+  const owner = { owner: "desktop" };
+  const result = await svc.removal.batch(
+    { tasks: [a, c].map((t) => ({ id: t.id, expectedVersion: t.version })) },
+    owner,
+  );
+  expect(result).toMatchObject({
+    state: "needs_attention",
+    items: [{ result: { status: "uncertain" } }, { result: { status: "removed" } }],
+  });
+  expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  const retry = { operationId: result.operationId, verifiedRemovedIds: [a.id] };
+  await expect(svc.removal.resume(retry, owner)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  rmSync(deps.files.abs(a.path));
+  expect(await svc.removal.resume(retry, owner)).toMatchObject({ state: "complete" });
+  expect(svc.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(2);
+});
+test("监听核盘 删除授权期间同 ID 重现不能调用系统回收", async () => {
+  const trash = vi.fn(async () => true);
+  const { svc, deps } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const file = deps.files.abs(a.path);
+  const remove = deps.deletion.remove.bind(deps.deletion);
+  vi.spyOn(deps.deletion, "remove").mockImplementationOnce((p, opts) =>
+    remove(p, {
+      ...opts,
+      beforeCommit() {
+        copyFileSync(file, path.join(path.dirname(file), "copy.md"));
+        opts.beforeCommit?.();
+      },
+    }),
+  );
+  await expect(svc.delete(a.id, { owner: "desktop", expectedVersion: a.version })).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(trash).not.toHaveBeenCalled();
+  expect(existsSync(file)).toBe(true);
+});
+
+test.each([false, true])("清边已提交后丢失回执，恢复只消费原证明（同 ID 重现 %s）", async (reappear) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id] }), desktop);
+  const owner = { owner: "desktop" };
+  const run = repo.operations.run.bind(repo.operations);
+  let id = "";
+  const spy = vi.spyOn(repo.operations, "run").mockImplementation(async (op, kind, steps, hooks) => {
+    const proof = await run(op, kind, steps, hooks);
+    if (kind === "tasks-delete-edges") {
+      id = op;
+      throw new Error("lost reply");
+    }
+    return proof;
+  });
+  await expect(svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, owner)).rejects.toThrow(
+    "lost reply",
+  );
+  expect(repo.operations.load(id)).toMatchObject({ state: "committed", retainCommitProof: true });
+  const committed = readFileSync(deps.files.abs(b.path));
+  const dir = path.dirname(deps.files.abs(a.path));
+  const copies = [1, 2].map((i) => path.join(dir, "again" + i + ".md"));
+  if (reappear) for (const file of copies) copyFileSync(deps.files.abs(a.path) + ".away", file);
+  const restarted = new TasksService(deps);
+  const operationId = restarted.removal.list("desktop")[0]!.operationId;
+  const result = await restarted.removal.resume({ operationId }, owner);
+  if (reappear) {
+    expect(result).toMatchObject({ state: "needs_attention", items: [{ result: { status: "uncertain" } }] });
+    for (const file of copies) rmSync(file);
+    expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, owner)).toMatchObject({
+      state: "complete",
+    });
+  } else expect(result.state).toBe("complete");
+  expect(repo.operations.load(id)?.retainCommitProof).toBeUndefined();
+  expect(spy.mock.calls.filter(([, kind]) => kind === "tasks-delete-edges")).toHaveLength(1);
+  expect(readFileSync(deps.files.abs(b.path))).toEqual(committed);
+  expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(1);
+});
+
+test.each(["future", "invalid", "broken", "other"])("核实删除时区分同 ID 证据与无关冲突 %s", async (mode) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    const source = readFileSync(file + ".away", "utf8");
+    const dir = path.dirname(file);
+    if (mode === "broken") writeFileSync(path.join(dir, "bad--" + a.id + ".md"), "---\nbroken: [\n---\n");
+    if (mode === "future") writeFileSync(path.join(dir, "other.md"), source.replace(/schema: \d+/, "schema: 999"));
+    if (mode === "invalid")
+      writeFileSync(path.join(dir, "other.md"), source.replace("status: open", "status: invalid"));
+    if (mode === "other") copyFileSync(deps.files.abs(other.path), path.join(dir, "copy.md"));
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const other = await svc.create(w({ title: "other" }), desktop);
+  const result = await svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, { owner: "desktop" });
+  if (mode === "future") expect(repo.read("task", a.id).readOnly).toBe(true);
+  else if (mode === "invalid") expect(repo.problemList()).toMatchObject([{ code: "INVALID_SCHEMA", entityId: a.id }]);
+  else if (mode === "broken") expect(repo.problemList()).toMatchObject([{ code: "BAD_YAML" }]);
+  else expect(repo.problemList()).toMatchObject([1, 2].map(() => ({ code: "ID_CONFLICT", entityId: other.id })));
+  expect(result.state).toBe(mode === "other" ? "complete" : "needs_attention");
+  expect(trash).toHaveBeenCalledTimes(1);
 });
