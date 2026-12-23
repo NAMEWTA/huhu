@@ -37,8 +37,17 @@ const ID_PREFIX: Record<KindName, IdPrefix> = {
 
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
+type ReadModel = {
+  dir: string | null;
+  documents: Map<string, { version: string; value: Entity | Problem }>;
+  entities: Entity[];
+  byId: Map<string, Entity>;
+  problems: Problem[];
+  dirty: boolean;
+};
+
 export class SemanticRepository {
-  private problems = new Map<KindName, Problem[]>();
+  private readonly models = new Map<KindName, ReadModel>();
   /** 仓储自己写盘后通知（引擎用它刷新 Vault 索引：监听器会过滤自写回声，不通知就要等重启才看得到新文件）。 */
   onWritten?: (paths: string[]) => void;
 
@@ -46,18 +55,74 @@ export class SemanticRepository {
     private readonly files: VaultFiles,
     readonly operations: OperationLog,
     private readonly resolveDirectory: (kind: KindName) => string | null = (kind) => KINDS[kind].dir,
+    private readonly watched = false,
   ) {}
+
+  /** 目录事件含祖先、改名的两端。按 kind 失效，下次只重新解析版本变化的文档。 */
+  invalidatePaths(paths: readonly string[]) {
+    for (const model of this.models.values()) {
+      const dir = model.dir;
+      if (dir && paths.some((p) => !p || p === "." || dir === p || p.startsWith(dir + "/") || dir.startsWith(p + "/")))
+        model.dirty = true;
+    }
+  }
+
+  private written(paths: string[]) {
+    this.invalidatePaths(paths);
+    this.onWritten?.(paths);
+  }
 
   /** 所有 kind 当前的问题列表（供健康中心）。 */
   problemList(): Problem[] {
-    return [...this.problems.values()].flat();
+    return [...this.models.keys()].flatMap((kind) => this.scanKind(kind).problems.map((problem) => ({ ...problem })));
   }
 
-  private scanKind(kind: KindName): Entity[] {
+  private parse(kind: KindName, rel: string, file: { bytes: Buffer; version: string }): Entity | Problem {
+    const spec = KINDS[kind];
+    const text = file.bytes.toString("utf8");
+    const fm = parseFrontmatter(text);
+    if (fm.errors.length) {
+      return {
+        path: rel,
+        kind,
+        code: "BAD_YAML",
+        message: (fm.errors[0] ?? "YAML 无法解析").split("\n")[0] ?? "YAML 无法解析",
+      };
+    }
+    const huhu = fm.data["huhu"] as { kind?: string; id?: string; schema?: number } | undefined;
+    if (!huhu?.id || huhu.kind !== kind) {
+      return { path: rel, kind, code: "MISSING_ID", message: "缺少 huhu.id 或 kind 不符" };
+    }
+    const future = typeof huhu.schema === "number" && huhu.schema > spec.currentSchema;
+    const parsed = spec.schema.safeParse(fm.data);
+    if (!parsed.success && !future) {
+      return {
+        path: rel,
+        kind,
+        code: "INVALID_SCHEMA",
+        message: parsed.error.issues[0]?.message ?? "字段不符合模式",
+      };
+    }
+    return {
+      kind,
+      id: huhu.id,
+      path: rel,
+      version: file.version,
+      data: (parsed.success ? parsed.data : fm.data) as Record<string, unknown>,
+      body: fm.doc.body,
+      readOnly: future,
+    };
+  }
+
+  private scanKind(kind: KindName, verify = false): ReadModel {
+    const previous = this.models.get(kind);
+    const dir = this.resolveDirectory(kind);
+    // 没有监听器的独立仓储必须逐文件核对。写入决策也不依赖监听事件的到达时机。
+    if (this.watched && !verify && previous && !previous.dirty && previous.dir === dir) return previous;
+    const documents: ReadModel["documents"] = new Map();
     const spec = KINDS[kind];
     const problems: Problem[] = [];
     const found: Entity[] = [];
-    const dir = this.resolveDirectory(kind);
     for (const rel of dir ? this.documents(dir, spec.nested === true) : []) {
       if (kind === "memory" || kind === "wiki") {
         const parts = rel.slice(dir!.length + 1).split("/");
@@ -66,42 +131,11 @@ export class SemanticRepository {
       }
       const file = this.files.read(rel);
       if (!file) continue;
-      const text = file.bytes.toString("utf8");
-      const fm = parseFrontmatter(text);
-      if (fm.errors.length) {
-        problems.push({
-          path: rel,
-          kind,
-          code: "BAD_YAML",
-          message: (fm.errors[0] ?? "YAML 无法解析").split("\n")[0] ?? "YAML 无法解析",
-        });
-        continue;
-      }
-      const huhu = fm.data["huhu"] as { kind?: string; id?: string; schema?: number } | undefined;
-      if (!huhu?.id || huhu.kind !== kind) {
-        problems.push({ path: rel, kind, code: "MISSING_ID", message: "缺少 huhu.id 或 kind 不符" });
-        continue;
-      }
-      const future = typeof huhu.schema === "number" && huhu.schema > spec.currentSchema;
-      const parsed = spec.schema.safeParse(fm.data);
-      if (!parsed.success && !future) {
-        problems.push({
-          path: rel,
-          kind,
-          code: "INVALID_SCHEMA",
-          message: parsed.error.issues[0]?.message ?? "字段不符合模式",
-        });
-        continue;
-      }
-      found.push({
-        kind,
-        id: huhu.id,
-        path: rel,
-        version: file.version,
-        data: (parsed.success ? parsed.data : fm.data) as Record<string, unknown>,
-        body: fm.doc.body,
-        readOnly: future,
-      });
+      const old = previous?.documents.get(rel);
+      const entry = old?.version === file.version ? old : { version: file.version, value: this.parse(kind, rel, file) };
+      documents.set(rel, entry);
+      if ("code" in entry.value) problems.push(entry.value);
+      else found.push(entry.value);
     }
     // id 冲突：两者都不参与查询
     const byId = new Map<string, Entity[]>();
@@ -113,8 +147,10 @@ export class SemanticRepository {
         for (const e of group)
           problems.push({ path: e.path, kind, code: "ID_CONFLICT", message: `id ${e.id} 被多个文件声明` });
     }
-    this.problems.set(kind, problems);
-    return ok.sort((a, b) => a.path.localeCompare(b.path));
+    const entities = ok.sort((a, b) => a.path.localeCompare(b.path));
+    const model = { dir, documents, entities, byId: new Map(entities.map((e) => [e.id, e])), problems, dirty: false };
+    this.models.set(kind, model);
+    return model;
   }
 
   private *documents(dir: string, nested: boolean): Generator<string> {
@@ -128,11 +164,15 @@ export class SemanticRepository {
   }
 
   list(kind: KindName): Entity[] {
-    return this.scanKind(kind);
+    return structuredClone(this.scanKind(kind).entities);
   }
 
   read(kind: KindName, id: string): Entity {
-    const e = this.scanKind(kind).find((x) => x.id === id);
+    return structuredClone(this.lookup(kind, id, false));
+  }
+
+  private lookup(kind: KindName, id: string, verify: boolean) {
+    const e = this.scanKind(kind, verify).byId.get(id);
     if (!e) throw errors.notFound(`${kind} ${id} 不存在`);
     return e;
   }
@@ -150,7 +190,7 @@ export class SemanticRepository {
       expectedVersion: null,
       ...(beforeCommit && { beforeCommit }),
     });
-    this.onWritten?.([step.path]);
+    this.written([step.path]);
     return { ...entity, version };
   }
 
@@ -205,7 +245,7 @@ export class SemanticRepository {
     beforeCommit?: () => void,
   ): Promise<Entity> {
     const spec = KINDS[kind];
-    const cur = this.read(kind, id);
+    const cur = this.lookup(kind, id, true);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
     const { entity, step } = this.preparePatch(cur, changes, body);
     const title = entity.data[spec.titleField];
@@ -218,7 +258,7 @@ export class SemanticRepository {
         expectedVersion,
         ...(beforeCommit && { beforeCommit }),
       });
-      this.onWritten?.([cur.path]);
+      this.written([cur.path]);
       return { ...entity, version };
     }
     const caseOnly = cur.path.normalize("NFC").toLowerCase() === wantPath.normalize("NFC").toLowerCase();
@@ -249,7 +289,7 @@ export class SemanticRepository {
       }
       throw error;
     }
-    this.onWritten?.([cur.path, wantPath]);
+    this.written([cur.path, wantPath]);
     return { ...entity, path: wantPath };
   }
 
@@ -285,15 +325,16 @@ export class SemanticRepository {
   }
 
   async delete(kind: KindName, id: string, expectedVersion: string, beforeCommit?: () => void): Promise<void> {
-    const cur = this.read(kind, id);
+    const cur = this.lookup(kind, id, true);
     if (cur.version !== expectedVersion) throw errors.versionConflict(cur.version);
+    if (cur.readOnly) throw errors.invalidInput("该文件由更新版本的 HUHU 创建，只读");
     await this.operations.run(
       `del-${id}-${randomUUID()}`,
       `delete-${kind}`,
       [{ action: "delete", path: cur.path, expectedVersion }],
       beforeCommit ? { beforeCommit } : undefined,
     );
-    this.onWritten?.([cur.path]);
+    this.written([cur.path]);
   }
 
   /** 目录是否存在某 kind 的任意文件（路径展示用）。 */

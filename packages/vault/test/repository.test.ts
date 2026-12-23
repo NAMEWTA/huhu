@@ -1,7 +1,16 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   OperationLog,
   SemanticRepository,
@@ -296,4 +305,54 @@ describe("SemanticRepository", () => {
       });
     });
   });
+});
+
+test("监听读模型复用解析，按 kind 隔离外部改写、增删、冲突、改名及诊断", async () => {
+  const { files, repo: raw } = setup();
+  const repo = new SemanticRepository(files, raw.operations, undefined, true);
+  expect(repo.list("task")).toEqual([]);
+  const task = await repo.create("task", taskData("original"));
+  const entity = repo.read("task", task.id);
+  const spy = vi.spyOn(files, "read");
+  entity.data.title = "mutated";
+  repo.invalidatePaths(["random.md"]);
+  expect(repo.list("task")[0]?.data.title).toBe("original");
+  expect(spy).not.toHaveBeenCalled();
+  const edited = await repo.patch("task", task.id, { title: "renamed" }, task.version);
+  expect(repo.read("task", task.id).path).toBe(edited.path);
+  const other = repo.dirOf("task") + "/another.md";
+  const content = readFileSync(files.abs(edited.path), "utf8");
+  writeFileSync(files.abs(other), content);
+  repo.invalidatePaths([other]);
+  expect(repo.list("task")).toEqual([]);
+  expect(repo.problemList().map((p) => p.code)).toEqual(["ID_CONFLICT", "ID_CONFLICT"]);
+  for (const [bad, code] of [
+    ["a: [", "BAD_YAML"],
+    ["title: other", "MISSING_ID"],
+    ["huhu: {kind: task, id: task-example, schema: 1}", "INVALID_SCHEMA"],
+  ] as const) {
+    writeFileSync(files.abs(other), "---\n" + bad + "\n---\n");
+    repo.invalidatePaths([other]);
+    expect(repo.problemList()).toMatchObject([{ path: other, code }]);
+    expect(repo.read("task", task.id).version).toBe(edited.version);
+  }
+  rmSync(files.abs(other));
+  renameSync(files.abs(edited.path), files.abs(other));
+  repo.invalidatePaths([repo.dirOf("task")]);
+  expect(repo.problemList()).toEqual([]);
+  const moved = repo.read("task", task.id);
+  expect(moved.path).toBe(other);
+  writeFileSync(files.abs(other), Buffer.concat([Buffer.from(content), Buffer.from([0xc3, 0x28])]));
+  expect(() => repo.preparePatch(moved, {})).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+  repo.invalidatePaths([other]);
+  expect(() => repo.preparePatch(repo.read("task", task.id), {})).toThrow(/UTF-8/);
+  writeFileSync(files.abs(other), content.replace(/schema: \d+/, "schema: 999"));
+  repo.invalidatePaths([other]);
+  const future = repo.read("task", task.id);
+  expect(future.readOnly).toBe(true);
+  await expect(repo.patch("task", task.id, {}, future.version)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  writeFileSync(files.abs(other), content);
+  repo.invalidatePaths([other]);
+  await repo.delete("task", task.id, edited.version);
+  expect(repo.list("task")).toEqual([]);
 });

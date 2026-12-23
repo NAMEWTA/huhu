@@ -1,8 +1,14 @@
 import { SearchIndex, tokenize, type SearchDoc } from "./search.js";
-import dictionary from "./knowledge-zh.json" with { type: "json" };
+import dictionary from "./knowledge-dictionary.cjs";
 
-const substitutions = new Map(Object.entries({ ...dictionary.TSCharacters, ...dictionary.TSPhrases }));
-const longest = Math.max(...Object.keys(dictionary.TSPhrases).map((text) => text.length));
+function loadTerms() {
+  const { TSCharacters, TSPhrases } = dictionary();
+  const substitutions = new Map<string, string>(Object.entries({ ...TSCharacters, ...TSPhrases }));
+  const longest = Math.max(...Object.keys(TSPhrases).map((text) => text.length));
+  return { substitutions, longest };
+}
+
+let terms: ReturnType<typeof loadTerms> | undefined;
 const han = /\p{Script=Han}/u;
 
 export function knowledgeTerms(text: string): string {
@@ -10,6 +16,7 @@ export function knowledgeTerms(text: string): string {
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\p{Script=Han}+/gu, (run) => {
+      const { substitutions, longest } = (terms ??= loadTerms());
       let normalized = "";
       for (let start = 0; start < run.length;) {
         let end = Math.min(run.length, start + longest);

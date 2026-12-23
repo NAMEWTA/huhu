@@ -135,14 +135,24 @@ test("同一次外部检索的 499、500、501 条审计，保留最近窗口、
     const window = records.slice(-500);
     expect(f.audit.list()).toStrictEqual(window);
     expect(new GatewayAudit(f.file).list()).toStrictEqual(window);
+    // 持久化文件按批压缩，窗口溢出时仍须只追加本次审计，不能每次重写。
     const raw = readFileSync(f.file, "utf8");
     expect(
       raw
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line)),
-    ).toStrictEqual(window);
+    ).toStrictEqual(records);
     expect(raw).not.toContain(rare);
     expect(raw).not.toContain(f.docs[0]!.path);
   }
+  while (records.length < 626) {
+    const row = { ...records.at(-1)!, ms: records.length };
+    f.audit.add(row);
+    records.push(row);
+  }
+  const compacted = records.slice(-500);
+  expect(f.audit.list()).toStrictEqual(compacted);
+  expect(new GatewayAudit(f.file).list()).toStrictEqual(compacted);
+  expect(readFileSync(f.file, "utf8")).toBe(compacted.map((row) => JSON.stringify(row) + "\n").join(""));
 });

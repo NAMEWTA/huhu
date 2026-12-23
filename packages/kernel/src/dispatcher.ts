@@ -238,14 +238,15 @@ export class Dispatcher {
     capability: string,
     binding: KnowledgeBinding | undefined,
     result: CapabilityResult<unknown>,
+    executing = false,
   ): CapabilityResult<unknown> {
     const knowledge = this.d.knowledgeAccess;
     if (!knowledge || !knowledgeSurface(capability)) return result;
-    const guard = knowledge.guard(actor);
+    const guard = knowledge.guard(actor, executing);
     if (!guard.active) return result;
     if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
     try {
-      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
+      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing) };
       guard.assert(binding);
       const authorizedRevision =
         capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";
@@ -891,7 +892,7 @@ export class Dispatcher {
       outer.addEventListener("abort", cancel, { once: true });
     });
     timeout.catch(() => undefined); // 避免 handler 先完成时的未处理拒绝
-    const knowledge = this.d.knowledgeAccess?.guard(invocation);
+    const knowledge = this.d.knowledgeAccess?.guard(invocation, true);
     const binding = bindKnowledgeResources(def.name, input, def.scope !== "read");
     const directSsh = def.plugin === "ssh" && !invocation.forwarder && !delegatedBy && !invocation.taskScoped;
     const sshSubject = !directSsh
@@ -916,7 +917,7 @@ export class Dispatcher {
       },
       ...(sshSubject && { sshManagementGrant: () => sshManagementGrant() }),
       ...(knowledge?.active && { knowledge }),
-      ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation) }),
+      ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation, true) }),
       assertCapabilityCurrent: () => {
         ac.signal.throwIfAborted();
         const { commandContext, automation } = invocation;
@@ -925,7 +926,7 @@ export class Dispatcher {
           this.commandAuthorization(commandContext ? { caller, subject } : invocation, def) ||
           this.commandDependencies(caller, def, automation);
         if (denied) throw denied;
-        this.d.knowledgeAccess?.guard(invocation).assert(binding);
+        this.d.knowledgeAccess?.guard(invocation, true).assert(binding);
       },
       ...(session && { session }),
       ...(delegatedBy && { delegatedBy }),
@@ -961,7 +962,7 @@ export class Dispatcher {
       ) {
         // Publishing a managed page changes its own revision. Only acknowledge the
         // exact bytes supplied by the owner. projectKnowledge rechecks the path.
-        const current = this.d.knowledgeAccess?.guard(invocation);
+        const current = this.d.knowledgeAccess?.guard(invocation, true);
         if (current?.stamp !== knowledge.stamp) {
           const text = (input as { text?: unknown } | undefined)?.text;
           if (
@@ -981,6 +982,7 @@ export class Dispatcher {
         def.name,
         binding,
         this.projectOutput(def, { ok: true, data }, parentOperationId),
+        true,
       );
     } catch (e) {
       if (!interrupted && e instanceof HuhuError) return this.fail(e);

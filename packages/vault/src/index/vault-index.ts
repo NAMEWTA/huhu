@@ -5,7 +5,9 @@ import { parseFrontmatter } from "../semantic/frontmatter.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
-import { SearchIndex, type SearchHit } from "./search.js";
+import type { VaultFiles } from "../write.js";
+import { SearchCorpus } from "./search-corpus.js";
+import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
 
@@ -14,7 +16,7 @@ function sameRevision(a: BigIntStats, b: BigIntStats) {
 }
 
 /** null 表示超限，undefined 表示读取期间文件已变化。 */
-function readIndexText(abs: string, expected?: BigIntStats): string | null | undefined {
+function readIndexBytes(abs: string, expected?: BigIntStats): Buffer | null | undefined {
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd, { bigint: true });
@@ -29,7 +31,7 @@ function readIndexText(abs: string, expected?: BigIntStats): string | null | und
       if (count === 0) {
         if (length !== Number(stat.size) || (expected && !sameRevision(stat, lstatSync(abs, { bigint: true }))))
           return undefined;
-        return bytes.toString("utf8", 0, length);
+        return bytes.subarray(0, length);
       }
       length += count;
     }
@@ -71,12 +73,45 @@ export class VaultIndex {
   private building: Promise<boolean> | undefined;
   /** 已经完成过一次内容索引（之后重建才有“旧索引”可以保留）。 */
   private built = false;
+  private awaitingFirstBuild = false;
   private searchCleared = false;
   private failedPaths = new Set<string>();
   /** 重建期间被监听器/自写更新过的路径：新索引换上后按磁盘现状补一遍，避免这些更新被整体替换冲掉。 */
   private dirty = new Set<string>();
 
-  constructor(private readonly root: string) {}
+  private readonly corpus?: SearchCorpus;
+  private withdrawn: ReadonlySet<string> = new Set();
+
+  constructor(
+    private readonly root: string,
+    files?: VaultFiles,
+  ) {
+    // 只有由 Engine 传入本库可写句柄才能落盘。普通目录及只读会话不触碰原库缓存。
+    if (files && !files.readOnly && files.root === root) this.corpus = new SearchCorpus(files);
+  }
+
+  get searchCacheFailure() {
+    return this.corpus?.failure;
+  }
+
+  invalidateVisibility(withdrawn?: ReadonlySet<string> | null) {
+    this.search.invalidateVisibility();
+    if (withdrawn === undefined || this.closed) return;
+    this.corpus?.setVerified(withdrawn !== null);
+    if (!withdrawn) return;
+    const previous = this.withdrawn;
+    this.withdrawn = withdrawn;
+    // 撤回同时移除主索引中的旧行。正在构建的新代次也必须在发布前重核这些路径。
+    for (const rel of withdrawn) {
+      if (previous.has(rel)) continue;
+      this.notes.delete(rel);
+      this.search.removePath(rel);
+      if (this._indexing && this.tree.has(rel)) this.dirty.add(rel);
+    }
+    // 解除撤回时只读当前文件，不能恢复旧行。
+    if (!this.searchCleared)
+      this.refreshPaths([...previous].filter((rel) => !withdrawn.has(rel) && this.tree.has(rel)));
+  }
 
   get indexing(): boolean {
     return this._indexing;
@@ -85,6 +120,7 @@ export class VaultIndex {
   /** 先同步给出路径树，再后台（分批让出事件循环）建立内容索引。 */
   async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>): Promise<boolean> {
     if (this.closed || this._indexing || signal?.aborted) return false;
+    this.awaitingFirstBuild = !this.built;
     const snap = snapshot ?? takeSnapshot(this.root, false);
     this.tree = this.treeFrom(snap);
     this.sortedPaths = undefined;
@@ -130,6 +166,7 @@ export class VaultIndex {
       await this.building;
     } finally {
       this.search.close();
+      this.corpus?.close();
     }
   }
 
@@ -149,7 +186,8 @@ export class VaultIndex {
   }
 
   private async rebuildContent(paths: string[], signal?: AbortSignal): Promise<boolean> {
-    const nextSearch = new SearchIndex();
+    const nextSearch = new SearchIndex(undefined, this.corpus);
+    this.corpus?.begin();
     this._indexing = true;
     this.cancelRequested = false;
     this.dirty.clear();
@@ -169,6 +207,7 @@ export class VaultIndex {
       this.search = nextSearch;
       old.close();
       this.built = true;
+      this.awaitingFirstBuild = false;
       this.searchCleared = false;
       this.failedPaths = nextFailures;
       this._indexing = false;
@@ -178,11 +217,17 @@ export class VaultIndex {
       return true;
     } finally {
       this._indexing = false;
+      this.corpus?.finish(this.search === nextSearch);
       if (this.search !== nextSearch) nextSearch.close(); // 取消或出错：没被换入的新索引要释放（已换入的是当前索引，不能关）
     }
   }
 
   private indexFile(rel: string, notes: Map<string, NoteMeta>, search: SearchIndex, expected?: BigIntStats): boolean {
+    if (this.withdrawn.has(rel)) {
+      notes.delete(rel);
+      search.removePath(rel);
+      return true;
+    }
     const ext = path.extname(rel).toLowerCase();
     const entry = this.tree.get(rel);
     const base = path.basename(rel, ext);
@@ -190,19 +235,19 @@ export class VaultIndex {
       search.upsert({ path: rel, kind: "file", title: base, body: "", tags: "" });
       return true;
     }
-    let text: ReturnType<typeof readIndexText>;
+    let bytes: ReturnType<typeof readIndexBytes>;
     try {
-      text = (entry?.size ?? 0) > MAX_INDEX_BYTES ? null : readIndexText(path.join(this.root, rel), expected);
+      bytes = (entry?.size ?? 0) > MAX_INDEX_BYTES ? null : readIndexBytes(path.join(this.root, rel), expected);
     } catch {
       return false;
     }
-    if (text === undefined) return false;
-    if (text === null) {
+    if (bytes === undefined) return false;
+    if (bytes === null) {
       notes.delete(rel);
       search.upsert({ path: rel, kind: "note", title: base, body: "", tags: "" });
       return true;
     }
-    const fm = parseFrontmatter(text);
+    const fm = parseFrontmatter(bytes.toString("utf8"));
     const body = fm.doc.body;
     const meta = fm.data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
     const huhuKind = typeof meta?.kind === "string" ? meta.kind : undefined;
@@ -228,7 +273,7 @@ export class VaultIndex {
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
     const id = (huhuKind === "task" || typedKnowledge) && typeof meta?.id === "string" ? meta.id : undefined;
-    search.upsert({ path: rel, kind: huhuKind ?? "note", title, body, tags: tags.join(" "), ...(id && { id }) });
+    search.upsert({ path: rel, kind: huhuKind ?? "note", title, body, tags: tags.join(" "), ...(id && { id }) }, bytes);
     return true;
   }
 
@@ -255,6 +300,12 @@ export class VaultIndex {
     changes: { path: string; change: "created" | "modified" | "deleted" | "renamed"; from?: string }[],
   ): void {
     if (this.closed) return;
+    this.invalidateVisibility();
+    if (this.corpus && changes.length > 1) this.corpus.batch(() => this.applyBatch(changes));
+    else this.applyBatch(changes);
+  }
+
+  private applyBatch(changes: Parameters<VaultIndex["applyChanges"]>[0]) {
     if (this._indexing)
       for (const c of changes) {
         this.dirty.add(c.path);
@@ -269,7 +320,7 @@ export class VaultIndex {
       if (c.change !== "deleted") {
         const stat = this.statPath(c.path);
         if (stat?.isFile()) this.updatePath(c.path, stat);
-        else if (stat === null || stat === undefined) {
+        else {
           this.removePath(c.path);
           if (stat === null) this.failedPaths.add(c.path);
         }
@@ -306,9 +357,11 @@ export class VaultIndex {
     }
     // 重写失败时不能保留上一个修订的正文、标签或反链。
     this.notes.delete(rel);
-    this.search.removePath(rel);
     this.failedPaths.add(rel);
-    if (!this.indexFile(rel, this.notes, this.search, verify ? stat : undefined)) return false;
+    if (!this.indexFile(rel, this.notes, this.search, verify ? stat : undefined)) {
+      this.search.removePath(rel);
+      return false;
+    }
     this.failedPaths.delete(rel);
     return true;
   }
@@ -326,6 +379,11 @@ export class VaultIndex {
   /** 自写后主动刷新，返回无法确认已更新或已删除的路径。 */
   refreshPaths(paths: string[]): Set<string> {
     if (this.closed) return new Set();
+    if (this.corpus && paths.length > 1) return this.corpus.batch(() => this.refreshBatch(paths));
+    return this.refreshBatch(paths);
+  }
+
+  private refreshBatch(paths: string[]) {
     const failed = new Set<string>();
     const directoryNames = new Map<string, Set<string> | null>();
     const removedDirs = new Set<string>();
@@ -398,11 +456,11 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  query(
-    term: string,
-    opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {},
-  ): { indexing: boolean; hits: SearchHit[] } {
-    return { indexing: this._indexing, hits: this.search.query(term, opts) };
+  query(term: string, opts: SearchOptions = {}): { indexing: boolean; hits: SearchHit[] } {
+    return {
+      indexing: this._indexing,
+      hits: !this.awaitingFirstBuild && !this.closed ? this.search.query(term, opts) : [],
+    };
   }
 
   /**

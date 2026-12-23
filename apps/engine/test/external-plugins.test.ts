@@ -10,12 +10,14 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
 import { NotesService } from "@huhu/plugin-notes/engine";
+import { discoverSkillIndex } from "@huhu/vault/bundled-skills";
 import { zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { run as runCli } from "../../cli/src/main.js";
@@ -33,7 +35,17 @@ interface Reply {
 const dirs: string[] = [];
 const engines: RunningEngine[] = [];
 beforeAll(() => {
-  process.env["HUHU_EXAMPLES_DIR"] = EXAMPLES;
+  vi.stubEnv("HUHU_EXAMPLES_DIR", EXAMPLES);
+  // 每个用例都启动真实 Engine。只装一份有效的随包技能，避免 Windows 多次同步整套手册挤占扩展测试时间。
+  const source = mkdtempSync(path.join(tmpdir(), "huhu-plugin-skills-"));
+  mkdirSync(path.join(source, "demo"));
+  writeFileSync(path.join(source, "demo/SKILL.md"), "---\nname: demo\ndescription: example\n---\n# Demo\n");
+  writeFileSync(path.join(source, "catalog.json"), JSON.stringify(discoverSkillIndex(source)));
+  vi.stubEnv("HUHU_BUNDLED_SKILLS_DIR", source);
+  return () => {
+    vi.unstubAllEnvs();
+    rmSync(source, { recursive: true, force: true });
+  };
 });
 afterEach(async () => {
   for (const e of engines.splice(0)) await e.shutdown();
@@ -908,8 +920,19 @@ describe("外部扩展（W16.2）", () => {
     const originalCommand = e.registry.getDescriptor(commandName)?.commandInvocation;
     const digest = async (): Promise<string> =>
       (await call(e, "plugins.list")).data.find((row: { id: string }) => row.id === id).contentDigest;
-    writeFileSync(main, code("reviewed"));
+    const instant = new Date("2026-01-02T03:04:05Z");
+    utimesSync(main, instant, instant);
+    const before = statSync(main);
+    const originalDigest = await digest();
+    writeFileSync(main, code("alt"));
+    utimesSync(main, instant, instant);
+    expect(statSync(main)).toMatchObject({ size: before.size, mtimeMs: before.mtimeMs });
     const reviewed = await digest();
+    expect(reviewed).not.toBe(originalDigest);
+    expect(await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: originalDigest })).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT" },
+    });
     expect(
       await call(e, "plugins.setEnabled", { id, enabled: true, trustContent: reviewed }, e.cliToken),
     ).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });

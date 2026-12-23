@@ -121,6 +121,7 @@ const batchSize = 64;
 
 export class PlanScheduler {
   private readonly lifetime = new AbortController();
+  private selecting = false;
   private readonly active = new Set<string>();
   private readonly heartbeatMs: number;
   private readonly reconciliationMs: number;
@@ -264,9 +265,21 @@ export class PlanScheduler {
   }
 
   async tick(): Promise<void> {
-    if (this.plans.database.readOnly || this.lifetime.signal.aborted) return;
+    if (this.selecting || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
+    // 只防止同步领取重入。一个慢动作不能阻塞其他计划的下一次心跳。
+    this.selecting = true;
+    let work: Promise<void>[];
+    try {
+      work = this.select();
+    } finally {
+      this.selecting = false;
+    }
+    await Promise.all(work);
+  }
+
+  private select(): Promise<void>[] {
     const actionIds = [...new Set(this.options.actionIds())];
-    if (!actionIds.length) return;
+    if (!actionIds.length) return [];
     const scope = { ...this.plans.executionScope(), actionIds };
     const now = this.plans.now().getTime();
     const selected = JSON.stringify(actionIds);
@@ -320,11 +333,13 @@ export class PlanScheduler {
       }
     }
     const free = this.concurrency - this.active.size;
-    if (free <= 0) return;
-    const ids = this.plans.database.read((db) => pendingOccurrences(db, scope, [...this.active], now, free)) ?? [];
+    if (free <= 0) return [];
+    const entries =
+      this.plans.database.read((db) =>
+        pendingOccurrences(db, scope, [...this.active], now, free).map((id) => journalEntry(db, id)),
+      ) ?? [];
     const work: Promise<void>[] = [];
-    for (const id of ids) {
-      const entry = this.plans.database.read((db) => journalEntry(db, id));
+    for (const entry of entries) {
       if (!entry || this.active.has(entry.occurrence.plan.planId)) continue;
       const planId = entry.occurrence.plan.planId;
       this.active.add(planId);
@@ -336,7 +351,7 @@ export class PlanScheduler {
           .finally(() => this.active.delete(planId)),
       );
     }
-    await Promise.all(work);
+    return work;
   }
 
   private automaticAllowed(slot: string): boolean {

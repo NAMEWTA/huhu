@@ -1,0 +1,257 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test, vi } from "vitest";
+import { OperationLog, SemanticRepository, Vault, VaultFiles, VaultIndex } from "../src/index.js";
+
+const cache = ".huhu/cache/search.sqlite";
+const search = (index: VaultIndex, term: string) =>
+  index.query(term, { allow: (p) => p === "a.md" }).hits.map((row) => row.path);
+const source = (text: string) => "---\nhuhu: {kind: task, id: task-sample01, schema: 999}\n---\n" + text;
+const task = ".huhu/tasks/items/fixture.md";
+
+test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "restart"])(
+  "全文与语义读模型 · %s",
+  async (fault) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-fts-"));
+    const root = dir.path;
+    const file = path.join(root, cache);
+    const note = path.join(root, "a.md");
+    writeFileSync(note, "firstword");
+    writeFileSync(path.join(root, "b.md"), "secretword");
+    const readOnly = fault === "read-only" || fault === "plain";
+    if (fault !== "plain") {
+      const initial = await Vault.open(root, { create: true });
+      await initial.close();
+    }
+    const vault = await Vault.open(root, { readOnly });
+    const index = new VaultIndex(root, vault.files);
+    const repo = new SemanticRepository(
+      vault.files,
+      new OperationLog(vault.files, path.join(vault.stateDir, "operations")),
+      undefined,
+      true,
+    );
+    let lock: DatabaseSync | undefined;
+    try {
+      if (readOnly) {
+        expect(existsSync(path.join(root, ".huhu/writer.pid"))).toBe(false);
+        expect(() => vault.files.assertWritable()).toThrow(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
+      }
+      if (fault === "plain") {
+        expect(repo.list("task")).toEqual([]);
+        expect(await index.build()).toBe(true);
+        expect(search(index, "firstword")).toEqual(["a.md"]);
+        expect(existsSync(path.join(root, ".huhu"))).toBe(false);
+        return;
+      }
+      mkdirSync(path.dirname(path.join(root, task)), { recursive: true });
+      writeFileSync(path.join(root, task), source("before"));
+      expect(repo.read("task", "task-sample01").readOnly).toBe(true);
+      if (fault === "EBUSY") {
+        mkdirSync(path.dirname(file), { recursive: true });
+        lock = new DatabaseSync(file);
+        lock.exec("BEGIN EXCLUSIVE");
+      }
+      if (fault === "ENOSPC") {
+        const exec = DatabaseSync.prototype.exec;
+        vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
+          if (sql === "COMMIT") throw Object.assign(new Error("full"), { code: "ENOSPC" });
+          return exec.call(this, sql);
+        });
+      }
+      if (fault === "interrupted") {
+        for (let i = 0; i < 60; i++) writeFileSync(path.join(root, "file" + i + ".md"), "unfinished");
+        const started = index.build();
+        index.applyChanges([{ path: "a.md", change: "modified" }]);
+        expect(search(index, "firstword")).toEqual([]);
+        index.cancel();
+        expect(await started).toBe(false);
+        expect(index.searchIncomplete).toBe(true);
+        expect(index.query("unfinished").hits).toEqual([]);
+        const probe = new DatabaseSync(file, { readOnly: true });
+        try {
+          expect(probe.prepare("SELECT count(*) AS n FROM corpus").get()?.n).toBe(0);
+        } finally {
+          probe.close();
+        }
+      }
+      expect(await index.build()).toBe(true);
+      vi.restoreAllMocks();
+      expect(index.searchIncomplete).toBe(false);
+      expect(search(index, "firstword")).toEqual(["a.md"]);
+      expect(search(index, "secretword")).toEqual([]);
+      if (fault === "EBUSY" || fault === "ENOSPC") expect(index.searchCacheFailure).toBeDefined();
+      else expect(index.searchCacheFailure).toBeUndefined();
+      expect(existsSync(file)).toBe(!readOnly);
+      writeFileSync(path.join(root, task), source("after"));
+      repo.invalidatePaths([task]);
+      expect(repo.list("task")[0]?.body).toContain("after");
+      if (fault === "writable") {
+        renameSync(note, path.join(root, "renamed.md"));
+        index.applyChanges([{ from: "a.md", path: "renamed.md", change: "renamed" }]);
+        expect(index.query("firstword").hits).toMatchObject([{ path: "renamed.md" }]);
+        rmSync(path.join(root, "renamed.md"));
+        expect(index.refreshPaths(["renamed.md"]).size).toBe(0);
+        expect(index.query("firstword").hits).toEqual([]);
+        const db = new DatabaseSync(file, { readOnly: true });
+        try {
+          expect(db.prepare("SELECT path FROM corpus WHERE terms LIKE '%firstword%'").all()).toEqual([]);
+          expect(index.clearSearch()).toBe(true);
+          expect(db.prepare("SELECT count(*) AS n FROM corpus").get()?.n).toBe(0);
+        } finally {
+          db.close();
+        }
+        expect(readFileSync(path.join(root, task), "utf8")).toContain("after");
+      }
+      if (fault === "restart") {
+        await index.close();
+        const fixed = new Date("2026-01-01T00:00:00Z");
+        utimesSync(note, fixed, fixed);
+        const before = statSync(note);
+        writeFileSync(note, "otherword");
+        utimesSync(note, before.atime, before.mtime);
+        expect(statSync(note)).toMatchObject({ size: before.size, mtimeMs: before.mtimeMs });
+        const reopened = new VaultIndex(root, vault.files);
+        try {
+          const pending = reopened.build();
+          expect(reopened.searchIncomplete).toBe(true);
+          expect(search(reopened, "firstword")).toEqual([]);
+          await pending;
+          expect(search(reopened, "firstword")).toEqual([]);
+          expect(search(reopened, "otherword")).toEqual(["a.md"]);
+          expect(reopened.searchCacheFailure).toBeUndefined();
+        } finally {
+          await reopened.close();
+        }
+      }
+    } finally {
+      vi.restoreAllMocks();
+      lock?.close();
+      await index.close();
+      await vault.close();
+    }
+  },
+);
+
+test("换库、损坏及不可用的缓存不能发布旧语料或写到链接目标", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-corpus-"));
+  const elsewhere = path.join(dir.path, "outside");
+  mkdirSync(elsewhere);
+  const root = path.join(dir.path, "root");
+  mkdirSync(path.join(root, ".huhu"), { recursive: true });
+  const file = path.join(root, cache);
+  const link = path.dirname(file);
+  const files = new VaultFiles(root);
+  for (const fault of ["linked", "corrupt", "valid", "copy"]) {
+    if (fault === "linked") symlinkSync(elsewhere, link, process.platform === "win32" ? "junction" : "dir");
+    if (fault === "corrupt") {
+      rmSync(link);
+      mkdirSync(link);
+      writeFileSync(file, "bad sqlite");
+    }
+    if (fault === "valid") rmSync(file);
+    writeFileSync(path.join(root, "a.md"), fault === "copy" ? "fresh" : "previous");
+    const index = new VaultIndex(root, files);
+    try {
+      await index.build();
+      expect(Boolean(index.searchCacheFailure)).toBe(fault === "linked" || fault === "corrupt");
+      expect(existsSync(path.join(elsewhere, "search.sqlite"))).toBe(false);
+      expect(search(index, "previous")).toEqual(fault === "copy" ? [] : ["a.md"]);
+    } finally {
+      await index.close();
+    }
+  }
+});
+
+test("写入前同名目录换成库外符号链接，即使目标字节相同也必须拒绝", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-realpath-"));
+  const root = path.join(dir.path, "vault");
+  const target = path.join(dir.path, "outside");
+  const folder = path.join(root, "notes");
+  for (const name of [folder, target]) {
+    mkdirSync(name, { recursive: true });
+    writeFileSync(path.join(name, "same.md"), "original");
+  }
+  const files = new VaultFiles(root);
+  const rel = "notes/same.md";
+  const before = files.read(rel)!;
+  renameSync(folder, path.join(root, "old"));
+  symlinkSync(target, folder, process.platform === "win32" ? "junction" : "dir");
+  await expect(files.write(rel, Buffer.from("denied"), { expectedVersion: before.version })).rejects.toMatchObject({
+    code: "PATH_OUTSIDE_VAULT",
+  });
+  expect(readFileSync(path.join(target, "same.md"), "utf8")).toBe("original");
+});
+
+test("核验未改语料不重写，墓碑清除缓存并阻止旧文件填回，同 ID 副本重开只认所在库", async () => {
+  using first = mkdtempDisposableSync(path.join(tmpdir(), "huhu-cache-original-"));
+  using copy = mkdtempDisposableSync(path.join(tmpdir(), "huhu-cache-copy-"));
+  const vault = await Vault.open(first.path, { create: true });
+  const index = new VaultIndex(first.path, vault.files);
+  writeFileSync(path.join(first.path, "a.md"), "retained");
+  writeFileSync(path.join(first.path, "b.md"), "forgotten");
+  try {
+    await index.build();
+    const observer = new DatabaseSync(path.join(first.path, cache), { readOnly: true });
+    try {
+      const generation = () => observer.prepare("PRAGMA data_version").get()?.data_version;
+      const before = generation();
+      await index.reindex();
+      expect(generation()).toBe(before);
+      const cached = () =>
+        observer
+          .prepare("SELECT path FROM corpus ORDER BY path")
+          .all()
+          .map((row) => row.path);
+      expect(cached()).toEqual(["a.md", "b.md"]);
+      expect(index.query("forgotten", { allow: (p) => p === "b.md" }).hits).toHaveLength(1);
+      index.invalidateVisibility(new Set(["b.md"]));
+      expect(cached()).toEqual(["a.md"]);
+      expect(index.query("forgotten").hits).toEqual([]);
+      index.refreshPaths(["a.md", "b.md"]);
+      expect(cached()).toEqual(["a.md"]);
+      expect(index.query("forgotten", { allow: () => true }).hits).toEqual([]);
+      await index.reindex();
+      expect(cached()).toEqual(["a.md"]);
+      expect(index.query("forgotten").hits).toEqual([]);
+      writeFileSync(path.join(first.path, "b.md"), "restored");
+      index.invalidateVisibility(new Set());
+      expect(index.query("forgotten").hits).toEqual([]);
+      expect(index.query("restored").hits).toMatchObject([{ path: "b.md" }]);
+      expect(cached()).toEqual(["a.md", "b.md"]);
+    } finally {
+      observer.close();
+    }
+  } finally {
+    await index.close();
+    await vault.close();
+  }
+  cpSync(path.join(first.path, ".huhu"), path.join(copy.path, ".huhu"), { recursive: true });
+  writeFileSync(path.join(copy.path, "a.md"), "replaced");
+  const other = await Vault.open(copy.path);
+  const restored = new VaultIndex(copy.path, other.files);
+  try {
+    expect(other.id).toBe(vault.id);
+    await restored.build();
+    expect(search(restored, "retained")).toEqual([]);
+    expect(search(restored, "replaced")).toEqual(["a.md"]);
+    expect(restored.searchCacheFailure).toBeUndefined();
+  } finally {
+    await restored.close();
+    await other.close();
+  }
+});
