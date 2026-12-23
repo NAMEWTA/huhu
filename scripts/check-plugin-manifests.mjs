@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
-import { builtinPluginMeta } from "../packages/contracts/src/builtin-plugin-meta.ts";
+import { builtinDependencyOrder, builtinPluginMeta } from "../packages/contracts/src/builtin-plugin-meta.ts";
 import { hasCssClassPrefix } from "./check-css-classes.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -14,25 +14,112 @@ const uiFields = ["commands", "modules", "settingsPages", "homeWidgets"];
 // (including aliased helpers) without starting a plugin or copying their names.
 function directCapabilities(id) {
   const dir = resolve(root, "plugins", id, "src/engine");
-  const result = [];
+  const sources = new Map();
   for (const relative of readdirSync(dir, { recursive: true })) {
     if (!relative.endsWith(".ts")) continue;
     const source = readFileSync(resolve(dir, relative), "utf8");
-    if (!source.includes("defineCapability")) continue;
-    const file = ts.createSourceFile(relative, source, ts.ScriptTarget.Latest);
-    function visit(node) {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "defineCapability") {
-        const definition = node.arguments[0];
-        const options = definition && ts.isCallExpression(definition) && definition.arguments[0];
-        if (options && ts.isObjectLiteralExpression(options)) {
-          const name = options.properties.find((prop) => ts.isPropertyAssignment(prop) && prop.name.getText(file) === "name");
-          if (name && ts.isStringLiteralLike(name.initializer)) result.push({ plugin: id, id: name.initializer.text });
-        }
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(file);
+    sources.set(`plugins/${id}/src/engine/${relative.replaceAll("\\", "/")}`, source);
   }
+  return extractDirectCapabilities(id, sources);
+}
+
+// Only bind symbols inside the supplied plugin sources. This resolves local constants,
+// import aliases and shadowed names without loading a tsconfig, libraries or dependencies.
+export function extractDirectCapabilities(id, sources) {
+  const options = { noLib: true, types: [], noEmit: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
+  const host = ts.createCompilerHost(options);
+  const files = new Map(Array.from(sources, ([name, text]) => [resolve(root, name), ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)]));
+  host.getSourceFile = (name) => files.get(resolve(root, name));
+  host.fileExists = (name) => files.has(resolve(root, name));
+  host.readFile = (name) => host.getSourceFile(name)?.text;
+  const program = ts.createProgram([...files.keys()], options, host);
+  const checker = program.getTypeChecker();
+  const result = [];
+  // Descriptor-backed bindings are already counted by the registry. Undefined
+  // means the registration is ambiguous and must fail the offline check.
+  const bound = Symbol("catalog descriptor");
+  function declaration(node) {
+    const symbol = ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
+    if (!symbol) return;
+    return (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol).valueDeclaration;
+  }
+  function kernelHelper(node) {
+    const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
+    if (decl && ts.isImportSpecifier(decl) && decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel") return (decl.propertyName ?? decl.name).text;
+  }
+  function value(node, seen = new Set()) {
+    if (!node || seen.has(node)) return;
+    seen.add(node);
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return value(node.expression, seen);
+    if (!ts.isIdentifier(node)) return node;
+    const decl = declaration(node);
+    if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) return value(decl.initializer, seen);
+    // SSH registers a pair returned by a factory. Follow the selected tuple
+    // member back to its binding rather than ignoring identifier arguments.
+    if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent)) {
+      const init = decl.parent.parent.initializer;
+      const factory = init && ts.isCallExpression(init) && declaration(init.expression);
+      if (factory && ts.isFunctionDeclaration(factory) && factory.body) {
+        const returns = factory.body.statements.filter(ts.isReturnStatement);
+        const tuple = returns.length === 1 && value(returns[0].expression, seen);
+        if (tuple && ts.isArrayLiteralExpression(tuple)) return value(tuple.elements[decl.parent.elements.indexOf(decl)], seen);
+      }
+    }
+    return node;
+  }
+  function literal(node) {
+    const text = value(node);
+    if (text && ts.isStringLiteralLike(text)) return text.text;
+  }
+  function objectName(object) {
+    if (!object || !ts.isObjectLiteralExpression(object)) return;
+    // Last assignment wins. An unknown computed key or spread after it can change the name.
+    for (const prop of object.properties.toReversed()) {
+      if (ts.isSpreadAssignment(prop)) {
+        const source = value(prop.expression);
+        if (source && ts.isIdentifier(source)) {
+          const param = declaration(source);
+          if (param && ts.isParameter(param) && param.type && ts.isTypeReferenceNode(param.type) && kernelHelper(param.type.typeName) === "CapabilityDescriptor") return bound;
+        }
+        return objectName(source);
+      }
+      const key = ts.isComputedPropertyName(prop.name) ? literal(prop.name.expression) : prop.name.text;
+      if (key === undefined) return;
+      if (key === "name") return literal(ts.isShorthandPropertyAssignment(prop) ? prop.name : prop.initializer);
+    }
+  }
+  function registration(argument) {
+    const definition = value(argument);
+    if (!definition) return;
+    if (ts.isConditionalExpression(definition)) {
+      const left = registration(definition.whenTrue);
+      if (left === registration(definition.whenFalse)) return left;
+      return;
+    }
+    if (!ts.isCallExpression(definition)) return objectName(definition);
+    const helper = definition.expression;
+    const type = declaration(helper)?.type;
+    const name = kernelHelper(helper) ?? (type && ts.isTypeQueryNode(type) && kernelHelper(type.exprName));
+    if (name === "bindCapability") return bound;
+    if (name === "defineCapability" || helper.text === "defineCapability") return objectName(value(definition.arguments[0]));
+  }
+  function visit(node) {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isElementAccessExpression(callee) ? literal(callee.argumentExpression) : undefined;
+      if (method === "defineCapability") {
+        const name = registration(node.arguments[0]);
+        if (!name) {
+          const file = node.getSourceFile();
+          const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+          throw new Error(`${file.fileName}:${line + 1}: cannot statically resolve api.defineCapability name`);
+        }
+        if (name !== bound) result.push({ plugin: id, id: name });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  for (const file of files.values()) visit(file);
   return result;
 }
 
@@ -141,6 +228,16 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     metadata.map(({ cssPrefix }) => cssPrefix),
     prefixes,
   );
+  const dependencies = ids.map((id) => {
+    const { dependsOn = [] } = manifests[id] ?? {};
+    compare(`${id}.dependsOn`, builtinPluginMeta[id].dependsOn, dependsOn);
+    return { id, dependsOn: Array.isArray(dependsOn) ? dependsOn : [] };
+  });
+  try {
+    builtinDependencyOrder(dependencies);
+  } catch (error) {
+    fail(error.message);
+  }
   for (const meta of metadata) {
     const { id } = meta;
     const manifest = manifests[id];

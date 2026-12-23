@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "vitest";
-import { checkPluginManifests, readDeclarations } from "../../../scripts/check-plugin-manifests.mjs";
+import { readFileSync } from "node:fs";
+import { checkPluginManifests, extractDirectCapabilities, readDeclarations } from "../../../scripts/check-plugin-manifests.mjs";
 
 let declarations;
 beforeAll(async () => {
@@ -36,6 +37,16 @@ test.each([
   ["tasks.modules: missing tasks", (d) => d.manifests.tasks.contributes.modules.pop()],
   ["homecli.settingsPages: missing homecli", (d) => d.manifests.homecli.contributes.settingsPages.pop()],
   ["ssh.homeWidgets: missing hosts", (d) => d.manifests.ssh.contributes.homeWidgets.pop()],
+  ["tasks.dependsOn: unknown plugin nonexistent", (d) => d.manifests.tasks.dependsOn.push("nonexistent")],
+  ["tasks.dependsOn: self dependency", (d) => d.manifests.tasks.dependsOn.push("tasks")],
+  ["tasks.dependsOn: extra safe", (d) => d.manifests.tasks.dependsOn.push("safe")],
+  [
+    "dependsOn: cycle tasks -> homecli -> tasks",
+    (d) => {
+      d.manifests.tasks.dependsOn.push("homecli");
+      d.manifests.homecli.dependsOn.push("tasks");
+    },
+  ],
   ["ledger.optionalDeps: missing notes", (d) => d.manifests.ledger.optionalDeps.pop()],
   [
     "mcp.defaultEnabled: expected true",
@@ -74,3 +85,50 @@ test.each([
   expect(status).toBe(1);
   expect(issues).toContainEqual(expect.stringContaining(message));
 });
+
+const dispatchFile = "plugins/homecli/src/engine/dispatch-capabilities.ts";
+const dispatch = readFileSync(new URL("../../../" + dispatchFile, import.meta.url), "utf8");
+const target = "homecli.workspaces.targets";
+
+test.each(['"name": "homecli.workspaces.targets"', "[`name`]: `homecli.workspaces.targets`"])("extracts HomeCLI's aliased private registration with %s and rejects a missing manifest entry", (property) => {
+  const source = dispatch.replace(`name: "${target}"`, property);
+  expect(source).not.toBe(dispatch);
+  const registrations = extractDirectCapabilities("homecli", new Map([[dispatchFile, source]]));
+  expect(registrations).toHaveLength(7);
+  expect(registrations).toContainEqual({ plugin: "homecli", id: target });
+  const snapshot = structuredClone(declarations);
+  const backend = snapshot.engine.find(({ id }) => id === "homecli");
+  backend.capabilities = [...backend.capabilities.filter(({ id }) => !registrations.some((entry) => entry.id === id)), ...registrations];
+  expect(run(snapshot)).toEqual({ status: 0, issues: [] });
+  const listing = snapshot.manifests.homecli.contributes;
+  listing.capabilities = listing.capabilities.filter((name) => name !== target);
+  expect(run(snapshot)).toEqual({ status: 1, issues: [`homecli.capabilities: missing ${target}`] });
+});
+
+test("uses the local constant at the registration site", () => {
+  const source = [
+    'import {defineCapability as def} from "@huhu/kernel";',
+    'const operation = "tasks.wrong";',
+    "function register(api) {",
+    '  const operation = "tasks.receipts.consume" as const;',
+    "  api.defineCapability(def({name: operation}));",
+    "}",
+  ].join("\n");
+  expect(extractDirectCapabilities("tasks", new Map([["fixture.ts", source]]))).toEqual([{ plugin: "tasks", id: "tasks.receipts.consume" }]);
+});
+
+test("follows a shared constant across a relative import and a shorthand property", () => {
+  const sources = new Map([
+    ["plugins/tasks/src/engine/names.ts", 'export const receipt = "tasks.receipts.consume" as const;'],
+    ["plugins/tasks/src/engine/fixture.ts", 'import {receipt as name} from "./names.js"; api.defineCapability({name});'],
+  ]);
+  expect(extractDirectCapabilities("tasks", sources)).toEqual([{ plugin: "tasks", id: "tasks.receipts.consume" }]);
+});
+
+test.each(["defineCapability({name: chooseName()})", "defineCapability({name: `tasks.${action}`})", "defineCapability({[key]: 'tasks.private'})", "defineCapability({name: 'tasks.private', ...unknown})", "runtimeDefinition()"])(
+  "rejects an unresolved private registration %s at its source line",
+  (argument) => {
+    const source = 'import {defineCapability} from "@huhu/kernel";\n\napi.defineCapability(' + argument + ");";
+    expect(() => extractDirectCapabilities("tasks", new Map([["plugins/tasks/src/engine/fixture.ts", source]]))).toThrow("plugins/tasks/src/engine/fixture.ts:3: cannot statically resolve api.defineCapability name");
+  },
+);

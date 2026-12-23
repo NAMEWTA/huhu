@@ -1,4 +1,4 @@
-import { builtinPluginMeta as meta, type BuiltinPluginMeta } from "@huhu/contracts/builtin-plugin-meta";
+import { builtinDependencyOrder, builtinPluginMeta as meta, type BuiltinPluginMeta } from "@huhu/contracts/builtin-plugin-meta";
 import type { PluginStatus } from "@huhu/contracts";
 import * as notes from "@huhu/plugin-notes/ui";
 import * as tasks from "@huhu/plugin-tasks/ui";
@@ -21,6 +21,7 @@ type Release = () => void;
 export interface BuiltinUiModuleEntry {
   readonly id: string;
   readonly title: string;
+  readonly dependsOn?: readonly string[];
   readonly keepAlive: BuiltinPluginMeta["keepAlive"];
   readonly contributions: Contributions;
   loadComponent(): Promise<LoadedModule>;
@@ -36,6 +37,7 @@ export function builtinUiModule<T>(meta: BuiltinPluginMeta, initial: T, load: ()
   return {
     id,
     title,
+    dependsOn: meta.dependsOn,
     keepAlive,
     contributions,
     async loadComponent() {
@@ -61,6 +63,7 @@ interface ActiveModule {
 export class BuiltinUiRegistry extends ContributionRegistry {
   private entries = new Map<string, { entry: BuiltinUiModuleEntry; unregister: Release }>();
   private active = new Map<string, ActiveModule>();
+  private selection: { ids: Set<string>; reasons: ReadonlyMap<string, string> | undefined } | undefined;
 
   registerBuiltin(entry: BuiltinUiModuleEntry) {
     const { id } = entry;
@@ -69,15 +72,10 @@ export class BuiltinUiRegistry extends ContributionRegistry {
     this.entries.set(id, registration);
     const unregister = () => {
       if (this.entries.get(id) !== registration) return;
-      this.entries.delete(id);
-      try {
-        this.stop(id);
-      } finally {
-        registration.unregister();
-      }
+      this.unregisterBuiltin(id, registration.unregister);
     };
     try {
-      if (this.hasVisiblePlugin(id)) this.start(entry);
+      if (this.selection?.ids.has(id)) this.setEnabledPlugins(this.selection.ids, this.selection.reasons);
     } catch (error) {
       unregister();
       throw error;
@@ -86,39 +84,67 @@ export class BuiltinUiRegistry extends ContributionRegistry {
   }
 
   override setEnabledPlugins(ids: Iterable<string> | "pending", reasons?: ReadonlyMap<string, string>) {
-    const next = ids === "pending" ? "pending" : new Set(ids);
+    const selection = ids === "pending" ? undefined : { ids: new Set(ids), reasons };
+    // Registration may be out of order. Validate the entire requested graph before connecting anything.
+    const order = selection
+      ? builtinDependencyOrder(
+          Array.from(this.entries.values(), ({ entry }) => entry),
+          selection.ids,
+        )
+      : [];
+    this.selection = selection;
+    this.reconcile(order);
+  }
+
+  override removePlugin(id: string) {
+    if (!this.entries.has(id)) return super.removePlugin(id);
+    this.unregisterBuiltin(id, () => super.removePlugin(id));
+  }
+
+  private unregisterBuiltin(id: string, unregister: Release) {
+    // Cascade through live connections only. Keep the requested selection so a replacement
+    // can restore its dependents without another endpoint notification.
+    try {
+      if (this.active.has(id))
+        this.reconcile(
+          Array.from(this.active.keys(), (key) => this.entries.get(key)!.entry),
+          id,
+        );
+    } finally {
+      this.entries.delete(id);
+      unregister();
+    }
+  }
+
+  private reconcile(order: BuiltinUiModuleEntry[], removing?: string) {
+    const next = new Set(this.selection?.ids);
+    if (removing) next.delete(removing);
+    // A disabled prerequisite blocks dependents. Never expand the endpoint's selection.
+    for (const entry of order) {
+      if (entry.dependsOn?.some((id) => !next.has(id))) next.delete(entry.id);
+    }
     const failures: unknown[] = [];
+    // Active entries are inserted only after their prerequisites and removed with all dependents.
     for (const id of [...this.active.keys()].reverse()) {
-      if (next !== "pending" && next.has(id)) continue;
+      if (next.has(id)) continue;
       try {
         this.stop(id);
       } catch (error) {
         failures.push(error);
       }
     }
-    if (next !== "pending") {
-      for (const { entry } of this.entries.values()) {
-        if (!next.has(entry.id) || this.active.has(entry.id)) continue;
-        try {
-          this.start(entry);
-        } catch (error) {
-          next.delete(entry.id);
-          failures.push(error);
-        }
+    for (const entry of order) {
+      if (!next.has(entry.id) || this.active.has(entry.id) || entry.dependsOn?.some((id) => !this.active.has(id))) continue;
+      try {
+        this.start(entry);
+      } catch (error) {
+        failures.push(error);
       }
     }
-    // Revoke the old visible snapshot even if a connection failed to close.
-    super.setEnabledPlugins(next, reasons);
+    // Revoke stale contributions, including blocked dependents, even after a connection failure.
+    for (const id of this.entries.keys()) if (!this.active.has(id)) next.delete(id);
+    super.setEnabledPlugins(this.selection ? next : "pending", this.selection?.reasons);
     if (failures.length) throw new AggregateError(failures, "内置插件连接状态更新失败");
-  }
-
-  override removePlugin(id: string) {
-    this.entries.delete(id);
-    try {
-      this.stop(id);
-    } finally {
-      super.removePlugin(id);
-    }
   }
 
   private start(entry: BuiltinUiModuleEntry) {
